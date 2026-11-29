@@ -30,9 +30,49 @@ In other words: "deleted" sessions can leave secrets behind. This tool exists to
 - **Masked output.** Reports never contain a full secret value.
 - **No network access.** Everything runs locally and offline.
 
+## Usage
+
+Requires Python 3.9 or later. Standard library only — nothing to install.
+
+```bash
+python3 trace_leftover.py              # scan ~/.codex and ~/.claude
+python3 trace_leftover.py --json       # machine-readable output
+python3 trace_leftover.py --only codex # or: --only claude
+python3 trace_leftover.py --home /path/to/home
+```
+
+Example output (dummy values):
+
+```text
+/home/you/.codex/sessions/2026/01/01/rollout-2026-01-01T00-00-00-example.jsonl
+  [openai_api_key] x1: sk-A…AA (len 51)
+
+1 secret-like leftover(s) in 1 file(s). (42 files scanned)
+Values are masked. This tool is read-only and never modifies the files above.
+```
+
+Each finding shows the file, the pattern type, the count, and a masked
+sample (first 4 + last 2 characters) — enough to identify *which* secret
+it is, never the full value.
+
+Detection patterns: OpenAI (`sk-…`), Anthropic (`sk-ant-…`), GitHub
+(`ghp_…` / `github_pat_…`), AWS access key IDs (`AKIA…` / `ASIA…`), Slack
+(`xox[baprs]-…`), Google API keys (`AIza…`), `Bearer` tokens, and generic
+`api_key` / `password` / `secret` / `token` assignments with long values.
+
+Exit codes: `0` = nothing found, `1` = findings present, `2` = error.
+The exit code makes it easy to wire into scripts and periodic checks.
+
+Tests (fixtures are generated at runtime from fragments — no real or
+complete dummy secrets exist in this repository):
+
+```bash
+python3 tests/run_tests.py
+```
+
 ## Status
 
-Early development. v0.1 covers the two scanners above; other agents may follow.
+v0.1.0 released — covers the two scanners above; other agents may follow.
 
 ---
 
