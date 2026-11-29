@@ -1,0 +1,264 @@
+#!/usr/bin/env python3
+"""trace-leftover: read-only scanner for secret-like leftovers in AI agent
+session records (Codex CLI / Claude Code).
+
+Why: AI coding agents keep full session records on disk. A secret pasted
+into a session can remain there in plaintext even after the session is
+"deleted" from the UI (measured 2026-11-29: a marker pasted into Codex CLI
+survived `codex delete` in the SQLite databases, including WAL).
+
+Guarantees:
+- Read-only: this tool never modifies, moves or deletes anything it scans.
+- Offline: no network access, standard library only.
+- Masked output: findings are shown as first 4 + last 2 characters only.
+  Full secret values are never printed.
+
+Exit codes: 0 = no findings, 1 = findings present, 2 = usage/runtime error.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import sys
+from pathlib import Path
+
+# --------------------------------------------------------------------------
+# Detection patterns (bytes regexes; session records are scanned as raw
+# bytes so SQLite pages and WAL frames are covered too).
+# Each entry: (name, compiled pattern, group index of the secret value)
+# --------------------------------------------------------------------------
+PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
+    (
+        "anthropic_api_key",
+        re.compile(rb"sk-ant-[A-Za-z0-9_\-]{20,}"),
+        0,
+    ),
+    (
+        "openai_api_key",
+        re.compile(rb"sk-(?!ant-)(?:proj-)?[A-Za-z0-9_\-]{20,}"),
+        0,
+    ),
+    (
+        "github_token_classic",
+        re.compile(rb"ghp_[A-Za-z0-9]{36,}"),
+        0,
+    ),
+    (
+        "github_token_fine_grained",
+        re.compile(rb"github_pat_[A-Za-z0-9_]{22,}"),
+        0,
+    ),
+    (
+        "aws_access_key_id",
+        re.compile(rb"(?:AKIA|ASIA)[0-9A-Z]{16}"),
+        0,
+    ),
+    (
+        "slack_token",
+        re.compile(rb"xox[baprs]-[A-Za-z0-9\-]{10,}"),
+        0,
+    ),
+    (
+        "google_api_key",
+        re.compile(rb"AIza[0-9A-Za-z_\-]{35}"),
+        0,
+    ),
+    (
+        "bearer_token",
+        re.compile(rb"Bearer\s+([A-Za-z0-9._\-]{20,})"),
+        1,
+    ),
+    (
+        "generic_assignment",
+        re.compile(
+            rb"(?i)(?:api[_-]?key|apikey|password|passwd|secret|access[_-]?token)"
+            rb"(?:\\?[\"'])?\s*[:=]\s*(?:\\?[\"'])?([A-Za-z0-9._\-/+]{20,})"
+        ),
+        1,
+    ),
+]
+
+MAX_FILE_BYTES = 1 << 30  # skip files larger than 1 GiB (note on stderr)
+MAX_SAMPLES_PER_PATTERN = 3
+
+
+def mask(value: bytes) -> str:
+    """Mask a secret value: keep first 4 and last 2 chars only."""
+    try:
+        text = value.decode("ascii", errors="replace")
+    except Exception:
+        text = ""
+    if len(text) <= 6:
+        return "****"
+    return f"{text[:4]}…{text[-2:]} (len {len(text)})"
+
+
+def scan_bytes(data: bytes) -> dict[str, dict]:
+    """Return {pattern_name: {"count": int, "samples": [masked, ...]}}."""
+    found: dict[str, dict] = {}
+    for name, regex, group in PATTERNS:
+        samples: list[str] = []
+        seen: set[str] = set()
+        count = 0
+        for m in regex.finditer(data):
+            count += 1
+            masked = mask(m.group(group))
+            if masked not in seen and len(samples) < MAX_SAMPLES_PER_PATTERN:
+                seen.add(masked)
+                samples.append(masked)
+        if count:
+            found[name] = {"count": count, "samples": samples}
+    return found
+
+
+def iter_codex_targets(codex_dir: Path):
+    """Yield files to scan under ~/.codex."""
+    sessions = codex_dir / "sessions"
+    if sessions.is_dir():
+        for path in sorted(sessions.rglob("*")):
+            if path.is_file():
+                yield path
+    if codex_dir.is_dir():
+        db_name = re.compile(r"\.(db|sqlite|sqlite3)(-wal)?$")
+        for path in sorted(codex_dir.iterdir()):
+            if path.is_file() and db_name.search(path.name):
+                yield path
+
+
+def iter_claude_targets(claude_dir: Path):
+    """Yield files to scan under ~/.claude."""
+    projects = claude_dir / "projects"
+    if projects.is_dir():
+        for path in sorted(projects.rglob("*")):
+            if path.is_file():
+                yield path
+    if claude_dir.is_dir():
+        # Top-level text records (e.g. history.jsonl, settings JSON).
+        for path in sorted(claude_dir.iterdir()):
+            if path.is_file() and path.suffix in {".jsonl", ".json", ".txt", ".md", ".log"}:
+                yield path
+
+
+def scan_file(path: Path) -> dict[str, dict]:
+    try:
+        size = path.stat().st_size
+    except OSError:
+        return {}
+    if size > MAX_FILE_BYTES:
+        print(f"warning: skipped oversized file ({size} bytes): {path}", file=sys.stderr)
+        return {}
+    try:
+        data = path.read_bytes()
+    except OSError as exc:
+        print(f"warning: could not read {path}: {exc}", file=sys.stderr)
+        return {}
+    return scan_bytes(data)
+
+
+def run(home: Path, only: str | None) -> tuple[list[dict], int]:
+    findings: list[dict] = []
+    files_scanned = 0
+
+    targets: list[Path] = []
+    if only in (None, "codex"):
+        codex_dir = home / ".codex"
+        if codex_dir.is_dir():
+            targets.extend(iter_codex_targets(codex_dir))
+        else:
+            print(f"note: {codex_dir} not found, skipped", file=sys.stderr)
+    if only in (None, "claude"):
+        claude_dir = home / ".claude"
+        if claude_dir.is_dir():
+            targets.extend(iter_claude_targets(claude_dir))
+        else:
+            print(f"note: {claude_dir} not found, skipped", file=sys.stderr)
+
+    for path in targets:
+        files_scanned += 1
+        per_pattern = scan_file(path)
+        for name, info in per_pattern.items():
+            findings.append(
+                {
+                    "path": str(path),
+                    "pattern": name,
+                    "count": info["count"],
+                    "samples": info["samples"],
+                }
+            )
+    findings.sort(key=lambda f: (f["path"], f["pattern"]))
+    return findings, files_scanned
+
+
+def print_human(findings: list[dict], files_scanned: int) -> None:
+    if not findings:
+        print(f"No secret-like leftovers found. ({files_scanned} files scanned)")
+        return
+    current_path = None
+    total = 0
+    for f in findings:
+        if f["path"] != current_path:
+            current_path = f["path"]
+            print(f"\n{current_path}")
+        total += f["count"]
+        samples = ", ".join(f["samples"])
+        print(f"  [{f['pattern']}] x{f['count']}: {samples}")
+    print(
+        f"\n{total} secret-like leftover(s) in {len({f['path'] for f in findings})} "
+        f"file(s). ({files_scanned} files scanned)"
+    )
+    print("Values are masked. This tool is read-only and never modifies the files above.")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="trace-leftover",
+        description=(
+            "Read-only scanner for secret-like leftovers in AI agent session "
+            "records (Codex CLI / Claude Code). Masked output, fully offline."
+        ),
+    )
+    parser.add_argument(
+        "--home",
+        type=Path,
+        default=Path.home(),
+        help="Home directory to scan (default: current user's home).",
+    )
+    parser.add_argument(
+        "--only",
+        choices=["codex", "claude"],
+        default=None,
+        help="Scan only one agent's records.",
+    )
+    parser.add_argument(
+        "--json",
+        action="store_true",
+        help="Emit findings as JSON.",
+    )
+    args = parser.parse_args(argv)
+
+    home = args.home.expanduser()
+    if not home.is_dir():
+        print(f"error: home directory not found: {home}", file=sys.stderr)
+        return 2
+
+    findings, files_scanned = run(home, args.only)
+
+    if args.json:
+        payload = {
+            "home": str(home),
+            "files_scanned": files_scanned,
+            "total_findings": sum(f["count"] for f in findings),
+            "findings": findings,
+        }
+        print(json.dumps(payload, indent=2, ensure_ascii=False))
+    else:
+        print_human(findings, files_scanned)
+
+    return 1 if findings else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
