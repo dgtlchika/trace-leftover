@@ -94,7 +94,7 @@ def main() -> int:
         payload_c = json.loads(proc_c.stdout)
         check(
             "--only claude scans only .claude",
-            all("/.claude/" in f["path"] for f in payload_c["findings"])
+            all(".claude" in Path(f["path"]).parts for f in payload_c["findings"])
             and len(payload_c["findings"]) > 0,
         )
 
