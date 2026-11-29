@@ -32,7 +32,17 @@ In other words: "deleted" sessions can leave secrets behind. This tool exists to
 
 ## Usage
 
-Requires Python 3.9 or later. Standard library only — nothing to install.
+Requires Python 3.9 or later. Standard library only — no dependencies.
+
+Install as a command (optional):
+
+```bash
+pip install git+https://github.com/dgtlchika/trace-leftover
+trace-leftover                         # scan ~/.codex and ~/.claude
+trace-leftover --json
+```
+
+Or run the single file directly:
 
 ```bash
 python3 trace_leftover.py              # scan ~/.codex and ~/.claude
@@ -72,7 +82,9 @@ python3 tests/run_tests.py
 
 ## Status
 
-v0.1.0 released — covers the two scanners above; other agents may follow.
+v0.1.1 released — covers the two scanners above; other agents may follow.
+CI runs the test suite on Linux, Windows and macOS, and the tool can be
+installed with pip as the `trace-leftover` command.
 
 ---
 
