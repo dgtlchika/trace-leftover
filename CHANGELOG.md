@@ -5,7 +5,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Entries under [Unreleased] move into a dated release section when a
 version tag is cut.
 
-## [Unreleased]
+## [0.2.0] - 2026-11-29
 
 ### Added
 
