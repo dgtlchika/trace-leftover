@@ -25,6 +25,9 @@ DUMMIES: dict[str, str] = {
     "bearer_token": "H" * 40,
     "generic_assignment": "I" * 24,
     "generic_password": "J" * 24,
+    "generic_prefixed_token": "K" * 24,
+    "generic_api_token": "L" * 24,
+    "generic_bare_token": "M" * 24,
 }
 
 
@@ -82,6 +85,31 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Codex: prefixed / token-name assignments (v0.2 cases) ------------
+    prefixed = codex_sessions / "rollout-prefixed.jsonl"
+    prefixed.write_text(
+        _jsonl_line("env dump: MY_SERVICE" + "_TOKEN=" + DUMMIES["generic_prefixed_token"])
+        + _jsonl_line("api" + "_token: " + DUMMIES["generic_api_token"])
+        + _jsonl_line("nothing secret in this line either"),
+        encoding="utf-8",
+    )
+
+    # --- Gemini CLI: session chat JSON under tmp/<project>/chats ----------
+    gemini_chats = root / ".gemini" / "tmp" / "fixture-project" / "chats"
+    gemini_chats.mkdir(parents=True)
+    gemini_session = gemini_chats / "session-fixture.json"
+    gemini_session.write_text(
+        json.dumps(
+            {
+                "messages": [
+                    {"role": "user", "content": "token" + ' = "' + DUMMIES["generic_bare_token"] + '"'},
+                    {"role": "model", "content": "clean line, no secrets"},
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+
     # --- Clean control file ------------------------------------------------
     clean = codex_sessions / "rollout-clean.jsonl"
     clean.write_text(_jsonl_line("hello world, nothing to see here"), encoding="utf-8")
@@ -102,4 +130,6 @@ EXPECTED: set[tuple[str, str]] = {
     ("fixture.sqlite-wal", "github_token_fine_grained"),
     ("session-fixture.jsonl", "anthropic_api_key"),
     ("session-fixture.jsonl", "generic_assignment"),
+    ("rollout-prefixed.jsonl", "generic_assignment"),
+    ("session-fixture.json", "generic_assignment"),
 }

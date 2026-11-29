@@ -97,6 +97,19 @@ def main() -> int:
             all(".claude" in Path(f["path"]).parts for f in payload_c["findings"])
             and len(payload_c["findings"]) > 0,
         )
+        proc_g = run_cli(home, "--json", "--only", "gemini")
+        payload_g = json.loads(proc_g.stdout)
+        check(
+            "--only gemini scans only .gemini",
+            all(".gemini" in Path(f["path"]).parts for f in payload_g["findings"])
+            and len(payload_g["findings"]) > 0,
+        )
+
+        # --- Human mode summary line (v0.2) -----------------------------------
+        check(
+            "human mode starts with Summary line",
+            proc_h.stdout.startswith("Summary: "),
+        )
 
     # --- Empty home ---------------------------------------------------------
     with tempfile.TemporaryDirectory() as tmp:

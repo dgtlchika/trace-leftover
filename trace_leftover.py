@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """trace-leftover: read-only scanner for secret-like leftovers in AI agent
-session records (Codex CLI / Claude Code).
+session records (Codex CLI / Claude Code / Gemini CLI).
 
 Why: AI coding agents keep full session records on disk. A secret pasted
 into a session can remain there in plaintext even after the session is
@@ -74,7 +74,13 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
     (
         "generic_assignment",
         re.compile(
-            rb"(?i)(?:api[_-]?key|apikey|password|passwd|secret|access[_-]?token)"
+            # Variable name: any prefix segments (e.g. OPENAI_, MY_SERVICE_)
+            # followed by a secret-bearing component. v0.2: bare `token`
+            # included, so *_TOKEN / api_token / auth_token assignments are
+            # covered too (measured miss in v0.1.1).
+            rb"(?i)(?:[A-Za-z0-9]+[_-])*"
+            rb"(?:api[_-]?key|apikey|password|passwd|secret|access[_-]?token"
+            rb"|api[_-]?token|auth[_-]?token|token)"
             rb"(?:\\?[\"'])?\s*[:=]\s*(?:\\?[\"'])?([A-Za-z0-9._\-/+]{20,})"
         ),
         1,
@@ -142,6 +148,21 @@ def iter_claude_targets(claude_dir: Path):
                 yield path
 
 
+def iter_gemini_targets(gemini_dir: Path):
+    """Yield files to scan under ~/.gemini."""
+    tmp = gemini_dir / "tmp"
+    if tmp.is_dir():
+        # Session chats live under tmp/<project>/chats/ as JSON records.
+        for path in sorted(tmp.rglob("*")):
+            if path.is_file():
+                yield path
+    if gemini_dir.is_dir():
+        # Top-level text records (e.g. settings / history files).
+        for path in sorted(gemini_dir.iterdir()):
+            if path.is_file() and path.suffix in {".jsonl", ".json", ".txt", ".md", ".log"}:
+                yield path
+
+
 def scan_file(path: Path) -> dict[str, dict]:
     try:
         size = path.stat().st_size
@@ -175,6 +196,12 @@ def run(home: Path, only: str | None) -> tuple[list[dict], int]:
             targets.extend(iter_claude_targets(claude_dir))
         else:
             print(f"note: {claude_dir} not found, skipped", file=sys.stderr)
+    if only in (None, "gemini"):
+        gemini_dir = home / ".gemini"
+        if gemini_dir.is_dir():
+            targets.extend(iter_gemini_targets(gemini_dir))
+        else:
+            print(f"note: {gemini_dir} not found, skipped", file=sys.stderr)
 
     for path in targets:
         files_scanned += 1
@@ -196,17 +223,21 @@ def print_human(findings: list[dict], files_scanned: int) -> None:
     if not findings:
         print(f"No secret-like leftovers found. ({files_scanned} files scanned)")
         return
+    total = sum(f["count"] for f in findings)
+    n_files = len({f["path"] for f in findings})
+    print(
+        f"Summary: {total} secret-like leftover(s) in {n_files} file(s). "
+        f"({files_scanned} files scanned)"
+    )
     current_path = None
-    total = 0
     for f in findings:
         if f["path"] != current_path:
             current_path = f["path"]
             print(f"\n{current_path}")
-        total += f["count"]
         samples = ", ".join(f["samples"])
         print(f"  [{f['pattern']}] x{f['count']}: {samples}")
     print(
-        f"\n{total} secret-like leftover(s) in {len({f['path'] for f in findings})} "
+        f"\n{total} secret-like leftover(s) in {n_files} "
         f"file(s). ({files_scanned} files scanned)"
     )
     print("Values are masked. This tool is read-only and never modifies the files above.")
@@ -217,7 +248,8 @@ def main(argv: list[str] | None = None) -> int:
         prog="trace-leftover",
         description=(
             "Read-only scanner for secret-like leftovers in AI agent session "
-            "records (Codex CLI / Claude Code). Masked output, fully offline."
+            "records (Codex CLI / Claude Code / Gemini CLI). Masked output, "
+            "fully offline."
         ),
     )
     parser.add_argument(
@@ -228,7 +260,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude"],
+        choices=["codex", "claude", "gemini"],
         default=None,
         help="Scan only one agent's records.",
     )

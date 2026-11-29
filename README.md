@@ -17,10 +17,11 @@ On 2026-11-29, I measured this on two machines (a Linux VM running Codex CLI 0.1
 
 In other words: "deleted" sessions can leave secrets behind. This tool exists to make those leftovers visible.
 
-## v0.1 scope
+## Scope
 
 - **Codex CLI** — scan `~/.codex` session records and SQLite databases for secret-like strings.
 - **Claude Code** — scan `~/.claude` session records the same way.
+- **Gemini CLI** — scan `~/.gemini` session records the same way. *(v0.2)*
 - Findings are displayed **masked** (only a short prefix/suffix is shown, enough to identify which secret it is — never the full value).
 - Runs on Windows, macOS and Linux.
 
@@ -38,16 +39,16 @@ Install as a command (optional):
 
 ```bash
 pip install git+https://github.com/dgtlchika/trace-leftover
-trace-leftover                         # scan ~/.codex and ~/.claude
+trace-leftover                         # scan ~/.codex, ~/.claude and ~/.gemini
 trace-leftover --json
 ```
 
 Or run the single file directly:
 
 ```bash
-python3 trace_leftover.py              # scan ~/.codex and ~/.claude
+python3 trace_leftover.py              # scan ~/.codex, ~/.claude and ~/.gemini
 python3 trace_leftover.py --json       # machine-readable output
-python3 trace_leftover.py --only codex # or: --only claude
+python3 trace_leftover.py --only codex # or: --only claude / --only gemini
 python3 trace_leftover.py --home /path/to/home
 ```
 
@@ -68,7 +69,10 @@ it is, never the full value.
 Detection patterns: OpenAI (`sk-…`), Anthropic (`sk-ant-…`), GitHub
 (`ghp_…` / `github_pat_…`), AWS access key IDs (`AKIA…` / `ASIA…`), Slack
 (`xox[baprs]-…`), Google API keys (`AIza…`), `Bearer` tokens, and generic
-`api_key` / `password` / `secret` / `token` assignments with long values.
+assignments with long values — `api_key` / `password` / `secret` / `token`,
+including prefixed names such as `OPENAI_API_KEY`, `*_TOKEN` and
+`api_token` *(token-style names were a measured miss in v0.1.1, fixed in
+v0.2)*.
 
 Exit codes: `0` = nothing found, `1` = findings present, `2` = error.
 The exit code makes it easy to wire into scripts and periodic checks.
@@ -82,7 +86,10 @@ python3 tests/run_tests.py
 
 ## Status
 
-v0.1.1 released — covers the two scanners above; other agents may follow.
+v0.2 in development — adds Gemini CLI coverage, token-style assignment
+detection and a summary line at the top of the human-readable output.
+v0.1.1 released — covers the Codex CLI and Claude Code scanners; other
+agents may follow.
 CI runs the test suite on Linux, Windows and macOS, and the tool can be
 installed with pip as the `trace-leftover` command.
 

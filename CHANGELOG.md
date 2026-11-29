@@ -1,0 +1,44 @@
+# Changelog
+
+All notable changes to trace-leftover are documented here.
+Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+Entries under [Unreleased] move into a dated release section when a
+version tag is cut.
+
+## [Unreleased]
+
+### Added
+
+- Gemini CLI coverage: `~/.gemini` session records are scanned
+  (`tmp/<project>/chats` plus top-level text records), with a new
+  `--only gemini` option.
+- Human-readable output now starts with a one-line summary
+  (`Summary: N secret-like leftover(s) in M file(s). ...`), so periodic
+  checks can be read at a glance.
+
+### Changed
+
+- `generic_assignment` detection now covers token-style variable names:
+  any prefixed name ending in a secret-bearing component — `*_TOKEN`,
+  `api_token`, `auth_token`, and bare `token` assignments. These were a
+  measured miss in v0.1.1 (e.g. `MY_SERVICE_TOKEN=...` was not reported),
+  while `OPENAI_API_KEY=...` and JSON-escaped forms already matched.
+  The value constraints (minimum length 20, restricted character set)
+  are unchanged.
+
+## [0.1.1] - 2026-11-29
+
+### Added
+
+- pip install option (`pip install git+https://github.com/dgtlchika/trace-leftover`).
+- CI: the test suite runs on Linux, Windows and macOS.
+
+## [0.1.0] - 2026-11-29
+
+### Added
+
+- Initial release: read-only, offline, masked scanner for secret-like
+  leftovers in Codex CLI (`~/.codex`) and Claude Code (`~/.claude`)
+  session records, including SQLite databases and WAL files.
+- Detection patterns for OpenAI, Anthropic, GitHub, AWS, Slack and
+  Google keys, Bearer tokens, and generic assignments.
