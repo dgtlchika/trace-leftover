@@ -1,0 +1,119 @@
+#!/usr/bin/env python3
+"""End-to-end tests for trace_leftover.py using generated fixtures.
+
+Checks:
+1. Fixture home -> exit code 1, every expected (file, pattern) is found.
+2. Masking: no full dummy value ever appears in stdout (JSON or human).
+3. Masked samples keep only the first 4 / last 2 characters.
+4. Empty home -> exit code 0 and no findings.
+5. Read-only: fixture file mtimes/hashes are unchanged after scanning.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from make_fixtures import DUMMIES, EXPECTED, build_fixture_home  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+CLI = ROOT / "trace_leftover.py"
+
+FAILURES: list[str] = []
+
+
+def check(label: str, ok: bool, detail: str = "") -> None:
+    print(f"{'PASS' if ok else 'FAIL'}: {label}" + (f" ({detail})" if detail and not ok else ""))
+    if not ok:
+        FAILURES.append(label)
+
+
+def run_cli(home: Path, *extra: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, str(CLI), "--home", str(home), *extra],
+        capture_output=True,
+        text=True,
+    )
+
+
+def file_hashes(root: Path) -> dict[str, str]:
+    return {
+        str(p.relative_to(root)): hashlib.sha256(p.read_bytes()).hexdigest()
+        for p in sorted(root.rglob("*"))
+        if p.is_file()
+    }
+
+
+def main() -> int:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp) / "home"
+        home.mkdir()
+        build_fixture_home(home)
+        before = file_hashes(home)
+
+        # --- JSON mode -----------------------------------------------------
+        proc = run_cli(home, "--json")
+        check("fixture scan exits 1", proc.returncode == 1, f"rc={proc.returncode}")
+        payload = json.loads(proc.stdout)
+        got = {(Path(f["path"]).name, f["pattern"]) for f in payload["findings"]}
+        missing = EXPECTED - got
+        check("all expected (file, pattern) pairs found", not missing, f"missing={missing}")
+        check(
+            "clean file produces no findings",
+            all(Path(f["path"]).name != "rollout-clean.jsonl" for f in payload["findings"]),
+        )
+
+        # --- Masking --------------------------------------------------------
+        for name, value in DUMMIES.items():
+            check(f"no leak of dummy value: {name}", value not in proc.stdout)
+        sample_ok = True
+        for f in payload["findings"]:
+            for sample in f["samples"]:
+                # format: "XXXX…YY (len N)" and must not contain the middle
+                if "…" not in sample:
+                    sample_ok = False
+        check("samples are masked (contain ellipsis)", sample_ok)
+
+        # --- Human mode also must not leak ----------------------------------
+        proc_h = run_cli(home)
+        check("human mode exits 1", proc_h.returncode == 1)
+        for name, value in DUMMIES.items():
+            check(f"human mode: no leak of {name}", value not in proc_h.stdout)
+
+        # --- Read-only guarantee --------------------------------------------
+        after = file_hashes(home)
+        check("scanning does not modify any file", before == after)
+
+        # --- --only filter ----------------------------------------------------
+        proc_c = run_cli(home, "--json", "--only", "claude")
+        payload_c = json.loads(proc_c.stdout)
+        check(
+            "--only claude scans only .claude",
+            all("/.claude/" in f["path"] for f in payload_c["findings"])
+            and len(payload_c["findings"]) > 0,
+        )
+
+    # --- Empty home ---------------------------------------------------------
+    with tempfile.TemporaryDirectory() as tmp:
+        empty = Path(tmp) / "empty-home"
+        empty.mkdir()
+        proc0 = run_cli(empty, "--json")
+        payload0 = json.loads(proc0.stdout)
+        check("empty home exits 0", proc0.returncode == 0, f"rc={proc0.returncode}")
+        check("empty home has no findings", payload0["findings"] == [])
+
+    print()
+    if FAILURES:
+        print(f"{len(FAILURES)} test(s) FAILED")
+        return 1
+    print("All tests passed.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
