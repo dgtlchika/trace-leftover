@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+"""Generate a fake home directory with dummy secret-like strings planted in
+Codex CLI / Claude Code style records.
+
+All dummy values are assembled from fragments at runtime, so no complete
+secret-shaped literal exists in this source file. Every value is fake
+(repeated characters) and exists only to exercise the detector.
+"""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+from pathlib import Path
+
+# Dummy values, built from fragments on purpose (see module docstring).
+DUMMIES: dict[str, str] = {
+    "openai_api_key": "sk-" + "A" * 48,
+    "anthropic_api_key": "sk-ant-" + "B" * 40,
+    "github_token_classic": "ghp_" + "C" * 36,
+    "github_token_fine_grained": "github_pat_" + "D" * 30,
+    "aws_access_key_id": "AKIA" + "E" * 16,
+    "slack_token": "xoxb-" + "1" * 12 + "-" + "F" * 12,
+    "google_api_key": "AIza" + "G" * 35,
+    "bearer_token": "H" * 40,
+    "generic_assignment": "I" * 24,
+    "generic_password": "J" * 24,
+}
+
+
+def _jsonl_line(text: str) -> str:
+    return json.dumps({"type": "message", "content": text}) + "\n"
+
+
+def build_fixture_home(root: Path) -> dict[str, str]:
+    """Create the fixture tree under `root`. Returns DUMMIES."""
+    # --- Codex: session rollout JSONL -------------------------------------
+    codex_sessions = root / ".codex" / "sessions" / "2026" / "01" / "01"
+    codex_sessions.mkdir(parents=True)
+    rollout = codex_sessions / "rollout-fixture.jsonl"
+    rollout.write_text(
+        _jsonl_line(f"my key is {DUMMIES['openai_api_key']} please use it")
+        + _jsonl_line(f"and also {DUMMIES['anthropic_api_key']}")
+        + _jsonl_line(f"token: {DUMMIES['github_token_classic']}")
+        + _jsonl_line(f"aws key {DUMMIES['aws_access_key_id']} in env")
+        + _jsonl_line(f"Authorization: Bearer {DUMMIES['bearer_token']}")
+        + _jsonl_line(f"config: api_key = \"{DUMMIES['generic_assignment']}\"")
+        + _jsonl_line("nothing secret in this line"),
+        encoding="utf-8",
+    )
+
+    # --- Codex: SQLite DB with a planted row ------------------------------
+    codex_dir = root / ".codex"
+    db_path = codex_dir / "fixture.sqlite"
+    conn = sqlite3.connect(db_path)
+    conn.execute("CREATE TABLE logs (id INTEGER PRIMARY KEY, body TEXT)")
+    conn.execute(
+        "INSERT INTO logs (body) VALUES (?)",
+        (f"slack token was {DUMMIES['slack_token']} ok",),
+    )
+    conn.commit()
+    conn.close()
+
+    # --- Codex: WAL file with raw planted bytes ---------------------------
+    wal_path = codex_dir / "fixture.sqlite-wal"
+    wal_path.write_bytes(
+        b"\x00\x01\x02\x03"
+        + DUMMIES["google_api_key"].encode()
+        + b"\x00\xff"
+        + DUMMIES["github_token_fine_grained"].encode()
+        + b"\x00" * 16
+    )
+
+    # --- Claude Code: project session JSONL -------------------------------
+    claude_projects = root / ".claude" / "projects" / "-fixture"
+    claude_projects.mkdir(parents=True)
+    session = claude_projects / "session-fixture.jsonl"
+    session.write_text(
+        _jsonl_line(f"key: {DUMMIES['anthropic_api_key']}")
+        + _jsonl_line(f"password = \"{DUMMIES['generic_password']}\"")
+        + _jsonl_line("clean line, no secrets"),
+        encoding="utf-8",
+    )
+
+    # --- Clean control file ------------------------------------------------
+    clean = codex_sessions / "rollout-clean.jsonl"
+    clean.write_text(_jsonl_line("hello world, nothing to see here"), encoding="utf-8")
+
+    return DUMMIES
+
+
+# Expected (file name, pattern) pairs the scanner must report.
+EXPECTED: set[tuple[str, str]] = {
+    ("rollout-fixture.jsonl", "openai_api_key"),
+    ("rollout-fixture.jsonl", "anthropic_api_key"),
+    ("rollout-fixture.jsonl", "github_token_classic"),
+    ("rollout-fixture.jsonl", "aws_access_key_id"),
+    ("rollout-fixture.jsonl", "bearer_token"),
+    ("rollout-fixture.jsonl", "generic_assignment"),
+    ("fixture.sqlite", "slack_token"),
+    ("fixture.sqlite-wal", "google_api_key"),
+    ("fixture.sqlite-wal", "github_token_fine_grained"),
+    ("session-fixture.jsonl", "anthropic_api_key"),
+    ("session-fixture.jsonl", "generic_assignment"),
+}
