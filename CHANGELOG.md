@@ -5,6 +5,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Entries under [Unreleased] move into a dated release section when a
 version tag is cut.
 
+## [Unreleased]
+
+### Fixed
+
+- Codex CLI coverage missed `~/.codex/auth.json`, the plaintext credential
+  store (an API key, or OAuth tokens in ChatGPT sign-in mode): the Codex
+  target list walked `sessions/` and the top-level SQLite databases only.
+  Top-level text records (`.jsonl` / `.json` / `.txt` / `.md` / `.log`) are
+  now scanned too, mirroring the Claude Code and Gemini CLI iterators.
+  Measured with a new fixture planting both auth.json shapes (an
+  `OPENAI_API_KEY` value and an `access_token` value): both were missed
+  before the fix and are reported after it.
+
 ## [0.2.0] - 2026-11-29
 
 ### Added

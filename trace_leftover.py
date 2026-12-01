@@ -130,7 +130,12 @@ def iter_codex_targets(codex_dir: Path):
     if codex_dir.is_dir():
         db_name = re.compile(r"\.(db|sqlite|sqlite3)(-wal)?$")
         for path in sorted(codex_dir.iterdir()):
-            if path.is_file() and db_name.search(path.name):
+            if not path.is_file():
+                continue
+            # SQLite databases (incl. WAL) and top-level text records.
+            # auth.json -- Codex's plaintext credential store -- is a
+            # top-level JSON file, so the suffix check is what covers it.
+            if db_name.search(path.name) or path.suffix in {".jsonl", ".json", ".txt", ".md", ".log"}:
                 yield path
 
 

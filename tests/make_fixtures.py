@@ -28,6 +28,7 @@ DUMMIES: dict[str, str] = {
     "generic_prefixed_token": "K" * 24,
     "generic_api_token": "L" * 24,
     "generic_bare_token": "M" * 24,
+    "codex_auth_access_token": "N" * 40,
 }
 
 
@@ -72,6 +73,21 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + b"\x00\xff"
         + DUMMIES["github_token_fine_grained"].encode()
         + b"\x00" * 16
+    )
+
+    # --- Codex: auth.json, the plaintext credential store -----------------
+    # Codex keeps credentials in a top-level ~/.codex/auth.json (an API key,
+    # or OAuth tokens in ChatGPT sign-in mode). The file is neither under
+    # sessions/ nor a database, so it exercises the top-level text records.
+    auth = codex_dir / "auth.json"
+    auth.write_text(
+        json.dumps(
+            {
+                "OPENAI_API_KEY": DUMMIES["openai_api_key"],
+                "tokens": {"access_token": DUMMIES["codex_auth_access_token"]},
+            }
+        ),
+        encoding="utf-8",
     )
 
     # --- Claude Code: project session JSONL -------------------------------
@@ -128,6 +144,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("fixture.sqlite", "slack_token"),
     ("fixture.sqlite-wal", "google_api_key"),
     ("fixture.sqlite-wal", "github_token_fine_grained"),
+    ("auth.json", "openai_api_key"),
+    ("auth.json", "generic_assignment"),
     ("session-fixture.jsonl", "anthropic_api_key"),
     ("session-fixture.jsonl", "generic_assignment"),
     ("rollout-prefixed.jsonl", "generic_assignment"),

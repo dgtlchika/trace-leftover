@@ -19,7 +19,7 @@ In other words: "deleted" sessions can leave secrets behind. This tool exists to
 
 ## Scope
 
-- **Codex CLI** — scan `~/.codex` session records and SQLite databases for secret-like strings.
+- **Codex CLI** — scan `~/.codex` session records, SQLite databases and top-level records (including `auth.json`, the plaintext credential store) for secret-like strings.
 - **Claude Code** — scan `~/.claude` session records the same way.
 - **Gemini CLI** — scan `~/.gemini` session records the same way. *(v0.2)*
 - Findings are displayed **masked** (only a short prefix/suffix is shown, enough to identify which secret it is — never the full value).
