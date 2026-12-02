@@ -171,14 +171,13 @@ def iter_claude_targets(claude_dir: Path):
     yield from _iter_tree(claude_dir / "backups")
     if claude_dir.is_dir():
         # Top-level text records (e.g. history.jsonl, settings JSON).
-        # Timestamped backups of JSON records sit next to the live
-        # files with an extra suffix the filter cannot match --
-        # measured on a real install (2026-12-03):
-        # settings.json.bak-<timestamp> next to settings.json. Such a
-        # backup carries the same env / token content as the live
-        # file, so any top-level name that embeds a .json / .jsonl
-        # record name is in scope too.
-        backup_name = re.compile(r"\.(json|jsonl)\.")
+        # Timestamped backups of those same records also sit at the top
+        # level on a real install (measured 2026-12-03:
+        # settings.json.bak-20261119-0423 next to settings.json); their
+        # names end in .bak-<timestamp>, so the suffix check alone never
+        # reaches them even though they snapshot the same env/config
+        # content as the live files.
+        backup_name = re.compile(r"\.(jsonl|json|txt|md|log)\.bak($|[-.])")
         for path in sorted(claude_dir.iterdir()):
             if not path.is_file():
                 continue
