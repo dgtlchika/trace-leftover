@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """trace-leftover: read-only scanner for secret-like leftovers in AI agent
 session records (Codex CLI / Claude Code / Gemini CLI /
-Antigravity CLI / Grok Build).
+Antigravity CLI / Grok Build / Cursor).
 
 Why: AI coding agents keep full session records on disk. A secret pasted
 into a session can remain there in plaintext even after the session is
@@ -235,6 +235,27 @@ def iter_grok_targets(grok_dir: Path):
                 yield path
 
 
+def iter_cursor_targets(cursor_dir: Path):
+    """Yield files to scan under ~/.cursor (Cursor agent).
+
+    Measured on a real install (2026-12-02): the agent keeps per-project
+    records under projects/<slug>/ -- agent-transcripts/ holds JSONL
+    transcripts, mcp-auth.json holds per-project MCP credentials, and
+    worker.log the worker logs. chats/ holds chat records of its own.
+    The top level holds JSON state/config files (agent-cli-state.json,
+    cli-config.json, statsig-cache.json) that can embed tokens.
+    plugins/ and skills-cursor/ hold extension/skill code, not session
+    records, so they stay out of scope.
+    """
+    yield from _iter_tree(cursor_dir / "projects")
+    yield from _iter_tree(cursor_dir / "chats")
+    if cursor_dir.is_dir():
+        # Top-level text records (state / config JSON).
+        for path in sorted(cursor_dir.iterdir()):
+            if path.is_file() and path.suffix in {".jsonl", ".json", ".txt", ".md", ".log"}:
+                yield path
+
+
 def scan_file(path: Path) -> dict[str, dict]:
     try:
         size = path.stat().st_size
@@ -286,6 +307,12 @@ def run(home: Path, only: str | None) -> tuple[list[dict], int]:
             targets.extend(iter_grok_targets(grok_dir))
         else:
             print(f"note: {grok_dir} not found, skipped", file=sys.stderr)
+    if only in (None, "cursor"):
+        cursor_dir = home / ".cursor"
+        if cursor_dir.is_dir():
+            targets.extend(iter_cursor_targets(cursor_dir))
+        else:
+            print(f"note: {cursor_dir} not found, skipped", file=sys.stderr)
 
     for path in targets:
         files_scanned += 1
@@ -333,7 +360,7 @@ def main(argv: list[str] | None = None) -> int:
         description=(
             "Read-only scanner for secret-like leftovers in AI agent session "
             "records (Codex CLI / Claude Code / Gemini CLI / Antigravity CLI / "
-            "Grok Build). Masked output, "
+            "Grok Build / Cursor). Masked output, "
             "fully offline."
         ),
     )
@@ -345,7 +372,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor"],
         default=None,
         help="Scan only one agent's records.",
     )

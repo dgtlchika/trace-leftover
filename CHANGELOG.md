@@ -23,6 +23,14 @@ version tag is cut.
   plaintext credential store) and `config.toml`. Layout measured on a
   real install (2026-12-02); fixtures plant dummy values in each store.
   Selectable via `--only antigravity` / `--only grok`.
+- Cursor coverage: `~/.cursor` (the Cursor agent's home) was never
+  scanned. The new target walks the `projects/` records (agent
+  transcripts and the per-project `mcp-auth.json`), the `chats/`
+  records, and top-level JSON state/config files (e.g.
+  `cli-config.json`). `plugins/` and `skills-cursor/` hold code, not
+  session records, and stay out of scope. Layout measured on a real
+  install (2026-12-02); fixtures plant dummy values in each store.
+  Selectable via `--only cursor`.
 
 ### Fixed
 

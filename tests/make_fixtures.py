@@ -243,6 +243,35 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Cursor: ~/.cursor ---------------------------------------------------
+    # The Cursor agent keeps per-project records under projects/<slug>/
+    # (agent-transcripts/ JSONLs, mcp-auth.json), chat records under
+    # chats/, and JSON state/config files at the top level. None of
+    # these were scanned before.
+    cursor_dir = root / ".cursor"
+    cursor_transcripts = (
+        cursor_dir / "projects" / "fixture-project" / "agent-transcripts" / "fixture-uuid"
+    )
+    cursor_transcripts.mkdir(parents=True)
+    (cursor_transcripts / "cursor-transcript-fixture.jsonl").write_text(
+        _jsonl_line(f"my key is {DUMMIES['openai_api_key']}"),
+        encoding="utf-8",
+    )
+    (cursor_dir / "projects" / "fixture-project" / "mcp-auth.json").write_text(
+        json.dumps({"mcp": {"token": DUMMIES["slack_token"]}}),
+        encoding="utf-8",
+    )
+    cursor_chats = cursor_dir / "chats" / "fixture-chat"
+    cursor_chats.mkdir(parents=True)
+    (cursor_chats / "cursor-chat-fixture.jsonl").write_text(
+        _jsonl_line(f"token: {DUMMIES['github_token_classic']}"),
+        encoding="utf-8",
+    )
+    (cursor_dir / "cli-config.json").write_text(
+        json.dumps({"api_key": DUMMIES["generic_assignment"]}),
+        encoding="utf-8",
+    )
+
     # --- Clean control file ------------------------------------------------
     clean = codex_sessions / "rollout-clean.jsonl"
     clean.write_text(_jsonl_line("hello world, nothing to see here"), encoding="utf-8")
@@ -285,4 +314,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("memtrace-fixture.jsonl", "aws_access_key_id"),
     ("worktrees.db", "github_token_fine_grained"),
     ("config.toml", "generic_assignment"),
+    ("cursor-transcript-fixture.jsonl", "openai_api_key"),
+    ("mcp-auth.json", "slack_token"),
+    ("cursor-chat-fixture.jsonl", "github_token_classic"),
+    ("cli-config.json", "generic_assignment"),
 }
