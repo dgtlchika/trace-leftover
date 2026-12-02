@@ -162,6 +162,15 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         json.dumps({"env": {"API_KEY": DUMMIES["generic_assignment"]}}),
         encoding="utf-8",
     )
+    # Claude Code: a timestamped backup of settings.json at the top
+    # level of ~/.claude. The live settings.json is reached by the
+    # suffix filter, but the backup name (settings.json.bak-<ts>) ends
+    # in no scanned suffix, so it exercises the embedded-record-name
+    # match. It carries the same env content as the live file.
+    (root / ".claude" / "settings.json.bak-1234567890").write_text(
+        json.dumps({"env": {"API_KEY": DUMMIES["generic_assignment"]}}),
+        encoding="utf-8",
+    )
     # The live main config sits in the home root (~/.claude.json), outside
     # ~/.claude, and holds user-scope and per-project mcpServers whose env
     # blocks commonly carry plaintext API keys. Its timestamped backups
@@ -368,6 +377,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("claude-snapshot-fixture.sh", "bearer_token"),
     (".claude.json.backup.1234567890", "generic_assignment"),
     (".claude.json", "generic_assignment"),
+    ("settings.json.bak-1234567890", "generic_assignment"),
     ("history-fixture.json", "google_api_key"),
     ("conversation-fixture.db", "slack_token"),
     ("antigravity-oauth-token", "google_api_key"),

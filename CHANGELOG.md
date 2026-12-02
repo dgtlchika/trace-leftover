@@ -9,6 +9,17 @@ version tag is cut.
 
 ### Added
 
+- Claude Code settings backup coverage: timestamped backups of
+  `settings.json` at the top level of `~/.claude` (e.g.
+  `settings.json.bak-<timestamp>`) were never scanned -- the name
+  ends in neither `.json` nor any other scanned suffix, although the
+  live `settings.json` and the backups under `~/.claude/backups/`
+  were. A settings backup carries the same `env` / token content as
+  the live file. The `claude` target now also scans top-level files
+  whose name embeds a `.json` / `.jsonl` record name. Layout
+  measured on a real install (2026-12-03); a fixture plants a dummy
+  value in a `settings.json.bak-<timestamp>` file.
+
 - Grok Build memory store coverage: `~/.grok/memory-v2/` (the
   `memory_state.sqlite` / `index.sqlite` store under `global/` and
   per-project subdirs) was never scanned, although it holds

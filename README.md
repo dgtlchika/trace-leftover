@@ -20,7 +20,7 @@ In other words: "deleted" sessions can leave secrets behind. This tool exists to
 ## Scope
 
 - **Codex CLI** — scan `~/.codex` session records, SQLite databases and top-level records (including `auth.json`, the plaintext credential store), plus the `log/` and `shell_snapshots/` stores.
-- **Claude Code** — scan `~/.claude` session records the same way, including the `sessions/`, `shell-snapshots/` and `backups/` stores, plus the main config `~/.claude.json` in the home root (user-scope and per-project `mcpServers`, whose `env` blocks commonly hold plaintext API keys).
+- **Claude Code** — scan `~/.claude` session records the same way, including the `sessions/`, `shell-snapshots/` and `backups/` stores, plus the main config `~/.claude.json` in the home root (user-scope and per-project `mcpServers`, whose `env` blocks commonly hold plaintext API keys) and top-level timestamped backups of JSON records (e.g. `settings.json.bak-<timestamp>`, which carry the same `env` content as the live file).
 - **Gemini CLI** — scan `~/.gemini` session records the same way, including the `history/` store. *(v0.2)*
 - **Antigravity CLI** — scan `~/.gemini/antigravity-cli`: the `conversations/` databases, `log/` and `brain/` stores, and every top-level record file, including the plaintext OAuth token file (its name has no suffix). *(Unreleased)*
 - **Grok Build** — scan `~/.grok`: the `sessions/`, `logs/`, `memtrace/` and `memory-v2/` stores plus top-level records, including `auth.json`, the plaintext credential store, and `config.toml`. *(Unreleased)*
