@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """trace-leftover: read-only scanner for secret-like leftovers in AI agent
 session records (Codex CLI / Claude Code / Gemini CLI /
-Antigravity CLI / Grok Build / Cursor).
+Antigravity CLI / Grok Build / Cursor / claude-mem).
 
 Why: AI coding agents keep full session records on disk. A secret pasted
 into a session can remain there in plaintext even after the session is
@@ -176,6 +176,32 @@ def iter_claude_targets(claude_dir: Path):
                 yield path
 
 
+def iter_claude_mem_targets(mem_dir: Path):
+    """Yield files to scan under ~/.claude-mem (claude-mem plugin).
+
+    claude-mem is a Claude Code memory plugin whose store lives outside
+    ~/.claude, so the Claude Code scans never reach it. Measured on a
+    real install (2026-12-02): claude-mem.db (SQLite, ~1.1 MB) holds the
+    captured session observations, work-view-reviews.db the review
+    records, settings.json the plugin config (observer LLM keys can live
+    there), logs/ the worker logs, observer-sessions/ and backups/
+    further session records, and chroma/ the vector store
+    (chroma.sqlite3 plus its data files).
+    """
+    if mem_dir.is_dir():
+        db_name = re.compile(r"\.(db|sqlite|sqlite3)(-wal)?$")
+        for path in sorted(mem_dir.iterdir()):
+            if not path.is_file():
+                continue
+            # SQLite databases (incl. WAL) and top-level text records.
+            if db_name.search(path.name) or path.suffix in {".jsonl", ".json", ".txt", ".md", ".log"}:
+                yield path
+    yield from _iter_tree(mem_dir / "logs")
+    yield from _iter_tree(mem_dir / "observer-sessions")
+    yield from _iter_tree(mem_dir / "backups")
+    yield from _iter_tree(mem_dir / "chroma")
+
+
 def iter_gemini_targets(gemini_dir: Path):
     """Yield files to scan under ~/.gemini."""
     tmp = gemini_dir / "tmp"
@@ -256,6 +282,22 @@ def iter_cursor_targets(cursor_dir: Path):
                 yield path
 
 
+def iter_cursor_config_targets(config_dir: Path):
+    """Yield files to scan under ~/.config/cursor (Cursor agent CLI).
+
+    Measured on a real install (2026-12-02): the CLI keeps its login in
+    ~/.config/cursor/auth.json -- plaintext accessToken / refreshToken --
+    which the ~/.cursor scans never reach. The CLI's other home,
+    ~/.local/share/cursor-agent, holds only versioned program code
+    (JS bundles), so it stays out of scope like plugins/.
+    """
+    if config_dir.is_dir():
+        # Top-level text records (auth.json is the known resident).
+        for path in sorted(config_dir.iterdir()):
+            if path.is_file() and path.suffix in {".jsonl", ".json", ".txt", ".md", ".log"}:
+                yield path
+
+
 def scan_file(path: Path) -> dict[str, dict]:
     try:
         size = path.stat().st_size
@@ -313,6 +355,17 @@ def run(home: Path, only: str | None) -> tuple[list[dict], int]:
             targets.extend(iter_cursor_targets(cursor_dir))
         else:
             print(f"note: {cursor_dir} not found, skipped", file=sys.stderr)
+        # The agent CLI keeps its plaintext login in ~/.config/cursor
+        # (auth.json), outside ~/.cursor; scan it as part of this target.
+        cursor_config_dir = home / ".config" / "cursor"
+        if cursor_config_dir.is_dir():
+            targets.extend(iter_cursor_config_targets(cursor_config_dir))
+    if only in (None, "claude-mem"):
+        mem_dir = home / ".claude-mem"
+        if mem_dir.is_dir():
+            targets.extend(iter_claude_mem_targets(mem_dir))
+        else:
+            print(f"note: {mem_dir} not found, skipped", file=sys.stderr)
 
     for path in targets:
         files_scanned += 1
@@ -372,7 +425,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem"],
         default=None,
         help="Scan only one agent's records.",
     )

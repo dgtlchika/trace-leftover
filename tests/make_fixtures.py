@@ -272,6 +272,46 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Cursor CLI config: ~/.config/cursor ---------------------------------
+    # The agent CLI keeps its login in ~/.config/cursor/auth.json
+    # (plaintext accessToken / refreshToken), outside ~/.cursor, so the
+    # Cursor target above never reached it. The slack dummy in the
+    # refreshToken slot makes the (auth.json, slack_token) pair unique
+    # to this file.
+    cursor_config_dir = root / ".config" / "cursor"
+    cursor_config_dir.mkdir(parents=True)
+    (cursor_config_dir / "auth.json").write_text(
+        json.dumps(
+            {
+                "accessToken": DUMMIES["codex_auth_access_token"],
+                "refreshToken": DUMMIES["slack_token"],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    # --- claude-mem: ~/.claude-mem -------------------------------------------
+    # The claude-mem plugin (Claude Code memory) keeps its store outside
+    # ~/.claude: claude-mem.db (SQLite observations), settings.json,
+    # logs/ and the chroma/ vector store. None were scanned before.
+    mem_dir = root / ".claude-mem"
+    (mem_dir / "logs").mkdir(parents=True)
+    (mem_dir / "chroma").mkdir(parents=True)
+    (mem_dir / "claude-mem.db").write_bytes(
+        b"SQLite format 3\x00" + DUMMIES["github_token_classic"].encode() + b"\x00"
+    )
+    (mem_dir / "settings.json").write_text(
+        json.dumps({"observer_api_key": DUMMIES["codex_auth_access_token"]}),
+        encoding="utf-8",
+    )
+    (mem_dir / "logs" / "claude-mem-fixture.log").write_text(
+        f"observer call: Authorization: Bearer {DUMMIES['bearer_token']}\n",
+        encoding="utf-8",
+    )
+    (mem_dir / "chroma" / "chroma.sqlite3").write_bytes(
+        b"SQLite format 3\x00" + DUMMIES["aws_access_key_id"].encode() + b"\x00"
+    )
+
     # --- Clean control file ------------------------------------------------
     clean = codex_sessions / "rollout-clean.jsonl"
     clean.write_text(_jsonl_line("hello world, nothing to see here"), encoding="utf-8")
@@ -318,4 +358,9 @@ EXPECTED: set[tuple[str, str]] = {
     ("mcp-auth.json", "slack_token"),
     ("cursor-chat-fixture.jsonl", "github_token_classic"),
     ("cli-config.json", "generic_assignment"),
+    ("auth.json", "slack_token"),
+    ("claude-mem.db", "github_token_classic"),
+    ("settings.json", "generic_assignment"),
+    ("claude-mem-fixture.log", "bearer_token"),
+    ("chroma.sqlite3", "aws_access_key_id"),
 }

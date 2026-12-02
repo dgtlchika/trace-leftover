@@ -121,9 +121,19 @@ def main() -> int:
         proc_u = run_cli(home, "--json", "--only", "cursor")
         payload_u = json.loads(proc_u.stdout)
         check(
-            "--only cursor scans only .cursor",
-            all(".cursor" in Path(f["path"]).parts for f in payload_u["findings"])
+            "--only cursor scans only cursor stores (.cursor + .config/cursor)",
+            all(
+                ".cursor" in Path(f["path"]).parts or "cursor" in Path(f["path"]).parts
+                for f in payload_u["findings"]
+            )
             and len(payload_u["findings"]) > 0,
+        )
+        proc_m = run_cli(home, "--json", "--only", "claude-mem")
+        payload_m = json.loads(proc_m.stdout)
+        check(
+            "--only claude-mem scans only .claude-mem",
+            all(".claude-mem" in Path(f["path"]).parts for f in payload_m["findings"])
+            and len(payload_m["findings"]) > 0,
         )
 
         # --- Human mode summary line (v0.2) -----------------------------------

@@ -31,6 +31,21 @@ version tag is cut.
   session records, and stay out of scope. Layout measured on a real
   install (2026-12-02); fixtures plant dummy values in each store.
   Selectable via `--only cursor`.
+- Cursor CLI config coverage: the agent CLI keeps its login in
+  `~/.config/cursor/auth.json` (plaintext `accessToken` /
+  `refreshToken`), outside `~/.cursor`, so the Cursor target never
+  reached it; it is now scanned as part of the same target.
+  `~/.local/share/cursor-agent` holds only versioned program code and
+  stays out of scope. Layout measured on a real install (2026-12-02);
+  a fixture plants dummy tokens in the config `auth.json`.
+- claude-mem coverage: `~/.claude-mem` (the Claude Code memory
+  plugin's store, outside `~/.claude`) was never scanned. The new
+  target scans the top-level databases (`claude-mem.db`,
+  `work-view-reviews.db`) and text records (including
+  `settings.json`), plus the `logs/`, `observer-sessions/`,
+  `backups/` and `chroma/` stores. Layout measured on a real install
+  (2026-12-02); fixtures plant dummy values in each store type.
+  Selectable via `--only claude-mem`.
 
 ### Fixed
 
