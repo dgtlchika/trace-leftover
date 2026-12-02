@@ -22,6 +22,8 @@ In other words: "deleted" sessions can leave secrets behind. This tool exists to
 - **Codex CLI** — scan `~/.codex` session records, SQLite databases and top-level records (including `auth.json`, the plaintext credential store), plus the `log/` and `shell_snapshots/` stores.
 - **Claude Code** — scan `~/.claude` session records the same way, including the `sessions/`, `shell-snapshots/` and `backups/` stores.
 - **Gemini CLI** — scan `~/.gemini` session records the same way, including the `history/` store. *(v0.2)*
+- **Antigravity CLI** — scan `~/.gemini/antigravity-cli`: the `conversations/` databases, `log/` and `brain/` stores, and every top-level record file, including the plaintext OAuth token file (its name has no suffix). *(Unreleased)*
+- **Grok Build** — scan `~/.grok`: the `sessions/`, `logs/` and `memtrace/` stores plus top-level records, including `auth.json`, the plaintext credential store, and `config.toml`. *(Unreleased)*
 - Findings are displayed **masked** (only a short prefix/suffix is shown, enough to identify which secret it is — never the full value).
 - Runs on Windows, macOS and Linux.
 

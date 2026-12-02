@@ -7,6 +7,23 @@ version tag is cut.
 
 ## [Unreleased]
 
+### Added
+
+- Antigravity CLI coverage: `~/.gemini/antigravity-cli` was never
+  scanned (the Gemini CLI targets only reach `tmp/`, `history/` and
+  top-level files of `~/.gemini`). The new target walks the
+  `conversations/` databases, `log/` and `brain/` stores, and every
+  top-level regular file — including `antigravity-oauth-token`, a
+  plaintext OAuth token file whose name carries no suffix. Layout
+  measured on a real install (2026-12-02); fixtures plant dummy values
+  in each store, including a raw token in the suffix-less file.
+- Grok Build coverage: `~/.grok` was never scanned. The new target
+  walks the `sessions/`, `logs/` and `memtrace/` stores plus top-level
+  SQLite databases and text records, including `auth.json` (the
+  plaintext credential store) and `config.toml`. Layout measured on a
+  real install (2026-12-02); fixtures plant dummy values in each store.
+  Selectable via `--only antigravity` / `--only grok`.
+
 ### Fixed
 
 - Coverage missed whole record stores that sit next to the session trees

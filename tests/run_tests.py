@@ -104,6 +104,20 @@ def main() -> int:
             all(".gemini" in Path(f["path"]).parts for f in payload_g["findings"])
             and len(payload_g["findings"]) > 0,
         )
+        proc_a = run_cli(home, "--json", "--only", "antigravity")
+        payload_a = json.loads(proc_a.stdout)
+        check(
+            "--only antigravity scans only antigravity-cli",
+            all("antigravity-cli" in Path(f["path"]).parts for f in payload_a["findings"])
+            and len(payload_a["findings"]) > 0,
+        )
+        proc_k = run_cli(home, "--json", "--only", "grok")
+        payload_k = json.loads(proc_k.stdout)
+        check(
+            "--only grok scans only .grok",
+            all(".grok" in Path(f["path"]).parts for f in payload_k["findings"])
+            and len(payload_k["findings"]) > 0,
+        )
 
         # --- Human mode summary line (v0.2) -----------------------------------
         check(

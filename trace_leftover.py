@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """trace-leftover: read-only scanner for secret-like leftovers in AI agent
-session records (Codex CLI / Claude Code / Gemini CLI).
+session records (Codex CLI / Claude Code / Gemini CLI /
+Antigravity CLI / Grok Build).
 
 Why: AI coding agents keep full session records on disk. A secret pasted
 into a session can remain there in plaintext even after the session is
@@ -193,6 +194,47 @@ def iter_gemini_targets(gemini_dir: Path):
                 yield path
 
 
+def iter_antigravity_targets(antigravity_dir: Path):
+    """Yield files to scan under ~/.gemini/antigravity-cli (Antigravity CLI).
+
+    Measured on a real install (2026-12-02): agy keeps its records in a
+    dedicated subtree that the Gemini CLI targets never reach --
+    conversations/ holds SQLite conversation databases, log/ the CLI
+    logs, brain/ the agent's session artifacts. The top level holds
+    small record files of its own, including a plaintext OAuth token
+    file (antigravity-oauth-token) whose name carries no suffix a
+    suffix-based filter could match, so every top-level regular file
+    is in scope, whatever its name.
+    """
+    yield from _iter_tree(antigravity_dir / "conversations")
+    yield from _iter_tree(antigravity_dir / "log")
+    yield from _iter_tree(antigravity_dir / "brain")
+    if antigravity_dir.is_dir():
+        for path in sorted(antigravity_dir.iterdir()):
+            if path.is_file():
+                yield path
+
+
+def iter_grok_targets(grok_dir: Path):
+    """Yield files to scan under ~/.grok (Grok Build)."""
+    yield from _iter_tree(grok_dir / "sessions")
+    # Extra record stores measured on a real install (2026-12-02):
+    # logs/ holds a unified JSONL log, memtrace/ per-run trace JSONLs.
+    yield from _iter_tree(grok_dir / "logs")
+    yield from _iter_tree(grok_dir / "memtrace")
+    if grok_dir.is_dir():
+        db_name = re.compile(r"\.(db|sqlite|sqlite3)(-wal)?$")
+        for path in sorted(grok_dir.iterdir()):
+            if not path.is_file():
+                continue
+            # SQLite databases (incl. WAL) and top-level text records.
+            # auth.json -- Grok Build's plaintext credential store -- is
+            # a top-level JSON file, so the suffix check is what covers
+            # it; config.toml can embed env values and tokens as well.
+            if db_name.search(path.name) or path.suffix in {".jsonl", ".json", ".txt", ".md", ".log", ".toml"}:
+                yield path
+
+
 def scan_file(path: Path) -> dict[str, dict]:
     try:
         size = path.stat().st_size
@@ -232,6 +274,18 @@ def run(home: Path, only: str | None) -> tuple[list[dict], int]:
             targets.extend(iter_gemini_targets(gemini_dir))
         else:
             print(f"note: {gemini_dir} not found, skipped", file=sys.stderr)
+    if only in (None, "antigravity"):
+        antigravity_dir = home / ".gemini" / "antigravity-cli"
+        if antigravity_dir.is_dir():
+            targets.extend(iter_antigravity_targets(antigravity_dir))
+        else:
+            print(f"note: {antigravity_dir} not found, skipped", file=sys.stderr)
+    if only in (None, "grok"):
+        grok_dir = home / ".grok"
+        if grok_dir.is_dir():
+            targets.extend(iter_grok_targets(grok_dir))
+        else:
+            print(f"note: {grok_dir} not found, skipped", file=sys.stderr)
 
     for path in targets:
         files_scanned += 1
@@ -278,7 +332,8 @@ def main(argv: list[str] | None = None) -> int:
         prog="trace-leftover",
         description=(
             "Read-only scanner for secret-like leftovers in AI agent session "
-            "records (Codex CLI / Claude Code / Gemini CLI). Masked output, "
+            "records (Codex CLI / Claude Code / Gemini CLI / Antigravity CLI / "
+            "Grok Build). Masked output, "
             "fully offline."
         ),
     )
@@ -290,7 +345,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok"],
         default=None,
         help="Scan only one agent's records.",
     )

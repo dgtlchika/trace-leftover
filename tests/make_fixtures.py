@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Generate a fake home directory with dummy secret-like strings planted in
-Codex CLI / Claude Code style records.
+Codex CLI / Claude Code / Gemini CLI / Antigravity CLI / Grok Build records.
 
 All dummy values are assembled from fragments at runtime, so no complete
 secret-shaped literal exists in this source file. Every value is fake
@@ -169,6 +169,80 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+
+    # --- Antigravity CLI: ~/.gemini/antigravity-cli subtree ----------------
+    # agy keeps conversation databases, CLI logs, brain/ session artifacts
+    # and a plaintext OAuth token file (no suffix) in its own subtree of
+    # ~/.gemini. None of these were scanned before.
+    ag_dir = root / ".gemini" / "antigravity-cli"
+    ag_convs = ag_dir / "conversations"
+    ag_convs.mkdir(parents=True)
+    ag_db = ag_convs / "conversation-fixture.db"
+    conn = sqlite3.connect(ag_db)
+    conn.execute("CREATE TABLE steps (id INTEGER PRIMARY KEY, body TEXT)")
+    conn.execute(
+        "INSERT INTO steps (body) VALUES (?)",
+        (f"slack token was {DUMMIES['slack_token']} ok",),
+    )
+    conn.commit()
+    conn.close()
+    (ag_dir / "antigravity-oauth-token").write_text(
+        DUMMIES["google_api_key"], encoding="utf-8")
+    (ag_dir / "history.jsonl").write_text(
+        _jsonl_line(f"key: {DUMMIES['anthropic_api_key']}"),
+        encoding="utf-8",
+    )
+    ag_log = ag_dir / "log"
+    ag_log.mkdir(parents=True)
+    (ag_log / "cli-fixture.log").write_text(
+        f"Authorization: Bearer {DUMMIES['bearer_token']}\n",
+        encoding="utf-8",
+    )
+    ag_brain = ag_dir / "brain" / "fixture-brain"
+    ag_brain.mkdir(parents=True)
+    (ag_brain / "task-fixture.md").write_text(
+        "config: api_key = \"" + DUMMIES["generic_assignment"] + "\"\n",
+        encoding="utf-8",
+    )
+    (ag_dir / "conversation_summaries.db").write_bytes(
+        b"\x00\x01" + DUMMIES["github_token_classic"].encode() + b"\x00" * 8
+    )
+
+    # --- Grok Build: ~/.grok ------------------------------------------------
+    # Grok Build keeps a plaintext auth.json, per-project sessions/,
+    # logs/ (unified JSONL), memtrace/ JSONLs and a worktrees.db.
+    # None of these were scanned before.
+    grok_dir = root / ".grok"
+    grok_sessions = grok_dir / "sessions" / "fixture-project"
+    grok_sessions.mkdir(parents=True)
+    (grok_sessions / "grok-session-fixture.jsonl").write_text(
+        _jsonl_line(f"token: {DUMMIES['github_token_classic']}"),
+        encoding="utf-8",
+    )
+    (grok_dir / "auth.json").write_text(
+        json.dumps({"tokens": {"access_token": DUMMIES["anthropic_api_key"]}}),
+        encoding="utf-8",
+    )
+    grok_logs = grok_dir / "logs"
+    grok_logs.mkdir(parents=True)
+    (grok_logs / "unified.jsonl").write_text(
+        _jsonl_line(f"slack token was {DUMMIES['slack_token']}"),
+        encoding="utf-8",
+    )
+    grok_memtrace = grok_dir / "memtrace"
+    grok_memtrace.mkdir(parents=True)
+    (grok_memtrace / "memtrace-fixture.jsonl").write_text(
+        _jsonl_line(f"aws key {DUMMIES['aws_access_key_id']} in env"),
+        encoding="utf-8",
+    )
+    (grok_dir / "worktrees.db").write_bytes(
+        b"\x00\x01" + DUMMIES["github_token_fine_grained"].encode() + b"\x00" * 8
+    )
+    (grok_dir / "config.toml").write_text(
+        "api_key = \"" + DUMMIES["generic_assignment"] + "\"\n",
+        encoding="utf-8",
+    )
+
     # --- Clean control file ------------------------------------------------
     clean = codex_sessions / "rollout-clean.jsonl"
     clean.write_text(_jsonl_line("hello world, nothing to see here"), encoding="utf-8")
@@ -199,4 +273,16 @@ EXPECTED: set[tuple[str, str]] = {
     ("claude-snapshot-fixture.sh", "bearer_token"),
     (".claude.json.backup.1234567890", "generic_assignment"),
     ("history-fixture.json", "google_api_key"),
+    ("conversation-fixture.db", "slack_token"),
+    ("antigravity-oauth-token", "google_api_key"),
+    ("history.jsonl", "anthropic_api_key"),
+    ("cli-fixture.log", "bearer_token"),
+    ("task-fixture.md", "generic_assignment"),
+    ("conversation_summaries.db", "github_token_classic"),
+    ("grok-session-fixture.jsonl", "github_token_classic"),
+    ("auth.json", "anthropic_api_key"),
+    ("unified.jsonl", "slack_token"),
+    ("memtrace-fixture.jsonl", "aws_access_key_id"),
+    ("worktrees.db", "github_token_fine_grained"),
+    ("config.toml", "generic_assignment"),
 }
