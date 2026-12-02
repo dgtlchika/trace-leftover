@@ -262,6 +262,12 @@ def iter_grok_targets(grok_dir: Path):
     # logs/ holds a unified JSONL log, memtrace/ per-run trace JSONLs.
     yield from _iter_tree(grok_dir / "logs")
     yield from _iter_tree(grok_dir / "memtrace")
+    # memory-v2/ is Grok Build's memory store, measured on a real install
+    # (2026-12-02): SQLite state under global/ (memory_state.sqlite and
+    # index.sqlite, plus WAL sidecars) and per-project subdirs. It holds
+    # session-derived memory records, so it is a record store like
+    # sessions/ -- and the scans above never reach it.
+    yield from _iter_tree(grok_dir / "memory-v2")
     if grok_dir.is_dir():
         db_name = re.compile(r"\.(db|sqlite|sqlite3)(-wal)?$")
         for path in sorted(grok_dir.iterdir()):

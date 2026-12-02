@@ -9,6 +9,12 @@ version tag is cut.
 
 ### Added
 
+- Grok Build memory store coverage: `~/.grok/memory-v2/` (the
+  `memory_state.sqlite` / `index.sqlite` store under `global/` and
+  per-project subdirs) was never scanned, although it holds
+  session-derived memory records. The `grok` target now walks the
+  whole `memory-v2/` tree. Layout measured on a real install
+  (2026-12-02); a fixture plants a dummy value in the SQLite store.
 - Claude Code main config coverage: `~/.claude.json` (in the home
   root, outside `~/.claude`) was never scanned, even though
   timestamped backups of the same file under `~/.claude/backups/`

@@ -260,6 +260,14 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "api_key = \"" + DUMMIES["generic_assignment"] + "\"\n",
         encoding="utf-8",
     )
+    # memory-v2/ is Grok Build's memory store (SQLite under global/ and
+    # per-project subdirs), measured on a real install (2026-12-02):
+    # it holds session-derived memory records and was not scanned.
+    grok_memory = grok_dir / "memory-v2" / "global"
+    grok_memory.mkdir(parents=True)
+    (grok_memory / "memory_state.sqlite").write_bytes(
+        b"\x00\x01" + DUMMIES["openai_api_key"].encode() + b"\x00" * 8
+    )
 
     # --- Cursor: ~/.cursor ---------------------------------------------------
     # The Cursor agent keeps per-project records under projects/<slug>/
@@ -373,6 +381,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("memtrace-fixture.jsonl", "aws_access_key_id"),
     ("worktrees.db", "github_token_fine_grained"),
     ("config.toml", "generic_assignment"),
+    ("memory_state.sqlite", "openai_api_key"),
     ("cursor-transcript-fixture.jsonl", "openai_api_key"),
     ("mcp-auth.json", "slack_token"),
     ("cursor-chat-fixture.jsonl", "github_token_classic"),
