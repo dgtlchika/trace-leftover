@@ -176,6 +176,20 @@ def iter_claude_targets(claude_dir: Path):
                 yield path
 
 
+def iter_claude_main_config(home: Path):
+    """Yield ~/.claude.json, Claude Code's main config file.
+
+    The live config sits in the home root, outside ~/.claude, so the
+    ~/.claude scans never reach it -- even though timestamped backups
+    of this same file under ~/.claude/backups are scanned. It holds
+    user-scope and per-project mcpServers definitions, whose env
+    blocks are a common place for plaintext API keys.
+    """
+    config = home / ".claude.json"
+    if config.is_file():
+        yield config
+
+
 def iter_claude_mem_targets(mem_dir: Path):
     """Yield files to scan under ~/.claude-mem (claude-mem plugin).
 
@@ -331,6 +345,9 @@ def run(home: Path, only: str | None) -> tuple[list[dict], int]:
             targets.extend(iter_claude_targets(claude_dir))
         else:
             print(f"note: {claude_dir} not found, skipped", file=sys.stderr)
+        # The main config (~/.claude.json) lives in the home root,
+        # outside ~/.claude; scan it as part of this target.
+        targets.extend(iter_claude_main_config(home))
     if only in (None, "gemini"):
         gemini_dir = home / ".gemini"
         if gemini_dir.is_dir():

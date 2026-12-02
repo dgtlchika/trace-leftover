@@ -162,6 +162,24 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         json.dumps({"env": {"API_KEY": DUMMIES["generic_assignment"]}}),
         encoding="utf-8",
     )
+    # The live main config sits in the home root (~/.claude.json), outside
+    # ~/.claude, and holds user-scope and per-project mcpServers whose env
+    # blocks commonly carry plaintext API keys. Its timestamped backups
+    # (above) were already scanned; the live file itself was not.
+    (root / ".claude.json").write_text(
+        json.dumps(
+            {
+                "mcpServers": {
+                    "fixture-server": {
+                        "command": "npx",
+                        "args": ["-y", "fixture-mcp"],
+                        "env": {"FIXTURE_API_KEY": DUMMIES["generic_assignment"]},
+                    }
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
     gemini_history = root / ".gemini" / "history" / "fixture-project"
     gemini_history.mkdir(parents=True)
     (gemini_history / "history-fixture.json").write_text(
@@ -341,6 +359,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("state-fixture.jsonl", "anthropic_api_key"),
     ("claude-snapshot-fixture.sh", "bearer_token"),
     (".claude.json.backup.1234567890", "generic_assignment"),
+    (".claude.json", "generic_assignment"),
     ("history-fixture.json", "google_api_key"),
     ("conversation-fixture.db", "slack_token"),
     ("antigravity-oauth-token", "google_api_key"),

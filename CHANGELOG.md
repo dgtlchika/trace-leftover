@@ -9,6 +9,14 @@ version tag is cut.
 
 ### Added
 
+- Claude Code main config coverage: `~/.claude.json` (in the home
+  root, outside `~/.claude`) was never scanned, even though
+  timestamped backups of the same file under `~/.claude/backups/`
+  were. The file holds user-scope and per-project `mcpServers`
+  definitions whose `env` blocks commonly carry plaintext API keys;
+  it is now scanned as part of the `claude` target. Layout measured
+  on a real install (2026-12-02); a fixture plants a dummy value in
+  an `mcpServers` env block of the live file.
 - Antigravity CLI coverage: `~/.gemini/antigravity-cli` was never
   scanned (the Gemini CLI targets only reach `tmp/`, `history/` and
   top-level files of `~/.gemini`). The new target walks the
