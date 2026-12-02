@@ -9,6 +9,16 @@ version tag is cut.
 
 ### Fixed
 
+- Coverage missed whole record stores that sit next to the session trees
+  (directory layout measured on a real install, 2026-12-02): Codex CLI
+  `~/.codex/log/` and `~/.codex/shell_snapshots/` (captured shell
+  environments), Claude Code `~/.claude/sessions/`,
+  `~/.claude/shell-snapshots/` and `~/.claude/backups/` (timestamped
+  copies of the main config; their file names carry no `.json` suffix),
+  and Gemini CLI `~/.gemini/history/`. All are now walked recursively.
+  Measured with new fixtures planting dummy values in each store: all six
+  new (file, pattern) pairs were missed before the fix and are reported
+  after it.
 - Codex CLI coverage missed `~/.codex/auth.json`, the plaintext credential
   store (an API key, or OAuth tokens in ChatGPT sign-in mode): the Codex
   target list walked `sessions/` and the top-level SQLite databases only.

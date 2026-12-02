@@ -126,6 +126,49 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Extra record stores (measured on a real machine, 2026-12-02) -----
+    # Codex keeps a log/ directory and shell_snapshots/ (shell environment
+    # captures) next to sessions/. Claude Code keeps sessions/,
+    # shell-snapshots/ and backups/ (timestamped copies of the main config,
+    # whose file names carry no .json suffix). Gemini CLI keeps a history/
+    # directory next to tmp/. None of these were scanned before.
+    codex_log = root / ".codex" / "log"
+    codex_log.mkdir(parents=True)
+    (codex_log / "codex-tui-fixture.log").write_text(
+        f"login completed, token seen: {DUMMIES['slack_token']}\n",
+        encoding="utf-8",
+    )
+    codex_snaps = root / ".codex" / "shell_snapshots"
+    codex_snaps.mkdir(parents=True)
+    (codex_snaps / "codex-snapshot-fixture.sh").write_text(
+        "export SERVICE_API_KEY=\"" + DUMMIES["generic_assignment"] + "\"\n",
+        encoding="utf-8",
+    )
+    claude_sessions = root / ".claude" / "sessions"
+    claude_sessions.mkdir(parents=True)
+    (claude_sessions / "state-fixture.jsonl").write_text(
+        _jsonl_line(f"key: {DUMMIES['anthropic_api_key']}"),
+        encoding="utf-8",
+    )
+    claude_snaps = root / ".claude" / "shell-snapshots"
+    claude_snaps.mkdir(parents=True)
+    (claude_snaps / "claude-snapshot-fixture.sh").write_text(
+        f"Authorization: Bearer {DUMMIES['bearer_token']}\n",
+        encoding="utf-8",
+    )
+    claude_backups = root / ".claude" / "backups"
+    claude_backups.mkdir(parents=True)
+    (claude_backups / ".claude.json.backup.1234567890").write_text(
+        json.dumps({"env": {"API_KEY": DUMMIES["generic_assignment"]}}),
+        encoding="utf-8",
+    )
+    gemini_history = root / ".gemini" / "history" / "fixture-project"
+    gemini_history.mkdir(parents=True)
+    (gemini_history / "history-fixture.json").write_text(
+        json.dumps({"content": f"my google key {DUMMIES['google_api_key']} here"}),
+        encoding="utf-8",
+    )
+
     # --- Clean control file ------------------------------------------------
     clean = codex_sessions / "rollout-clean.jsonl"
     clean.write_text(_jsonl_line("hello world, nothing to see here"), encoding="utf-8")
@@ -150,4 +193,10 @@ EXPECTED: set[tuple[str, str]] = {
     ("session-fixture.jsonl", "generic_assignment"),
     ("rollout-prefixed.jsonl", "generic_assignment"),
     ("session-fixture.json", "generic_assignment"),
+    ("codex-tui-fixture.log", "slack_token"),
+    ("codex-snapshot-fixture.sh", "generic_assignment"),
+    ("state-fixture.jsonl", "anthropic_api_key"),
+    ("claude-snapshot-fixture.sh", "bearer_token"),
+    (".claude.json.backup.1234567890", "generic_assignment"),
+    ("history-fixture.json", "google_api_key"),
 }

@@ -120,6 +120,14 @@ def scan_bytes(data: bytes) -> dict[str, dict]:
     return found
 
 
+def _iter_tree(dir_path: Path):
+    """Yield every file under a directory, recursively, sorted."""
+    if dir_path.is_dir():
+        for path in sorted(dir_path.rglob("*")):
+            if path.is_file():
+                yield path
+
+
 def iter_codex_targets(codex_dir: Path):
     """Yield files to scan under ~/.codex."""
     sessions = codex_dir / "sessions"
@@ -127,6 +135,12 @@ def iter_codex_targets(codex_dir: Path):
         for path in sorted(sessions.rglob("*")):
             if path.is_file():
                 yield path
+    # Extra record stores measured on a real install (2026-12-02):
+    # log/ holds TUI/login logs, shell_snapshots/ holds captured shell
+    # environments (exported variables included). Both can carry secrets
+    # pasted or exported during a session, and neither is under sessions/.
+    yield from _iter_tree(codex_dir / "log")
+    yield from _iter_tree(codex_dir / "shell_snapshots")
     if codex_dir.is_dir():
         db_name = re.compile(r"\.(db|sqlite|sqlite3)(-wal)?$")
         for path in sorted(codex_dir.iterdir()):
@@ -146,6 +160,14 @@ def iter_claude_targets(claude_dir: Path):
         for path in sorted(projects.rglob("*")):
             if path.is_file():
                 yield path
+    # Extra record stores measured on a real install (2026-12-02):
+    # sessions/ and shell-snapshots/ sit next to projects/, and backups/
+    # holds timestamped copies of the main config (file names have no
+    # .json suffix, e.g. .claude.json.backup.<ts>), which can embed MCP
+    # env values and tokens. None are reached by the scans above.
+    yield from _iter_tree(claude_dir / "sessions")
+    yield from _iter_tree(claude_dir / "shell-snapshots")
+    yield from _iter_tree(claude_dir / "backups")
     if claude_dir.is_dir():
         # Top-level text records (e.g. history.jsonl, settings JSON).
         for path in sorted(claude_dir.iterdir()):
@@ -161,6 +183,9 @@ def iter_gemini_targets(gemini_dir: Path):
         for path in sorted(tmp.rglob("*")):
             if path.is_file():
                 yield path
+    # history/ sits next to tmp/ on a real install (2026-12-02) and holds
+    # per-project history records; it is not part of the tmp/ tree.
+    yield from _iter_tree(gemini_dir / "history")
     if gemini_dir.is_dir():
         # Top-level text records (e.g. settings / history files).
         for path in sorted(gemini_dir.iterdir()):
