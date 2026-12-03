@@ -51,6 +51,8 @@ DUMMIES: dict[str, str] = {
     "database_connection_url": "postgres://" + "dbuser" + ":" + "P" * 20 + "@db.example.com:5432/app",
     "shopify_access_token": "shpat_" + "a1" * 16,
     "digitalocean_token": "dop_v1_" + "b2" * 32,
+    "grafana_service_account_token": "glsa_" + "c3" * 20,
+    "hashicorp_vault_token": "hvs." + "d4" * 16,
     # JWT assembled from its three base64url segments; the header and
     # payload segments start with the base64url encoding of '{"'.
     "jwt_token": "eyJ" + "Q" * 12 + "." + "eyJ" + "R" * 12 + "." + "S" * 24,
@@ -95,6 +97,8 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + _jsonl_line(f"database url {DUMMIES['database_connection_url']} for the app")
         + _jsonl_line(f"shopify token {DUMMIES['shopify_access_token']} for the store")
         + _jsonl_line(f"digitalocean token {DUMMIES['digitalocean_token']} for infra")
+        + _jsonl_line(f"grafana token {DUMMIES['grafana_service_account_token']} for dashboards")
+        + _jsonl_line(f"vault token {DUMMIES['hashicorp_vault_token']} for secrets")
         + _jsonl_line(f"session jwt {DUMMIES['jwt_token']} was logged")
         + _jsonl_line(f"pasted key block {DUMMIES['private_key_block']} here")
         + _jsonl_line("nothing secret in this line"),
@@ -603,6 +607,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("rollout-fixture.jsonl", "database_connection_url"),
     ("rollout-fixture.jsonl", "shopify_access_token"),
     ("rollout-fixture.jsonl", "digitalocean_token"),
+    ("rollout-fixture.jsonl", "grafana_service_account_token"),
+    ("rollout-fixture.jsonl", "hashicorp_vault_token"),
     ("grok-session-fixture.jsonl", "xai_api_key"),
     ("rollout-fixture.jsonl", "jwt"),
     ("rollout-fixture.jsonl", "private_key_block"),

@@ -278,6 +278,24 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Grafana service account tokens are "glsa_" plus a long
+        # alphanumeric body. Dashboard / alerting work runs inside
+        # agent sessions, so a token pasted into a transcript only
+        # surfaced behind a Bearer prefix or a named assignment before.
+        "grafana_service_account_token",
+        re.compile(rb"glsa_[A-Za-z0-9]{32,}"),
+        0,
+    ),
+    (
+        # HashiCorp Vault tokens carry a type prefix: "hvs." for
+        # service tokens and "hvb." for batch tokens, followed by a
+        # long body. Secrets wiring runs inside agent sessions, so the
+        # same fallback-only gap applied.
+        "hashicorp_vault_token",
+        re.compile(rb"hv[bs]\.[A-Za-z0-9_\-]{24,}"),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern

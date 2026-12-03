@@ -9,6 +9,16 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Grafana service account tokens
+  (`glsa_` plus a long alphanumeric body) and HashiCorp Vault
+  tokens (`hvs.` service / `hvb.` batch prefix plus a long body).
+  Neither format was named by any pattern, so one pasted into a
+  session record surfaced only behind a `Bearer` prefix or a named
+  assignment -- even though dashboard and secrets wiring routinely
+  runs inside agent sessions. Fixtures plant both dummies in a Codex
+  rollout; the mutation check confirms only the new pairs fail when
+  the patterns are removed.
+
 - Two new detection patterns: Shopify access tokens
   (`shpat_` / `shpca_` / `shppa_` / `shpss_` plus 32 hex chars) and
   DigitalOcean personal access tokens (`dop_v1_` plus 64 hex chars).
