@@ -9,6 +9,14 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Groq API keys (`gsk_...`) and
+  Perplexity API keys (`pplx-...`). Neither format was named by any
+  pattern, so one pasted into a session record surfaced only behind
+  a `Bearer` prefix or a named assignment -- even though inference
+  and search flows routinely run inside agent sessions. Fixtures
+  plant both dummies in a Codex rollout; the mutation check confirms
+  only the new pairs fail when the patterns are removed.
+
 - Two new detection patterns: SendGrid API keys
   (`SG.<22 chars>.<43 chars>`) and PyPI API tokens (`pypi-…`).
   Neither format was named by any pattern, so one pasted into a

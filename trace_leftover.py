@@ -146,6 +146,23 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Groq API keys are "gsk_" plus a long alphanumeric body.
+        # Inference work runs inside agent sessions, so a key pasted
+        # into a transcript only surfaced behind a "Bearer" prefix or
+        # a named assignment before.
+        "groq_api_key",
+        re.compile(rb"gsk_[A-Za-z0-9]{48,}"),
+        0,
+    ),
+    (
+        # Perplexity API keys are "pplx-" plus a long alphanumeric
+        # body. Search/research flows run inside agent sessions, so
+        # the same fallback-only gap applied.
+        "perplexity_api_key",
+        re.compile(rb"pplx-[A-Za-z0-9]{40,}"),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern
