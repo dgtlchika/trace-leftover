@@ -188,6 +188,16 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         json.dumps({"env": {"API_KEY": DUMMIES["generic_assignment"]}}),
         encoding="utf-8",
     )
+    # A stale temp copy of the credentials file sits at the top level
+    # of ~/.claude on a real install (.credentials.json.tmp.<hash>,
+    # measured 2026-12-03: 14,678 bytes, left behind weeks earlier);
+    # its name ends in the hash, not .json, so a suffix-only scan --
+    # and the .bak-only backup pattern -- never reach it, even though
+    # it snapshots the plaintext credential store itself.
+    (root / ".claude" / ".credentials.json.tmp.a1b2c3d4").write_text(
+        json.dumps({"accessToken": DUMMIES["generic_assignment"]}),
+        encoding="utf-8",
+    )
     # The live main config sits in the home root (~/.claude.json), outside
     # ~/.claude, and holds user-scope and per-project mcpServers whose env
     # blocks commonly carry plaintext API keys. Its timestamped backups
@@ -440,6 +450,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("claude-snapshot-fixture.sh", "bearer_token"),
     (".claude.json.backup.1234567890", "generic_assignment"),
     ("settings.json.bak-20261119-0423", "generic_assignment"),
+    (".credentials.json.tmp.a1b2c3d4", "generic_assignment"),
     (".claude.json", "generic_assignment"),
     ("session-env-fixture.sh", "generic_assignment"),
     ("state-verdicts-fixture.json", "generic_assignment"),

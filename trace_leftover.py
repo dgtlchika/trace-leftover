@@ -186,7 +186,12 @@ def iter_claude_targets(claude_dir: Path):
         # names end in .bak-<timestamp>, so the suffix check alone never
         # reaches them even though they snapshot the same env/config
         # content as the live files.
-        backup_name = re.compile(r"\.(jsonl|json|txt|md|log)\.bak($|[-.])")
+        # Stale temp copies are the same blind spot in a sharper form:
+        # a real install held .credentials.json.tmp.<hash> (14,678 bytes,
+        # weeks old) -- a leftover snapshot of the plaintext credential
+        # store itself, named with a trailing hash instead of a plain
+        # suffix, so the .bak-only pattern never reached it either.
+        backup_name = re.compile(r"\.(jsonl|json|txt|md|log)\.(bak|tmp)($|[-.])")
         for path in sorted(claude_dir.iterdir()):
             if not path.is_file():
                 continue

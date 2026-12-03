@@ -9,6 +9,15 @@ version tag is cut.
 
 ### Added
 
+- Claude top-level temp copies: stale temp copies of top-level JSON
+  records in `~/.claude` (names like `.credentials.json.tmp.<hash>`)
+  were never scanned -- the name ends in the hash, not `.json`, and
+  the backup pattern only covered `.bak`. Measured on a real install
+  (2026-12-03): a 14,678-byte temp copy of the plaintext credential
+  store itself, left behind weeks earlier. The `claude` target now
+  also matches `.tmp` variants next to `.bak` ones; a fixture plants
+  a dummy value in such a copy.
+
 - claude-mem record-store coverage: `~/.claude-mem/state/` and
   `~/.claude-mem/work-view/` were never scanned, although both hold
   session-derived records — state/ holds hook-spool session payloads
