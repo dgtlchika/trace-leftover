@@ -89,6 +89,26 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # xAI API keys are a bare "xai-" prefix followed by a long
+        # alphanumeric body. Grok Build is one of this tool's targets
+        # and its session records are exactly where an xAI key gets
+        # pasted, yet no pattern above names the format -- it only
+        # surfaced behind a "Bearer" prefix or a named assignment.
+        "xai_api_key",
+        re.compile(rb"xai-[A-Za-z0-9]{32,}"),
+        0,
+    ),
+    (
+        # npm access tokens are "npm_" followed by exactly 36
+        # alphanumeric characters. Publishing flows run inside agent
+        # sessions, so the token lands in transcripts and shell
+        # snapshots; again, only the Bearer / assignment fallbacks
+        # could catch one before.
+        "npm_token",
+        re.compile(rb"npm_[A-Za-z0-9]{36}"),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern

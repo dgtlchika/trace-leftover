@@ -76,7 +76,8 @@ Detection patterns: OpenAI (`sk-…`), Anthropic (`sk-ant-…`), GitHub
 (`ghp_…` / `github_pat_…`), AWS access key IDs (`AKIA…` / `ASIA…`), Slack
 (`xox[baprs]-…`), Google API keys (`AIza…`), GitHub's other token prefixes
 (`gho_…` / `ghu_…` / `ghs_…` / `ghr_…`), GitLab (`glpat-…`),
-Hugging Face (`hf_…`), JSON Web Tokens (`eyJ…`), PEM private key
+Hugging Face (`hf_…`), xAI (`xai-…`), npm (`npm_…`), JSON Web Tokens
+(`eyJ…`), PEM private key
 headers (`-----BEGIN … PRIVATE KEY-----`), `Bearer` tokens, and generic
 assignments with long values — `api_key` / `password` / `secret` / `token`,
 including prefixed names such as `OPENAI_API_KEY`, `*_TOKEN` and

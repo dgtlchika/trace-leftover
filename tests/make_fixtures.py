@@ -32,6 +32,8 @@ DUMMIES: dict[str, str] = {
     "codex_auth_access_token": "N" * 40,
     "gitlab_token": "glpat-" + "O" * 24,
     "huggingface_token": "hf_" + "P" * 34,
+    "xai_api_key": "xai-" + "U" * 48,
+    "npm_token": "npm_" + "V" * 36,
     # JWT assembled from its three base64url segments; the header and
     # payload segments start with the base64url encoding of '{"'.
     "jwt_token": "eyJ" + "Q" * 12 + "." + "eyJ" + "R" * 12 + "." + "S" * 24,
@@ -58,6 +60,7 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + _jsonl_line(f"config: api_key = \"{DUMMIES['generic_assignment']}\"")
         + _jsonl_line(f"hf token {DUMMIES['huggingface_token']} for the hub")
         + _jsonl_line(f"oauth token {DUMMIES['github_token_oauth']} from gh auth")
+        + _jsonl_line(f"npm publish used {DUMMIES['npm_token']} in ci")
         + _jsonl_line(f"session jwt {DUMMIES['jwt_token']} was logged")
         + _jsonl_line(f"pasted key block {DUMMIES['private_key_block']} here")
         + _jsonl_line("nothing secret in this line"),
@@ -330,7 +333,8 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     grok_sessions = grok_dir / "sessions" / "fixture-project"
     grok_sessions.mkdir(parents=True)
     (grok_sessions / "grok-session-fixture.jsonl").write_text(
-        _jsonl_line(f"token: {DUMMIES['github_token_classic']}"),
+        _jsonl_line(f"token: {DUMMIES['github_token_classic']}")
+        + _jsonl_line(f"xai key {DUMMIES['xai_api_key']} for grok"),
         encoding="utf-8",
     )
     (grok_dir / "auth.json").write_text(
@@ -547,6 +551,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("mcp-log-fixture.jsonl", "anthropic_api_key"),
     ("rollout-fixture.jsonl", "huggingface_token"),
     ("rollout-fixture.jsonl", "github_token_other"),
+    ("rollout-fixture.jsonl", "npm_token"),
+    ("grok-session-fixture.jsonl", "xai_api_key"),
     ("rollout-fixture.jsonl", "jwt"),
     ("rollout-fixture.jsonl", "private_key_block"),
     ("apps-fixture.json", "gitlab_token"),

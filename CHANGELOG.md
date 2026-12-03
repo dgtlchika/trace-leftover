@@ -9,6 +9,17 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: xAI API keys (`xai-…`) and npm access
+  tokens (`npm_…`, exactly 36 alphanumeric characters after the
+  prefix). Neither format was named by any pattern, so one pasted
+  into a session record surfaced only behind a `Bearer` prefix or a
+  named assignment -- even though Grok Build, whose ecosystem the
+  xAI key belongs to, is one of the scanned targets, and npm
+  publishing flows routinely run inside agent sessions. Fixtures
+  plant a dummy xAI key in a Grok session record and a dummy npm
+  token in a Codex rollout; the mutation check confirms only the
+  new pairs fail when the patterns are removed.
+
 - New detection pattern `github_token_other`: GitHub's remaining
   documented token prefixes (`gho_…` OAuth access tokens, `ghu_…`
   user-to-server, `ghs_…` server-to-server, `ghr_…` refresh tokens).
