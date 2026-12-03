@@ -336,6 +336,28 @@ def iter_cursor_config_targets(config_dir: Path):
                 yield path
 
 
+def iter_aider_targets(home: Path):
+    """Yield Aider's record files, which live in the home root itself.
+
+    Aider keeps no state directory: its config (~/.aider.conf.yml, which
+    can carry api-key entries), model settings
+    (~/.aider.model.settings.json / ~/.aider.model.metadata.json),
+    analytics (~/.aider.analytics.json) and the chat/input histories
+    (~/.aider.chat.history.md / ~/.aider.input.history) are all loose
+    files named ~/.aider* in the home root -- the same blind spot
+    ~/.claude.json had for the claude target. The tags cache
+    (~/.aider.tags.cache.v*) holds code-structure tags, not session
+    records, so it stays out of scope.
+    """
+    if home.is_dir():
+        for path in sorted(home.iterdir()):
+            if not path.is_file() or not path.name.startswith(".aider"):
+                continue
+            if path.suffix in {".yml", ".yaml", ".json", ".md", ".txt",
+                               ".log", ".history"}:
+                yield path
+
+
 def scan_file(path: Path) -> dict[str, dict]:
     try:
         size = path.stat().st_size
@@ -407,6 +429,12 @@ def run(home: Path, only: str | None) -> tuple[list[dict], int]:
             targets.extend(iter_claude_mem_targets(mem_dir))
         else:
             print(f"note: {mem_dir} not found, skipped", file=sys.stderr)
+    if only in (None, "aider"):
+        aider_files = list(iter_aider_targets(home))
+        if aider_files:
+            targets.extend(aider_files)
+        else:
+            print("note: no ~/.aider* files found, skipped", file=sys.stderr)
 
     for path in targets:
         files_scanned += 1
@@ -454,7 +482,7 @@ def main(argv: list[str] | None = None) -> int:
         description=(
             "Read-only scanner for secret-like leftovers in AI agent session "
             "records (Codex CLI / Claude Code / Gemini CLI / Antigravity CLI / "
-            "Grok Build / Cursor). Masked output, "
+            "Grok Build / Cursor / Aider). Masked output, "
             "fully offline."
         ),
     )
@@ -466,7 +494,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider"],
         default=None,
         help="Scan only one agent's records.",
     )

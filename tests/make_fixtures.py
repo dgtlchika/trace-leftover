@@ -342,6 +342,23 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Aider: ~/.aider* (home root files) -----------------------------------
+    # Aider keeps its config and histories as loose ~/.aider* files in
+    # the home root (no state directory). The conf can carry api-key
+    # entries and the chat history holds full session transcripts.
+    (root / ".aider.conf.yml").write_text(
+        f"openai-api-key: {DUMMIES['openai_api_key']}\n",
+        encoding="utf-8",
+    )
+    (root / ".aider.chat.history.md").write_text(
+        f"# aider chat history\n\n> my token is {DUMMIES['github_token_classic']}\n",
+        encoding="utf-8",
+    )
+    (root / ".aider.input.history").write_text(
+        f"please use {DUMMIES['generic_assignment']}\n",
+        encoding="utf-8",
+    )
+
     # --- claude-mem: ~/.claude-mem -------------------------------------------
     # The claude-mem plugin (Claude Code memory) keeps its store outside
     # ~/.claude: claude-mem.db (SQLite observations), settings.json,

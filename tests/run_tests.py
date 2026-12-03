@@ -140,6 +140,17 @@ def main() -> int:
             and len(payload_m["findings"]) > 0,
         )
 
+        proc_d = run_cli(home, "--json", "--only", "aider")
+        payload_d = json.loads(proc_d.stdout)
+        check(
+            "--only aider scans only ~/.aider* home-root files",
+            all(
+                Path(f["path"]).name.startswith(".aider")
+                for f in payload_d["findings"]
+            )
+            and len(payload_d["findings"]) > 0,
+        )
+
         # --- Human mode summary line (v0.2) -----------------------------------
         check(
             "human mode starts with Summary line",

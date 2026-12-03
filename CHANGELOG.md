@@ -9,6 +9,13 @@ version tag is cut.
 
 ### Added
 
+- Aider coverage: Aider keeps its records as loose `~/.aider*` files
+  in the home root (config with possible api-key entries, model
+  settings, chat/input histories) and has no state directory, so no
+  existing target ever reached them. The new `aider` target scans
+  those home-root files (text suffixes only; the tags cache stays
+  out of scope); fixtures plant dummy values in the conf, the chat
+  history and the input history.
 - Claude Code record-store coverage: `~/.claude/session-env/`,
   `~/.claude/state/` and `~/.claude/telemetry/` were never scanned,
   although all three hold session-derived records (per-session

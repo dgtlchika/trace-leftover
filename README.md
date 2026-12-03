@@ -25,6 +25,7 @@ In other words: "deleted" sessions can leave secrets behind. This tool exists to
 - **Antigravity CLI** — scan `~/.gemini/antigravity-cli`: the `conversations/` databases, `log/` and `brain/` stores, and every top-level record file, including the plaintext OAuth token file (its name has no suffix). *(Unreleased)*
 - **Grok Build** — scan `~/.grok`: the `sessions/`, `logs/`, `memtrace/` and `memory-v2/` stores plus top-level records, including `auth.json`, the plaintext credential store, and `config.toml`. *(Unreleased)*
 - **Cursor** — scan `~/.cursor`: the `projects/` records (agent transcripts and the per-project `mcp-auth.json`), the `chats/` records, and top-level JSON state/config files such as `cli-config.json`; plus `~/.config/cursor`, where the agent CLI keeps its plaintext login (`auth.json`). *(Unreleased)*
+- **Aider** — scan the `~/.aider*` files in the home root: the config (`~/.aider.conf.yml`), model settings, and the chat/input histories (`~/.aider.chat.history.md`, `~/.aider.input.history`). *(Unreleased)*
 - **claude-mem** — scan `~/.claude-mem` (the Claude Code memory plugin, whose store lives outside `~/.claude`): the `claude-mem.db` observation database and other top-level databases/text records (including `settings.json`), plus the `logs/`, `observer-sessions/`, `backups/` and `chroma/` stores. *(Unreleased)*
 - Findings are displayed **masked** (only a short prefix/suffix is shown, enough to identify which secret it is — never the full value).
 - Runs on Windows, macOS and Linux.
