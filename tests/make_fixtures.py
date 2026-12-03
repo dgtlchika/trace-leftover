@@ -380,6 +380,20 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (mem_dir / "chroma" / "chroma.sqlite3").write_bytes(
         b"SQLite format 3\x00" + DUMMIES["aws_access_key_id"].encode() + b"\x00"
     )
+    # state/ holds hook-spool session payloads and context-cache records,
+    # work-view/ holds generated views of the owner's own prompts/goals.
+    # Both are session-derived trees the scans above never reached
+    # (measured on a real install 2026-12-03: 33 and 50 files).
+    (mem_dir / "state" / "hook-spool" / "expired").mkdir(parents=True)
+    (mem_dir / "state" / "hook-spool" / "expired" / "session_end-fixture.json").write_text(
+        json.dumps({"api_key": DUMMIES["generic_assignment"]}),
+        encoding="utf-8",
+    )
+    (mem_dir / "work-view" / "owner-goals" / "2026-01-01").mkdir(parents=True)
+    (mem_dir / "work-view" / "owner-goals" / "2026-01-01" / "owner-prompts-fixture.md").write_text(
+        f"my prompt mentioned {DUMMIES['openai_api_key']}\n",
+        encoding="utf-8",
+    )
 
     # --- Mem0: ~/.mem0 -------------------------------------------------------
     # The Mem0 memory layer keeps its local state in ~/.mem0: config.json
@@ -453,6 +467,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("settings.json", "generic_assignment"),
     ("claude-mem-fixture.log", "bearer_token"),
     ("chroma.sqlite3", "aws_access_key_id"),
+    ("session_end-fixture.json", "generic_assignment"),
+    ("owner-prompts-fixture.md", "openai_api_key"),
     ("history.db", "github_token_fine_grained"),
     ("config.json", "generic_assignment"),
 }

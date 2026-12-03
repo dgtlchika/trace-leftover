@@ -217,7 +217,9 @@ def iter_claude_mem_targets(mem_dir: Path):
     captured session observations, work-view-reviews.db the review
     records, settings.json the plugin config (observer LLM keys can live
     there), logs/ the worker logs, observer-sessions/ and backups/
-    further session records, and chroma/ the vector store
+    further session records, chroma/ the vector store, state/ the
+    hook-spool and context-cache records, and work-view/ the generated
+    prompt/goal views,
     (chroma.sqlite3 plus its data files).
     """
     if mem_dir.is_dir():
@@ -232,6 +234,15 @@ def iter_claude_mem_targets(mem_dir: Path):
     yield from _iter_tree(mem_dir / "observer-sessions")
     yield from _iter_tree(mem_dir / "backups")
     yield from _iter_tree(mem_dir / "chroma")
+    # More session-derived trees measured on a real install
+    # (2026-12-03): state/ holds hook-spool session payloads
+    # (session_end-*.json) and context-cache records, and work-view/
+    # holds generated views of the owner's own prompts and goals
+    # (owner-prompts.md / owner-goals.json). Neither tree was reached
+    # by the scans above. corpora/ and run/ held no files on the
+    # measured install, so they stay out of scope.
+    yield from _iter_tree(mem_dir / "state")
+    yield from _iter_tree(mem_dir / "work-view")
 
 
 def iter_gemini_targets(gemini_dir: Path):

@@ -9,6 +9,16 @@ version tag is cut.
 
 ### Added
 
+- claude-mem record-store coverage: `~/.claude-mem/state/` and
+  `~/.claude-mem/work-view/` were never scanned, although both hold
+  session-derived records — state/ holds hook-spool session payloads
+  (`session_end-*.json`) and context-cache records, and work-view/
+  holds generated views of the owner's own prompts and goals
+  (`owner-prompts.md` / `owner-goals.json`). Measured on a real
+  install (2026-12-03): 33 files under state/ and 50 under work-view/.
+  The `claude-mem` target now walks both trees; fixtures plant dummy
+  values in each. (`corpora/` and `run/` held no files on the
+  measured install and stay out of scope.)
 - Mem0 coverage: the Mem0 memory layer keeps its local state in
   `~/.mem0`, outside every agent directory, so no existing target
   ever reached it. Measured on a real install (2026-12-03) plus the
