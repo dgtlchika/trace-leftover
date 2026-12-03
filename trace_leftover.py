@@ -242,6 +242,21 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Database / broker connection URLs embed the password in the
+        # userinfo: scheme://user:password@host. Agent sessions
+        # routinely set DATABASE_URL / REDIS_URL and paste connection
+        # strings while wiring up an app, and the URL alone grants
+        # access. The password segment is required, so a bare
+        # scheme://host or scheme://user@host does not fire.
+        "database_connection_url",
+        re.compile(
+            rb"(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|rediss?|amqps?)"
+            rb"://[A-Za-z0-9._\-]{1,64}:[A-Za-z0-9._\-~%]{8,}@"
+            rb"[A-Za-z0-9.\-]"
+        ),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern

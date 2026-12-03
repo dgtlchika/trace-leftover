@@ -9,6 +9,18 @@ version tag is cut.
 
 ### Added
 
+- One new detection pattern: database / broker connection URLs
+  with an embedded password
+  (`postgres://user:<password>@host`, also `mysql://`,
+  `mongodb://` / `mongodb+srv://`, `redis://` / `rediss://` and
+  `amqp://` / `amqps://`). The URL alone is the credential, so one
+  pasted into a session record (a `DATABASE_URL` / `REDIS_URL`
+  wiring step) surfaced only if a named assignment happened to wrap
+  it. The password segment is required, so bare
+  `scheme://host` / `scheme://user@host` strings do not fire.
+  Fixtures plant a dummy in a Codex rollout; the mutation check
+  confirms only the new pair fails when the pattern is removed.
+
 - Two new detection patterns: Slack incoming-webhook URLs
   (`https://hooks.slack.com/services/<team>/<channel>/<token>`, where
   the URL itself is the credential) and Telegram bot tokens
