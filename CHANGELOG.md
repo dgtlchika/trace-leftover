@@ -9,6 +9,27 @@ version tag is cut.
 
 ### Added
 
+- Four new detection patterns: GitLab personal access tokens
+  (`glpat-…`), Hugging Face tokens (`hf_…`), JSON Web Tokens, and PEM
+  private key headers (`-----BEGIN … PRIVATE KEY-----`). Session
+  records routinely embed JWTs (auth logs, API traces) and pasted key
+  blocks, but until now they only surfaced if they happened to sit
+  behind a `Bearer` prefix or a named assignment. Fixtures plant
+  dummy values for all four; on a real install the JWT pattern found
+  live session tokens in Codex's `auth.json` that the existing
+  patterns reported only as generic assignments.
+- Codex `cache/` tree: per-server JSON caches written while
+  resolving the apps/tools available to a session
+  (`cache/codex_apps_tools/<hash>.json` and
+  `cache/codex_apps_server_info/<hash>.json`, measured 2026-12-03 on
+  two installs) are now scanned. Server definitions are
+  session-derived records that can carry env values and auth
+  headers, and the tree sits outside `sessions/`, so it was never
+  reached. Real-home measurement: the two caches added 2 scanned
+  files and one new generic-assignment finding on the measured
+  install.
+
+
 - Gemini top-level backup/temp copies: `state.json.bak` and
   `projects.json.<uuid>.tmp` sit next to the live top-level JSON
   records in `~/.gemini` on a real install (measured 2026-12-03) but

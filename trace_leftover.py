@@ -68,6 +68,37 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        "gitlab_token",
+        re.compile(rb"glpat-[A-Za-z0-9_\-]{20,}"),
+        0,
+    ),
+    (
+        "huggingface_token",
+        re.compile(rb"hf_[A-Za-z0-9]{30,}"),
+        0,
+    ),
+    (
+        # JSON Web Tokens: the header segment is base64url JSON and
+        # starts with "eyJ" (the encoding of '{"'). Session records
+        # routinely embed them (auth logs, API traces), and no pattern
+        # above names them -- a pasted JWT only surfaced if it happened
+        # to sit behind a "Bearer" prefix or an assignment.
+        "jwt",
+        re.compile(
+            rb"eyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}"
+            rb"\.[A-Za-z0-9_\-]{8,}"
+        ),
+        0,
+    ),
+    (
+        # PEM private key headers (RSA / EC / OPENSSH / generic /
+        # encrypted). The header line alone proves key material sits in
+        # the record; the body is base64 and needs no pattern of its own.
+        "private_key_block",
+        re.compile(rb"-----BEGIN (?:[A-Z]+ )*PRIVATE KEY-----"),
+        0,
+    ),
+    (
         "bearer_token",
         re.compile(rb"Bearer\s+([A-Za-z0-9._\-]{20,})"),
         1,
@@ -142,6 +173,14 @@ def iter_codex_targets(codex_dir: Path):
     # pasted or exported during a session, and neither is under sessions/.
     yield from _iter_tree(codex_dir / "log")
     yield from _iter_tree(codex_dir / "shell_snapshots")
+    # cache/ holds per-server JSON caches written while resolving the
+    # apps/tools available to a session (measured 2026-12-03 on two
+    # installs: cache/codex_apps_tools/<hash>.json and
+    # cache/codex_apps_server_info/<hash>.json). Server definitions are
+    # session-derived records -- they can carry env values and auth
+    # headers -- and the tree sits outside sessions/, so the scans
+    # above never reached it.
+    yield from _iter_tree(codex_dir / "cache")
     if codex_dir.is_dir():
         db_name = re.compile(r"\.(db|sqlite|sqlite3)(-wal)?$")
         for path in sorted(codex_dir.iterdir()):

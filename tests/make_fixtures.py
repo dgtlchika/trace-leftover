@@ -29,6 +29,12 @@ DUMMIES: dict[str, str] = {
     "generic_api_token": "L" * 24,
     "generic_bare_token": "M" * 24,
     "codex_auth_access_token": "N" * 40,
+    "gitlab_token": "glpat-" + "O" * 24,
+    "huggingface_token": "hf_" + "P" * 34,
+    # JWT assembled from its three base64url segments; the header and
+    # payload segments start with the base64url encoding of '{"'.
+    "jwt_token": "eyJ" + "Q" * 12 + "." + "eyJ" + "R" * 12 + "." + "S" * 24,
+    "private_key_block": "-----BEGIN " + "OPENSSH" + " PRIVATE KEY-----",
 }
 
 
@@ -49,6 +55,9 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + _jsonl_line(f"aws key {DUMMIES['aws_access_key_id']} in env")
         + _jsonl_line(f"Authorization: Bearer {DUMMIES['bearer_token']}")
         + _jsonl_line(f"config: api_key = \"{DUMMIES['generic_assignment']}\"")
+        + _jsonl_line(f"hf token {DUMMIES['huggingface_token']} for the hub")
+        + _jsonl_line(f"session jwt {DUMMIES['jwt_token']} was logged")
+        + _jsonl_line(f"pasted key block {DUMMIES['private_key_block']} here")
         + _jsonl_line("nothing secret in this line"),
         encoding="utf-8",
     )
@@ -142,6 +151,27 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     codex_snaps.mkdir(parents=True)
     (codex_snaps / "codex-snapshot-fixture.sh").write_text(
         "export SERVICE_API_KEY=\"" + DUMMIES["generic_assignment"] + "\"\n",
+        encoding="utf-8",
+    )
+    # Codex cache/ holds per-server JSON caches from resolving the
+    # apps/tools of a session (codex_apps_tools / codex_apps_server_info);
+    # server definitions can carry tokens and auth headers, and the tree
+    # sits outside sessions/, so it exercises the cache/ scan.
+    codex_cache_tools = root / ".codex" / "cache" / "codex_apps_tools"
+    codex_cache_tools.mkdir(parents=True)
+    (codex_cache_tools / "apps-fixture.json").write_text(
+        json.dumps(
+            {"server": "gitlab", "note": f"cached token {DUMMIES['gitlab_token']}"}
+        ),
+        encoding="utf-8",
+    )
+    codex_cache_info = root / ".codex" / "cache" / "codex_apps_server_info"
+    codex_cache_info.mkdir(parents=True)
+    (codex_cache_info / "server-info-fixture.json").write_text(
+        json.dumps(
+            {"name": "fixture-server",
+             "last_seen_authorization": "Bearer " + DUMMIES["jwt_token"]}
+        ),
         encoding="utf-8",
     )
     claude_sessions = root / ".claude" / "sessions"
@@ -497,4 +527,10 @@ EXPECTED: set[tuple[str, str]] = {
     ("owner-prompts-fixture.md", "openai_api_key"),
     ("history.db", "github_token_fine_grained"),
     ("config.json", "generic_assignment"),
+    ("rollout-fixture.jsonl", "huggingface_token"),
+    ("rollout-fixture.jsonl", "jwt"),
+    ("rollout-fixture.jsonl", "private_key_block"),
+    ("apps-fixture.json", "gitlab_token"),
+    ("server-info-fixture.json", "jwt"),
+    ("server-info-fixture.json", "bearer_token"),
 }
