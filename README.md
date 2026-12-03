@@ -80,7 +80,9 @@ Hugging Face (`hf_…`), xAI (`xai-…`), npm (`npm_…`), Stripe (`sk_live_…`
 (`shpat_…` / `shpca_…` / `shppa_…` / `shpss_…`), DigitalOcean personal access tokens (`dop_v1_…`), Grafana service account tokens
 (`glsa_…`), HashiCorp Vault tokens (`hvs.…` / `hvb.…`), Sentry auth tokens
 (`sntryu_…` / `sntrys_…`), Doppler tokens (`dp.ct.…` / `dp.pt.…` /
-`dp.sa.…` / `dp.st.…`), JSON Web Tokens
+`dp.sa.…` / `dp.st.…`), PlanetScale tokens
+(`pscale_tkn_…` / `pscale_oauth_…`), Square tokens (`sq0atp-…` /
+`sq0csp-…`), JSON Web Tokens
 (`eyJ…`), PEM private key
 headers (`-----BEGIN … PRIVATE KEY-----`), `Bearer` tokens, and generic
 assignments with long values — `api_key` / `password` / `secret` / `token`,

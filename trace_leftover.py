@@ -327,6 +327,28 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # PlanetScale tokens carry a prefix naming the kind:
+        # "pscale_tkn_" for service tokens and "pscale_oauth_" for
+        # OAuth tokens (PlanetScale docs: a service token value
+        # "starts with pscale_tkn_"), followed by a long body.
+        # Database work runs inside agent sessions -- PlanetScale
+        # even documents service tokens for headless agents / MCP --
+        # so the same fallback-only gap applied.
+        "planetscale_token",
+        re.compile(rb"pscale_(?:tkn|oauth)_[A-Za-z0-9_\-]{32,}"),
+        0,
+    ),
+    (
+        # Square credentials carry a "sq0" prefix naming the kind:
+        # "sq0atp-" for personal / production access tokens and
+        # "sq0csp-" for OAuth application secrets, followed by a
+        # 22+ char body. Payment / storefront work runs inside
+        # agent sessions, so the same fallback-only gap applied.
+        "square_token",
+        re.compile(rb"sq0(?:atp|csp)-[A-Za-z0-9_\-]{22,}"),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern

@@ -9,6 +9,21 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: PlanetScale tokens
+  (`pscale_tkn_` for service tokens and `pscale_oauth_` for
+  OAuth tokens, followed by a long body, per PlanetScale's
+  published service-token documentation) and Square tokens
+  (`sq0atp-` personal / production access tokens and
+  `sq0csp-` OAuth application secrets, followed by a 22+ char
+  body). Neither format was named by any pattern, so one
+  pasted into a session record surfaced only behind a
+  `Bearer` prefix or a named assignment -- even though
+  database and payment work routinely runs inside agent
+  sessions. Fixtures plant both dummies in a Codex rollout;
+  the mutation check confirms only the new pairs fail when
+  the patterns are removed, and short look-alikes do not
+  fire.
+
 - Two new detection patterns: Sentry auth tokens
   (`sntryu_` plus 64 hex chars for personal tokens, `sntrys_`
   plus a payload segment and a 43-char segment for organization
