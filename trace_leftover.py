@@ -198,6 +198,28 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Twilio API key SIDs are "SK" plus 32 lowercase hex chars.
+        # SMS / voice work runs inside agent sessions, so a key pasted
+        # into a transcript only surfaced behind a "Bearer" prefix or
+        # a named assignment before.
+        "twilio_api_key",
+        re.compile(rb"SK[0-9a-f]{32}"),
+        0,
+    ),
+    (
+        # Discord webhook URLs embed the credential in the path:
+        # /api/webhooks/<numeric id>/<long token>. Notification
+        # wiring runs inside agent sessions, and the URL alone --
+        # with no assignment or Bearer prefix -- grants posting, so
+        # a pasted webhook URL was missed entirely before.
+        "discord_webhook_url",
+        re.compile(
+            rb"https://(?:canary\.|ptb\.)?discord(?:app)?\.com"
+            rb"/api/webhooks/[0-9]{17,20}/[A-Za-z0-9_\-]{60,}"
+        ),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern

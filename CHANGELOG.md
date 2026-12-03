@@ -9,6 +9,17 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Twilio API keys (`SK` plus 32 hex
+  chars) and Discord webhook URLs
+  (`https://discord.com/api/webhooks/<id>/<token>`). Neither format
+  was named by any pattern, so one pasted into a session record
+  surfaced only behind a `Bearer` prefix or a named assignment (the
+  webhook URL needs neither -- the URL itself is the credential) --
+  even though SMS and notification flows routinely run inside agent
+  sessions. Fixtures plant both dummies in a Codex rollout; the
+  mutation check confirms only the new pairs fail when the patterns
+  are removed.
+
 - Two new detection patterns: Linear API keys (`lin_api_...`) and
   Notion integration tokens (`ntn_<digits>_...`). Neither format was
   named by any pattern, so one pasted into a session record surfaced
