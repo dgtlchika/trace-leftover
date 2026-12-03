@@ -9,6 +9,14 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Linear API keys (`lin_api_...`) and
+  Notion integration tokens (`ntn_<digits>_...`). Neither format was
+  named by any pattern, so one pasted into a session record surfaced
+  only behind a `Bearer` prefix or a named assignment -- even though
+  issue-tracking and docs flows routinely run inside agent sessions.
+  Fixtures plant both dummies in a Codex rollout; the mutation check
+  confirms only the new pairs fail when the patterns are removed.
+
 - Two new detection patterns: Replicate API tokens (`r8_...`) and
   Resend API keys (`re_...`). Neither format was named by any
   pattern, so one pasted into a session record surfaced only behind

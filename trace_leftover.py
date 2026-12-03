@@ -180,6 +180,24 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Linear API keys are "lin_api_" plus a long alphanumeric
+        # body. Issue-tracking work runs inside agent sessions (often
+        # via MCP), so a key pasted into a transcript only surfaced
+        # behind a "Bearer" prefix or a named assignment before.
+        "linear_api_key",
+        re.compile(rb"lin_api_[A-Za-z0-9]{40,}"),
+        0,
+    ),
+    (
+        # Notion integration tokens (current format) are "ntn_"
+        # plus a numeric workspace segment, an underscore and a long
+        # alphanumeric body. Note-taking / docs work runs inside
+        # agent sessions, so the same fallback-only gap applied.
+        "notion_integration_token",
+        re.compile(rb"ntn_[0-9]+_[A-Za-z0-9]{20,}"),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern

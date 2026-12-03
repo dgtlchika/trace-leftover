@@ -42,6 +42,8 @@ DUMMIES: dict[str, str] = {
     "perplexity_api_key": "pplx-" + "C" * 48,
     "replicate_api_token": "r8_" + "D" * 40,
     "resend_api_key": "re_" + "E" * 32,
+    "linear_api_key": "lin_api_" + "F" * 40,
+    "notion_integration_token": "ntn_" + "1234567890" + "_" + "G" * 35,
     # JWT assembled from its three base64url segments; the header and
     # payload segments start with the base64url encoding of '{"'.
     "jwt_token": "eyJ" + "Q" * 12 + "." + "eyJ" + "R" * 12 + "." + "S" * 24,
@@ -77,6 +79,8 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + _jsonl_line(f"perplexity key {DUMMIES['perplexity_api_key']} for search")
         + _jsonl_line(f"replicate token {DUMMIES['replicate_api_token']} for models")
         + _jsonl_line(f"resend key {DUMMIES['resend_api_key']} for mail")
+        + _jsonl_line(f"linear key {DUMMIES['linear_api_key']} for issues")
+        + _jsonl_line(f"notion token {DUMMIES['notion_integration_token']} for docs")
         + _jsonl_line(f"session jwt {DUMMIES['jwt_token']} was logged")
         + _jsonl_line(f"pasted key block {DUMMIES['private_key_block']} here")
         + _jsonl_line("nothing secret in this line"),
@@ -576,6 +580,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("rollout-fixture.jsonl", "perplexity_api_key"),
     ("rollout-fixture.jsonl", "replicate_api_token"),
     ("rollout-fixture.jsonl", "resend_api_key"),
+    ("rollout-fixture.jsonl", "linear_api_key"),
+    ("rollout-fixture.jsonl", "notion_integration_token"),
     ("grok-session-fixture.jsonl", "xai_api_key"),
     ("rollout-fixture.jsonl", "jwt"),
     ("rollout-fixture.jsonl", "private_key_block"),
