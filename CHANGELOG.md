@@ -9,6 +9,15 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: SendGrid API keys
+  (`SG.<22 chars>.<43 chars>`) and PyPI API tokens (`pypi-…`).
+  Neither format was named by any pattern, so one pasted into a
+  session record surfaced only behind a `Bearer` prefix or a named
+  assignment -- even though mail-sending and package-publishing
+  flows routinely run inside agent sessions. Fixtures plant both
+  dummies in a Codex rollout; the mutation check confirms only the
+  new pairs fail when the patterns are removed.
+
 - Two new detection patterns: Stripe secret/restricted keys
   (`sk_live_…` / `sk_test_…` / `rk_live_…` / `rk_test_…`) and Stripe
   webhook signing secrets (`whsec_…`). The OpenAI pattern requires

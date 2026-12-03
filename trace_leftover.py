@@ -127,6 +127,25 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # SendGrid API keys are "SG." plus a 22-character segment, a
+        # dot, and a 43-character segment. Mail-sending work runs
+        # inside agent sessions, so a key pasted into a transcript
+        # only surfaced behind a "Bearer" prefix or a named
+        # assignment before.
+        "sendgrid_api_key",
+        re.compile(rb"SG\.[A-Za-z0-9_\-]{22}\.[A-Za-z0-9_\-]{43}"),
+        0,
+    ),
+    (
+        # PyPI API tokens are macaroons serialised as "pypi-" plus a
+        # long base64url body. Publishing flows (twine upload) run
+        # inside agent sessions, so the token lands in transcripts
+        # and shell snapshots; again, only the fallbacks caught one.
+        "pypi_token",
+        re.compile(rb"pypi-[A-Za-z0-9_\-]{50,}"),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern
