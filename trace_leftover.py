@@ -53,6 +53,17 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # GitHub's other documented token prefixes: gho_ (OAuth access
+        # token), ghu_ (user-to-server), ghs_ (server-to-server) and
+        # ghr_ (refresh token). Only ghp_ and github_pat_ were covered,
+        # so an OAuth or GitHub App token pasted into a session record
+        # surfaced only if it happened to sit behind a Bearer prefix or
+        # a named assignment.
+        "github_token_other",
+        re.compile(rb"gh[ousr]_[A-Za-z0-9]{36,}"),
+        0,
+    ),
+    (
         "aws_access_key_id",
         re.compile(rb"(?:AKIA|ASIA)[0-9A-Z]{16}"),
         0,

@@ -19,6 +19,7 @@ DUMMIES: dict[str, str] = {
     "anthropic_api_key": "sk-ant-" + "B" * 40,
     "github_token_classic": "ghp_" + "C" * 36,
     "github_token_fine_grained": "github_pat_" + "D" * 30,
+    "github_token_oauth": "gho_" + "T" * 36,
     "aws_access_key_id": "AKIA" + "E" * 16,
     "slack_token": "xoxb-" + "1" * 12 + "-" + "F" * 12,
     "google_api_key": "AIza" + "G" * 35,
@@ -56,6 +57,7 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + _jsonl_line(f"Authorization: Bearer {DUMMIES['bearer_token']}")
         + _jsonl_line(f"config: api_key = \"{DUMMIES['generic_assignment']}\"")
         + _jsonl_line(f"hf token {DUMMIES['huggingface_token']} for the hub")
+        + _jsonl_line(f"oauth token {DUMMIES['github_token_oauth']} from gh auth")
         + _jsonl_line(f"session jwt {DUMMIES['jwt_token']} was logged")
         + _jsonl_line(f"pasted key block {DUMMIES['private_key_block']} here")
         + _jsonl_line("nothing secret in this line"),
@@ -544,6 +546,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.json", "generic_assignment"),
     ("mcp-log-fixture.jsonl", "anthropic_api_key"),
     ("rollout-fixture.jsonl", "huggingface_token"),
+    ("rollout-fixture.jsonl", "github_token_other"),
     ("rollout-fixture.jsonl", "jwt"),
     ("rollout-fixture.jsonl", "private_key_block"),
     ("apps-fixture.json", "gitlab_token"),

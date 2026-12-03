@@ -9,6 +9,16 @@ version tag is cut.
 
 ### Added
 
+- New detection pattern `github_token_other`: GitHub's remaining
+  documented token prefixes (`gho_…` OAuth access tokens, `ghu_…`
+  user-to-server, `ghs_…` server-to-server, `ghr_…` refresh tokens).
+  Only `ghp_…` and
+  `github_pat_…` were covered, so an OAuth or GitHub App token in a
+  session record surfaced only behind a `Bearer` prefix or a named
+  assignment. A fixture plants a dummy `gho_` token in a Codex
+  rollout record; the mutation check confirms only the new pair
+  fails when the pattern is removed.
+
 - Claude Code MCP logs: the `claude` target now also scans
   `~/.cache/claude-cli-nodejs`, where Claude Code writes per-project
   MCP server logs (`<project>/mcp-logs-<server>/<timestamp>.jsonl`).
