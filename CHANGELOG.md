@@ -9,6 +9,17 @@ version tag is cut.
 
 ### Added
 
+- Gemini top-level backup/temp copies: `state.json.bak` and
+  `projects.json.<uuid>.tmp` sit next to the live top-level JSON
+  records in `~/.gemini` on a real install (measured 2026-12-03) but
+  were never scanned -- neither name ends in a plain `.json` suffix.
+  They snapshot the same settings/state content as the live files
+  (the same blind spot the `claude` target fixed for its own top
+  level). The `gemini` target now also matches `.bak` / `.tmp`
+  variants of top-level text records; fixtures plant dummy values
+  in both shapes.
+
+
 - Claude top-level temp copies: stale temp copies of top-level JSON
   records in `~/.claude` (names like `.credentials.json.tmp.<hash>`)
   were never scanned -- the name ends in the hash, not `.json`, and

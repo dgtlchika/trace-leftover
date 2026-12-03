@@ -263,8 +263,20 @@ def iter_gemini_targets(gemini_dir: Path):
     yield from _iter_tree(gemini_dir / "history")
     if gemini_dir.is_dir():
         # Top-level text records (e.g. settings / history files).
+        # Backup and temp copies of those same records also sit at the
+        # top level on a real install (measured 2026-12-03:
+        # state.json.bak and projects.json.<uuid>.tmp next to the live
+        # files); their names do not end in a plain text suffix, so the
+        # suffix check alone never reaches them even though they
+        # snapshot the same settings/state content as the live files.
+        backup_name = re.compile(
+            r"\.(jsonl|json|txt|md|log)"
+            r"(\.(bak|tmp)($|[-.])|\.[A-Za-z0-9_-]+\.tmp$)"
+        )
         for path in sorted(gemini_dir.iterdir()):
-            if path.is_file() and path.suffix in {".jsonl", ".json", ".txt", ".md", ".log"}:
+            if not path.is_file():
+                continue
+            if path.suffix in {".jsonl", ".json", ".txt", ".md", ".log"} or backup_name.search(path.name):
                 yield path
 
 

@@ -223,6 +223,19 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Gemini CLI: top-level backup / temp copies ------------------------
+    # A real install keeps state.json.bak and projects.json.<uuid>.tmp
+    # next to the live top-level JSON records; neither name ends in a
+    # plain .json suffix, so neither was scanned before.
+    (root / ".gemini" / "settings.json.bak").write_text(
+        json.dumps({"api_key": DUMMIES["generic_assignment"]}),
+        encoding="utf-8",
+    )
+    (root / ".gemini" / "projects.json.a1b2c3d4.tmp").write_text(
+        json.dumps({"api_key": DUMMIES["generic_assignment"]}),
+        encoding="utf-8",
+    )
+
 
     # --- Antigravity CLI: ~/.gemini/antigravity-cli subtree ----------------
     # agy keeps conversation databases, CLI logs, brain/ session artifacts
@@ -456,6 +469,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("state-verdicts-fixture.json", "generic_assignment"),
     ("telemetry-fixture.json", "anthropic_api_key"),
     ("history-fixture.json", "google_api_key"),
+    ("settings.json.bak", "generic_assignment"),
+    ("projects.json.a1b2c3d4.tmp", "generic_assignment"),
     ("conversation-fixture.db", "slack_token"),
     ("antigravity-oauth-token", "google_api_key"),
     ("history.jsonl", "anthropic_api_key"),
