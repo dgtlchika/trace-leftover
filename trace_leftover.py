@@ -220,6 +220,28 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Slack incoming-webhook URLs embed the credential in the
+        # path: /services/<team>/<channel>/<token>. Like the Discord
+        # webhook, the URL alone -- with no assignment or Bearer
+        # prefix -- grants posting, so a pasted webhook URL was
+        # missed entirely before.
+        "slack_webhook_url",
+        re.compile(
+            rb"https://hooks\.slack\.com/services/"
+            rb"T[A-Z0-9]{8,}/B[A-Z0-9]{8,}/[A-Za-z0-9]{24}"
+        ),
+        0,
+    ),
+    (
+        # Telegram bot tokens are "<bot id>:<35-char base64url-ish
+        # secret>". Bot wiring runs inside agent sessions, so a token
+        # pasted into a transcript only surfaced behind a named
+        # assignment before (the colon form matches no other pattern).
+        "telegram_bot_token",
+        re.compile(rb"[0-9]{8,10}:[A-Za-z0-9_\-]{35}"),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern

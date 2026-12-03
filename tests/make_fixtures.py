@@ -46,6 +46,8 @@ DUMMIES: dict[str, str] = {
     "notion_integration_token": "ntn_" + "1234567890" + "_" + "G" * 35,
     "twilio_api_key": "SK" + "a1" * 16,
     "discord_webhook_url": "https://discord.com/api/webhooks/" + "1" * 18 + "/" + "H" * 68,
+    "slack_webhook_url": "https://hooks.slack.com/services/" + "T" + "1" * 10 + "/" + "B" + "2" * 10 + "/" + "I" * 24,
+    "telegram_bot_token": "123456789" + ":" + "J" * 35,
     # JWT assembled from its three base64url segments; the header and
     # payload segments start with the base64url encoding of '{"'.
     "jwt_token": "eyJ" + "Q" * 12 + "." + "eyJ" + "R" * 12 + "." + "S" * 24,
@@ -85,6 +87,8 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + _jsonl_line(f"notion token {DUMMIES['notion_integration_token']} for docs")
         + _jsonl_line(f"twilio key {DUMMIES['twilio_api_key']} for sms")
         + _jsonl_line(f"notify via {DUMMIES['discord_webhook_url']} please")
+        + _jsonl_line(f"slack notify via {DUMMIES['slack_webhook_url']} please")
+        + _jsonl_line(f"telegram bot {DUMMIES['telegram_bot_token']} for alerts")
         + _jsonl_line(f"session jwt {DUMMIES['jwt_token']} was logged")
         + _jsonl_line(f"pasted key block {DUMMIES['private_key_block']} here")
         + _jsonl_line("nothing secret in this line"),
@@ -588,6 +592,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("rollout-fixture.jsonl", "notion_integration_token"),
     ("rollout-fixture.jsonl", "twilio_api_key"),
     ("rollout-fixture.jsonl", "discord_webhook_url"),
+    ("rollout-fixture.jsonl", "slack_webhook_url"),
+    ("rollout-fixture.jsonl", "telegram_bot_token"),
     ("grok-session-fixture.jsonl", "xai_api_key"),
     ("rollout-fixture.jsonl", "jwt"),
     ("rollout-fixture.jsonl", "private_key_block"),
