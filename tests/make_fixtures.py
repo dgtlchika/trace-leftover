@@ -40,6 +40,8 @@ DUMMIES: dict[str, str] = {
     "pypi_token": "pypi-" + "A" * 60,
     "groq_api_key": "gsk_" + "B" * 52,
     "perplexity_api_key": "pplx-" + "C" * 48,
+    "replicate_api_token": "r8_" + "D" * 40,
+    "resend_api_key": "re_" + "E" * 32,
     # JWT assembled from its three base64url segments; the header and
     # payload segments start with the base64url encoding of '{"'.
     "jwt_token": "eyJ" + "Q" * 12 + "." + "eyJ" + "R" * 12 + "." + "S" * 24,
@@ -73,6 +75,8 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + _jsonl_line(f"pypi token {DUMMIES['pypi_token']} for upload")
         + _jsonl_line(f"groq key {DUMMIES['groq_api_key']} for inference")
         + _jsonl_line(f"perplexity key {DUMMIES['perplexity_api_key']} for search")
+        + _jsonl_line(f"replicate token {DUMMIES['replicate_api_token']} for models")
+        + _jsonl_line(f"resend key {DUMMIES['resend_api_key']} for mail")
         + _jsonl_line(f"session jwt {DUMMIES['jwt_token']} was logged")
         + _jsonl_line(f"pasted key block {DUMMIES['private_key_block']} here")
         + _jsonl_line("nothing secret in this line"),
@@ -570,6 +574,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("rollout-fixture.jsonl", "pypi_token"),
     ("rollout-fixture.jsonl", "groq_api_key"),
     ("rollout-fixture.jsonl", "perplexity_api_key"),
+    ("rollout-fixture.jsonl", "replicate_api_token"),
+    ("rollout-fixture.jsonl", "resend_api_key"),
     ("grok-session-fixture.jsonl", "xai_api_key"),
     ("rollout-fixture.jsonl", "jwt"),
     ("rollout-fixture.jsonl", "private_key_block"),

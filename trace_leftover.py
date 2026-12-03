@@ -163,6 +163,23 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Replicate API tokens are "r8_" plus a long alphanumeric
+        # body. Model-running work runs inside agent sessions, so a
+        # token pasted into a transcript only surfaced behind a
+        # "Bearer" prefix or a named assignment before.
+        "replicate_api_token",
+        re.compile(rb"r8_[A-Za-z0-9]{32,}"),
+        0,
+    ),
+    (
+        # Resend API keys are "re_" plus a long alphanumeric /
+        # underscore body. Mail-sending work runs inside agent
+        # sessions, so the same fallback-only gap applied.
+        "resend_api_key",
+        re.compile(rb"re_[A-Za-z0-9_]{24,}"),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern
