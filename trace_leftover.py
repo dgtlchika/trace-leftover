@@ -349,6 +349,17 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Tailscale credentials carry a "tskey-" prefix naming the
+        # kind: "tskey-api-" for API access tokens, "tskey-auth-"
+        # for auth keys and "tskey-client-" for OAuth client secrets
+        # (Tailscale API documentation: each is "identifiable by
+        # the prefix"). Network wiring runs inside agent sessions,
+        # so the same fallback-only gap applied.
+        "tailscale_token",
+        re.compile(rb"tskey-(?:api|auth|client)-[A-Za-z0-9_\-]{20,}"),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern

@@ -82,7 +82,8 @@ Hugging Face (`hf_…`), xAI (`xai-…`), npm (`npm_…`), Stripe (`sk_live_…`
 (`sntryu_…` / `sntrys_…`), Doppler tokens (`dp.ct.…` / `dp.pt.…` /
 `dp.sa.…` / `dp.st.…`), PlanetScale tokens
 (`pscale_tkn_…` / `pscale_oauth_…`), Square tokens (`sq0atp-…` /
-`sq0csp-…`), JSON Web Tokens
+`sq0csp-…`), Tailscale tokens (`tskey-api-…` / `tskey-auth-…` /
+`tskey-client-…`), JSON Web Tokens
 (`eyJ…`), PEM private key
 headers (`-----BEGIN … PRIVATE KEY-----`), `Bearer` tokens, and generic
 assignments with long values — `api_key` / `password` / `secret` / `token`,

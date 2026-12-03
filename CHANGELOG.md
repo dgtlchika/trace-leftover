@@ -9,6 +9,18 @@ version tag is cut.
 
 ### Added
 
+- One new detection pattern: Tailscale tokens
+  (`tskey-api-` for API access tokens, `tskey-auth-` for auth
+  keys and `tskey-client-` for OAuth client secrets, each
+  identifiable by its prefix per Tailscale's API documentation,
+  followed by a long body). No pattern named this format, so one
+  pasted into a session record surfaced only behind a
+  `Bearer` prefix or a named assignment -- even though tailnet
+  wiring routinely runs inside agent sessions. Fixtures plant a
+  dummy in a Codex rollout; the mutation check confirms only
+  the new pair fails when the pattern is removed, and short
+  look-alikes do not fire.
+
 - Two new detection patterns: PlanetScale tokens
   (`pscale_tkn_` for service tokens and `pscale_oauth_` for
   OAuth tokens, followed by a long body, per PlanetScale's
