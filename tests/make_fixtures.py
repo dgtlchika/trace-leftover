@@ -34,6 +34,8 @@ DUMMIES: dict[str, str] = {
     "huggingface_token": "hf_" + "P" * 34,
     "xai_api_key": "xai-" + "U" * 48,
     "npm_token": "npm_" + "V" * 36,
+    "stripe_secret_key": "sk_" + "live_" + "W" * 32,
+    "stripe_webhook_secret": "whsec_" + "X" * 32,
     # JWT assembled from its three base64url segments; the header and
     # payload segments start with the base64url encoding of '{"'.
     "jwt_token": "eyJ" + "Q" * 12 + "." + "eyJ" + "R" * 12 + "." + "S" * 24,
@@ -61,6 +63,8 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + _jsonl_line(f"hf token {DUMMIES['huggingface_token']} for the hub")
         + _jsonl_line(f"oauth token {DUMMIES['github_token_oauth']} from gh auth")
         + _jsonl_line(f"npm publish used {DUMMIES['npm_token']} in ci")
+        + _jsonl_line(f"stripe key {DUMMIES['stripe_secret_key']} for checkout")
+        + _jsonl_line(f"webhook secret {DUMMIES['stripe_webhook_secret']} for endpoint")
         + _jsonl_line(f"session jwt {DUMMIES['jwt_token']} was logged")
         + _jsonl_line(f"pasted key block {DUMMIES['private_key_block']} here")
         + _jsonl_line("nothing secret in this line"),
@@ -552,6 +556,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("rollout-fixture.jsonl", "huggingface_token"),
     ("rollout-fixture.jsonl", "github_token_other"),
     ("rollout-fixture.jsonl", "npm_token"),
+    ("rollout-fixture.jsonl", "stripe_secret_key"),
+    ("rollout-fixture.jsonl", "stripe_webhook_secret"),
     ("grok-session-fixture.jsonl", "xai_api_key"),
     ("rollout-fixture.jsonl", "jwt"),
     ("rollout-fixture.jsonl", "private_key_block"),

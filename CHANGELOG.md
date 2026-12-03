@@ -9,6 +9,16 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Stripe secret/restricted keys
+  (`sk_live_…` / `sk_test_…` / `rk_live_…` / `rk_test_…`) and Stripe
+  webhook signing secrets (`whsec_…`). The OpenAI pattern requires
+  `sk-` with a hyphen, so the underscore Stripe form was only caught
+  behind a `Bearer` prefix or a named assignment, even though payment
+  work (checkout, webhooks, refunds) routinely runs inside agent
+  sessions. Fixtures plant both dummies in a Codex rollout; the
+  mutation check confirms only the new pairs fail when the patterns
+  are removed.
+
 - Two new detection patterns: xAI API keys (`xai-…`) and npm access
   tokens (`npm_…`, exactly 36 alphanumeric characters after the
   prefix). Neither format was named by any pattern, so one pasted

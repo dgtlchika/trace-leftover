@@ -109,6 +109,24 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Stripe secret and restricted keys are "sk_live_" / "sk_test_" /
+        # "rk_live_" / "rk_test_" plus a long alphanumeric body. Payment
+        # work runs inside agent sessions (checkout, webhooks, refunds),
+        # so these land in transcripts; the OpenAI pattern requires
+        # "sk-" with a hyphen, so the underscore form was only caught
+        # behind a Bearer prefix or a named assignment.
+        "stripe_secret_key",
+        re.compile(rb"(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{24,}"),
+        0,
+    ),
+    (
+        # Stripe webhook signing secrets are "whsec_" plus a long
+        # alphanumeric body, pasted when wiring up webhook endpoints.
+        "stripe_webhook_secret",
+        re.compile(rb"whsec_[A-Za-z0-9]{24,}"),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern
