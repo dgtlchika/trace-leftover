@@ -9,6 +9,19 @@ version tag is cut.
 
 ### Added
 
+- Claude Code MCP logs: the `claude` target now also scans
+  `~/.cache/claude-cli-nodejs`, where Claude Code writes per-project
+  MCP server logs (`<project>/mcp-logs-<server>/<timestamp>.jsonl`).
+  Measured on two real installs (2026-12-03): 2,821 files on one,
+  4,609 on the other -- session-derived MCP traffic records that sit
+  outside `~/.claude`, so no existing scan reached them. A fixture
+  plants a dummy key in an MCP log and the mutation check confirms
+  only the new pair fails when the wiring is removed. Real-home
+  measurement (kohaku-01 install, `--only claude`): scanned files
+  99 -> 4,708 (+4,609, exactly the MCP log tree); findings unchanged
+  (the measured logs held no secret-shaped values).
+
+
 - Four new detection patterns: GitLab personal access tokens
   (`glpat-…`), Hugging Face tokens (`hf_…`), JSON Web Tokens, and PEM
   private key headers (`-----BEGIN … PRIVATE KEY-----`). Session

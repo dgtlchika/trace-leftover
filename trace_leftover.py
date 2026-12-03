@@ -252,6 +252,20 @@ def iter_claude_main_config(home: Path):
         yield config
 
 
+def iter_claude_mcp_log_targets(home: Path):
+    """Yield Claude Code MCP logs under ~/.cache/claude-cli-nodejs.
+
+    Measured on two real installs (2026-12-03): Claude Code writes
+    per-project MCP server logs to
+    ~/.cache/claude-cli-nodejs/<project>/mcp-logs-<server>/<timestamp>.jsonl
+    -- 2,821 files on one install, 4,609 on another. They record the
+    MCP traffic of live sessions (tool calls and responses), so they
+    are session-derived records in the same sense as ~/.claude/projects,
+    but the ~/.claude scans never reach the cache tree.
+    """
+    yield from _iter_tree(home / ".cache" / "claude-cli-nodejs")
+
+
 def iter_claude_mem_targets(mem_dir: Path):
     """Yield files to scan under ~/.claude-mem (claude-mem plugin).
 
@@ -486,6 +500,9 @@ def run(home: Path, only: str | None) -> tuple[list[dict], int]:
         # The main config (~/.claude.json) lives in the home root,
         # outside ~/.claude; scan it as part of this target.
         targets.extend(iter_claude_main_config(home))
+        # MCP logs live under ~/.cache, outside ~/.claude; scan them
+        # as part of this target too.
+        targets.extend(iter_claude_mcp_log_targets(home))
     if only in (None, "gemini"):
         gemini_dir = home / ".gemini"
         if gemini_dir.is_dir():

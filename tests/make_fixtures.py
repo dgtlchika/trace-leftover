@@ -110,6 +110,21 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Claude Code: MCP logs under ~/.cache/claude-cli-nodejs ------------
+    # Claude Code writes per-project MCP server logs outside ~/.claude,
+    # under ~/.cache/claude-cli-nodejs/<project>/mcp-logs-<server>/.
+    # They record live-session MCP traffic, so a secret passed to an MCP
+    # server can sit there even though the ~/.claude scans never reach it.
+    mcp_logs = (
+        root / ".cache" / "claude-cli-nodejs" / "-fixture"
+        / "mcp-logs-fixture-server"
+    )
+    mcp_logs.mkdir(parents=True)
+    (mcp_logs / "mcp-log-fixture.jsonl").write_text(
+        _jsonl_line(f"mcp request carried {DUMMIES['anthropic_api_key']}"),
+        encoding="utf-8",
+    )
+
     # --- Codex: prefixed / token-name assignments (v0.2 cases) ------------
     prefixed = codex_sessions / "rollout-prefixed.jsonl"
     prefixed.write_text(
@@ -527,6 +542,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("owner-prompts-fixture.md", "openai_api_key"),
     ("history.db", "github_token_fine_grained"),
     ("config.json", "generic_assignment"),
+    ("mcp-log-fixture.jsonl", "anthropic_api_key"),
     ("rollout-fixture.jsonl", "huggingface_token"),
     ("rollout-fixture.jsonl", "jwt"),
     ("rollout-fixture.jsonl", "private_key_block"),

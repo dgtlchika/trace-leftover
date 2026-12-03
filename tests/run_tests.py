@@ -93,10 +93,11 @@ def main() -> int:
         proc_c = run_cli(home, "--json", "--only", "claude")
         payload_c = json.loads(proc_c.stdout)
         check(
-            "--only claude scans only .claude (+ ~/.claude.json)",
+            "--only claude scans only .claude (+ ~/.claude.json + MCP logs)",
             all(
                 ".claude" in Path(f["path"]).parts
                 or ".claude.json" in Path(f["path"]).parts
+                or "claude-cli-nodejs" in Path(f["path"]).parts
                 for f in payload_c["findings"]
             )
             and len(payload_c["findings"]) > 0,
