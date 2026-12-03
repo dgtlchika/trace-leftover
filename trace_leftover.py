@@ -296,6 +296,37 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Sentry auth tokens carry a type prefix (Sentry docs,
+        # "Token and Credential Formats"): "sntryu_" plus 64
+        # lowercase hex chars for personal auth tokens, and
+        # "sntrys_" plus a base64 payload segment, an underscore
+        # and a 43-char segment for organization auth tokens.
+        # Release / CI wiring runs inside agent sessions, so a
+        # token pasted into a transcript only surfaced behind a
+        # Bearer prefix or a named assignment before.
+        "sentry_auth_token",
+        re.compile(
+            rb"sntryu_[a-f0-9]{64}"
+            rb"|sntrys_[A-Za-z0-9+/=]+_[A-Za-z0-9+/]{43}"
+        ),
+        0,
+    ),
+    (
+        # Doppler tokens carry a "dp." prefix naming the token
+        # kind -- ct (CLI) / pt (personal) / sa (service account)
+        # / scim / audit -- followed by a 40-44 char body; service
+        # tokens are "dp.st." with an optional config slug segment
+        # before the body (Doppler's published Auth Token Formats).
+        # Secrets-injection work runs inside agent sessions, so
+        # the same fallback-only gap applied.
+        "doppler_token",
+        re.compile(
+            rb"dp\.(?:ct|pt|sa|scim|audit|st(?:\.[a-z0-9_\-]{2,35})?)"
+            rb"\.[A-Za-z0-9]{40,44}"
+        ),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern

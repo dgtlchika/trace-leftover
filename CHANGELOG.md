@@ -9,6 +9,22 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Sentry auth tokens
+  (`sntryu_` plus 64 hex chars for personal tokens, `sntrys_`
+  plus a payload segment and a 43-char segment for organization
+  tokens, per Sentry's published token formats) and Doppler
+  tokens (`dp.ct.` / `dp.pt.` / `dp.sa.` / `dp.scim.` /
+  `dp.audit.`, plus `dp.st.` service tokens with an optional
+  config slug, followed by a 40-44 char body, per Doppler's
+  published token formats). Neither format was named by any
+  pattern, so one pasted into a session record surfaced only
+  behind a `Bearer` prefix or a named assignment -- even though
+  release and secrets-injection work routinely runs inside
+  agent sessions. Fixtures plant both dummies in a Codex
+  rollout; the mutation check confirms only the new pairs fail
+  when the patterns are removed, and short look-alikes do not
+  fire.
+
 - Two new detection patterns: Grafana service account tokens
   (`glsa_` plus a long alphanumeric body) and HashiCorp Vault
   tokens (`hvs.` service / `hvb.` batch prefix plus a long body).

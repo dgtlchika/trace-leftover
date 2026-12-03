@@ -53,6 +53,8 @@ DUMMIES: dict[str, str] = {
     "digitalocean_token": "dop_v1_" + "b2" * 32,
     "grafana_service_account_token": "glsa_" + "c3" * 20,
     "hashicorp_vault_token": "hvs." + "d4" * 16,
+    "sentry_auth_token": "sntryu_" + "e5" * 32,
+    "doppler_token": "dp.st.prd." + "f6" * 21,
     # JWT assembled from its three base64url segments; the header and
     # payload segments start with the base64url encoding of '{"'.
     "jwt_token": "eyJ" + "Q" * 12 + "." + "eyJ" + "R" * 12 + "." + "S" * 24,
@@ -99,6 +101,8 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + _jsonl_line(f"digitalocean token {DUMMIES['digitalocean_token']} for infra")
         + _jsonl_line(f"grafana token {DUMMIES['grafana_service_account_token']} for dashboards")
         + _jsonl_line(f"vault token {DUMMIES['hashicorp_vault_token']} for secrets")
+        + _jsonl_line(f"sentry token {DUMMIES['sentry_auth_token']} for releases")
+        + _jsonl_line(f"doppler token {DUMMIES['doppler_token']} for secrets")
         + _jsonl_line(f"session jwt {DUMMIES['jwt_token']} was logged")
         + _jsonl_line(f"pasted key block {DUMMIES['private_key_block']} here")
         + _jsonl_line("nothing secret in this line"),
@@ -609,6 +613,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("rollout-fixture.jsonl", "digitalocean_token"),
     ("rollout-fixture.jsonl", "grafana_service_account_token"),
     ("rollout-fixture.jsonl", "hashicorp_vault_token"),
+    ("rollout-fixture.jsonl", "sentry_auth_token"),
+    ("rollout-fixture.jsonl", "doppler_token"),
     ("grok-session-fixture.jsonl", "xai_api_key"),
     ("rollout-fixture.jsonl", "jwt"),
     ("rollout-fixture.jsonl", "private_key_block"),
