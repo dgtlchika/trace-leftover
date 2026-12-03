@@ -9,6 +9,14 @@ version tag is cut.
 
 ### Added
 
+- Mem0 coverage: the Mem0 memory layer keeps its local state in
+  `~/.mem0`, outside every agent directory, so no existing target
+  ever reached it. Measured on a real install (2026-12-03) plus the
+  installed package's own default configuration: `history.db` is a
+  SQLite log of every memory ADD / UPDATE / DELETE holding the old
+  and new memory text, and `config.json` sits at the top level. The
+  new `mem0` target scans the top-level databases (incl. WAL) and
+  text records; fixtures plant dummy values in both files.
 - Aider coverage: Aider keeps its records as loose `~/.aider*` files
   in the home root (config with possible api-key entries, model
   settings, chat/input histories) and has no state directory, so no

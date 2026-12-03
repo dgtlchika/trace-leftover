@@ -381,6 +381,21 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         b"SQLite format 3\x00" + DUMMIES["aws_access_key_id"].encode() + b"\x00"
     )
 
+    # --- Mem0: ~/.mem0 -------------------------------------------------------
+    # The Mem0 memory layer keeps its local state in ~/.mem0: config.json
+    # at the top level (measured on a real install) and history.db, the
+    # SQLite mutation log whose default path the package's own config
+    # points inside ~/.mem0. Neither was scanned before.
+    mem0_dir = root / ".mem0"
+    mem0_dir.mkdir(parents=True)
+    (mem0_dir / "history.db").write_bytes(
+        b"SQLite format 3\x00" + DUMMIES["github_token_fine_grained"].encode() + b"\x00"
+    )
+    (mem0_dir / "config.json").write_text(
+        json.dumps({"llm_api_key": DUMMIES["codex_auth_access_token"]}),
+        encoding="utf-8",
+    )
+
     # --- Clean control file ------------------------------------------------
     clean = codex_sessions / "rollout-clean.jsonl"
     clean.write_text(_jsonl_line("hello world, nothing to see here"), encoding="utf-8")
@@ -438,4 +453,6 @@ EXPECTED: set[tuple[str, str]] = {
     ("settings.json", "generic_assignment"),
     ("claude-mem-fixture.log", "bearer_token"),
     ("chroma.sqlite3", "aws_access_key_id"),
+    ("history.db", "github_token_fine_grained"),
+    ("config.json", "generic_assignment"),
 }

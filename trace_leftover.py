@@ -358,6 +358,31 @@ def iter_aider_targets(home: Path):
                 yield path
 
 
+def iter_mem0_targets(mem0_dir: Path):
+    """Yield files to scan under ~/.mem0 (Mem0 memory layer).
+
+    Mem0 keeps its local state in ~/.mem0 (MEM0_DIR overrides it), a
+    directory none of the agent targets reach. Measured on a real
+    install (2026-12-03, the Mem0 evaluation install): config.json
+    sits at the top level, and the installed package's own default
+    configuration (mem0/configs/base.py) points history_db_path at
+    ~/.mem0/history.db -- a SQLite log of every memory ADD / UPDATE /
+    DELETE holding the old and new memory text, which is
+    session-derived content in exactly the same sense as the agent
+    transcripts above. The default local vector store (Qdrant) lives
+    under /tmp in this version, outside the home tree, so it stays
+    out of scope.
+    """
+    if mem0_dir.is_dir():
+        db_name = re.compile(r"\.(db|sqlite|sqlite3)(-wal)?$")
+        for path in sorted(mem0_dir.iterdir()):
+            if not path.is_file():
+                continue
+            # SQLite databases (incl. WAL) and top-level text records.
+            if db_name.search(path.name) or path.suffix in {".jsonl", ".json", ".txt", ".md", ".log"}:
+                yield path
+
+
 def scan_file(path: Path) -> dict[str, dict]:
     try:
         size = path.stat().st_size
@@ -435,6 +460,12 @@ def run(home: Path, only: str | None) -> tuple[list[dict], int]:
             targets.extend(aider_files)
         else:
             print("note: no ~/.aider* files found, skipped", file=sys.stderr)
+    if only in (None, "mem0"):
+        mem0_dir = home / ".mem0"
+        if mem0_dir.is_dir():
+            targets.extend(iter_mem0_targets(mem0_dir))
+        else:
+            print(f"note: {mem0_dir} not found, skipped", file=sys.stderr)
 
     for path in targets:
         files_scanned += 1
@@ -482,7 +513,7 @@ def main(argv: list[str] | None = None) -> int:
         description=(
             "Read-only scanner for secret-like leftovers in AI agent session "
             "records (Codex CLI / Claude Code / Gemini CLI / Antigravity CLI / "
-            "Grok Build / Cursor / Aider). Masked output, "
+            "Grok Build / Cursor / Aider / Mem0). Masked output, "
             "fully offline."
         ),
     )
@@ -494,7 +525,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0"],
         default=None,
         help="Scan only one agent's records.",
     )
