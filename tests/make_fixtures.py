@@ -162,6 +162,24 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         json.dumps({"env": {"API_KEY": DUMMIES["generic_assignment"]}}),
         encoding="utf-8",
     )
+    claude_session_env = root / ".claude" / "session-env"
+    claude_session_env.mkdir(parents=True)
+    (claude_session_env / "session-env-fixture.sh").write_text(
+        f"export FIXTURE_API_KEY={DUMMIES["generic_assignment"]}\n",
+        encoding="utf-8",
+    )
+    claude_state = root / ".claude" / "state"
+    claude_state.mkdir(parents=True)
+    (claude_state / "state-verdicts-fixture.json").write_text(
+        json.dumps({"env": {"API_KEY": DUMMIES["generic_assignment"]}}),
+        encoding="utf-8",
+    )
+    claude_telemetry = root / ".claude" / "telemetry"
+    claude_telemetry.mkdir(parents=True)
+    (claude_telemetry / "telemetry-fixture.json").write_text(
+        json.dumps({"event": "fixture", "api_key": DUMMIES["anthropic_api_key"]}),
+        encoding="utf-8",
+    )
     # A timestamped backup of settings.json sits at the top level of
     # ~/.claude on a real install (settings.json.bak-<timestamp>); its
     # name carries no plain .json suffix, so a suffix-only top-level
@@ -377,6 +395,9 @@ EXPECTED: set[tuple[str, str]] = {
     (".claude.json.backup.1234567890", "generic_assignment"),
     ("settings.json.bak-20261119-0423", "generic_assignment"),
     (".claude.json", "generic_assignment"),
+    ("session-env-fixture.sh", "generic_assignment"),
+    ("state-verdicts-fixture.json", "generic_assignment"),
+    ("telemetry-fixture.json", "anthropic_api_key"),
     ("history-fixture.json", "google_api_key"),
     ("conversation-fixture.db", "slack_token"),
     ("antigravity-oauth-token", "google_api_key"),

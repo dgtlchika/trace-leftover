@@ -169,6 +169,15 @@ def iter_claude_targets(claude_dir: Path):
     yield from _iter_tree(claude_dir / "sessions")
     yield from _iter_tree(claude_dir / "shell-snapshots")
     yield from _iter_tree(claude_dir / "backups")
+    # More record stores measured on real installs (2026-12-03, two
+    # machines): session-env/ holds per-session environment captures,
+    # state/ holds JSON state records (e.g. mcp-discover-verdicts.json),
+    # and telemetry/ holds queued event payloads that failed to send
+    # (1p_failed_events.*.json) -- session-derived records all three,
+    # and none are reached by the scans above either.
+    yield from _iter_tree(claude_dir / "session-env")
+    yield from _iter_tree(claude_dir / "state")
+    yield from _iter_tree(claude_dir / "telemetry")
     if claude_dir.is_dir():
         # Top-level text records (e.g. history.jsonl, settings JSON).
         # Timestamped backups of those same records also sit at the top

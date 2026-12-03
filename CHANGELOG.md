@@ -9,6 +9,15 @@ version tag is cut.
 
 ### Added
 
+- Claude Code record-store coverage: `~/.claude/session-env/`,
+  `~/.claude/state/` and `~/.claude/telemetry/` were never scanned,
+  although all three hold session-derived records (per-session
+  environment captures, JSON state records such as
+  `mcp-discover-verdicts.json`, and queued telemetry event payloads
+  that failed to send). Measured on two real installs (2026-12-03):
+  state/ held a record file on both, telemetry/ held seven payload
+  files on one. The `claude` target now walks all three trees;
+  fixtures plant dummy values in each.
 - Claude Code top-level backup coverage: timestamped backups of
   top-level records (e.g. `~/.claude/settings.json.bak-20261119-0423`,
   measured on a real install 2026-12-03) were never scanned, because
