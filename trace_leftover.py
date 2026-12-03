@@ -257,6 +257,27 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Shopify access tokens are a prefix naming the token type
+        # (shpat_ = admin API access token, shpca_ = customer access
+        # token, shppa_ = storefront access token, shpss_ = shared
+        # secret) plus 32 lowercase hex chars. Store work runs inside
+        # agent sessions (theme / product / order APIs), so a token
+        # pasted into a transcript only surfaced behind a Bearer
+        # prefix or a named assignment before.
+        "shopify_access_token",
+        re.compile(rb"(?:shpat|shpca|shppa|shpss)_[0-9a-f]{32}"),
+        0,
+    ),
+    (
+        # DigitalOcean personal access tokens are "dop_v1_" plus 64
+        # lowercase hex chars. Infrastructure work runs inside agent
+        # sessions (droplet / DNS / Spaces wiring), so the same
+        # fallback-only gap applied.
+        "digitalocean_token",
+        re.compile(rb"dop_v1_[0-9a-f]{64}"),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern

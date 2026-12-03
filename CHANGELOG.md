@@ -9,6 +9,16 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Shopify access tokens
+  (`shpat_` / `shpca_` / `shppa_` / `shpss_` plus 32 hex chars) and
+  DigitalOcean personal access tokens (`dop_v1_` plus 64 hex chars).
+  Neither format was named by any pattern, so one pasted into a
+  session record surfaced only behind a `Bearer` prefix or a named
+  assignment -- even though store and infrastructure flows routinely
+  run inside agent sessions. Fixtures plant both dummies in a Codex
+  rollout; the mutation check confirms only the new pairs fail when
+  the patterns are removed, and short look-alikes do not fire.
+
 - One new detection pattern: database / broker connection URLs
   with an embedded password
   (`postgres://user:<password>@host`, also `mysql://`,
