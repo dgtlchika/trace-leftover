@@ -90,6 +90,8 @@ DUMMIES: dict[str, str] = {
     "pulumi_access_token": "pul-" + "b2" * 20,
     "apify_api_token": "apify_api_" + "d6" * 20,
     "jina_api_key": "jina_" + "e7" * 28,
+    "flyio_token": "fm2_" + "a1" * 20,
+    "honeycomb_ingest_key": "hcaik_" + "b2" * 14,
     "cloudinary_url": "cloudinary://" + "123456789012345" + ":" + "aB3-" * 7 + "@fixturecloud",
     # JWT assembled from its three base64url segments; the header and
     # payload segments start with the base64url encoding of '{"'.
@@ -174,6 +176,8 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + _jsonl_line(f"pulumi token {DUMMIES['pulumi_access_token']} for stacks")
         + _jsonl_line(f"apify token {DUMMIES['apify_api_token']} for actors")
         + _jsonl_line(f"jina key {DUMMIES['jina_api_key']} for reader")
+        + _jsonl_line(f"fly token {DUMMIES['flyio_token']} for deploys")
+        + _jsonl_line(f"honeycomb key {DUMMIES['honeycomb_ingest_key']} for telemetry")
         + _jsonl_line(f"cloudinary url {DUMMIES['cloudinary_url']} for media")
         + _jsonl_line(f"session jwt {DUMMIES['jwt_token']} was logged")
         + _jsonl_line(f"pasted key block {DUMMIES['private_key_block']} here")
@@ -722,6 +726,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("rollout-fixture.jsonl", "pulumi_access_token"),
     ("rollout-fixture.jsonl", "apify_api_token"),
     ("rollout-fixture.jsonl", "jina_api_key"),
+    ("rollout-fixture.jsonl", "flyio_token"),
+    ("rollout-fixture.jsonl", "honeycomb_ingest_key"),
     ("rollout-fixture.jsonl", "cloudinary_url"),
     ("grok-session-fixture.jsonl", "xai_api_key"),
     ("rollout-fixture.jsonl", "jwt"),

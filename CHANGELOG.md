@@ -9,6 +9,18 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Fly.io access tokens
+  (printed as `FlyV1 fm2_...`; the macaroon library also names
+  `fm1r` / `fm1a` / `fo1` labels) and Honeycomb ingest API keys
+  (`hcaik_` plus a long body; the `hc<letter>i<letter>_` family
+  named in libhoney's classic ingest-key regex). No pattern
+  named either format, so a credential pasted into a session
+  record surfaced only behind a `Bearer` prefix or a named
+  assignment, even though deploy and telemetry wiring routinely
+  run inside agent sessions. Fixtures plant dummies in a Codex
+  rollout; the mutation check confirms only the new pairs fail
+  when each pattern is broken, and short look-alikes do not fire.
+
 - Two new detection patterns: Apify API tokens
   (`apify_api_` plus a long alphanumeric body; Apify uses
   personal API tokens prefixed `apify_api_` for all

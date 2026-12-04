@@ -754,6 +754,29 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Fly.io access tokens are printed with the "FlyV1" scheme
+        # plus a macaroon label: current tokens use "fm2_", the
+        # macaroon library also names "fm1r" (permission), "fm1a"
+        # (discharge) and "fo1" (OAuth) labels (Fly.io token docs:
+        # tokens look like "FlyV1 fm2_..."). Deploy wiring runs
+        # inside agent sessions, so a token pasted into a transcript
+        # only surfaced behind a named assignment before.
+        "flyio_token",
+        re.compile(rb"(?:fm1r|fm1a|fm2|fo1)_[A-Za-z0-9+/=_\\-]{20,}"),
+        0,
+    ),
+    (
+        # Honeycomb ingest API keys start with "hcaik_" (the
+        # "hc<letter>i<letter>_" family named in libhoney's classic
+        # ingest-key regex; Cloudflare's Honeycomb export docs also
+        # state the key starts with "hcaik_"). Telemetry wiring runs
+        # inside agent sessions, so a key pasted into a transcript
+        # only surfaced behind a named assignment before.
+        "honeycomb_ingest_key",
+        re.compile(rb"hc[a-z]i[a-z]_[A-Za-z0-9]{16,}"),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern
