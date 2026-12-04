@@ -687,6 +687,29 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Netlify personal access tokens start with "nfp_" (Netlify's
+        # token-format notice: every Netlify auth token starts with
+        # "nf" plus one identifying character -- "nfp" for personal
+        # access tokens), followed by a long body. Deploy wiring runs
+        # inside agent sessions, so a token pasted into a transcript
+        # only surfaced behind a "Bearer" prefix or a named
+        # assignment before.
+        "netlify_access_token",
+        re.compile(rb"nfp_[A-Za-z0-9_\-]{30,}"),
+        0,
+    ),
+    (
+        # E2B team API keys start with "e2b_" followed by a lowercase
+        # hex body (E2B's own auth package names PrefixAPIKey = "e2b_",
+        # and the official SDKs validate the key locally against
+        # e2b_[0-9a-f]+ before sending it). Sandbox wiring runs inside
+        # agent sessions, so a key pasted into a transcript only
+        # surfaced behind a named assignment before.
+        "e2b_api_key",
+        re.compile(rb"e2b_[0-9a-f]{32,}"),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern

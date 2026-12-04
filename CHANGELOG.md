@@ -9,6 +9,19 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Netlify personal access tokens
+  (`nfp_` plus a long body; Netlify's token-format notice says
+  personal access tokens carry the `nfp` prefix) and E2B API
+  keys (`e2b_` plus a lowercase hex body; E2B's auth package
+  names PrefixAPIKey = "e2b_" and the official SDKs validate
+  that form locally). No pattern named either format, so a
+  credential pasted into a session record surfaced only behind
+  a `Bearer` prefix or a named assignment, even though deploy
+  and sandbox wiring routinely run inside agent sessions.
+  Fixtures plant dummies in a Codex rollout; the mutation check
+  confirms only the new pairs fail when each pattern is broken,
+  and short look-alikes do not fire.
+
 - Two new detection patterns: GitLab runner authentication
   tokens (`glrt-` plus a long body; GitLab's runner
   documentation says the tokens are recognizable by their
