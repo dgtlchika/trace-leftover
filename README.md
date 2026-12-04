@@ -97,7 +97,9 @@ segment is required), Atlassian API tokens
 (`ATATT…`), Airtable personal access tokens
 (`pat<14 chars>.<long secret>`), Buildkite API access tokens
 (`bkua_…`), Sourcegraph access tokens
-(`sgp_…`), JSON Web Tokens
+(`sgp_…`), OpenRouter API keys
+(`sk-or-v1-…`), Tavily API keys
+(`tvly-…` / `tvly-dev-…`), JSON Web Tokens
 (`eyJ…`), PEM private key
 headers (`-----BEGIN … PRIVATE KEY-----`), `Bearer` tokens, and generic
 assignments with long values — `api_key` / `password` / `secret` / `token`,

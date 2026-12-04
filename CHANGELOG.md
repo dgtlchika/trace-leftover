@@ -9,6 +9,19 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: OpenRouter API keys
+  (`sk-or-v1-` plus exactly 64 lowercase hex characters, the
+  format in OpenRouter's authentication docs) and Tavily API
+  keys (`tvly-`, or `tvly-dev-` for development keys, plus a
+  long body). No pattern named either format, so a credential
+  pasted into a session record surfaced only under a generic
+  pattern, behind a `Bearer` prefix or behind a named
+  assignment -- even though LLM-gateway and web-search wiring
+  routinely run inside agent sessions. Fixtures plant dummies
+  in a Codex rollout; the mutation check confirms only the
+  new pairs fail when each pattern is broken, and short
+  look-alikes do not fire.
+
 - Two new detection patterns: Buildkite API access tokens
   (`bkua_` plus a long body; Buildkite's token security docs
   list the prefix) and Sourcegraph access tokens (`sgp_`,

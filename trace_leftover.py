@@ -524,6 +524,27 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # OpenRouter API keys are "sk-or-v1-" plus exactly 64
+        # lowercase hex characters (OpenRouter's authentication
+        # docs give the format and the 73-character total). LLM
+        # gateway work runs inside agent sessions, so a key pasted
+        # into a transcript only surfaced under the generic OpenAI
+        # pattern or behind a named assignment before.
+        "openrouter_api_key",
+        re.compile(rb"sk-or-v1-[0-9a-f]{64}"),
+        0,
+    ),
+    (
+        # Tavily API keys start with "tvly-" (development keys use
+        # "tvly-dev-"), followed by a long alphanumeric body.
+        # Web-search wiring runs inside agent sessions, so a key
+        # pasted into a transcript only surfaced behind a "Bearer"
+        # prefix or a named assignment before.
+        "tavily_api_key",
+        re.compile(rb"tvly-(?:dev-)?[A-Za-z0-9]{20,}"),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern
