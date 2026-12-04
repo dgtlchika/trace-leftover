@@ -385,6 +385,18 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Figma personal access tokens are "figd_" plus a long
+        # alphanumeric / underscore body (Figma's own token
+        # guidance: a personal access token starts with "figd_"
+        # and is shown only once). Design work runs inside agent
+        # sessions -- the Figma MCP servers take exactly this
+        # token as FIGMA_ACCESS_TOKEN -- so the same fallback-only
+        # gap applied.
+        "figma_personal_access_token",
+        re.compile(rb"figd_[A-Za-z0-9_\-]{30,}"),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern
