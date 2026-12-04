@@ -799,6 +799,27 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Axiom tokens start with "xaat-" (API tokens) or "xapt-"
+        # (personal access tokens), per Axiom's CLI / API docs.
+        # Telemetry wiring runs inside agent sessions, so a token
+        # pasted into a transcript only surfaced behind a named
+        # assignment before.
+        "axiom_token",
+        re.compile(rb"(?:xaat|xapt)-[A-Za-z0-9_\-]{20,}"),
+        0,
+    ),
+    (
+        # Langfuse secret keys start with "sk-lf-" (Langfuse docs:
+        # LANGFUSE_SECRET_KEY="sk-lf-..."). The paired public key
+        # "pk-lf-..." is an identifier, not a secret, and is
+        # deliberately not matched. LLM tracing wiring runs inside
+        # agent sessions, so a secret key pasted into a transcript
+        # only surfaced behind a named assignment before.
+        "langfuse_secret_key",
+        re.compile(rb"sk-lf-[A-Za-z0-9_\-]{20,}"),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern

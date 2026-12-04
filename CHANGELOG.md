@@ -9,6 +9,19 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Axiom tokens (`xaat-` API tokens /
+  `xapt-` personal access tokens, per Axiom's CLI and API docs)
+  and Langfuse secret keys (`sk-lf-` plus a long body, per
+  Langfuse's docs; the paired `pk-lf-` public key is an
+  identifier, not a secret, and deliberately does not fire).
+  No pattern named either format, so a credential pasted into
+  a session record surfaced only behind a `Bearer` prefix or
+  a named assignment, even though telemetry and LLM-tracing
+  wiring routinely run inside agent sessions. Fixtures plant
+  dummies in a Codex rollout; the mutation check confirms only
+  the new pairs fail when each pattern is broken, and short
+  look-alikes do not fire.
+
 - Two new detection patterns: CircleCI personal API tokens
   (`CCIPAT_` plus a 22-character alphanumeric segment, an
   underscore, and a 40-character hex segment; the shape shown
