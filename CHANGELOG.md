@@ -9,6 +9,20 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Apify API tokens
+  (`apify_api_` plus a long alphanumeric body; Apify uses
+  personal API tokens prefixed `apify_api_` for all
+  authentication) and Jina AI API keys (`jina_` plus a long
+  base62 body, typically 40-60 characters total; Jina's own
+  error guidance describes a valid key as starting with
+  `jina_`). No pattern named either format, so a credential
+  pasted into a session record surfaced only behind a
+  `Bearer` prefix or a named assignment, even though scraping
+  and reader/search wiring routinely run inside agent
+  sessions. Fixtures plant dummies in a Codex rollout; the
+  mutation check confirms only the new pairs fail when each
+  pattern is broken, and short look-alikes do not fire.
+
 - Two new detection patterns: Prefect API keys
   (`pnu_` user / `pnb_` service-account, each plus a
   36-character alphanumeric body; Prefect's CLI validates

@@ -116,7 +116,9 @@ suffix is required, so a bare hex string does not fire), HubSpot private app tok
 (`nfp_…`), E2B API keys
 (`e2b_…` plus a lowercase hex body), Prefect API keys
 (`pnu_…` / `pnb_…`, each plus a 36-character body), Pulumi access tokens
-(`pul-…` plus 40 lowercase hex characters), JSON Web Tokens
+(`pul-…` plus 40 lowercase hex characters), Apify API tokens
+(`apify_api_…`), Jina AI API keys
+(`jina_…` plus a long base62 body), JSON Web Tokens
 (`eyJ…`), PEM private key
 headers (`-----BEGIN … PRIVATE KEY-----`), `Bearer` tokens, and generic
 assignments with long values — `api_key` / `password` / `secret` / `token`,

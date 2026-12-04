@@ -732,6 +732,28 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Apify API tokens are "apify_api_" plus a long alphanumeric
+        # body (Apify uses personal API tokens prefixed "apify_api_"
+        # for all authentication). Scraping / Actor wiring runs
+        # inside agent sessions, so a token pasted into a transcript
+        # only surfaced behind a "Bearer" prefix or a named
+        # assignment before.
+        "apify_api_token",
+        re.compile(rb"apify_api_[A-Za-z0-9]{30,}"),
+        0,
+    ),
+    (
+        # Jina AI API keys are "jina_" plus a long base62 body
+        # (typically 40-60 characters total; Jina's own error
+        # guidance describes a valid key as starting with "jina_").
+        # Reader / search / embedding wiring runs inside agent
+        # sessions, so a key pasted into a transcript only surfaced
+        # behind a "Bearer" prefix or a named assignment before.
+        "jina_api_key",
+        re.compile(rb"jina_[A-Za-z0-9_\-]{40,}"),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern
