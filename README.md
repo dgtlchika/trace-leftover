@@ -99,7 +99,9 @@ segment is required), Atlassian API tokens
 (`bkua_…`), Sourcegraph access tokens
 (`sgp_…`), OpenRouter API keys
 (`sk-or-v1-…`), Tavily API keys
-(`tvly-…` / `tvly-dev-…`), JSON Web Tokens
+(`tvly-…` / `tvly-dev-…`), Firecrawl API keys
+(`fc-…`), Postman API keys
+(`PMAK-…`), JSON Web Tokens
 (`eyJ…`), PEM private key
 headers (`-----BEGIN … PRIVATE KEY-----`), `Bearer` tokens, and generic
 assignments with long values — `api_key` / `password` / `secret` / `token`,

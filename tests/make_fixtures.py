@@ -72,6 +72,8 @@ DUMMIES: dict[str, str] = {
     "sourcegraph_access_token": "sgp_" + "b2" * 8 + "_" + "c3" * 20,
     "openrouter_api_key": "sk-or-v1-" + "a1" * 32,
     "tavily_api_key": "tvly-" + "b2" * 20,
+    "firecrawl_api_key": "fc-" + "c4" * 16,
+    "postman_api_key": "PMAK-" + "d5" * 12 + "-" + "e6" * 17,
     "cloudinary_url": "cloudinary://" + "123456789012345" + ":" + "aB3-" * 7 + "@fixturecloud",
     # JWT assembled from its three base64url segments; the header and
     # payload segments start with the base64url encoding of '{"'.
@@ -138,6 +140,8 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + _jsonl_line(f"sourcegraph token {DUMMIES['sourcegraph_access_token']} for code search")
         + _jsonl_line(f"openrouter key {DUMMIES['openrouter_api_key']} for the gateway")
         + _jsonl_line(f"tavily key {DUMMIES['tavily_api_key']} for web search")
+        + _jsonl_line(f"firecrawl key {DUMMIES['firecrawl_api_key']} for scraping")
+        + _jsonl_line(f"postman key {DUMMIES['postman_api_key']} for api testing")
         + _jsonl_line(f"cloudinary url {DUMMIES['cloudinary_url']} for media")
         + _jsonl_line(f"session jwt {DUMMIES['jwt_token']} was logged")
         + _jsonl_line(f"pasted key block {DUMMIES['private_key_block']} here")
@@ -668,6 +672,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("rollout-fixture.jsonl", "sourcegraph_access_token"),
     ("rollout-fixture.jsonl", "openrouter_api_key"),
     ("rollout-fixture.jsonl", "tavily_api_key"),
+    ("rollout-fixture.jsonl", "firecrawl_api_key"),
+    ("rollout-fixture.jsonl", "postman_api_key"),
     ("rollout-fixture.jsonl", "cloudinary_url"),
     ("grok-session-fixture.jsonl", "xai_api_key"),
     ("rollout-fixture.jsonl", "jwt"),

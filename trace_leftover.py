@@ -545,6 +545,26 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Firecrawl API keys start with "fc-" (the prefix shown in
+        # Firecrawl's own introduction docs, e.g. "fc-123456789"),
+        # followed by a long alphanumeric body. Web-scraping wiring
+        # runs inside agent sessions, so a key pasted into a
+        # transcript only surfaced behind a "Bearer" prefix or a
+        # named assignment before.
+        "firecrawl_api_key",
+        re.compile(rb"fc-[A-Za-z0-9]{32,}"),
+        0,
+    ),
+    (
+        # Postman API keys start with "PMAK-", followed by two
+        # lowercase-hex segments separated by a hyphen. API testing
+        # runs inside agent sessions, so a key pasted into a
+        # transcript only surfaced behind a named assignment before.
+        "postman_api_key",
+        re.compile(rb"PMAK-[0-9a-f]{24}-[0-9a-f]{20,}"),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern

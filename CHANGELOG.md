@@ -9,6 +9,18 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Firecrawl API keys
+  (`fc-` plus a long alphanumeric body; Firecrawl's own
+  introduction docs show the `fc-` prefix) and Postman API
+  keys (`PMAK-` plus two lowercase-hex segments). No pattern
+  named either format, so a credential pasted into a session
+  record surfaced only behind a `Bearer` prefix or a named
+  assignment -- even though web-scraping and API-testing
+  wiring routinely run inside agent sessions. Fixtures plant
+  dummies in a Codex rollout; the mutation check confirms
+  only the new pairs fail when each pattern is broken, and
+  short look-alikes do not fire.
+
 - Two new detection patterns: OpenRouter API keys
   (`sk-or-v1-` plus exactly 64 lowercase hex characters, the
   format in OpenRouter's authentication docs) and Tavily API
