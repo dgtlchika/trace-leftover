@@ -9,6 +9,20 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Atlassian API tokens
+  (`ATATT` plus a long body; scoped tokens are documented as
+  starting with `ATATT` and the common classic form is
+  `ATATT3xFfGF0...`) and Airtable personal access tokens
+  (`pat` plus a 14-character identifier, a dot, and a long
+  secret segment, in Airtable's token format). No pattern
+  named either format, so a credential pasted into a session
+  record surfaced only behind a `Bearer` prefix or a named
+  assignment -- even though Jira / Bitbucket and base
+  automation routinely run inside agent sessions. Fixtures
+  plant dummies in a Codex rollout; the mutation check
+  confirms only the new pairs fail when each pattern is
+  broken, and short look-alikes do not fire.
+
 - Two new detection patterns: Render API keys
   (`rnd_` plus a long alphanumeric body; Render's examples and
   client docs show the `rnd_xxxx...` form) and Cloudinary

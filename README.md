@@ -93,7 +93,9 @@ Hugging Face (`hf_…`), xAI (`xai-…`), npm (`npm_…`), Stripe (`sk_live_…`
 (`dapi…`), Render API keys
 (`rnd_…`), Cloudinary environment URLs
 (`cloudinary://<api_key>:<api_secret>@<cloud_name>`; the secret
-segment is required), JSON Web Tokens
+segment is required), Atlassian API tokens
+(`ATATT…`), Airtable personal access tokens
+(`pat<14 chars>.<long secret>`), JSON Web Tokens
 (`eyJ…`), PEM private key
 headers (`-----BEGIN … PRIVATE KEY-----`), `Bearer` tokens, and generic
 assignments with long values — `api_key` / `password` / `secret` / `token`,

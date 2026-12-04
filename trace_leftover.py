@@ -479,6 +479,28 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Atlassian API tokens start with the distinctive "ATATT"
+        # prefix (scoped tokens are documented as starting with
+        # "ATATT", and the common classic form is "ATATT3xFfGF0...").
+        # Jira / Confluence / Bitbucket wiring runs inside agent
+        # sessions, so a token pasted into a transcript only surfaced
+        # behind a "Bearer" prefix or a named assignment before.
+        "atlassian_api_token",
+        re.compile(rb"ATATT[A-Za-z0-9_\-]{20,}"),
+        0,
+    ),
+    (
+        # Airtable personal access tokens are "pat" plus a
+        # 14-character identifier, a dot, and a long secret segment
+        # (Airtable's token format, shown once at creation). No
+        # pattern named this format, so a pasted PAT only surfaced
+        # behind a "Bearer" prefix or a named assignment -- even
+        # though base automation runs inside agent sessions.
+        "airtable_personal_access_token",
+        re.compile(rb"pat[A-Za-z0-9]{14}\.[A-Za-z0-9]{40,}"),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern
