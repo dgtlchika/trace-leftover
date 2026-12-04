@@ -638,6 +638,30 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Docker Hub access tokens are "dckr_pat_" (personal) or
+        # "dckr_oat_" (organization) plus a url-safe body (Docker's
+        # own Hub API docs use the dckr_pat_ form in examples, and
+        # secret catalogues give a 27-char body for PATs). Image
+        # publish/pull wiring runs inside agent sessions, so a token
+        # pasted into a transcript only surfaced behind a "Bearer"
+        # prefix or a named assignment before.
+        "docker_hub_access_token",
+        re.compile(rb"(?:dckr_pat|dckr_oat)_[A-Za-z0-9_\-]{20,}"),
+        0,
+    ),
+    (
+        # Slack app-level tokens begin with "xapp-" (Slack's token
+        # documentation; the rotating form is "xoxe.xapp-"). The
+        # existing slack_token pattern covers the xox[baprs] family
+        # only, so a Socket Mode app token pasted into a session
+        # record -- a common shape when an agent wires up a Slack
+        # bot -- only surfaced behind a "Bearer" prefix or a named
+        # assignment before.
+        "slack_app_level_token",
+        re.compile(rb"(?:xoxe\.)?xapp-[A-Za-z0-9\-]{20,}"),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern

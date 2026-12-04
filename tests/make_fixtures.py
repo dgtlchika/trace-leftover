@@ -80,6 +80,8 @@ DUMMIES: dict[str, str] = {
     "sonar_token": "squ_" + "f6" * 20,
     "onepassword_service_account_token": "ops_" + "e7" * 60,
     "contentful_personal_access_token": "CFPAT-" + "a1" * 25,
+    "docker_hub_access_token": "dckr_pat_" + "f7" * 14,
+    "slack_app_level_token": "xapp-1-" + "B2" * 6 + "-" + "c3" * 20,
     "cloudinary_url": "cloudinary://" + "123456789012345" + ":" + "aB3-" * 7 + "@fixturecloud",
     # JWT assembled from its three base64url segments; the header and
     # payload segments start with the base64url encoding of '{"'.
@@ -154,6 +156,8 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + _jsonl_line(f"sonar token {DUMMIES['sonar_token']} for code quality")
         + _jsonl_line(f"onepassword token {DUMMIES['onepassword_service_account_token']} for vault automation")
         + _jsonl_line(f"contentful token {DUMMIES['contentful_personal_access_token']} for the cms")
+        + _jsonl_line(f"docker hub token {DUMMIES['docker_hub_access_token']} for image pushes")
+        + _jsonl_line(f"slack app token {DUMMIES['slack_app_level_token']} for socket mode")
         + _jsonl_line(f"cloudinary url {DUMMIES['cloudinary_url']} for media")
         + _jsonl_line(f"session jwt {DUMMIES['jwt_token']} was logged")
         + _jsonl_line(f"pasted key block {DUMMIES['private_key_block']} here")
@@ -692,6 +696,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("rollout-fixture.jsonl", "sonar_token"),
     ("rollout-fixture.jsonl", "onepassword_service_account_token"),
     ("rollout-fixture.jsonl", "contentful_personal_access_token"),
+    ("rollout-fixture.jsonl", "docker_hub_access_token"),
+    ("rollout-fixture.jsonl", "slack_app_level_token"),
     ("rollout-fixture.jsonl", "cloudinary_url"),
     ("grok-session-fixture.jsonl", "xai_api_key"),
     ("rollout-fixture.jsonl", "jwt"),

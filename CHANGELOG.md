@@ -9,6 +9,20 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Docker Hub access tokens
+  (`dckr_pat_` personal / `dckr_oat_` organization, each plus a
+  long url-safe body; Docker's Hub API docs use the `dckr_pat_`
+  form) and Slack app-level tokens (`xapp-` plus a long body,
+  including the rotating `xoxe.xapp-` form named in Slack's
+  token documentation; the existing Slack pattern covers only
+  the `xox[baprs]` family). No pattern named either format, so
+  a credential pasted into a session record surfaced only
+  behind a `Bearer` prefix or a named assignment -- even though
+  image publishing and Slack bot wiring routinely run inside
+  agent sessions. Fixtures plant dummies in a Codex rollout;
+  the mutation check confirms only the new pairs fail when
+  each pattern is broken, and short look-alikes do not fire.
+
 - Two new detection patterns: 1Password service account tokens
   (`ops_` plus a long base64url body; the prefix is named in
   1Password's service-account documentation, and the length
