@@ -9,6 +9,18 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Neon API keys (`napi_` plus
+  exactly 64 alphanumeric characters, per Neon's API key
+  docs) and Browserbase API keys (`bb_live_` plus a long
+  body). No pattern named either format, so a credential
+  pasted into a session record surfaced only behind a
+  `Bearer` prefix or a named assignment, even though
+  database and browser-automation wiring routinely run
+  inside agent sessions. Fixtures plant dummies in a Codex
+  rollout; the mutation check confirms only the new pairs
+  fail when each pattern is broken, and short look-alikes
+  do not fire.
+
 - Two new detection patterns: Axiom tokens (`xaat-` API tokens /
   `xapt-` personal access tokens, per Axiom's CLI and API docs)
   and Langfuse secret keys (`sk-lf-` plus a long body, per

@@ -820,6 +820,24 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Neon API keys are a "napi_" prefix followed by exactly 64
+        # alphanumeric characters, per Neon's API key docs. Database
+        # wiring runs inside agent sessions, so a key pasted into a
+        # transcript only surfaced behind a named assignment before.
+        "neon_api_key",
+        re.compile(rb"napi_[A-Za-z0-9]{64}"),
+        0,
+    ),
+    (
+        # Browserbase API keys start with "bb_live_" plus a long
+        # alphanumeric / underscore / dash body. Browser automation
+        # runs inside agent sessions, so the same fallback-only gap
+        # applied.
+        "browserbase_api_key",
+        re.compile(rb"bb_live_[A-Za-z0-9_\-]{20,}"),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern

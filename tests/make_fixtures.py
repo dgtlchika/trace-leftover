@@ -96,6 +96,8 @@ DUMMIES: dict[str, str] = {
     "infisical_service_token": "st." + "a1b2c3d4e5" + "." + "Z9" * 16,
     "axiom_token": "xaat-" + "a1" * 14,
     "langfuse_secret_key": "sk-lf-" + "b2" * 18,
+    "neon_api_key": "napi_" + "a1" * 32,
+    "browserbase_api_key": "bb_live_" + "c3" * 14,
     "cloudinary_url": "cloudinary://" + "123456789012345" + ":" + "aB3-" * 7 + "@fixturecloud",
     # JWT assembled from its three base64url segments; the header and
     # payload segments start with the base64url encoding of '{"'.
@@ -186,6 +188,8 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + _jsonl_line(f"infisical token {DUMMIES['infisical_service_token']} for secrets")
         + _jsonl_line(f"axiom token {DUMMIES['axiom_token']} for telemetry")
         + _jsonl_line(f"langfuse key {DUMMIES['langfuse_secret_key']} for tracing")
+        + _jsonl_line(f"neon key {DUMMIES['neon_api_key']} for database")
+        + _jsonl_line(f"browserbase key {DUMMIES['browserbase_api_key']} for browsers")
         + _jsonl_line(f"cloudinary url {DUMMIES['cloudinary_url']} for media")
         + _jsonl_line(f"session jwt {DUMMIES['jwt_token']} was logged")
         + _jsonl_line(f"pasted key block {DUMMIES['private_key_block']} here")
@@ -740,6 +744,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("rollout-fixture.jsonl", "infisical_service_token"),
     ("rollout-fixture.jsonl", "axiom_token"),
     ("rollout-fixture.jsonl", "langfuse_secret_key"),
+    ("rollout-fixture.jsonl", "neon_api_key"),
+    ("rollout-fixture.jsonl", "browserbase_api_key"),
     ("rollout-fixture.jsonl", "cloudinary_url"),
     ("grok-session-fixture.jsonl", "xai_api_key"),
     ("rollout-fixture.jsonl", "jwt"),
