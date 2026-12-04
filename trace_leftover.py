@@ -360,6 +360,17 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Supabase personal access tokens are "sbp_" plus a long
+        # body (the classic form the Supabase CLI validates is
+        # "sbp_" plus 40 hex chars, with optional "oauth_" / "v0_"
+        # infixes). Management-API / MCP wiring runs inside agent
+        # sessions -- the token is the standard credential in MCP
+        # configs -- so the same fallback-only gap applied.
+        "supabase_access_token",
+        re.compile(rb"sbp_(?:oauth_|v0_)?[A-Za-z0-9_\-]{20,}"),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern
