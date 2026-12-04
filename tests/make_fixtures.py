@@ -64,6 +64,7 @@ DUMMIES: dict[str, str] = {
     "pinecone_api_key": "pcsk_" + "b1c2d3" + "_" + "F" * 63,
     "posthog_api_key": "phx_" + "c3" * 22,
     "new_relic_user_api_key": "NRAK-" + "d4" * 13 + "d",
+    "databricks_token": "dapi" + "e5" * 16,
     # JWT assembled from its three base64url segments; the header and
     # payload segments start with the base64url encoding of '{"'.
     "jwt_token": "eyJ" + "Q" * 12 + "." + "eyJ" + "R" * 12 + "." + "S" * 24,
@@ -121,6 +122,7 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + _jsonl_line(f"pinecone key {DUMMIES['pinecone_api_key']} for vectors")
         + _jsonl_line(f"posthog key {DUMMIES['posthog_api_key']} for analytics")
         + _jsonl_line(f"new relic key {DUMMIES['new_relic_user_api_key']} for observability")
+        + _jsonl_line(f"databricks token {DUMMIES['databricks_token']} for the workspace")
         + _jsonl_line(f"session jwt {DUMMIES['jwt_token']} was logged")
         + _jsonl_line(f"pasted key block {DUMMIES['private_key_block']} here")
         + _jsonl_line("nothing secret in this line"),
@@ -642,6 +644,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("rollout-fixture.jsonl", "pinecone_api_key"),
     ("rollout-fixture.jsonl", "posthog_api_key"),
     ("rollout-fixture.jsonl", "new_relic_user_api_key"),
+    ("rollout-fixture.jsonl", "databricks_token"),
     ("grok-session-fixture.jsonl", "xai_api_key"),
     ("rollout-fixture.jsonl", "jwt"),
     ("rollout-fixture.jsonl", "private_key_block"),

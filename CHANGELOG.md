@@ -9,6 +9,18 @@ version tag is cut.
 
 ### Added
 
+- One new detection pattern: Databricks personal access tokens
+  (`dapi` plus exactly 32 lowercase hex characters, with an
+  optional `-<digit>` suffix some workspaces append; the format
+  is documented in Databricks token references and AWS Secrets
+  Manager DatabricksPAT docs). No pattern named this format,
+  so a token pasted into a session record surfaced only behind
+  a `Bearer` prefix or a named assignment -- even though data /
+  ML work routinely runs inside agent sessions. Fixtures plant
+  a dummy in a Codex rollout; the mutation check confirms only
+  the new pair fails when the pattern is broken, and short
+  look-alikes do not fire.
+
 - One new detection pattern: New Relic user API keys
   (`NRAK-` plus a 27-character alphanumeric body; New Relic's
   docs say most user keys begin with the prefix `NRAK-`, and

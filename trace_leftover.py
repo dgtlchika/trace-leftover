@@ -439,6 +439,19 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Databricks personal access tokens are "dapi" plus exactly
+        # 32 lowercase hex characters, with an optional "-<digit>"
+        # suffix some workspaces append (the Databricks token format
+        # documented in detector references and the AWS Secrets
+        # Manager DatabricksPAT rotation docs). Data / ML work runs
+        # inside agent sessions, so a token pasted into a transcript
+        # only surfaced behind a "Bearer" prefix or a named
+        # assignment before.
+        "databricks_token",
+        re.compile(rb"dapi[0-9a-f]{32}(?:-[0-9])?"),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern
