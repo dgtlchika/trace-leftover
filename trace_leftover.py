@@ -413,6 +413,20 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # PostHog private keys carry a "phx_" prefix (personal API
+        # keys) or a "phs_" prefix (project secret keys), each plus
+        # a long alphanumeric body; PostHog's own docs name these
+        # two as the private key types. The project token ("phc_")
+        # is public by design -- it ships in frontend snippets --
+        # so it is deliberately NOT matched. Analytics wiring runs
+        # inside agent sessions, so a personal key pasted into a
+        # transcript only surfaced behind a "Bearer" prefix or a
+        # named assignment before.
+        "posthog_api_key",
+        re.compile(rb"ph[xs]_[A-Za-z0-9]{30,}"),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern

@@ -9,6 +9,20 @@ version tag is cut.
 
 ### Added
 
+- One new detection pattern: PostHog private keys
+  (`phx_` personal API keys and `phs_` project secret keys,
+  each plus a long alphanumeric body; PostHog's docs name
+  these two as the private key types). The project token
+  (`phc_`) is public by design -- it ships in frontend
+  snippets -- so it is deliberately not matched. No pattern
+  named this format, so a personal key pasted into a session
+  record surfaced only behind a `Bearer` prefix or a named
+  assignment -- even though analytics wiring routinely runs
+  inside agent sessions. Fixtures plant a dummy in a Codex
+  rollout; the mutation check confirms only the new pair
+  fails when the pattern is broken, and short look-alikes
+  and `phc_` project tokens do not fire.
+
 - One new detection pattern: Pinecone API keys
   (`pcsk_` plus a short block, an underscore and a long block
   for current keys; Pinecone's API documentation states new
