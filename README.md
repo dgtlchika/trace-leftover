@@ -118,7 +118,9 @@ suffix is required, so a bare hex string does not fire), HubSpot private app tok
 (`pnu_…` / `pnb_…`, each plus a 36-character body), Pulumi access tokens
 (`pul-…` plus 40 lowercase hex characters), Apify API tokens
 (`apify_api_…`), Jina AI API keys
-(`jina_…` plus a long base62 body), Fly.io access tokens (`fm2_\u2026` and the other macaroon labels), Honeycomb ingest keys (`hcaik_\u2026`), JSON Web Tokens
+(`jina_…` plus a long base62 body), Fly.io access tokens (`fm2_\u2026` and the other macaroon labels), Honeycomb ingest keys (`hcaik_\u2026`), CircleCI personal API tokens
+(`CCIPAT_…` plus a 22-character segment and a 40-hex segment), Infisical service tokens
+(`st.<id>.<secret>`), JSON Web Tokens
 (`eyJ…`), PEM private key
 headers (`-----BEGIN … PRIVATE KEY-----`), `Bearer` tokens, and generic
 assignments with long values — `api_key` / `password` / `secret` / `token`,

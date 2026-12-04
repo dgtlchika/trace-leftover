@@ -777,6 +777,28 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # CircleCI personal API tokens are "CCIPAT_" plus a
+        # 22-character alphanumeric segment, an underscore, and a
+        # 40-character hex segment (the shape CircleCI support
+        # examples show and the gitleaks rule matches). CI wiring
+        # runs inside agent sessions, so a token pasted into a
+        # transcript only surfaced behind a named assignment before.
+        "circleci_personal_api_token",
+        re.compile(rb"CCIPAT_[A-Za-z0-9]{22}_[0-9a-f]{40}"),
+        0,
+    ),
+    (
+        # Infisical service tokens are of the form "st.<id>.<secret>"
+        # (Infisical docs, "Service token": each service token is of
+        # the form st.<id>.<secret>). Secrets wiring runs inside
+        # agent sessions, so a token pasted into a transcript only
+        # surfaced behind a "Bearer" prefix or a named assignment
+        # before.
+        "infisical_service_token",
+        re.compile(rb"st\.[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{20,}"),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern

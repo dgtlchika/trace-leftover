@@ -9,6 +9,20 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: CircleCI personal API tokens
+  (`CCIPAT_` plus a 22-character alphanumeric segment, an
+  underscore, and a 40-character hex segment; the shape shown
+  in CircleCI support examples and matched by the gitleaks
+  rule) and Infisical service tokens (of the form
+  `st.<id>.<secret>`, per Infisical's service token docs).
+  No pattern named either format, so a credential pasted into
+  a session record surfaced only behind a `Bearer` prefix or
+  a named assignment, even though CI and secrets wiring
+  routinely run inside agent sessions. Fixtures plant dummies
+  in a Codex rollout; the mutation check confirms only the
+  new pairs fail when each pattern is broken, and short
+  look-alikes do not fire.
+
 - Two new detection patterns: Fly.io access tokens
   (printed as `FlyV1 fm2_...`; the macaroon library also names
   `fm1r` / `fm1a` / `fo1` labels) and Honeycomb ingest API keys
