@@ -9,6 +9,18 @@ version tag is cut.
 
 ### Added
 
+- One new detection pattern: New Relic user API keys
+  (`NRAK-` plus a 27-character alphanumeric body; New Relic's
+  docs say most user keys begin with the prefix `NRAK-`, and
+  the NerdGraph API expects exactly this key type). No pattern
+  named this format, so a key pasted into a session record
+  surfaced only behind a `Bearer` prefix or a named
+  assignment -- even though observability wiring routinely
+  runs inside agent sessions. Fixtures plant a dummy in a
+  Codex rollout; the mutation check confirms only the new
+  pair fails when the pattern is broken, and short
+  look-alikes do not fire.
+
 - One new detection pattern: PostHog private keys
   (`phx_` personal API keys and `phs_` project secret keys,
   each plus a long alphanumeric body; PostHog's docs name

@@ -88,7 +88,8 @@ Hugging Face (`hf_…`), xAI (`xai-…`), npm (`npm_…`), Stripe (`sk_live_…`
 (`lsv2_pt_…` / `lsv2_sk_…` / `lsv2_tr_…`), Figma personal access tokens
 (`figd_…`), Pinecone API keys
 (`pcsk_…` / `pckey_…`), PostHog private keys
-(`phx_…` / `phs_…`; the public project token `phc_…` is not matched), JSON Web Tokens
+(`phx_…` / `phs_…`; the public project token `phc_…` is not matched), New Relic user API keys
+(`NRAK-…`), JSON Web Tokens
 (`eyJ…`), PEM private key
 headers (`-----BEGIN … PRIVATE KEY-----`), `Bearer` tokens, and generic
 assignments with long values — `api_key` / `password` / `secret` / `token`,
