@@ -501,6 +501,29 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Buildkite API access tokens carry the "bkua_" prefix
+        # (Buildkite's token security docs list the prefix and note
+        # GitHub secret scanning recognises it). CI wiring runs
+        # inside agent sessions, so a pasted token only surfaced
+        # behind a "Bearer" prefix or a named assignment before.
+        "buildkite_api_token",
+        re.compile(rb"bkua_[A-Za-z0-9]{20,}"),
+        0,
+    ),
+    (
+        # Sourcegraph access tokens begin with "sgp_", optionally
+        # followed by a 16-hex instance identifier or "local" and an
+        # underscore, then a 40-hex body (Sourcegraph changelog /
+        # gitleaks rule). Editor and search tooling runs inside
+        # agent sessions, so a pasted token only surfaced behind a
+        # "Bearer" prefix or a named assignment before.
+        "sourcegraph_access_token",
+        re.compile(
+            rb"sgp_(?:[0-9a-fA-F]{16}_|local_)?[0-9a-fA-F]{40}"
+        ),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern

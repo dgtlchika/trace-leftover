@@ -9,6 +9,18 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Buildkite API access tokens
+  (`bkua_` plus a long body; Buildkite's token security docs
+  list the prefix) and Sourcegraph access tokens (`sgp_`,
+  an optional 16-hex instance identifier or `local`, then a
+  40-hex body). No pattern named either format, so a
+  credential pasted into a session record surfaced only
+  behind a `Bearer` prefix or a named assignment -- even
+  though CI and code-search tooling routinely run inside
+  agent sessions. Fixtures plant dummies in a Codex rollout;
+  the mutation check confirms only the new pairs fail when
+  each pattern is broken, and short look-alikes do not fire.
+
 - Two new detection patterns: Atlassian API tokens
   (`ATATT` plus a long body; scoped tokens are documented as
   starting with `ATATT` and the common classic form is

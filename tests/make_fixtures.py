@@ -68,6 +68,8 @@ DUMMIES: dict[str, str] = {
     "render_api_key": "rnd_" + "f6" * 14,
     "atlassian_api_token": "ATATT" + "3xFfGF0" + "a1" * 20,
     "airtable_personal_access_token": "pat" + "b2" * 7 + "." + "c3" * 32,
+    "buildkite_api_token": "bkua_" + "a1" * 20,
+    "sourcegraph_access_token": "sgp_" + "b2" * 8 + "_" + "c3" * 20,
     "cloudinary_url": "cloudinary://" + "123456789012345" + ":" + "aB3-" * 7 + "@fixturecloud",
     # JWT assembled from its three base64url segments; the header and
     # payload segments start with the base64url encoding of '{"'.
@@ -130,6 +132,8 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + _jsonl_line(f"render key {DUMMIES['render_api_key']} for deploys")
         + _jsonl_line(f"atlassian token {DUMMIES['atlassian_api_token']} for jira")
         + _jsonl_line(f"airtable token {DUMMIES['airtable_personal_access_token']} for the base")
+        + _jsonl_line(f"buildkite token {DUMMIES['buildkite_api_token']} for ci")
+        + _jsonl_line(f"sourcegraph token {DUMMIES['sourcegraph_access_token']} for code search")
         + _jsonl_line(f"cloudinary url {DUMMIES['cloudinary_url']} for media")
         + _jsonl_line(f"session jwt {DUMMIES['jwt_token']} was logged")
         + _jsonl_line(f"pasted key block {DUMMIES['private_key_block']} here")
@@ -656,6 +660,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("rollout-fixture.jsonl", "render_api_key"),
     ("rollout-fixture.jsonl", "atlassian_api_token"),
     ("rollout-fixture.jsonl", "airtable_personal_access_token"),
+    ("rollout-fixture.jsonl", "buildkite_api_token"),
+    ("rollout-fixture.jsonl", "sourcegraph_access_token"),
     ("rollout-fixture.jsonl", "cloudinary_url"),
     ("grok-session-fixture.jsonl", "xai_api_key"),
     ("rollout-fixture.jsonl", "jwt"),
