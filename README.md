@@ -110,7 +110,9 @@ suffix is required, so a bare hex string does not fire), HubSpot private app tok
 (`ops_…`, with a long base64url body), Contentful personal access tokens
 (`CFPAT-…`), Docker Hub access tokens
 (`dckr_pat_…` / `dckr_oat_…`), Slack app-level tokens
-(`xapp-…`, including the rotating `xoxe.xapp-…` form), JSON Web Tokens
+(`xapp-…`, including the rotating `xoxe.xapp-…` form), GitLab runner tokens
+(`glrt-…`), Deno Deploy access tokens
+(`ddp_…` / `ddo_…`), JSON Web Tokens
 (`eyJ…`), PEM private key
 headers (`-----BEGIN … PRIVATE KEY-----`), `Bearer` tokens, and generic
 assignments with long values — `api_key` / `password` / `secret` / `token`,

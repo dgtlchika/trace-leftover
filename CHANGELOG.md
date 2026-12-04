@@ -9,6 +9,20 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: GitLab runner authentication
+  tokens (`glrt-` plus a long body; GitLab's runner
+  documentation says the tokens are recognizable by their
+  `glrt-` prefix) and Deno Deploy access tokens (`ddp_`
+  personal / `ddo_` organization, each plus a 36-character
+  alphanumeric body). No pattern named either format -- the
+  existing GitLab pattern covers only `glpat-` -- so a
+  credential pasted into a session record surfaced only
+  behind a `Bearer` prefix or a named assignment, even though
+  runner registration and deploy wiring routinely run inside
+  agent sessions. Fixtures plant dummies in a Codex rollout;
+  the mutation check confirms only the new pairs fail when
+  each pattern is broken, and short look-alikes do not fire.
+
 - Two new detection patterns: Docker Hub access tokens
   (`dckr_pat_` personal / `dckr_oat_` organization, each plus a
   long url-safe body; Docker's Hub API docs use the `dckr_pat_`

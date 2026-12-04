@@ -662,6 +662,31 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # GitLab runner authentication tokens are recognisable by
+        # the "glrt-" prefix (GitLab's runner documentation: the
+        # tokens are "recognizable by their glrt- prefix"), followed
+        # by a long body, sometimes with a version-like segment.
+        # The existing GitLab pattern covers only "glpat-" personal
+        # access tokens, so a runner token pasted into a session
+        # record (runner registration runs inside agent sessions)
+        # only surfaced behind a named assignment before.
+        "gitlab_runner_token",
+        re.compile(rb"glrt-[A-Za-z0-9_\-]{20,}"),
+        0,
+    ),
+    (
+        # Deno Deploy access tokens start with "ddp_" for personal
+        # tokens and "ddo_" for organization tokens, followed by a
+        # 36-character alphanumeric body (Deno Deploy token
+        # references and Doppler's Deno Deploy guide name both
+        # prefixes). Deploy wiring runs inside agent sessions, so
+        # a token pasted into a transcript only surfaced behind a
+        # "Bearer" prefix or a named assignment before.
+        "deno_deploy_token",
+        re.compile(rb"dd[po]_[A-Za-z0-9]{36}"),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern
