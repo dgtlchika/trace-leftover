@@ -452,6 +452,33 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Render API keys are "rnd_" plus a long alphanumeric body
+        # (Render's own examples and client docs show the
+        # "rnd_xxxx..." form). Deploy / hosting work runs inside
+        # agent sessions, so a key pasted into a transcript only
+        # surfaced behind a "Bearer" prefix or a named assignment
+        # before.
+        "render_api_key",
+        re.compile(rb"rnd_[A-Za-z0-9]{20,}"),
+        0,
+    ),
+    (
+        # Cloudinary environment URLs embed the API secret in the
+        # userinfo: cloudinary://<api_key>:<api_secret>@<cloud_name>
+        # (Cloudinary's docs define CLOUDINARY_URL in exactly this
+        # form). The secret segment is required, so a bare
+        # cloudinary://<cloud_name> reference does not fire. Media
+        # wiring runs inside agent sessions, and the URL alone --
+        # with no assignment -- grants signed API access, so a
+        # pasted URL was missed entirely before.
+        "cloudinary_url",
+        re.compile(
+            rb"cloudinary://[A-Za-z0-9_\-]{8,}:[A-Za-z0-9_\-]{16,}"
+            rb"@[A-Za-z0-9_\-]"
+        ),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern

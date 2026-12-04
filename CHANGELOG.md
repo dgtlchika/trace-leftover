@@ -9,6 +9,21 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Render API keys
+  (`rnd_` plus a long alphanumeric body; Render's examples and
+  client docs show the `rnd_xxxx...` form) and Cloudinary
+  environment URLs
+  (`cloudinary://<api_key>:<api_secret>@<cloud_name>`, the
+  `CLOUDINARY_URL` form in Cloudinary's docs; the secret segment
+  is required, so a bare cloud reference does not fire). No
+  pattern named either format, so a credential pasted into a
+  session record surfaced only behind a `Bearer` prefix or a
+  named assignment -- even though deploy and media wiring
+  routinely run inside agent sessions. Fixtures plant dummies
+  in a Codex rollout; the mutation check confirms only the new
+  pairs fail when each pattern is broken, and short look-alikes
+  do not fire.
+
 - One new detection pattern: Databricks personal access tokens
   (`dapi` plus exactly 32 lowercase hex characters, with an
   optional `-<digit>` suffix some workspaces append; the format
