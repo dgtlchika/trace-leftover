@@ -710,6 +710,28 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Prefect API keys start with "pnu_" (user keys) or "pnb_"
+        # (service-account / bot keys) followed by 36 alphanumeric
+        # characters -- Prefect's own CLI validates that prefix pair,
+        # and the gitleaks rule fixes the body at 36 characters.
+        # Workflow orchestration runs inside agent sessions, so a key
+        # pasted into a transcript only surfaced behind a "Bearer"
+        # prefix or a named assignment before.
+        "prefect_api_key",
+        re.compile(rb"(?:pnu|pnb)_[A-Za-z0-9]{36}"),
+        0,
+    ),
+    (
+        # Pulumi access tokens are "pul-" followed by exactly 40
+        # lowercase hex characters (the format GitHub's secret
+        # scanning and the gitleaks rule both match). Infrastructure
+        # deploys run inside agent sessions, so a token pasted into
+        # a transcript only surfaced behind a named assignment before.
+        "pulumi_access_token",
+        re.compile(rb"pul-[0-9a-f]{40}"),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern

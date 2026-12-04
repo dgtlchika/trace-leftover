@@ -86,6 +86,8 @@ DUMMIES: dict[str, str] = {
     "deno_deploy_token": "ddp_" + "b2" * 18,
     "netlify_access_token": "nfp_" + "a1" * 20,
     "e2b_api_key": "e2b_" + "c3" * 20,
+    "prefect_api_key": "pnu_" + "a1" * 18,
+    "pulumi_access_token": "pul-" + "b2" * 20,
     "cloudinary_url": "cloudinary://" + "123456789012345" + ":" + "aB3-" * 7 + "@fixturecloud",
     # JWT assembled from its three base64url segments; the header and
     # payload segments start with the base64url encoding of '{"'.
@@ -166,6 +168,8 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + _jsonl_line(f"deno deploy token {DUMMIES['deno_deploy_token']} for deploys")
         + _jsonl_line(f"netlify token {DUMMIES['netlify_access_token']} for site deploys")
         + _jsonl_line(f"e2b key {DUMMIES['e2b_api_key']} for sandboxes")
+        + _jsonl_line(f"prefect key {DUMMIES['prefect_api_key']} for flows")
+        + _jsonl_line(f"pulumi token {DUMMIES['pulumi_access_token']} for stacks")
         + _jsonl_line(f"cloudinary url {DUMMIES['cloudinary_url']} for media")
         + _jsonl_line(f"session jwt {DUMMIES['jwt_token']} was logged")
         + _jsonl_line(f"pasted key block {DUMMIES['private_key_block']} here")
@@ -710,6 +714,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("rollout-fixture.jsonl", "deno_deploy_token"),
     ("rollout-fixture.jsonl", "netlify_access_token"),
     ("rollout-fixture.jsonl", "e2b_api_key"),
+    ("rollout-fixture.jsonl", "prefect_api_key"),
+    ("rollout-fixture.jsonl", "pulumi_access_token"),
     ("rollout-fixture.jsonl", "cloudinary_url"),
     ("grok-session-fixture.jsonl", "xai_api_key"),
     ("rollout-fixture.jsonl", "jwt"),

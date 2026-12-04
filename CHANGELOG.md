@@ -9,6 +9,21 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Prefect API keys
+  (`pnu_` user / `pnb_` service-account, each plus a
+  36-character alphanumeric body; Prefect's CLI validates
+  those prefixes and the gitleaks rule fixes the body length)
+  and Pulumi access tokens (`pul-` plus exactly 40 lowercase
+  hex characters; the format matched by GitHub secret scanning
+  and gitleaks). No pattern named either format, so a
+  credential pasted into a session record surfaced only behind
+  a `Bearer` prefix or a named assignment, even though
+  orchestration and infrastructure deploys routinely run
+  inside agent sessions. Fixtures plant dummies in a Codex
+  rollout; the mutation check confirms only the new pairs fail
+  when each pattern is broken, and short look-alikes do not
+  fire.
+
 - Two new detection patterns: Netlify personal access tokens
   (`nfp_` plus a long body; Netlify's token-format notice says
   personal access tokens carry the `nfp` prefix) and E2B API

@@ -114,7 +114,9 @@ suffix is required, so a bare hex string does not fire), HubSpot private app tok
 (`glrt-…`), Deno Deploy access tokens
 (`ddp_…` / `ddo_…`), Netlify personal access tokens
 (`nfp_…`), E2B API keys
-(`e2b_…` plus a lowercase hex body), JSON Web Tokens
+(`e2b_…` plus a lowercase hex body), Prefect API keys
+(`pnu_…` / `pnb_…`, each plus a 36-character body), Pulumi access tokens
+(`pul-…` plus 40 lowercase hex characters), JSON Web Tokens
 (`eyJ…`), PEM private key
 headers (`-----BEGIN … PRIVATE KEY-----`), `Bearer` tokens, and generic
 assignments with long values — `api_key` / `password` / `secret` / `token`,
