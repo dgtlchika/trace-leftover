@@ -86,7 +86,8 @@ Hugging Face (`hf_…`), xAI (`xai-…`), npm (`npm_…`), Stripe (`sk_live_…`
 `tskey-client-…`), Supabase personal access tokens
 (`sbp_…`), LangSmith API keys
 (`lsv2_pt_…` / `lsv2_sk_…` / `lsv2_tr_…`), Figma personal access tokens
-(`figd_…`), JSON Web Tokens
+(`figd_…`), Pinecone API keys
+(`pcsk_…` / `pckey_…`), JSON Web Tokens
 (`eyJ…`), PEM private key
 headers (`-----BEGIN … PRIVATE KEY-----`), `Bearer` tokens, and generic
 assignments with long values — `api_key` / `password` / `secret` / `token`,

@@ -9,6 +9,18 @@ version tag is cut.
 
 ### Added
 
+- One new detection pattern: Pinecone API keys
+  (`pcsk_` plus a short block, an underscore and a long block
+  for current keys; Pinecone's API documentation states new
+  keys use the format `pckey_<public-label>_<unique-key>`).
+  No pattern named this format, so one pasted into a session
+  record surfaced only behind a `Bearer` prefix or a named
+  assignment -- even though vector-database / RAG wiring
+  routinely runs inside agent sessions. Fixtures plant a
+  dummy in a Codex rollout; the mutation check confirms only
+  the new pair fails when the pattern is broken, and short
+  look-alikes do not fire.
+
 - One new detection pattern: Figma personal access tokens
   (`figd_` plus a long alphanumeric / underscore body, per
   Figma's token guidance that a personal access token starts

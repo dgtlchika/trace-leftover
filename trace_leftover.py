@@ -397,6 +397,22 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Pinecone API keys carry a "pcsk_" prefix: a short
+        # alphanumeric block, an underscore and a long block
+        # (the format detectors document for current keys);
+        # Pinecone's own API docs say new keys use the format
+        # "pckey_<public-label>_<unique-key>". Vector-database /
+        # RAG wiring runs inside agent sessions, so a key pasted
+        # into a transcript only surfaced behind a "Bearer"
+        # prefix or a named assignment before.
+        "pinecone_api_key",
+        re.compile(
+            rb"pcsk_[A-Za-z0-9]{5,6}_[A-Za-z0-9]{40,}"
+            rb"|pckey_[A-Za-z0-9_\-]{20,}"
+        ),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern
