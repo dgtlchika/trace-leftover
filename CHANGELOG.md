@@ -9,6 +9,19 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Brevo API keys
+  (`xkeysib-` plus a long body; the SMTP variant is
+  `xsmtpsib-`) and Mailchimp API keys (exactly 32 lowercase
+  hex characters plus a `-us<dc>` / `-eu<dc>` data-centre
+  suffix, which is part of the key). No pattern named either
+  format, so a credential pasted into a session record
+  surfaced only behind a `Bearer` prefix or a named
+  assignment -- even though mail wiring routinely runs inside
+  agent sessions. Fixtures plant dummies in a Codex rollout;
+  the mutation check confirms only the new pairs fail when
+  each pattern is broken, and short look-alikes and a bare
+  32-char hex string do not fire.
+
 - Two new detection patterns: Firecrawl API keys
   (`fc-` plus a long alphanumeric body; Firecrawl's own
   introduction docs show the `fc-` prefix) and Postman API

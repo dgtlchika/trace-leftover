@@ -74,6 +74,8 @@ DUMMIES: dict[str, str] = {
     "tavily_api_key": "tvly-" + "b2" * 20,
     "firecrawl_api_key": "fc-" + "c4" * 16,
     "postman_api_key": "PMAK-" + "d5" * 12 + "-" + "e6" * 17,
+    "brevo_api_key": "xkeysib-" + "a1" * 24,
+    "mailchimp_api_key": "b2" * 16 + "-us6",
     "cloudinary_url": "cloudinary://" + "123456789012345" + ":" + "aB3-" * 7 + "@fixturecloud",
     # JWT assembled from its three base64url segments; the header and
     # payload segments start with the base64url encoding of '{"'.
@@ -142,6 +144,8 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + _jsonl_line(f"tavily key {DUMMIES['tavily_api_key']} for web search")
         + _jsonl_line(f"firecrawl key {DUMMIES['firecrawl_api_key']} for scraping")
         + _jsonl_line(f"postman key {DUMMIES['postman_api_key']} for api testing")
+        + _jsonl_line(f"brevo key {DUMMIES['brevo_api_key']} for mail")
+        + _jsonl_line(f"mailchimp key {DUMMIES['mailchimp_api_key']} for audiences")
         + _jsonl_line(f"cloudinary url {DUMMIES['cloudinary_url']} for media")
         + _jsonl_line(f"session jwt {DUMMIES['jwt_token']} was logged")
         + _jsonl_line(f"pasted key block {DUMMIES['private_key_block']} here")
@@ -674,6 +678,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("rollout-fixture.jsonl", "tavily_api_key"),
     ("rollout-fixture.jsonl", "firecrawl_api_key"),
     ("rollout-fixture.jsonl", "postman_api_key"),
+    ("rollout-fixture.jsonl", "brevo_api_key"),
+    ("rollout-fixture.jsonl", "mailchimp_api_key"),
     ("rollout-fixture.jsonl", "cloudinary_url"),
     ("grok-session-fixture.jsonl", "xai_api_key"),
     ("rollout-fixture.jsonl", "jwt"),

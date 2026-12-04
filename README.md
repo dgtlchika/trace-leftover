@@ -101,7 +101,10 @@ segment is required), Atlassian API tokens
 (`sk-or-v1-…`), Tavily API keys
 (`tvly-…` / `tvly-dev-…`), Firecrawl API keys
 (`fc-…`), Postman API keys
-(`PMAK-…`), JSON Web Tokens
+(`PMAK-…`), Brevo API / SMTP keys
+(`xkeysib-…` / `xsmtpsib-…`), Mailchimp API keys
+(`<32 lowercase hex>-us<dc>` / `-eu<dc>`; the data-centre
+suffix is required, so a bare hex string does not fire), JSON Web Tokens
 (`eyJ…`), PEM private key
 headers (`-----BEGIN … PRIVATE KEY-----`), `Bearer` tokens, and generic
 assignments with long values — `api_key` / `password` / `secret` / `token`,

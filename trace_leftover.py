@@ -565,6 +565,27 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Brevo API v3 keys are "xkeysib-" plus a long body, and
+        # its SMTP keys are "xsmtpsib-" plus a long body. Mail
+        # sending work runs inside agent sessions, so a key pasted
+        # into a transcript only surfaced behind a "Bearer" prefix
+        # or a named assignment before.
+        "brevo_api_key",
+        re.compile(rb"(?:xkeysib|xsmtpsib)-[A-Za-z0-9_\-]{32,}"),
+        0,
+    ),
+    (
+        # Mailchimp API keys are exactly 32 lowercase hex chars,
+        # a hyphen, and a data-centre suffix such as "us6" or
+        # "eu10"; the suffix is part of the key. Mail work runs
+        # inside agent sessions, so the same fallback-only gap
+        # applied. The suffix requirement keeps a bare 32-char
+        # hex string (an MD5-shaped value) from firing.
+        "mailchimp_api_key",
+        re.compile(rb"[0-9a-f]{32}-(?:us|eu)[0-9]{1,2}\b"),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern
