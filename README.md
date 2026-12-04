@@ -84,7 +84,8 @@ Hugging Face (`hf_…`), xAI (`xai-…`), npm (`npm_…`), Stripe (`sk_live_…`
 (`pscale_tkn_…` / `pscale_oauth_…`), Square tokens (`sq0atp-…` /
 `sq0csp-…`), Tailscale tokens (`tskey-api-…` / `tskey-auth-…` /
 `tskey-client-…`), Supabase personal access tokens
-(`sbp_…`), JSON Web Tokens
+(`sbp_…`), LangSmith API keys
+(`lsv2_pt_…` / `lsv2_sk_…` / `lsv2_tr_…`), JSON Web Tokens
 (`eyJ…`), PEM private key
 headers (`-----BEGIN … PRIVATE KEY-----`), `Bearer` tokens, and generic
 assignments with long values — `api_key` / `password` / `secret` / `token`,

@@ -59,6 +59,7 @@ DUMMIES: dict[str, str] = {
     "square_token": "sq0atp-" + "b8" * 11,
     "tailscale_token": "tskey-api-" + "c9" * 20,
     "supabase_access_token": "sbp_" + "d5" * 20,
+    "langsmith_api_key": "lsv2_pt_" + "e6" * 16 + "_" + "f7" * 5,
     # JWT assembled from its three base64url segments; the header and
     # payload segments start with the base64url encoding of '{"'.
     "jwt_token": "eyJ" + "Q" * 12 + "." + "eyJ" + "R" * 12 + "." + "S" * 24,
@@ -111,6 +112,7 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + _jsonl_line(f"square token {DUMMIES['square_token']} for payments")
         + _jsonl_line(f"tailscale key {DUMMIES['tailscale_token']} for the tailnet")
         + _jsonl_line(f"supabase token {DUMMIES['supabase_access_token']} for the project")
+        + _jsonl_line(f"langsmith key {DUMMIES['langsmith_api_key']} for tracing")
         + _jsonl_line(f"session jwt {DUMMIES['jwt_token']} was logged")
         + _jsonl_line(f"pasted key block {DUMMIES['private_key_block']} here")
         + _jsonl_line("nothing secret in this line"),
@@ -627,6 +629,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("rollout-fixture.jsonl", "square_token"),
     ("rollout-fixture.jsonl", "tailscale_token"),
     ("rollout-fixture.jsonl", "supabase_access_token"),
+    ("rollout-fixture.jsonl", "langsmith_api_key"),
     ("grok-session-fixture.jsonl", "xai_api_key"),
     ("rollout-fixture.jsonl", "jwt"),
     ("rollout-fixture.jsonl", "private_key_block"),

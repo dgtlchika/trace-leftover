@@ -371,6 +371,20 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # LangSmith API keys carry an "lsv2_" prefix naming the kind:
+        # "lsv2_pt_" for personal access tokens, "lsv2_sk_" for
+        # service keys and "lsv2_tr_" for tracing keys (LangChain
+        # documentation: a LangSmith API key "starts with lsv2_",
+        # with PATs prefixed lsv2_pt_ and service keys lsv2_sk_),
+        # followed by a long body (the PAT form is a hex block, an
+        # underscore and a shorter hex block). Tracing / evaluation
+        # wiring runs inside agent sessions, so the same
+        # fallback-only gap applied.
+        "langsmith_api_key",
+        re.compile(rb"lsv2_(?:pt|sk|tr)_[A-Za-z0-9_\-]{20,}"),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern

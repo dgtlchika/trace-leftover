@@ -9,6 +9,19 @@ version tag is cut.
 
 ### Added
 
+- One new detection pattern: LangSmith API keys
+  (`lsv2_pt_` personal access tokens, `lsv2_sk_` service keys
+  and `lsv2_tr_` tracing keys, per LangChain's documentation
+  that a LangSmith API key starts with `lsv2_`, followed by a
+  long body; the PAT form is a hex block, an underscore and a
+  shorter hex block). No pattern named this format, so one
+  pasted into a session record surfaced only behind a
+  `Bearer` prefix or a named assignment -- even though
+  tracing / evaluation wiring routinely runs inside agent
+  sessions. Fixtures plant a dummy in a Codex rollout;
+  the mutation check confirms only the new pair fails when
+  the pattern is broken, and short look-alikes do not fire.
+
 - One new detection pattern: Supabase personal access tokens
   (`sbp_` plus a long body; the classic form validated by the
   Supabase CLI is `sbp_` plus 40 hex chars, with optional
