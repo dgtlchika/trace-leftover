@@ -76,6 +76,8 @@ DUMMIES: dict[str, str] = {
     "postman_api_key": "PMAK-" + "d5" * 12 + "-" + "e6" * 17,
     "brevo_api_key": "xkeysib-" + "a1" * 24,
     "mailchimp_api_key": "b2" * 16 + "-us6",
+    "hubspot_private_app_token": "pat-na1-" + "a1b2c3d4" + "-" + "e5f6" + "-" + "a7b8" + "-" + "c9d0" + "-" + "e1f2a3b4c5d6",
+    "sonar_token": "squ_" + "f6" * 20,
     "cloudinary_url": "cloudinary://" + "123456789012345" + ":" + "aB3-" * 7 + "@fixturecloud",
     # JWT assembled from its three base64url segments; the header and
     # payload segments start with the base64url encoding of '{"'.
@@ -146,6 +148,8 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + _jsonl_line(f"postman key {DUMMIES['postman_api_key']} for api testing")
         + _jsonl_line(f"brevo key {DUMMIES['brevo_api_key']} for mail")
         + _jsonl_line(f"mailchimp key {DUMMIES['mailchimp_api_key']} for audiences")
+        + _jsonl_line(f"hubspot token {DUMMIES['hubspot_private_app_token']} for crm")
+        + _jsonl_line(f"sonar token {DUMMIES['sonar_token']} for code quality")
         + _jsonl_line(f"cloudinary url {DUMMIES['cloudinary_url']} for media")
         + _jsonl_line(f"session jwt {DUMMIES['jwt_token']} was logged")
         + _jsonl_line(f"pasted key block {DUMMIES['private_key_block']} here")
@@ -680,6 +684,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("rollout-fixture.jsonl", "postman_api_key"),
     ("rollout-fixture.jsonl", "brevo_api_key"),
     ("rollout-fixture.jsonl", "mailchimp_api_key"),
+    ("rollout-fixture.jsonl", "hubspot_private_app_token"),
+    ("rollout-fixture.jsonl", "sonar_token"),
     ("rollout-fixture.jsonl", "cloudinary_url"),
     ("grok-session-fixture.jsonl", "xai_api_key"),
     ("rollout-fixture.jsonl", "jwt"),

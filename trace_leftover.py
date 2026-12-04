@@ -586,6 +586,33 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # HubSpot private app tokens are "pat-" plus a region code
+        # ("na1" for North America, "eu1" for the EU) and a UUID
+        # body. CRM wiring runs inside agent sessions, so a token
+        # pasted into a transcript only surfaced behind a "Bearer"
+        # prefix or a named assignment before. The Airtable pattern
+        # also starts with "pat" but is "pat<14 chars>.<secret>"
+        # with no hyphen or region code, so the two do not overlap.
+        "hubspot_private_app_token",
+        re.compile(
+            rb"pat-(?:na1|eu1)-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}"
+            rb"-[0-9a-f]{4}-[0-9a-f]{12}"
+        ),
+        0,
+    ),
+    (
+        # SonarQube / SonarCloud tokens carry a prefix naming the
+        # kind (since SonarQube 9.5): "squ_" for user tokens,
+        # "sqp_" for project analysis tokens and "sqa_" for global
+        # analysis tokens, each followed by a 40-char hex body
+        # (AWS Secrets Manager's SonarQube token docs name the
+        # same three prefixes). Code-quality wiring runs inside
+        # agent sessions, so the same fallback-only gap applied.
+        "sonar_token",
+        re.compile(rb"sq[upa]_[0-9a-f]{40}"),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern
