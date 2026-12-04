@@ -613,6 +613,31 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # 1Password service account tokens are "ops_" plus a long
+        # base64url body (the token is a serialised object carrying
+        # the account unlock key material; 1Password's own docs and
+        # the Pulumi ESC provider docs both name the "ops_" prefix).
+        # Automation that reads vaults runs inside agent sessions
+        # (OP_SERVICE_ACCOUNT_TOKEN in shell snapshots), so the same
+        # fallback-only gap applied. The length floor keeps short
+        # "ops_..." words from firing.
+        "onepassword_service_account_token",
+        re.compile(rb"ops_[A-Za-z0-9_\-]{100,}"),
+        0,
+    ),
+    (
+        # Contentful personal access tokens (CMA tokens) are
+        # "CFPAT-" plus a long alphanumeric body (Contentful's
+        # token-management docs describe the PAT flow; secret
+        # catalogues show the CFPAT- form). CMS wiring runs inside
+        # agent sessions, so a token pasted into a transcript only
+        # surfaced behind a "Bearer" prefix or a named assignment
+        # before.
+        "contentful_personal_access_token",
+        re.compile(rb"CFPAT-[A-Za-z0-9_\-]{40,}"),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern

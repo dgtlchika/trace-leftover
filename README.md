@@ -106,7 +106,9 @@ segment is required), Atlassian API tokens
 (`<32 lowercase hex>-us<dc>` / `-eu<dc>`; the data-centre
 suffix is required, so a bare hex string does not fire), HubSpot private app tokens
 (`pat-na1-<uuid>` / `pat-eu1-<uuid>`), Sonar tokens
-(`squ_…` / `sqp_…` / `sqa_…`, each plus a 40-char hex body), JSON Web Tokens
+(`squ_…` / `sqp_…` / `sqa_…`, each plus a 40-char hex body), 1Password service account tokens
+(`ops_…`, with a long base64url body), Contentful personal access tokens
+(`CFPAT-…`), JSON Web Tokens
 (`eyJ…`), PEM private key
 headers (`-----BEGIN … PRIVATE KEY-----`), `Bearer` tokens, and generic
 assignments with long values — `api_key` / `password` / `secret` / `token`,

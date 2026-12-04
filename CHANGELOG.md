@@ -9,6 +9,20 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: 1Password service account tokens
+  (`ops_` plus a long base64url body; the prefix is named in
+  1Password's service-account documentation, and the length
+  floor keeps short `ops_...` words from firing) and
+  Contentful personal access tokens (`CFPAT-` plus a long
+  body; Contentful's CMA token format). No pattern named
+  either format, so a credential pasted into a session
+  record surfaced only behind a `Bearer` prefix or a named
+  assignment -- even though vault automation and CMS wiring
+  routinely run inside agent sessions. Fixtures plant
+  dummies in a Codex rollout; the mutation check confirms
+  only the new pairs fail when each pattern is broken, and
+  short look-alikes do not fire.
+
 - Two new detection patterns: HubSpot private app tokens
   (`pat-na1-` / `pat-eu1-` plus a UUID body; the prefix names
   the portal region) and Sonar tokens (`squ_` user /
