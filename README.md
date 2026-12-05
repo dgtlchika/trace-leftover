@@ -145,7 +145,10 @@ Inngest signing keys (`signkey-prod-…` / `signkey-test-…` plus a
 long hex body), EasyPost API tokens (`EZAK…` / `EZTK…` plus
 exactly 54 alphanumeric characters), Asana personal access
 tokens (`1/…` plus a numeric segment, a colon and a
-32-character body), JSON Web Tokens
+32-character body), Bitbucket tokens (`ATBB…` app passwords /
+`ATCT…` access tokens; Atlassian API tokens are covered above),
+Duffel API tokens (`duffel_test_…` / `duffel_live_…` plus a
+43-character body), JSON Web Tokens
 (`eyJ…`), PEM private key
 headers (`-----BEGIN … PRIVATE KEY-----`), `Bearer` tokens, and generic
 assignments with long values — `api_key` / `password` / `secret` / `token`,

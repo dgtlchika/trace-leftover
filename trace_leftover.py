@@ -1040,6 +1040,30 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Bitbucket credentials carry Atlassian-confirmed prefixes:
+        # app passwords start with "ATBB" and repository / workspace /
+        # project access tokens start with "ATCT" (the scoped forms
+        # continue "ATCTT3xFf..."). Atlassian API tokens ("ATATT...")
+        # are already covered by the atlassian pattern above. Repo
+        # wiring runs inside agent sessions, so a credential pasted
+        # into a transcript only surfaced behind a named assignment
+        # before.
+        "bitbucket_token",
+        re.compile(rb"(?:ATBB|ATCT)[A-Za-z0-9_\-]{20,}"),
+        0,
+    ),
+    (
+        # Duffel API access tokens are "duffel_test_" (test mode) or
+        # "duffel_live_" (live mode) plus a 43-character URL-safe
+        # body (Duffel's getting-started docs state test tokens start
+        # with "duffel_test_"; the 43-char body is the documented
+        # token shape). Flight-booking wiring runs inside agent
+        # sessions, so the same fallback-only gap applied.
+        "duffel_api_token",
+        re.compile(rb"duffel_(?:test|live)_[A-Za-z0-9_\-=]{43}"),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern

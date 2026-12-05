@@ -114,6 +114,8 @@ DUMMIES: dict[str, str] = {
     "inngest_signing_key": "signkey-prod-" + "d5" * 24,
     "easypost_api_token": "EZAK" + "a1" * 27,
     "asana_personal_access_token": "1/" + "12345678901234" + ":" + "b2" * 16,
+    "bitbucket_token": "ATBB" + "a1" * 16,
+    "duffel_api_token": "duffel_test_" + "b2" * 21 + "c",
     "cloudinary_url": "cloudinary://" + "123456789012345" + ":" + "aB3-" * 7 + "@fixturecloud",
     # JWT assembled from its three base64url segments; the header and
     # payload segments start with the base64url encoding of '{"'.
@@ -222,6 +224,8 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + _jsonl_line(f"inngest signing key {DUMMIES['inngest_signing_key']} for workflows")
         + _jsonl_line(f"easypost key {DUMMIES['easypost_api_token']} for shipping")
         + _jsonl_line(f"asana token {DUMMIES['asana_personal_access_token']} for tasks")
+        + _jsonl_line(f"bitbucket token {DUMMIES['bitbucket_token']} for repos")
+        + _jsonl_line(f"duffel token {DUMMIES['duffel_api_token']} for flights")
         + _jsonl_line(f"cloudinary url {DUMMIES['cloudinary_url']} for media")
         + _jsonl_line(f"session jwt {DUMMIES['jwt_token']} was logged")
         + _jsonl_line(f"pasted key block {DUMMIES['private_key_block']} here")
@@ -794,6 +798,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("rollout-fixture.jsonl", "inngest_signing_key"),
     ("rollout-fixture.jsonl", "easypost_api_token"),
     ("rollout-fixture.jsonl", "asana_personal_access_token"),
+    ("rollout-fixture.jsonl", "bitbucket_token"),
+    ("rollout-fixture.jsonl", "duffel_api_token"),
     ("rollout-fixture.jsonl", "cloudinary_url"),
     ("grok-session-fixture.jsonl", "xai_api_key"),
     ("rollout-fixture.jsonl", "jwt"),

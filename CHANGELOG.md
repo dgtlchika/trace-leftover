@@ -9,6 +9,22 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Bitbucket tokens
+  (`ATBB` app passwords / `ATCT` repository, workspace and
+  project access tokens, plus a long body; the prefixes were
+  confirmed by Atlassian staff, and Atlassian API tokens
+  (`ATATT…`) were already covered) and Duffel API tokens
+  (`duffel_test_` for test mode / `duffel_live_` for live
+  mode, plus a 43-character URL-safe body, per Duffel's
+  getting-started docs). No pattern named either format,
+  so a credential pasted into a session record surfaced
+  only behind a `Bearer` prefix or a named assignment,
+  even though repo and flight-booking wiring routinely
+  run inside agent sessions. Fixtures plant dummies in a
+  Codex rollout; the mutation check confirms only the new
+  pairs fail when each pattern is broken, and short
+  look-alikes do not fire.
+
 - Two new detection patterns: EasyPost API tokens
   (`EZAK` for production / `EZTK` for test, plus exactly 54
   alphanumeric characters, per the gitleaks easypost rules)
