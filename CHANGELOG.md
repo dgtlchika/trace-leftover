@@ -9,6 +9,19 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: ReadMe API keys
+  (`rdme_` plus a long word-character body, per ReadMe's
+  API reference giving the token shape as `rdme_\w+`) and
+  Frame.io developer tokens (`fio-u-` plus exactly 64
+  characters, per the gitleaks frameio-api-token rule).
+  No pattern named either format, so a token pasted into
+  a session record surfaced only behind a `Bearer` prefix
+  or a named assignment, even though docs sync and video
+  review wiring run inside agent sessions. Fixtures plant
+  dummies in a Codex rollout; the mutation check confirms
+  only the new pairs fail when each pattern is broken, and
+  short look-alikes do not fire.
+
 - Two new detection patterns: Heroku API keys v2
   (`HRKU-AA` plus exactly 58 URL-safe characters, per the
   gitleaks heroku-api-key-v2 rule; the legacy v1 form is a

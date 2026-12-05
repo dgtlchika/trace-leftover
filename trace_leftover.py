@@ -1105,6 +1105,25 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # ReadMe API keys are "rdme_" plus a word-character body
+        # (ReadMe's own API reference gives the token shape as
+        # rdme_\\w+). Docs sync work (the rdme CLI) runs inside
+        # agent sessions, so the same fallback-only gap applied.
+        "readme_api_key",
+        re.compile(rb"rdme_[A-Za-z0-9_]{20,}"),
+        0,
+    ),
+    (
+        # Frame.io developer tokens are "fio-u-" plus exactly 64
+        # characters from [a-z0-9-_=] (the gitleaks
+        # frameio-api-token rule, case-insensitive). Video review
+        # wiring runs inside agent sessions, so the same
+        # fallback-only gap applied.
+        "frameio_api_token",
+        re.compile(rb"fio-u-[A-Za-z0-9\\-_=]{64}"),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern

@@ -120,6 +120,8 @@ DUMMIES: dict[str, str] = {
     "tencent_secret_id": "AKID" + "b2" * 16,
     "heroku_api_key_v2": "HRKU-AA" + "a1" * 29,
     "xata_api_key": "xau_" + "b2" * 16,
+    "readme_api_key": "rdme_" + "c3" * 20,
+    "frameio_api_token": "fio-u-" + "d4" * 32,
     "cloudinary_url": "cloudinary://" + "123456789012345" + ":" + "aB3-" * 7 + "@fixturecloud",
     # JWT assembled from its three base64url segments; the header and
     # payload segments start with the base64url encoding of '{"'.
@@ -234,6 +236,8 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + _jsonl_line(f"tencent id {DUMMIES['tencent_secret_id']} for cloud")
         + _jsonl_line(f"heroku key {DUMMIES['heroku_api_key_v2']} for deploys")
         + _jsonl_line(f"xata key {DUMMIES['xata_api_key']} for database")
+        + _jsonl_line(f"readme key {DUMMIES['readme_api_key']} for docs")
+        + _jsonl_line(f"frameio token {DUMMIES['frameio_api_token']} for video")
         + _jsonl_line(f"cloudinary url {DUMMIES['cloudinary_url']} for media")
         + _jsonl_line(f"session jwt {DUMMIES['jwt_token']} was logged")
         + _jsonl_line(f"pasted key block {DUMMIES['private_key_block']} here")
@@ -812,6 +816,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("rollout-fixture.jsonl", "tencent_secret_id"),
     ("rollout-fixture.jsonl", "heroku_api_key_v2"),
     ("rollout-fixture.jsonl", "xata_api_key"),
+    ("rollout-fixture.jsonl", "readme_api_key"),
+    ("rollout-fixture.jsonl", "frameio_api_token"),
     ("rollout-fixture.jsonl", "cloudinary_url"),
     ("grok-session-fixture.jsonl", "xai_api_key"),
     ("rollout-fixture.jsonl", "jwt"),
