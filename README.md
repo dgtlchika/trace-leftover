@@ -148,7 +148,7 @@ tokens (`1/…` plus a numeric segment, a colon and a
 32-character body), Bitbucket tokens (`ATBB…` app passwords /
 `ATCT…` access tokens; Atlassian API tokens are covered above),
 Duffel API tokens (`duffel_test_…` / `duffel_live_…` plus a
-43-character body), Alibaba Cloud AccessKey IDs (`LTAI...` plus exactly 20 alphanumeric characters), Tencent Cloud SecretIds (`AKID...` plus 32 alphanumeric characters), JSON Web Tokens
+43-character body), Alibaba Cloud AccessKey IDs (`LTAI...` plus exactly 20 alphanumeric characters), Tencent Cloud SecretIds (`AKID...` plus 32 alphanumeric characters), Heroku API keys v2 (`HRKU-AA...` plus exactly 58 URL-safe characters; the bare-UUID v1 form is not matched), Xata API keys (`xau_...` plus a long body), JSON Web Tokens
 (`eyJ…`), PEM private key
 headers (`-----BEGIN … PRIVATE KEY-----`), `Bearer` tokens, and generic
 assignments with long values — `api_key` / `password` / `secret` / `token`,

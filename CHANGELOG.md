@@ -9,6 +9,20 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Heroku API keys v2
+  (`HRKU-AA` plus exactly 58 URL-safe characters, per the
+  gitleaks heroku-api-key-v2 rule; the legacy v1 form is a
+  bare UUID and is intentionally not matched by shape) and
+  Xata API keys (`xau_` plus a long body, per Xata's
+  integration docs stating keys start with `xau_`). No
+  pattern named either format, so a key pasted into a
+  session record surfaced only behind a `Bearer` prefix or
+  a named assignment, even though deploy and database
+  wiring routinely run inside agent sessions. Fixtures
+  plant dummies in a Codex rollout; the mutation check
+  confirms only the new pairs fail when each pattern is
+  broken, and short look-alikes do not fire.
+
 - Two new detection patterns: Alibaba Cloud AccessKey IDs
   (`LTAI` plus exactly 20 alphanumeric characters, per the
   gitleaks alibaba-access-key-id rule) and Tencent Cloud

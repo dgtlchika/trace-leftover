@@ -1084,6 +1084,27 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Heroku API keys (v2) are "HRKU-AA" plus exactly 58
+        # URL-safe characters (the gitleaks heroku-api-key-v2 rule:
+        # HRKU-AA[0-9a-zA-Z_-]{58}). The legacy v1 form is a bare
+        # UUID, which cannot be told apart from any other UUID by
+        # shape alone and is intentionally not matched. Deploy
+        # wiring runs inside agent sessions, so a pasted v2 key only
+        # surfaced behind a named assignment before.
+        "heroku_api_key_v2",
+        re.compile(rb"HRKU-AA[A-Za-z0-9_\-]{58}"),
+        0,
+    ),
+    (
+        # Xata API keys start with "xau_" plus a long body (Xata's
+        # integration docs state API keys start with "xau_").
+        # Database wiring runs inside agent sessions, so the same
+        # fallback-only gap applied.
+        "xata_api_key",
+        re.compile(rb"xau_[A-Za-z0-9_\-]{20,}"),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern
