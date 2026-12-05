@@ -937,6 +937,32 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Statsig server secret keys are "secret-" plus a long
+        # alphanumeric body (Statsig's docs use the "secret-"
+        # prefix for server keys throughout; the sibling "client-"
+        # keys are public identifiers and are intentionally not
+        # matched). Feature-flag wiring runs inside agent sessions,
+        # so a key pasted into a transcript only surfaced behind a
+        # named assignment before. The "secret-" prefix plus the
+        # length floor keep prose like "secret-key rotation" from
+        # firing.
+        "statsig_server_secret_key",
+        re.compile(rb"secret-[A-Za-z0-9]{32,}"),
+        0,
+    ),
+    (
+        # GitLab deploy tokens are "gldt-" plus exactly 20
+        # characters of [A-Za-z0-9_-] (GitLab's token overview lists
+        # the gldt- prefix, added in 16.7; the existing GitLab
+        # patterns cover only glpat- personal tokens and glrt-
+        # runner tokens). Deploy tokens ride in git clone URLs and
+        # registry logins run inside agent sessions, so the same
+        # fallback-only gap applied.
+        "gitlab_deploy_token",
+        re.compile(rb"gldt-[A-Za-z0-9_\-]{20}"),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern

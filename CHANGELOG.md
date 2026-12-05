@@ -9,6 +9,22 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Statsig server secret keys
+  (`secret-` plus a long alphanumeric body, per Statsig's
+  docs, which use the `secret-` prefix for server keys; the
+  public `client-` keys are identifiers and are
+  intentionally not matched) and GitLab deploy tokens
+  (`gldt-` plus exactly 20 characters of `[A-Za-z0-9_-]`,
+  per GitLab's token overview; the existing GitLab patterns
+  covered only `glpat-` and `glrt-`). No pattern named
+  either format, so a credential pasted into a session
+  record surfaced only behind a `Bearer` prefix or a named
+  assignment, even though feature-flag and git-clone wiring
+  routinely run inside agent sessions. Fixtures plant
+  dummies in a Codex rollout; the mutation check confirms
+  only the new pairs fail when each pattern is broken, and
+  short look-alikes do not fire.
+
 - Two new detection patterns: Dropbox short-lived access
   tokens (`sl.` plus exactly 135 characters of
   `[a-z0-9\-=_]`, per the gitleaks

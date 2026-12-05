@@ -133,7 +133,10 @@ characters), Dynatrace API tokens
 64-character secret portion), Shippo API tokens
 (`shippo_live_…` / `shippo_test_…` plus a 40-character hex body), Dropbox short-lived access tokens
 (`sl.…` plus exactly 135 characters), Typeform personal access
-tokens (`tfp_…` plus a long body), JSON Web Tokens
+tokens (`tfp_…` plus a long body), Statsig server secret
+keys (`secret-…` plus a long body; the public `client-…` keys are
+not matched), GitLab deploy tokens
+(`gldt-…` plus exactly 20 characters), JSON Web Tokens
 (`eyJ…`), PEM private key
 headers (`-----BEGIN … PRIVATE KEY-----`), `Bearer` tokens, and generic
 assignments with long values — `api_key` / `password` / `secret` / `token`,
