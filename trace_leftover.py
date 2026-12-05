@@ -1015,6 +1015,31 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # EasyPost API tokens are "EZAK" (production) or "EZTK"
+        # (test) plus exactly 54 alphanumeric characters (the
+        # gitleaks easypost-api-token / easypost-test-api-token
+        # rules; EasyPost's docs split test keys, which begin
+        # EZTK, from production keys, which begin EZAK).
+        # Shipping / label wiring runs inside agent sessions, so
+        # a key pasted into a transcript only surfaced behind a
+        # named assignment before.
+        "easypost_api_token",
+        re.compile(rb"(?:EZAK|EZTK)[A-Za-z0-9]{54}"),
+        0,
+    ),
+    (
+        # Asana personal access tokens (new format) are "1/" plus
+        # a numeric account segment, a colon, and a
+        # 32-character body (Asana's developer forum documents
+        # the "1/14digits:32characters" shape; older "0/" tokens
+        # have a different shape and are not matched). Task /
+        # project wiring runs inside agent sessions, so the same
+        # fallback-only gap applied.
+        "asana_personal_access_token",
+        re.compile(rb"1/[0-9]{14,16}:[A-Za-z0-9]{32}"),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern

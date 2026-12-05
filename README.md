@@ -142,7 +142,10 @@ and a trailing `-X`; the public `FLWPUBK…` keys are not matched),
 ElevenLabs API keys (`sk_…` plus exactly 48 lowercase hex
 characters), GitBook API tokens (`gb_api_…` plus a long body),
 Inngest signing keys (`signkey-prod-…` / `signkey-test-…` plus a
-long hex body), JSON Web Tokens
+long hex body), EasyPost API tokens (`EZAK…` / `EZTK…` plus
+exactly 54 alphanumeric characters), Asana personal access
+tokens (`1/…` plus a numeric segment, a colon and a
+32-character body), JSON Web Tokens
 (`eyJ…`), PEM private key
 headers (`-----BEGIN … PRIVATE KEY-----`), `Bearer` tokens, and generic
 assignments with long values — `api_key` / `password` / `secret` / `token`,
