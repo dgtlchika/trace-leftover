@@ -859,6 +859,39 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # age secret keys are "AGE-SECRET-KEY-1" followed by exactly
+        # 58 characters of the (uppercase) Bech32 character set (the
+        # age format specification's secret-key encoding). File
+        # encryption / backup wiring runs inside agent sessions, so
+        # a key pasted into a transcript only surfaced behind a named
+        # assignment before. The Bech32 set excludes "1", "b", "i"
+        # and "o" inside the body, which keeps look-alike strings
+        # from firing.
+        "age_secret_key",
+        re.compile(
+            rb"AGE-SECRET-KEY-1[QPZRY9X8GF2TVDW0S3JN54KHCE6MUA7L]{58}"
+        ),
+        0,
+    ),
+    (
+        # Discord bot tokens are three dot-separated segments: a
+        # 24-character first segment (the base64-encoded bot user
+        # ID), a 6-character second segment and a 27+ character
+        # secret segment (the shape the gitleaks discord rule
+        # matches). The webhook URL form is covered above, but a
+        # bot token pasted on its own -- the usual shape when an
+        # agent wires up a Discord bot -- matched no pattern before.
+        # The fixed segment lengths keep ordinary dotted strings
+        # and JWTs (whose first segment starts "eyJ" and is shorter)
+        # from firing.
+        "discord_bot_token",
+        re.compile(
+            rb"[A-Za-z0-9]{24}\.[A-Za-z0-9_\-]{6}"
+            rb"\.[A-Za-z0-9_\-]{27,}"
+        ),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern

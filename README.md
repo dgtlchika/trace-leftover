@@ -125,7 +125,10 @@ suffix is required, so a bare hex string does not fire), HubSpot private app tok
 `pk-lf-…` identifier is not a secret and is not matched), Neon API keys
 (`napi_…` plus a 64-character body), Browserbase API keys
 (`bb_live_…`), Mailgun private API keys (`key-…` plus 32 lowercase hex
-characters), Fauna secrets (`fnA…` plus a long body), JSON Web Tokens
+characters), Fauna secrets (`fnA…` plus a long body), age secret
+keys (`AGE-SECRET-KEY-1…` plus exactly 58 Bech32 characters),
+Discord bot tokens (three dot-separated segments of 24 / 6 / 27+
+characters), JSON Web Tokens
 (`eyJ…`), PEM private key
 headers (`-----BEGIN … PRIVATE KEY-----`), `Bearer` tokens, and generic
 assignments with long values — `api_key` / `password` / `secret` / `token`,
