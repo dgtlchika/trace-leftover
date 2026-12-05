@@ -9,6 +9,20 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Mailgun private API keys
+  (`key-` plus exactly 32 lowercase hex characters, per the
+  gitleaks Mailgun rule; the newer unprefixed segmented form
+  is deliberately not matched on shape alone) and Fauna
+  secrets (`fnA` plus a long body; Fauna docs show secrets
+  beginning `fn...` and shown only once). No pattern named
+  either format, so a credential pasted into a session record
+  surfaced only behind a `Bearer` prefix or a named
+  assignment, even though email and database wiring routinely
+  run inside agent sessions. Fixtures plant dummies in a Codex
+  rollout; the mutation check confirms only the new pairs
+  fail when each pattern is broken, and short look-alikes
+  do not fire.
+
 - Two new detection patterns: Neon API keys (`napi_` plus
   exactly 64 alphanumeric characters, per Neon's API key
   docs) and Browserbase API keys (`bb_live_` plus a long

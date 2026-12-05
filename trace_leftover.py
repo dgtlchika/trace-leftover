@@ -838,6 +838,27 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Mailgun private API keys are "key-" followed by exactly 32
+        # lowercase hex characters (the gitleaks mailgun rule). Email
+        # sending wiring runs inside agent sessions, so a key pasted
+        # into a transcript only surfaced behind a named assignment
+        # before. The newer segmented Mailgun form has no prefix and
+        # is deliberately not matched on shape alone.
+        "mailgun_api_key",
+        re.compile(rb"key-[0-9a-f]{32}"),
+        0,
+    ),
+    (
+        # Fauna secrets start with "fnA" (key secrets such as fnAE...
+        # / fnAF...) followed by a long alphanumeric body; Fauna docs
+        # show token secrets beginning "fn..." and state they are
+        # shown only once. Database wiring runs inside agent sessions,
+        # so the same fallback-only gap applied.
+        "fauna_secret",
+        re.compile(rb"fnA[A-Za-z0-9_\-]{35,}"),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern

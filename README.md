@@ -124,7 +124,8 @@ suffix is required, so a bare hex string does not fire), HubSpot private app tok
 (`xaat-…` / `xapt-…`), Langfuse secret keys (`sk-lf-…`; the public
 `pk-lf-…` identifier is not a secret and is not matched), Neon API keys
 (`napi_…` plus a 64-character body), Browserbase API keys
-(`bb_live_…`), JSON Web Tokens
+(`bb_live_…`), Mailgun private API keys (`key-…` plus 32 lowercase hex
+characters), Fauna secrets (`fnA…` plus a long body), JSON Web Tokens
 (`eyJ…`), PEM private key
 headers (`-----BEGIN … PRIVATE KEY-----`), `Bearer` tokens, and generic
 assignments with long values — `api_key` / `password` / `secret` / `token`,
