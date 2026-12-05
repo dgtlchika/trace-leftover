@@ -108,6 +108,8 @@ DUMMIES: dict[str, str] = {
     "typeform_api_token": "tfp_" + "a1" * 20,
     "statsig_server_secret_key": "secret-" + "a1B2" * 10,
     "gitlab_deploy_token": "gldt-" + "a1B2c3D4e5" * 2,
+    "flutterwave_secret_key": "FLWSECK_TEST-" + "a1" * 16 + "-X",
+    "elevenlabs_api_key": "sk_" + "b2" * 24,
     "cloudinary_url": "cloudinary://" + "123456789012345" + ":" + "aB3-" * 7 + "@fixturecloud",
     # JWT assembled from its three base64url segments; the header and
     # payload segments start with the base64url encoding of '{"'.
@@ -210,6 +212,8 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + _jsonl_line(f"typeform token {DUMMIES['typeform_api_token']} for forms")
         + _jsonl_line(f"statsig key {DUMMIES['statsig_server_secret_key']} for flags")
         + _jsonl_line(f"gitlab deploy token {DUMMIES['gitlab_deploy_token']} for clones")
+        + _jsonl_line(f"flutterwave secret {DUMMIES['flutterwave_secret_key']} for payments")
+        + _jsonl_line(f"elevenlabs key {DUMMIES['elevenlabs_api_key']} for voices")
         + _jsonl_line(f"cloudinary url {DUMMIES['cloudinary_url']} for media")
         + _jsonl_line(f"session jwt {DUMMIES['jwt_token']} was logged")
         + _jsonl_line(f"pasted key block {DUMMIES['private_key_block']} here")
@@ -776,6 +780,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("rollout-fixture.jsonl", "typeform_api_token"),
     ("rollout-fixture.jsonl", "statsig_server_secret_key"),
     ("rollout-fixture.jsonl", "gitlab_deploy_token"),
+    ("rollout-fixture.jsonl", "flutterwave_secret_key"),
+    ("rollout-fixture.jsonl", "elevenlabs_api_key"),
     ("rollout-fixture.jsonl", "cloudinary_url"),
     ("grok-session-fixture.jsonl", "xai_api_key"),
     ("rollout-fixture.jsonl", "jwt"),

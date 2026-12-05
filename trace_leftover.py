@@ -963,6 +963,32 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Flutterwave secret keys are "FLWSECK-" (live) or
+        # "FLWSECK_TEST-" (test) plus a 32-character hex body and a
+        # trailing "-X" (the gitleaks flutterwave-secret-key rule;
+        # Flutterwave's dashboard shows test keys starting
+        # FLWSECK_TEST- and live keys FLWSECK-). The public
+        # FLWPUBK keys are safe to expose and are intentionally
+        # not matched. Payment wiring runs inside agent sessions,
+        # so a key pasted into a transcript only surfaced behind a
+        # named assignment before.
+        "flutterwave_secret_key",
+        re.compile(rb"FLWSECK(?:_TEST)?-[0-9a-fA-F]{32}-X"),
+        0,
+    ),
+    (
+        # ElevenLabs API keys are "sk_" plus exactly 48 lowercase
+        # hex characters (ElevenLabs shows the key once at creation;
+        # the underscore separates them from the "sk-" dash family
+        # of OpenAI / Anthropic keys, and Stripe's sk_live_/sk_test_
+        # bodies start with a non-hex word, so neither existing
+        # pattern fires). Voice / TTS wiring runs inside agent
+        # sessions, so the same fallback-only gap applied.
+        "elevenlabs_api_key",
+        re.compile(rb"sk_[0-9a-f]{48}"),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern

@@ -9,6 +9,23 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Flutterwave secret keys
+  (`FLWSECK-` for live / `FLWSECK_TEST-` for test, plus a
+  32-character hex body and a trailing `-X`, per the gitleaks
+  flutterwave-secret-key rule and Flutterwave's dashboard key
+  display; the public `FLWPUBK` keys are safe to expose and are
+  intentionally not matched) and ElevenLabs API keys (`sk_`
+  plus exactly 48 lowercase hex characters, shown once at
+  creation; the underscore form is distinct from the `sk-`
+  dash family and from Stripe's `sk_live_` / `sk_test_` bodies,
+  which start with a non-hex word). No pattern named either
+  format, so a credential pasted into a session record surfaced
+  only behind a `Bearer` prefix or a named assignment, even
+  though payment and voice wiring routinely run inside agent
+  sessions. Fixtures plant dummies in a Codex rollout; the
+  mutation check confirms only the new pairs fail when each
+  pattern is broken, and short look-alikes do not fire.
+
 - Two new detection patterns: Statsig server secret keys
   (`secret-` plus a long alphanumeric body, per Statsig's
   docs, which use the `secret-` prefix for server keys; the

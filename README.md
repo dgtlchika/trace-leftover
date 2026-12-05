@@ -136,7 +136,11 @@ characters), Dynatrace API tokens
 tokens (`tfp_…` plus a long body), Statsig server secret
 keys (`secret-…` plus a long body; the public `client-…` keys are
 not matched), GitLab deploy tokens
-(`gldt-…` plus exactly 20 characters), JSON Web Tokens
+(`gldt-…` plus exactly 20 characters), Flutterwave secret
+keys (`FLWSECK-…` / `FLWSECK_TEST-…` plus a 32-character hex body
+and a trailing `-X`; the public `FLWPUBK…` keys are not matched),
+ElevenLabs API keys (`sk_…` plus exactly 48 lowercase hex
+characters), JSON Web Tokens
 (`eyJ…`), PEM private key
 headers (`-----BEGIN … PRIVATE KEY-----`), `Bearer` tokens, and generic
 assignments with long values — `api_key` / `password` / `secret` / `token`,
