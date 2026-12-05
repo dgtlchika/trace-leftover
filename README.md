@@ -61,16 +61,24 @@ python3 trace_leftover.py --home /path/to/home
 Example output (dummy values):
 
 ```text
+Summary: 1 secret-like leftover(s) in 1 file(s). (42 files scanned; 0 oversized, 0 unreadable files not scanned)
+
 /home/you/.codex/sessions/2026/01/01/rollout-2026-01-01T00-00-00-example.jsonl
   [openai_api_key] x1: sk-A…AA (len 51)
 
 1 secret-like leftover(s) in 1 file(s). (42 files scanned; 0 oversized, 0 unreadable files not scanned)
 Values are masked. This tool is read-only and never modifies the files above.
+
+Findings by pattern:
+  openai_api_key: 1
 ```
 
 Each finding shows the file, the pattern type, the count, and a masked
 sample (first 4 + last 2 characters) — enough to identify *which* secret
-it is, never the full value.
+it is, never the full value. The human-readable output ends with occurrence
+counts per detected pattern across all files; patterns with no findings are
+omitted. With a baseline, only new findings are counted. JSON output retains
+its existing per-file findings.
 
 Files larger than 1 GiB or files that cannot be read are not included in the
 `files_scanned` count. The output reports separate counts for oversized and
