@@ -9,6 +9,21 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Cerebras API keys
+  (`csk-` plus exactly 48 lowercase alphanumeric characters;
+  Cerebras integration docs state the key starts with
+  `csk-`) and Voyage AI API keys (`pa-` dashboard keys for
+  api.voyageai.com / `al-` MongoDB Atlas Model API keys for
+  ai.mongodb.com, each plus a long body, per the prefix
+  routing of the official voyageai SDK). No pattern named
+  either format, so a key pasted into a session record
+  surfaced only behind a `Bearer` prefix or a named
+  assignment, even though inference and embedding wiring
+  run inside agent sessions. Fixtures plant dummies in a
+  Codex rollout; the mutation check confirms only the new
+  pairs fail when each pattern is broken, and short
+  look-alikes do not fire.
+
 - Two new detection patterns: ReadMe API keys
   (`rdme_` plus a long word-character body, per ReadMe's
   API reference giving the token shape as `rdme_\w+`) and

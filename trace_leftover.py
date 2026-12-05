@@ -1124,6 +1124,30 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Cerebras API keys are "csk-" plus exactly 48 lowercase
+        # letters or digits (Cerebras integration docs state the
+        # key starts with "csk-"; the gitleaks-style rule fixes the
+        # body at 48 lowercase alphanumeric characters). Inference
+        # work runs inside agent sessions, so the same
+        # fallback-only gap applied.
+        "cerebras_api_key",
+        re.compile(rb"csk-[a-z0-9]{48}"),
+        0,
+    ),
+    (
+        # Voyage AI API keys are routed by prefix: dashboard keys
+        # start with "pa-" and go to api.voyageai.com, while
+        # MongoDB Atlas Model API keys start with "al-" and go to
+        # ai.mongodb.com (the official voyageai SDK / LiteLLM
+        # routing behaviour). Embedding and rerank wiring runs
+        # inside agent sessions, so the same fallback-only gap
+        # applied. The short prefixes are only matched with a
+        # long body to keep look-alikes from firing.
+        "voyage_api_key",
+        re.compile(rb"(?:pa|al)-[A-Za-z0-9_\-]{30,}"),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern
