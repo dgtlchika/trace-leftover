@@ -989,6 +989,32 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # GitBook API tokens are "gb_api_" plus a long alphanumeric
+        # body (GitBook's developer settings issue personal access
+        # tokens that start with gb_api_ and are shown once at
+        # creation; connector / MCP setup guides paste them into
+        # agent configuration). Docs wiring runs inside agent
+        # sessions, so a token pasted into a transcript only
+        # surfaced behind a named assignment before.
+        "gitbook_api_token",
+        re.compile(rb"gb_api_[A-Za-z0-9]{32,}"),
+        0,
+    ),
+    (
+        # Inngest signing keys are "signkey-<env>-" plus a long
+        # lowercase hex body (the environment segment is prod /
+        # test / branch / staging; Inngest's API docs state the
+        # signing key begins with "signkey-", and the SDKs strip
+        # the "signkey-<env>-" prefix and hex-decode the remainder
+        # before hashing). The event keys have no fixed prefix and
+        # are intentionally not matched. Workflow wiring runs
+        # inside agent sessions, so the same fallback-only gap
+        # applied.
+        "inngest_signing_key",
+        re.compile(rb"signkey-(?:prod|test|branch|staging)-[0-9a-f]{32,}"),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern

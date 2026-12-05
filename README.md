@@ -140,7 +140,9 @@ not matched), GitLab deploy tokens
 keys (`FLWSECK-…` / `FLWSECK_TEST-…` plus a 32-character hex body
 and a trailing `-X`; the public `FLWPUBK…` keys are not matched),
 ElevenLabs API keys (`sk_…` plus exactly 48 lowercase hex
-characters), JSON Web Tokens
+characters), GitBook API tokens (`gb_api_…` plus a long body),
+Inngest signing keys (`signkey-prod-…` / `signkey-test-…` plus a
+long hex body), JSON Web Tokens
 (`eyJ…`), PEM private key
 headers (`-----BEGIN … PRIVATE KEY-----`), `Bearer` tokens, and generic
 assignments with long values — `api_key` / `password` / `secret` / `token`,

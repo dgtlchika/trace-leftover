@@ -9,6 +9,23 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: GitBook API tokens
+  (`gb_api_` plus a long alphanumeric body; GitBook's
+  developer settings issue personal access tokens starting
+  with `gb_api_`, shown once at creation) and Inngest
+  signing keys (`signkey-<env>-` for prod / test / branch /
+  staging plus a long lowercase hex body; Inngest's API
+  docs state the signing key begins with `signkey-`, and
+  the SDKs hex-decode the remainder after the prefix. The
+  prefix-less event keys are intentionally not matched).
+  No pattern named either format, so a credential pasted
+  into a session record surfaced only behind a `Bearer`
+  prefix or a named assignment, even though docs and
+  workflow wiring routinely run inside agent sessions.
+  Fixtures plant dummies in a Codex rollout; the mutation
+  check confirms only the new pairs fail when each pattern
+  is broken, and short look-alikes do not fire.
+
 - Two new detection patterns: Flutterwave secret keys
   (`FLWSECK-` for live / `FLWSECK_TEST-` for test, plus a
   32-character hex body and a trailing `-X`, per the gitleaks
