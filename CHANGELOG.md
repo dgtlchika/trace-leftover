@@ -9,6 +9,21 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Dropbox short-lived access
+  tokens (`sl.` plus exactly 135 characters of
+  `[a-z0-9\-=_]`, per the gitleaks
+  dropbox-short-lived-api-token rule) and Typeform personal
+  access tokens (`tfp_` plus a long body; Typeform's own
+  docs show a 40-character hex example and the gitleaks
+  typeform-api-token rule allows 59 characters). No pattern
+  named either format, so a credential pasted into a session
+  record surfaced only behind a `Bearer` prefix or a named
+  assignment, even though file-sync and form wiring
+  routinely run inside agent sessions. Fixtures plant
+  dummies in a Codex rollout; the mutation check confirms
+  only the new pairs fail when each pattern is broken, and
+  short look-alikes do not fire.
+
 - Two new detection patterns: Dynatrace API tokens
   (`dt0c01.` plus a 24-character uppercase public portion
   and a 64-character uppercase secret portion, per the

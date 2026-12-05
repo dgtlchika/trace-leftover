@@ -104,6 +104,8 @@ DUMMIES: dict[str, str] = {
     "discord_bot_token": "A1" * 12 + "." + "B2c3D4" + "." + "e5" * 14,
     "dynatrace_api_token": "dt0c01." + "AB12" * 6 + "." + "CD34" * 16,
     "shippo_api_token": "shippo_live_" + "a1" * 20,
+    "dropbox_short_lived_token": "sl." + "Ab1-_" * 27,
+    "typeform_api_token": "tfp_" + "a1" * 20,
     "cloudinary_url": "cloudinary://" + "123456789012345" + ":" + "aB3-" * 7 + "@fixturecloud",
     # JWT assembled from its three base64url segments; the header and
     # payload segments start with the base64url encoding of '{"'.
@@ -202,6 +204,8 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + _jsonl_line(f"discord bot token {DUMMIES['discord_bot_token']} for the bot")
         + _jsonl_line(f"dynatrace token {DUMMIES['dynatrace_api_token']} for telemetry")
         + _jsonl_line(f"shippo token {DUMMIES['shippo_api_token']} for shipping")
+        + _jsonl_line(f"dropbox token {DUMMIES['dropbox_short_lived_token']} for files")
+        + _jsonl_line(f"typeform token {DUMMIES['typeform_api_token']} for forms")
         + _jsonl_line(f"cloudinary url {DUMMIES['cloudinary_url']} for media")
         + _jsonl_line(f"session jwt {DUMMIES['jwt_token']} was logged")
         + _jsonl_line(f"pasted key block {DUMMIES['private_key_block']} here")
@@ -764,6 +768,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("rollout-fixture.jsonl", "discord_bot_token"),
     ("rollout-fixture.jsonl", "dynatrace_api_token"),
     ("rollout-fixture.jsonl", "shippo_api_token"),
+    ("rollout-fixture.jsonl", "dropbox_short_lived_token"),
+    ("rollout-fixture.jsonl", "typeform_api_token"),
     ("rollout-fixture.jsonl", "cloudinary_url"),
     ("grok-session-fixture.jsonl", "xai_api_key"),
     ("rollout-fixture.jsonl", "jwt"),

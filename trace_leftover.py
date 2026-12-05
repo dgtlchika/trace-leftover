@@ -915,6 +915,28 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Dropbox short-lived access tokens are "sl." plus exactly
+        # 135 characters of [a-z0-9\-=_] (the gitleaks
+        # dropbox-short-lived-api-token rule). File-sync wiring runs
+        # inside agent sessions, so a token pasted into a transcript
+        # only surfaced behind a named assignment before. The fixed
+        # length and the "sl." prefix keep ordinary dotted strings
+        # from firing.
+        "dropbox_short_lived_token",
+        re.compile(rb"sl\.[A-Za-z0-9\-=_]{135}"),
+        0,
+    ),
+    (
+        # Typeform personal access tokens are "tfp_" plus a long
+        # body (Typeform's own docs show a 40-character hex example;
+        # the gitleaks typeform-api-token rule allows 59 characters
+        # of [a-z0-9-_.=]). Form / survey wiring runs inside agent
+        # sessions, so the same fallback-only gap applied.
+        "typeform_api_token",
+        re.compile(rb"tfp_[A-Za-z0-9_\-\.]{40,}"),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern

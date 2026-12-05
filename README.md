@@ -131,7 +131,9 @@ Discord bot tokens (three dot-separated segments of 24 / 6 / 27+
 characters), Dynatrace API tokens
 (`dt0c01.…` plus a 24-character public portion and a
 64-character secret portion), Shippo API tokens
-(`shippo_live_…` / `shippo_test_…` plus a 40-character hex body), JSON Web Tokens
+(`shippo_live_…` / `shippo_test_…` plus a 40-character hex body), Dropbox short-lived access tokens
+(`sl.…` plus exactly 135 characters), Typeform personal access
+tokens (`tfp_…` plus a long body), JSON Web Tokens
 (`eyJ…`), PEM private key
 headers (`-----BEGIN … PRIVATE KEY-----`), `Bearer` tokens, and generic
 assignments with long values — `api_key` / `password` / `secret` / `token`,
