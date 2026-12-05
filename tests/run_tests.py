@@ -20,6 +20,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from make_fixtures import DUMMIES, EXPECTED, build_fixture_home  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import trace_leftover  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 CLI = ROOT / "trace_leftover.py"
@@ -166,6 +168,36 @@ def main() -> int:
             proc_h.stdout.startswith("Summary: "),
         )
 
+    # --- Unscanned files ---------------------------------------------------
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp) / "home"
+        codex = home / ".codex"
+        codex.mkdir(parents=True)
+        oversized = codex / "oversized.jsonl"
+        oversized.write_bytes(b"")
+        with oversized.open("ab") as f:
+            f.truncate(trace_leftover.MAX_FILE_BYTES + 1)
+        unreadable = codex / "unreadable.jsonl"
+        unreadable.write_text("not scanned", encoding="utf-8")
+        original_read_bytes = Path.read_bytes
+
+        def fail_read_bytes(path: Path) -> bytes:
+            if path == unreadable:
+                raise OSError("test read failure")
+            return original_read_bytes(path)
+
+        Path.read_bytes = fail_read_bytes
+        try:
+            findings, files_scanned, files_unscanned = trace_leftover.run(home, "codex")
+        finally:
+            Path.read_bytes = original_read_bytes
+        check("unscanned files produce no findings", findings == [])
+        check("unscanned files are excluded from files_scanned", files_scanned == 0)
+        check(
+            "unscanned files are counted by reason",
+            files_unscanned == {"oversized": 1, "read_error": 1},
+        )
+
     # --- Empty home ---------------------------------------------------------
     with tempfile.TemporaryDirectory() as tmp:
         empty = Path(tmp) / "empty-home"
@@ -174,6 +206,10 @@ def main() -> int:
         payload0 = json.loads(proc0.stdout)
         check("empty home exits 0", proc0.returncode == 0, f"rc={proc0.returncode}")
         check("empty home has no findings", payload0["findings"] == [])
+        check(
+            "empty home reports no unscanned files",
+            payload0["files_unscanned"] == {"oversized": 0, "read_error": 0},
+        )
 
     print()
     if FAILURES:

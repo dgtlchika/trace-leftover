@@ -1534,25 +1534,26 @@ def iter_mem0_targets(mem0_dir: Path):
                 yield path
 
 
-def scan_file(path: Path) -> dict[str, dict]:
+def scan_file(path: Path) -> tuple[dict[str, dict], str | None]:
     try:
         size = path.stat().st_size
     except OSError:
-        return {}
+        return {}, "read_error"
     if size > MAX_FILE_BYTES:
         print(f"warning: skipped oversized file ({size} bytes): {path}", file=sys.stderr)
-        return {}
+        return {}, "oversized"
     try:
         data = path.read_bytes()
     except OSError as exc:
         print(f"warning: could not read {path}: {exc}", file=sys.stderr)
-        return {}
-    return scan_bytes(data)
+        return {}, "read_error"
+    return scan_bytes(data), None
 
 
-def run(home: Path, only: str | None) -> tuple[list[dict], int]:
+def run(home: Path, only: str | None) -> tuple[list[dict], int, dict[str, int]]:
     findings: list[dict] = []
     files_scanned = 0
+    files_unscanned = {"oversized": 0, "read_error": 0}
 
     targets: list[Path] = []
     if only in (None, "codex"):
@@ -1622,8 +1623,11 @@ def run(home: Path, only: str | None) -> tuple[list[dict], int]:
             print(f"note: {mem0_dir} not found, skipped", file=sys.stderr)
 
     for path in targets:
+        per_pattern, skip_reason = scan_file(path)
+        if skip_reason is not None:
+            files_unscanned[skip_reason] += 1
+            continue
         files_scanned += 1
-        per_pattern = scan_file(path)
         for name, info in per_pattern.items():
             findings.append(
                 {
@@ -1634,18 +1638,27 @@ def run(home: Path, only: str | None) -> tuple[list[dict], int]:
                 }
             )
     findings.sort(key=lambda f: (f["path"], f["pattern"]))
-    return findings, files_scanned
+    return findings, files_scanned, files_unscanned
 
 
-def print_human(findings: list[dict], files_scanned: int) -> None:
+def print_human(
+    findings: list[dict], files_scanned: int, files_unscanned: dict[str, int]
+) -> None:
+    unscanned = (
+        f"{files_unscanned['oversized']} oversized, "
+        f"{files_unscanned['read_error']} unreadable"
+    )
     if not findings:
-        print(f"No secret-like leftovers found. ({files_scanned} files scanned)")
+        print(
+            f"No secret-like leftovers found. ({files_scanned} files scanned; "
+            f"{unscanned} files not scanned)"
+        )
         return
     total = sum(f["count"] for f in findings)
     n_files = len({f["path"] for f in findings})
     print(
         f"Summary: {total} secret-like leftover(s) in {n_files} file(s). "
-        f"({files_scanned} files scanned)"
+        f"({files_scanned} files scanned; {unscanned} files not scanned)"
     )
     current_path = None
     for f in findings:
@@ -1656,7 +1669,7 @@ def print_human(findings: list[dict], files_scanned: int) -> None:
         print(f"  [{f['pattern']}] x{f['count']}: {samples}")
     print(
         f"\n{total} secret-like leftover(s) in {n_files} "
-        f"file(s). ({files_scanned} files scanned)"
+        f"file(s). ({files_scanned} files scanned; {unscanned} files not scanned)"
     )
     print("Values are masked. This tool is read-only and never modifies the files above.")
 
@@ -1695,18 +1708,19 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: home directory not found: {home}", file=sys.stderr)
         return 2
 
-    findings, files_scanned = run(home, args.only)
+    findings, files_scanned, files_unscanned = run(home, args.only)
 
     if args.json:
         payload = {
             "home": str(home),
             "files_scanned": files_scanned,
+            "files_unscanned": files_unscanned,
             "total_findings": sum(f["count"] for f in findings),
             "findings": findings,
         }
         print(json.dumps(payload, indent=2, ensure_ascii=False))
     else:
-        print_human(findings, files_scanned)
+        print_human(findings, files_scanned, files_unscanned)
 
     return 1 if findings else 0
 
