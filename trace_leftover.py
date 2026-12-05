@@ -20,6 +20,7 @@ Exit codes: 0 = no findings, 1 = findings present, 2 = usage/runtime error.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -1204,7 +1205,12 @@ def mask(value: bytes) -> str:
     return f"{text[:4]}…{text[-2:]} (len {len(text)})"
 
 
-def scan_bytes(data: bytes) -> dict[str, dict]:
+def scan_bytes(
+    data: bytes,
+    path: str = "",
+    baseline: set[tuple[str, str, str]] | None = None,
+    recorded: set[tuple[str, str, str]] | None = None,
+) -> dict[str, dict]:
     """Return {pattern_name: {"count": int, "samples": [masked, ...]}}."""
     found: dict[str, dict] = {}
     for name, regex, group in PATTERNS:
@@ -1212,6 +1218,12 @@ def scan_bytes(data: bytes) -> dict[str, dict]:
         seen: set[str] = set()
         count = 0
         for m in regex.finditer(data):
+            if baseline is not None or recorded is not None:
+                fingerprint = (path, name, hashlib.sha256(m.group(group)).hexdigest())
+                if recorded is not None:
+                    recorded.add(fingerprint)
+                if baseline is not None and fingerprint in baseline:
+                    continue
             count += 1
             masked = mask(m.group(group))
             if masked not in seen and len(samples) < MAX_SAMPLES_PER_PATTERN:
@@ -1534,7 +1546,12 @@ def iter_mem0_targets(mem0_dir: Path):
                 yield path
 
 
-def scan_file(path: Path) -> tuple[dict[str, dict], str | None]:
+def scan_file(
+    path: Path,
+    relative_path: str = "",
+    baseline: set[tuple[str, str, str]] | None = None,
+    recorded: set[tuple[str, str, str]] | None = None,
+) -> tuple[dict[str, dict], str | None]:
     try:
         size = path.stat().st_size
     except OSError:
@@ -1547,10 +1564,15 @@ def scan_file(path: Path) -> tuple[dict[str, dict], str | None]:
     except OSError as exc:
         print(f"warning: could not read {path}: {exc}", file=sys.stderr)
         return {}, "read_error"
-    return scan_bytes(data), None
+    return scan_bytes(data, relative_path, baseline, recorded), None
 
 
-def run(home: Path, only: str | None) -> tuple[list[dict], int, dict[str, int]]:
+def run(
+    home: Path,
+    only: str | None,
+    baseline: set[tuple[str, str, str]] | None = None,
+    recorded: set[tuple[str, str, str]] | None = None,
+) -> tuple[list[dict], int, dict[str, int]]:
     findings: list[dict] = []
     files_scanned = 0
     files_unscanned = {"oversized": 0, "read_error": 0}
@@ -1623,7 +1645,9 @@ def run(home: Path, only: str | None) -> tuple[list[dict], int, dict[str, int]]:
             print(f"note: {mem0_dir} not found, skipped", file=sys.stderr)
 
     for path in targets:
-        per_pattern, skip_reason = scan_file(path)
+        per_pattern, skip_reason = scan_file(
+            path, path.relative_to(home).as_posix(), baseline, recorded
+        )
         if skip_reason is not None:
             files_unscanned[skip_reason] += 1
             continue
@@ -1641,16 +1665,42 @@ def run(home: Path, only: str | None) -> tuple[list[dict], int, dict[str, int]]:
     return findings, files_scanned, files_unscanned
 
 
+def load_baseline(path: Path) -> set[tuple[str, str, str]]:
+    with path.open(encoding="utf-8") as f:
+        data = json.load(f)
+    if not isinstance(data, dict) or type(data.get("version")) is not int or data["version"] != 1:
+        raise ValueError("unsupported or missing baseline version")
+    entries = data.get("findings")
+    if not isinstance(entries, list):
+        raise ValueError("baseline findings must be a list")
+    result: set[tuple[str, str, str]] = set()
+    for entry in entries:
+        if (
+            not isinstance(entry, dict)
+            or not isinstance(entry.get("path"), str)
+            or not entry["path"]
+            or not isinstance(entry.get("pattern"), str)
+            or not entry["pattern"]
+            or not isinstance(entry.get("sha256"), str)
+            or re.fullmatch(r"[0-9a-f]{64}", entry["sha256"]) is None
+        ):
+            raise ValueError("invalid baseline finding")
+        result.add((entry["path"], entry["pattern"], entry["sha256"]))
+    return result
+
+
 def print_human(
-    findings: list[dict], files_scanned: int, files_unscanned: dict[str, int]
+    findings: list[dict], files_scanned: int, files_unscanned: dict[str, int],
+    baseline_applied: bool = False,
 ) -> None:
     unscanned = (
         f"{files_unscanned['oversized']} oversized, "
         f"{files_unscanned['read_error']} unreadable"
     )
     if not findings:
+        message = "No new secret-like leftovers found." if baseline_applied else "No secret-like leftovers found."
         print(
-            f"No secret-like leftovers found. ({files_scanned} files scanned; "
+            f"{message} ({files_scanned} files scanned; "
             f"{unscanned} files not scanned)"
         )
         return
@@ -1701,6 +1751,13 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Emit findings as JSON.",
     )
+    baseline_options = parser.add_mutually_exclusive_group()
+    baseline_options.add_argument(
+        "--baseline", type=Path, help="Show only findings absent from this baseline JSON file."
+    )
+    baseline_options.add_argument(
+        "--write-baseline", type=Path, help="Save findings to a new baseline JSON file."
+    )
     args = parser.parse_args(argv)
 
     home = args.home.expanduser()
@@ -1708,7 +1765,31 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: home directory not found: {home}", file=sys.stderr)
         return 2
 
-    findings, files_scanned, files_unscanned = run(home, args.only)
+    baseline = None
+    if args.baseline is not None:
+        try:
+            baseline = load_baseline(args.baseline.expanduser())
+        except (OSError, UnicodeError, ValueError) as exc:
+            print(f"error: cannot read baseline: {exc}", file=sys.stderr)
+            return 2
+    recorded: set[tuple[str, str, str]] | None = set() if args.write_baseline is not None else None
+    findings, files_scanned, files_unscanned = run(home, args.only, baseline, recorded)
+
+    if args.write_baseline is not None:
+        data = {
+            "version": 1,
+            "findings": [
+                {"path": path, "pattern": pattern, "sha256": digest}
+                for path, pattern, digest in sorted(recorded)
+            ],
+        }
+        try:
+            with args.write_baseline.expanduser().open("x", encoding="utf-8") as f:
+                json.dump(data, f, indent=2, ensure_ascii=False)
+                f.write("\n")
+        except (OSError, UnicodeError) as exc:
+            print(f"error: cannot write baseline: {exc}", file=sys.stderr)
+            return 2
 
     if args.json:
         payload = {
@@ -1720,7 +1801,7 @@ def main(argv: list[str] | None = None) -> int:
         }
         print(json.dumps(payload, indent=2, ensure_ascii=False))
     else:
-        print_human(findings, files_scanned, files_unscanned)
+        print_human(findings, files_scanned, files_unscanned, baseline is not None)
 
     return 1 if findings else 0
 
