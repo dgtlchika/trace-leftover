@@ -9,6 +9,20 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Alibaba Cloud AccessKey IDs
+  (`LTAI` plus exactly 20 alphanumeric characters, per the
+  gitleaks alibaba-access-key-id rule) and Tencent Cloud
+  SecretIds (`AKID` plus 32 alphanumeric characters, 36 in
+  total, per Tencent CAM documentation). No pattern named
+  either format, so a credential identifier pasted into a
+  session record surfaced only behind a `Bearer` prefix or
+  a named assignment, even though cloud wiring routinely
+  runs inside agent sessions. Fixtures plant dummies in a
+  Codex rollout; the mutation check confirms only the new
+  pairs fail when each pattern is broken, and short
+  look-alikes do not fire.
+
+
 - Two new detection patterns: Bitbucket tokens
   (`ATBB` app passwords / `ATCT` repository, workspace and
   project access tokens, plus a long body; the prefixes were

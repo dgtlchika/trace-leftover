@@ -1064,6 +1064,26 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Alibaba Cloud AccessKey IDs are "LTAI" plus exactly 20
+        # alphanumeric characters (the gitleaks alibaba-access-key-id
+        # rule: LTAI + 20). Like the AWS access key ID above, the ID
+        # itself is the credential identifier that pairs with the
+        # secret, and cloud wiring runs inside agent sessions, so a
+        # pasted ID only surfaced behind a named assignment before.
+        "alibaba_access_key_id",
+        re.compile(rb"LTAI[A-Za-z0-9]{20}"),
+        0,
+    ),
+    (
+        # Tencent Cloud SecretIds are "AKID" plus 32 alphanumeric
+        # characters (36 characters in total; Tencent's CAM docs and
+        # detector rules describe the AKID-prefixed shape). Same
+        # fallback-only gap as the Alibaba ID above.
+        "tencent_secret_id",
+        re.compile(rb"AKID[A-Za-z0-9]{32}"),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern
