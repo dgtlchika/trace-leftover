@@ -164,6 +164,33 @@ v0.2)*.
 Exit codes: `0` = nothing found, `1` = findings present, `2` = error.
 The exit code makes it easy to wire into scripts and periodic checks.
 
+### Baseline
+
+Save an initial scan and then show only new findings in later scans:
+
+```bash
+python3 trace_leftover.py --write-baseline baseline.json
+python3 trace_leftover.py --baseline baseline.json
+python3 trace_leftover.py --baseline baseline.json --json
+```
+
+`--write-baseline` creates a new file and refuses to overwrite an existing
+file. It still displays the initial findings and returns the usual exit code.
+With `--baseline`, counts, output and exit code reflect only new findings;
+scan and skipped-file counts still describe the entire scan. The options are
+mutually exclusive. To refresh a baseline, write to a new file. Check for
+skipped files before relying on a baseline, since they cannot be recorded.
+
+The JSON format is `{"version": 1, "findings": [{"path": "...",
+"pattern": "...", "sha256": "..."}]}`. Each entry identifies a distinct
+matched value by its path relative to `--home` (using `/` separators), pattern
+name, and lowercase SHA-256 digest of the matched bytes. Repeated occurrences
+of the same value in the same file and pattern are treated as one known
+finding; the same value in a different file or pattern is new. Changing the
+scan scope with `--only` changes what gets recorded. No full or masked secret
+values are stored, but hashes can be guessed for low-entropy values, and
+paths can be sensitive, so protect the baseline file accordingly.
+
 Tests (fixtures are generated at runtime from fragments — no real or
 complete dummy secrets exist in this repository):
 

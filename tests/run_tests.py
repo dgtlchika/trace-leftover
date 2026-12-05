@@ -51,7 +51,66 @@ def file_hashes(root: Path) -> dict[str, str]:
     }
 
 
+def test_baseline() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        home = root / "home"
+        codex = home / ".codex"
+        codex.mkdir(parents=True)
+        source = codex / "records.jsonl"
+        old = DUMMIES["openai_api_key"]
+        new = old[:4] + "B" * (len(old) - 6) + old[-2:]
+        source.write_text(old + "\n" + old, encoding="utf-8")
+        baseline = root / "baseline.json"
+
+        created = run_cli(home, "--only", "codex", "--json", "--write-baseline", str(baseline))
+        data = json.loads(baseline.read_text(encoding="utf-8"))
+        check("baseline creation retains normal findings and exit status",
+              created.returncode == 1 and json.loads(created.stdout)["total_findings"] == 2)
+        check("baseline stores one fingerprint per distinct value",
+              data["version"] == 1 and len(data["findings"]) == 1
+              and data["findings"][0]["path"] == ".codex/records.jsonl")
+        check("baseline does not contain secret or masked sample",
+              old not in baseline.read_text(encoding="utf-8")
+              and trace_leftover.mask(old.encode()) not in baseline.read_text(encoding="utf-8"))
+        unchanged = run_cli(home, "--only", "codex", "--json", "--baseline", str(baseline))
+        check("baseline suppresses known findings and exits 0",
+              unchanged.returncode == 0 and json.loads(unchanged.stdout)["findings"] == [])
+        human = run_cli(home, "--only", "codex", "--baseline", str(baseline))
+        check("baseline suppresses known findings in human output",
+              human.returncode == 0 and "No new secret-like leftovers found." in human.stdout)
+
+        source.write_text(old + "\n" + old + "\n" + new, encoding="utf-8")
+        diff = run_cli(home, "--only", "codex", "--json", "--baseline", str(baseline))
+        findings = json.loads(diff.stdout)["findings"]
+        check("new value with same mask is reported without known occurrences",
+              diff.returncode == 1 and len(findings) == 1 and findings[0]["count"] == 1
+              and findings[0]["samples"] == [trace_leftover.mask(new.encode())])
+        other = codex / "other.jsonl"
+        other.write_text(old, encoding="utf-8")
+        diff = run_cli(home, "--only", "codex", "--json", "--baseline", str(baseline))
+        check("known value in a new file is reported",
+              {Path(f["path"]).name for f in json.loads(diff.stdout)["findings"]}
+              == {"records.jsonl", "other.jsonl"})
+
+        before = baseline.read_bytes()
+        overwrite = run_cli(home, "--only", "codex", "--write-baseline", str(baseline))
+        check("baseline creation refuses to overwrite an existing file",
+              overwrite.returncode == 2 and baseline.read_bytes() == before)
+        missing = run_cli(home, "--only", "codex", "--baseline", str(root / "missing.json"))
+        check("missing baseline fails without output", missing.returncode == 2 and not missing.stdout)
+        for content in ("not json", '{"version": 2, "findings": []}',
+                        '{"version": 1, "findings": [{"path": "x"}]}'):
+            invalid = root / "invalid.json"
+            invalid.write_text(content, encoding="utf-8")
+            proc = run_cli(home, "--only", "codex", "--baseline", str(invalid))
+            check("invalid baseline fails without output", proc.returncode == 2 and not proc.stdout)
+        conflict = run_cli(home, "--baseline", str(baseline), "--write-baseline", str(root / "new.json"))
+        check("baseline options are mutually exclusive", conflict.returncode == 2)
+
+
 def main() -> int:
+    test_baseline()
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp) / "home"
         home.mkdir()
