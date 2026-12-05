@@ -64,13 +64,18 @@ Example output (dummy values):
 /home/you/.codex/sessions/2026/01/01/rollout-2026-01-01T00-00-00-example.jsonl
   [openai_api_key] x1: sk-A…AA (len 51)
 
-1 secret-like leftover(s) in 1 file(s). (42 files scanned)
+1 secret-like leftover(s) in 1 file(s). (42 files scanned; 0 oversized, 0 unreadable files not scanned)
 Values are masked. This tool is read-only and never modifies the files above.
 ```
 
 Each finding shows the file, the pattern type, the count, and a masked
 sample (first 4 + last 2 characters) — enough to identify *which* secret
 it is, never the full value.
+
+Files larger than 1 GiB or files that cannot be read are not included in the
+`files_scanned` count. The output reports separate counts for oversized and
+unreadable files, so no findings is distinguishable from an incomplete scan.
+JSON output includes these counts in `files_unscanned`.
 
 Detection patterns: OpenAI (`sk-…`), Anthropic (`sk-ant-…`), GitHub
 (`ghp_…` / `github_pat_…`), AWS access key IDs (`AKIA…` / `ASIA…`), Slack
