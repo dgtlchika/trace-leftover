@@ -892,6 +892,29 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Dynatrace API tokens are "dt0c01." plus a 24-character
+        # uppercase public portion and a 64-character uppercase
+        # secret portion (Dynatrace publishes the matching regex
+        # dt0[a-zA-Z]{1}[0-9]{2}\.[A-Z0-9]{24}\.[A-Z0-9]{64}).
+        # Observability wiring runs inside agent sessions, so a
+        # token pasted into a transcript only surfaced behind a
+        # named assignment before. The fixed segment lengths and
+        # the dt0 prefix keep ordinary dotted strings from firing.
+        "dynatrace_api_token",
+        re.compile(rb"dt0[a-zA-Z][0-9]{2}\.[A-Z0-9]{24}\.[A-Z0-9]{64}"),
+        0,
+    ),
+    (
+        # Shippo API tokens are "shippo_live_" / "shippo_test_"
+        # plus a 40-character lowercase hex body (Shippo's auth
+        # docs state live keys begin shippo_live_ and test keys
+        # begin shippo_test_). Shipping / label wiring runs inside
+        # agent sessions, so the same fallback-only gap applied.
+        "shippo_api_token",
+        re.compile(rb"shippo_(?:live|test)_[0-9a-f]{40}"),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern

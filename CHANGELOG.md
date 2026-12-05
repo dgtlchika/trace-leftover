@@ -9,6 +9,21 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Dynatrace API tokens
+  (`dt0c01.` plus a 24-character uppercase public portion
+  and a 64-character uppercase secret portion, per the
+  regex Dynatrace itself publishes for the format) and
+  Shippo API tokens (`shippo_live_` / `shippo_test_` plus
+  a 40-character lowercase hex body, per Shippo's auth
+  docs). No pattern named either format, so a credential
+  pasted into a session record surfaced only behind a
+  `Bearer` prefix or a named assignment, even though
+  observability and shipping wiring routinely run inside
+  agent sessions. Fixtures plant dummies in a Codex
+  rollout; the mutation check confirms only the new pairs
+  fail when each pattern is broken, and short look-alikes
+  do not fire.
+
 - Two new detection patterns: age secret keys
   (`AGE-SECRET-KEY-1` plus exactly 58 characters of the
   uppercase Bech32 character set, per the age format

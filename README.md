@@ -128,7 +128,10 @@ suffix is required, so a bare hex string does not fire), HubSpot private app tok
 characters), Fauna secrets (`fnA…` plus a long body), age secret
 keys (`AGE-SECRET-KEY-1…` plus exactly 58 Bech32 characters),
 Discord bot tokens (three dot-separated segments of 24 / 6 / 27+
-characters), JSON Web Tokens
+characters), Dynatrace API tokens
+(`dt0c01.…` plus a 24-character public portion and a
+64-character secret portion), Shippo API tokens
+(`shippo_live_…` / `shippo_test_…` plus a 40-character hex body), JSON Web Tokens
 (`eyJ…`), PEM private key
 headers (`-----BEGIN … PRIVATE KEY-----`), `Bearer` tokens, and generic
 assignments with long values — `api_key` / `password` / `secret` / `token`,
