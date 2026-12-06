@@ -9,6 +9,21 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: LaunchDarkly access
+  tokens (`api_key-` / `sdk-` / `mob-` plus exactly 40
+  lowercase hex characters; the gitleaks
+  launchdarkly-access-token rule fixes that shape) and
+  Samsara API tokens (`samsara_api_` plus a long
+  alphanumeric body; the Samsara API docs show bearer
+  tokens in that prefixed form). No pattern named
+  either format, so a credential pasted into a session
+  record surfaced only behind a `Bearer` prefix or a
+  named assignment, even though feature-flag and fleet
+  wiring run inside agent sessions. Fixtures plant
+  dummies in a Codex rollout; the mutation check
+  confirms only the new pairs fail when each pattern
+  is broken, and short look-alikes do not fire.
+
 - Two new detection patterns: GoCardless access
   tokens (`live_` / `sandbox_` plus exactly 40
   characters of [A-Za-z0-9-_=]; the gitleaks

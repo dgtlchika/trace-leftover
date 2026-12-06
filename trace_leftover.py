@@ -1258,6 +1258,28 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # LaunchDarkly access tokens carry a kind prefix --
+        # "api_key-" (API access), "sdk-" (server-side SDK) or
+        # "mob-" (mobile) -- plus exactly 40 lowercase hex
+        # characters (the gitleaks launchdarkly-access-token
+        # rule fixes that shape). Feature-flag wiring runs
+        # inside agent sessions, so the same fallback-only gap
+        # applied.
+        "launchdarkly_access_token",
+        re.compile(rb"(?:api_key|sdk|mob)-[0-9a-f]{40}"),
+        0,
+    ),
+    (
+        # Samsara API tokens carry a "samsara_api_" prefix plus
+        # a long alphanumeric body (the Samsara API docs show
+        # bearer tokens in that prefixed form). Fleet/telematics
+        # wiring runs inside agent sessions, so the same
+        # fallback-only gap applied.
+        "samsara_api_token",
+        re.compile(rb"samsara_api_[A-Za-z0-9]{30,}"),
+        0,
+    ),
+    (
         # WooCommerce consumer keys are "ck_" plus exactly 40
         # lowercase hex characters (WooCommerce generates the
         # pair as "ck_" / "cs_" plus wc_rand_hash(); integration
