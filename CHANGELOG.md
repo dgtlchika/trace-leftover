@@ -9,6 +9,26 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: PlanetScale database
+  passwords (`pscale_pw_` plus exactly 43 word / hyphen
+  characters; the gitleaks planetscale-password rule
+  fixes that shape, and the existing PlanetScale pattern
+  covered only the `pscale_tkn_` API-token form) and
+  Supabase secret API keys (`sb_secret_` plus a long
+  body; Supabase's API-key documentation fixes that
+  prefix for the post-2025 key system, and the existing
+  Supabase pattern covered only the `sbp_` personal
+  access token). No pattern named either format, so a
+  credential pasted into a session record surfaced only
+  behind a `Bearer` prefix or a named assignment.
+  Fixtures plant dummies in a Codex rollout; the
+  mutation check confirms only the new pairs fail when
+  each pattern is broken, and short look-alikes do not
+  fire. (Two first-choice candidates, Shopify `shpss_`
+  and Square `sq0csp-`, were dropped after a coverage
+  scan showed the existing Shopify / Square patterns
+  already match them.)
+
 - Two new detection patterns: Grafana Cloud API
   tokens (`glc_` plus a long base64 body; Grafana
   Cloud docs and the gitleaks grafana-cloud-api-token

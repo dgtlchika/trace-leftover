@@ -1292,6 +1292,33 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # PlanetScale database passwords carry a "pscale_pw_"
+        # prefix plus exactly 43 word / hyphen characters (the
+        # gitleaks planetscale-password rule fixes that shape).
+        # The existing PlanetScale pattern covers only the
+        # "pscale_tkn_" API-token form, so a database password
+        # pasted into a session record surfaced only behind a
+        # named assignment. Database wiring runs inside agent
+        # sessions, so the same fallback-only gap applied.
+        "planetscale_password",
+        re.compile(rb"pscale_pw_[A-Za-z0-9_\-]{43}"),
+        0,
+    ),
+    (
+        # Supabase secret API keys (the post-2025 key system)
+        # carry an "sb_secret_" prefix plus a long body
+        # (Supabase's API-key documentation fixes that prefix;
+        # the legacy service-role JWT and the "sbp_" personal
+        # access token are different shapes). The existing
+        # Supabase pattern covers only "sbp_", so a project
+        # secret key pasted into a session record surfaced
+        # only behind a named assignment. Backend wiring runs
+        # inside agent sessions, so the same gap applied.
+        "supabase_secret_key",
+        re.compile(rb"sb_secret_[A-Za-z0-9_\-]{20,}"),
+        0,
+    ),
+    (
         # Samsara API tokens carry a "samsara_api_" prefix plus
         # a long alphanumeric body (the Samsara API docs show
         # bearer tokens in that prefixed form). Fleet/telematics
