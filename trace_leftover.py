@@ -1212,6 +1212,30 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Stytch project secrets are "secret-test-" (test) or
+        # "secret-live-" (live) plus a base64 string (the Stytch
+        # SDK docs give this exact format; published examples
+        # show a 36-character URL-safe body plus "=" padding).
+        # Auth wiring runs inside agent sessions, so the same
+        # fallback-only gap applied. The long body requirement
+        # keeps the generic word "secret-" from firing.
+        "stytch_secret",
+        re.compile(rb"secret-(?:test|live)-[A-Za-z0-9_\-]{30,}={0,2}"),
+        0,
+    ),
+    (
+        # Liveblocks secret keys are "sk_dev_" (development) or
+        # "sk_prod_" (production) plus a long body; the public
+        # "pk_..." keys are client-side and intentionally not
+        # matched (Liveblocks docs show LIVEBLOCKS_SECRET_KEY as
+        # "sk_prod_..." and server-side only). Realtime wiring
+        # runs inside agent sessions, so the same fallback-only
+        # gap applied.
+        "liveblocks_secret_key",
+        re.compile(rb"sk_(?:dev|prod)_[A-Za-z0-9_\-]{30,}"),
+        0,
+    ),
+    (
         # Cerebras API keys are "csk-" plus exactly 48 lowercase
         # letters or digits (Cerebras integration docs state the
         # key starts with "csk-"; the gitleaks-style rule fixes the
