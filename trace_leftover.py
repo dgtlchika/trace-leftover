@@ -1398,6 +1398,32 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Unkey root keys start with "unkey_" followed by a
+        # base58-encoded random body (Unkey's root-key
+        # documentation fixes that prefix; the keys Unkey
+        # issues to end users carry caller-chosen prefixes,
+        # so only the root-key form is named here). API-key
+        # management wiring runs inside agent sessions, so a
+        # root key pasted into a session record surfaced only
+        # behind a named assignment before.
+        "unkey_root_key",
+        re.compile(rb"unkey_[A-Za-z0-9]{20,}"),
+        0,
+    ),
+    (
+        # Polar access tokens are prefixed by token class:
+        # "polar_oat_" (organization access tokens),
+        # "polar_at_u_" (OAuth access tokens) and
+        # "polar_cst_" (customer session tokens), each plus
+        # a long body (Polar's authentication documentation
+        # fixes those prefixes). Billing wiring runs inside
+        # agent sessions, so the same fallback-only gap
+        # applied.
+        "polar_access_token",
+        re.compile(rb"polar_(?:oat_|at_u_|at_|cst_)[A-Za-z0-9_\-]{20,}"),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern

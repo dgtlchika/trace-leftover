@@ -9,6 +9,20 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Unkey root keys
+  (`unkey_` plus a long base58 body; Unkey's root-key
+  documentation fixes that prefix for management keys)
+  and Polar access tokens (`polar_oat_` organization /
+  `polar_at_u_` OAuth / `polar_cst_` customer-session
+  prefixes plus a long body; Polar's authentication
+  documentation fixes those prefixes). No pattern named
+  either format, so a credential pasted into a session
+  record surfaced only behind a `Bearer` prefix or a
+  named assignment. Fixtures plant dummies in a Codex
+  rollout; the mutation check confirms only the new
+  pairs fail when each pattern is broken, and short
+  look-alikes do not fire.
+
 - Two new detection patterns: Infracost API tokens
   (`ico-` plus exactly 32 alphanumeric characters; the
   gitleaks infracost-api-token rule fixes that shape) and
