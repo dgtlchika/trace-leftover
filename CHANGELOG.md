@@ -9,6 +9,21 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Octopus Deploy API keys
+  (`API-` plus exactly 26 uppercase alphanumeric
+  characters, per the gitleaks octopus-deploy-api-key
+  rule) and RubyGems API tokens (`rubygems_` plus
+  exactly 48 lowercase hex characters, per the gitleaks
+  rubygems-api-token rule). No pattern named either
+  format, so a key pasted into a session record surfaced
+  only behind a `Bearer` prefix or a named assignment,
+  even though deployment automation and gem publishing
+  run inside agent sessions. Fixtures plant dummies in a
+  Codex rollout; the mutation check confirms only the
+  new pairs fail when each pattern is broken, and short
+  look-alikes do not fire.
+
+
 - Two new detection patterns: Mapbox secret tokens
   (`sk.` plus a JWT-shaped body whose first segment starts
   with `eyJ`; token strings begin with `pk.ey` or `sk.ey`,

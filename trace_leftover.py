@@ -1144,6 +1144,26 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Octopus Deploy API keys are "API-" plus exactly 26
+        # uppercase alphanumeric characters (the gitleaks
+        # octopus-deploy-api-key rule). Deployment automation
+        # runs inside agent sessions, so the same fallback-only
+        # gap applied. The exact length and uppercase-only body
+        # keep generic "API-..." labels from firing.
+        "octopus_deploy_api_key",
+        re.compile(rb"API-[A-Z0-9]{26}"),
+        0,
+    ),
+    (
+        # RubyGems API tokens are "rubygems_" plus exactly 48
+        # lowercase hex characters (the gitleaks
+        # rubygems-api-token rule). Gem publishing runs inside
+        # agent sessions, so the same fallback-only gap applied.
+        "rubygems_api_token",
+        re.compile(rb"rubygems_[a-f0-9]{48}"),
+        0,
+    ),
+    (
         # Cerebras API keys are "csk-" plus exactly 48 lowercase
         # letters or digits (Cerebras integration docs state the
         # key starts with "csk-"; the gitleaks-style rule fixes the
