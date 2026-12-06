@@ -173,6 +173,8 @@ DUMMIES: dict[str, str] = {
     "gitlab_oauth_application_secret": "gloas-" + "aB1-" * 8,
     "nylas_api_key": "nyk_v0_" + "aB1-" * 8,
     "riot_games_api_key": "RGAPI-" + "12345678-1234-1234-1234-" + "123456789abc",
+    "pubnub_secret_key": "sec-c-" + "aB1-" * 12,
+    "deepl_api_free_key": "12345678-1234-1234-1234-" + "123456789abc" + ":fx",
     "gitlab_ci_build_token": "glcbt-" + "cD2_" * 8,
     "woocommerce_consumer_key": "ck_" + "a1" * 20,
     "woocommerce_consumer_secret": "cs_" + "b2" * 20,
@@ -343,6 +345,8 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + _jsonl_line(f"gitlab ci token {DUMMIES['gitlab_ci_build_token']} for the pipeline")
         + _jsonl_line(f"nylas key {DUMMIES['nylas_api_key']} for mail")
         + _jsonl_line(f"riot key {DUMMIES['riot_games_api_key']} for match data")
+        + _jsonl_line(f"pubnub secret {DUMMIES['pubnub_secret_key']} for realtime")
+        + _jsonl_line(f"deepl key {DUMMIES['deepl_api_free_key']} for translation")
         + _jsonl_line(f"session jwt {DUMMIES['jwt_token']} was logged")
         + _jsonl_line(f"pasted key block {DUMMIES['private_key_block']} here")
         + _jsonl_line("nothing secret in this line"),
@@ -972,6 +976,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("rollout-fixture.jsonl", "gitlab_ci_build_token"),
     ("rollout-fixture.jsonl", "nylas_api_key"),
     ("rollout-fixture.jsonl", "riot_games_api_key"),
+    ("rollout-fixture.jsonl", "pubnub_secret_key"),
+    ("rollout-fixture.jsonl", "deepl_api_free_key"),
     ("grok-session-fixture.jsonl", "xai_api_key"),
     ("rollout-fixture.jsonl", "jwt"),
     ("rollout-fixture.jsonl", "private_key_block"),

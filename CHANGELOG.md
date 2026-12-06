@@ -9,6 +9,22 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: PubNub secret keys
+  (`sec-c-` plus a UUID or the long encoded form
+  shown in PubNub's examples; the secret key is
+  server-only, while the client-safe `pub-c-` /
+  `sub-c-` keys are intentionally not matched) and
+  DeepL API Free authentication keys (a UUID body
+  plus the `:fx` suffix DeepL's authentication docs
+  use to identify free keys; the bare-UUID Pro form
+  is intentionally not matched). Neither format was
+  named before, so both surfaced only behind a named
+  assignment. Fixtures plant dummies in a Codex
+  rollout; the mutation check confirms only the new
+  pairs fail when each pattern is broken, and short
+  bodies / the client-safe PubNub forms / a bare UUID
+  do not fire.
+
 - Two new detection patterns: Nylas API keys
   (`nyk_v0_` for existing keys / `nyk_v1_` for the
   newer IAM keys, each plus a long body; Nylas's IAM

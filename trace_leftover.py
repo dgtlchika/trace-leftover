@@ -1341,6 +1341,38 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # PubNub secret keys are "sec-c-" plus either a UUID
+        # or the long encoded form shown in PubNub's own
+        # examples. The secret key is server-only (it grants
+        # Access Manager permissions); the publish and
+        # subscribe keys ("pub-c-..." / "sub-c-...") are
+        # client-safe identifiers and are intentionally not
+        # matched. Realtime wiring runs inside agent
+        # sessions, so a secret pasted into a transcript
+        # surfaced only behind a named assignment before.
+        "pubnub_secret_key",
+        re.compile(
+            rb"sec-c-(?:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}"
+            rb"-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|[A-Za-z0-9_\-]{40,})"
+        ),
+        0,
+    ),
+    (
+        # DeepL API Free authentication keys are a UUID plus
+        # the suffix ":fx" (DeepL's authentication docs give
+        # an example in that shape and state free keys are
+        # identified by the suffix). Pro keys are a bare
+        # UUID and are intentionally not matched.
+        # Translation work runs inside agent sessions, so
+        # the same fallback-only gap applied.
+        "deepl_api_free_key",
+        re.compile(
+            rb"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}"
+            rb"-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}:fx"
+        ),
+        0,
+    ),
+    (
         # PlanetScale database passwords carry a "pscale_pw_"
         # prefix plus exactly 43 word / hyphen characters (the
         # gitleaks planetscale-password rule fixes that shape).
