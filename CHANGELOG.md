@@ -9,6 +9,22 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Infracost API tokens
+  (`ico-` plus exactly 32 alphanumeric characters; the
+  gitleaks infracost-api-token rule fixes that shape) and
+  HashiCorp Terraform Cloud / Enterprise API tokens (14
+  alphanumeric characters, the literal `.atlasv1.` label
+  and a 60-70 character body; the gitleaks
+  hashicorp-tf-api-token rule fixes that shape, and the
+  existing HashiCorp pattern covered only Vault `hvs.`
+  tokens, a different product). No pattern named either
+  format, so a credential pasted into a session record
+  surfaced only behind a `Bearer` prefix or a named
+  assignment. Fixtures plant dummies in a Codex rollout;
+  the mutation check confirms only the new pairs fail when
+  each pattern is broken, and short look-alikes do not
+  fire.
+
 - Two new detection patterns: PlanetScale database
   passwords (`pscale_pw_` plus exactly 43 word / hyphen
   characters; the gitleaks planetscale-password rule

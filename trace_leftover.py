@@ -1374,6 +1374,30 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Infracost API tokens are "ico-" plus exactly 32
+        # alphanumeric characters (the gitleaks
+        # infracost-api-token rule fixes that shape).
+        # Cost-estimation wiring runs inside agent sessions, so
+        # a token pasted into a session record surfaced only
+        # behind a "Bearer" prefix or a named assignment before.
+        "infracost_api_token",
+        re.compile(rb"ico-[A-Za-z0-9]{32}"),
+        0,
+    ),
+    (
+        # HashiCorp Terraform Cloud / Enterprise API tokens are
+        # 14 alphanumeric characters, the literal ".atlasv1."
+        # label, and a 60-70 character body (the gitleaks
+        # hashicorp-tf-api-token rule fixes that shape; the
+        # existing HashiCorp pattern covers only Vault "hvs."
+        # tokens, a different product). Infrastructure work
+        # runs inside agent sessions, so the same fallback-only
+        # gap applied.
+        "hashicorp_tf_api_token",
+        re.compile(rb"[A-Za-z0-9]{14}\.atlasv1\.[A-Za-z0-9\-_=]{60,70}"),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern

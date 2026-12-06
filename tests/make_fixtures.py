@@ -140,6 +140,8 @@ DUMMIES: dict[str, str] = {
     "grafana_cloud_api_token": "glc_" + "a1B2" * 10,
     "gitlab_scoped_access_token": "glsoat-" + "c3" * 15,
     "planetscale_password": "pscale_pw_" + "d4" * 21 + "e",
+    "infracost_api_token": "ico-" + "a1" * 16,
+    "hashicorp_tf_api_token": "a1b2c3d4e5f6g7" + ".atlasv1." + "Z9" * 32 + "Z",
     "supabase_secret_key": "sb_secret_" + "G7" * 20,
     "woocommerce_consumer_key": "ck_" + "a1" * 20,
     "woocommerce_consumer_secret": "cs_" + "b2" * 20,
@@ -279,6 +281,8 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + _jsonl_line(f"gitlab scoped token {DUMMIES['gitlab_scoped_access_token']} for ci")
         + _jsonl_line(f"planetscale password {DUMMIES['planetscale_password']} for db")
         + _jsonl_line(f"supabase secret key {DUMMIES['supabase_secret_key']} for backend")
+        + _jsonl_line(f"infracost token {DUMMIES['infracost_api_token']} for cost estimates")
+        + _jsonl_line(f"terraform cloud token {DUMMIES['hashicorp_tf_api_token']} for infra")
         + _jsonl_line(f"woocommerce key {DUMMIES['woocommerce_consumer_key']} for store")
         + _jsonl_line(f"woocommerce secret {DUMMIES['woocommerce_consumer_secret']} for store")
         + _jsonl_line(f"voyage key {DUMMIES['voyage_api_key']} for embeddings")
@@ -881,6 +885,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("rollout-fixture.jsonl", "gitlab_scoped_access_token"),
     ("rollout-fixture.jsonl", "planetscale_password"),
     ("rollout-fixture.jsonl", "supabase_secret_key"),
+    ("rollout-fixture.jsonl", "infracost_api_token"),
+    ("rollout-fixture.jsonl", "hashicorp_tf_api_token"),
     ("rollout-fixture.jsonl", "woocommerce_consumer_key"),
     ("rollout-fixture.jsonl", "woocommerce_consumer_secret"),
     ("rollout-fixture.jsonl", "voyage_api_key"),
