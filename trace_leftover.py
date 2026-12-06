@@ -1373,6 +1373,34 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Harness API tokens are a "pat." (personal) or "sat."
+        # (service account) prefix plus three dot-separated
+        # segments of exactly 22, 24 and 20 characters (the
+        # gitleaks harness-api-key rule fixes that shape).
+        # CI/CD wiring runs inside agent sessions, so a token
+        # pasted into a session record surfaced only behind a
+        # named assignment before.
+        "harness_api_token",
+        re.compile(
+            rb"(?:pat|sat)\.[A-Za-z0-9_\-]{22}\.[A-Za-z0-9]{24}"
+            rb"\.[A-Za-z0-9]{20}"
+        ),
+        0,
+    ),
+    (
+        # GitLab feed tokens carry a "glft-" prefix plus a
+        # 20-or-more character body (GitLab's token prefix
+        # list / the gitleaks gitlab-feed-token rule). The
+        # existing GitLab patterns cover glpat- / glrt- /
+        # gldt- / glsoat- / gloas- / glcbt- only, so a feed
+        # token pasted into a session record surfaced only
+        # behind a named assignment. Feed tokens grant read
+        # access to a user's activity / issue feeds.
+        "gitlab_feed_token",
+        re.compile(rb"glft-[A-Za-z0-9_\-]{20,}"),
+        0,
+    ),
+    (
         # PlanetScale database passwords carry a "pscale_pw_"
         # prefix plus exactly 43 word / hyphen characters (the
         # gitleaks planetscale-password rule fixes that shape).

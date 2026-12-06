@@ -9,6 +9,22 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Harness API tokens
+  (`pat.` for personal account tokens / `sat.` for
+  service account tokens, plus dot-separated segments
+  of exactly 22, 24 and 20 characters; the gitleaks
+  harness-api-key rule fixes that shape) and GitLab
+  feed tokens (`glft-` plus a long body; GitLab's
+  token prefix list documents the prefix, and the
+  existing GitLab patterns covered only glpat- /
+  glrt- / gldt- / glsoat- / gloas- / glcbt-). Neither
+  format was named before, so both surfaced only
+  behind a named assignment. Fixtures plant dummies
+  in a Codex rollout; the mutation check confirms
+  only the new pairs fail when each pattern is
+  broken, and short segments / a wrong GitLab prefix
+  do not fire.
+
 - Two new detection patterns: PubNub secret keys
   (`sec-c-` plus a UUID or the long encoded form
   shown in PubNub's examples; the secret key is
