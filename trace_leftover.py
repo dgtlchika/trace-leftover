@@ -1446,6 +1446,27 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Trigger.dev secret keys are prefixed by environment:
+        # "tr_dev_" for development and "tr_prod_" for
+        # production, each plus a long body (Trigger.dev's
+        # authentication documentation fixes those prefixes).
+        # Background-job wiring runs inside agent sessions, so
+        # a key pasted into a session record surfaced only
+        # behind a named assignment before.
+        "triggerdev_secret_key",
+        re.compile(rb"tr_(?:dev|prod)_[A-Za-z0-9_\-]{20,}"),
+        0,
+    ),
+    (
+        # Dub API keys start with "dub_" plus a long body
+        # (Dub's API-key documentation fixes that prefix).
+        # Link-management wiring runs inside agent sessions,
+        # so the same fallback-only gap applied.
+        "dub_api_key",
+        re.compile(rb"dub_[A-Za-z0-9]{20,}"),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern

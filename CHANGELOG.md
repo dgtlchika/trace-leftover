@@ -9,6 +9,18 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Trigger.dev secret keys
+  (`tr_dev_` / `tr_prod_` plus a long body; Trigger.dev's
+  authentication documentation fixes those prefixes)
+  and Dub API keys (`dub_` plus a long body; Dub's
+  API-key documentation fixes that prefix). No pattern
+  named either format, so a credential pasted into a
+  session record surfaced only behind a named
+  assignment. Fixtures plant dummies in a Codex rollout;
+  the mutation check confirms only the new pairs fail
+  when each pattern is broken, and short look-alikes do
+  not fire.
+
 - Two new detection patterns: Defined Networking API
   tokens (`dnkey-` plus a 26-character segment and a
   52-character segment; the gitleaks

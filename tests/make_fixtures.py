@@ -146,6 +146,8 @@ DUMMIES: dict[str, str] = {
     "polar_access_token": "polar_oat_" + "c3D4" * 8,
     "defined_networking_api_token": "dnkey-" + "a1B2" * 6 + "c3" + "-" + "d4E5" * 13,
     "adafruit_io_key": "aio_" + "f6G7" * 7,
+    "triggerdev_secret_key": "tr_prod_" + "a1B2" * 8,
+    "dub_api_key": "dub_" + "c3D4" * 8,
     "supabase_secret_key": "sb_secret_" + "G7" * 20,
     "woocommerce_consumer_key": "ck_" + "a1" * 20,
     "woocommerce_consumer_secret": "cs_" + "b2" * 20,
@@ -291,6 +293,8 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + _jsonl_line(f"polar token {DUMMIES['polar_access_token']} for billing")
         + _jsonl_line(f"defined networking token {DUMMIES['defined_networking_api_token']} for nebula")
         + _jsonl_line(f"adafruit io key {DUMMIES['adafruit_io_key']} for feeds")
+        + _jsonl_line(f"trigger key {DUMMIES['triggerdev_secret_key']} for jobs")
+        + _jsonl_line(f"dub key {DUMMIES['dub_api_key']} for links")
         + _jsonl_line(f"woocommerce key {DUMMIES['woocommerce_consumer_key']} for store")
         + _jsonl_line(f"woocommerce secret {DUMMIES['woocommerce_consumer_secret']} for store")
         + _jsonl_line(f"voyage key {DUMMIES['voyage_api_key']} for embeddings")
@@ -899,6 +903,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("rollout-fixture.jsonl", "polar_access_token"),
     ("rollout-fixture.jsonl", "defined_networking_api_token"),
     ("rollout-fixture.jsonl", "adafruit_io_key"),
+    ("rollout-fixture.jsonl", "triggerdev_secret_key"),
+    ("rollout-fixture.jsonl", "dub_api_key"),
     ("rollout-fixture.jsonl", "woocommerce_consumer_key"),
     ("rollout-fixture.jsonl", "woocommerce_consumer_secret"),
     ("rollout-fixture.jsonl", "voyage_api_key"),
