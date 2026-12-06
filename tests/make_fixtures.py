@@ -129,6 +129,8 @@ DUMMIES: dict[str, str] = {
     "rubygems_api_token": "rubygems_" + "a1" * 24,
     "clojars_api_token": "CLOJARS_" + "a1" * 30,
     "scalingo_api_token": "tk-us-" + "b2" * 24,
+    "razorpay_key_id": "rzp_live_" + "a1" * 7,
+    "paddle_api_key": "pdl_live_apikey_" + "a1" * 13 + "_" + "b2" * 11 + "_" + "C3d",
     "voyage_api_key": "pa-" + "b2" * 20,
     "cloudinary_url": "cloudinary://" + "123456789012345" + ":" + "aB3-" * 7 + "@fixturecloud",
     # JWT assembled from its three base64url segments; the header and
@@ -253,6 +255,8 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + _jsonl_line(f"rubygems token {DUMMIES['rubygems_api_token']} for gem push")
         + _jsonl_line(f"clojars token {DUMMIES['clojars_api_token']} for deploy")
         + _jsonl_line(f"scalingo token {DUMMIES['scalingo_api_token']} for deploys")
+        + _jsonl_line(f"razorpay key {DUMMIES['razorpay_key_id']} for checkout")
+        + _jsonl_line(f"paddle key {DUMMIES['paddle_api_key']} for billing")
         + _jsonl_line(f"voyage key {DUMMIES['voyage_api_key']} for embeddings")
         + _jsonl_line(f"cloudinary url {DUMMIES['cloudinary_url']} for media")
         + _jsonl_line(f"session jwt {DUMMIES['jwt_token']} was logged")
@@ -841,6 +845,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("rollout-fixture.jsonl", "rubygems_api_token"),
     ("rollout-fixture.jsonl", "clojars_api_token"),
     ("rollout-fixture.jsonl", "scalingo_api_token"),
+    ("rollout-fixture.jsonl", "razorpay_key_id"),
+    ("rollout-fixture.jsonl", "paddle_api_key"),
     ("rollout-fixture.jsonl", "voyage_api_key"),
     ("rollout-fixture.jsonl", "cloudinary_url"),
     ("grok-session-fixture.jsonl", "xai_api_key"),

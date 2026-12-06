@@ -1184,6 +1184,34 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Razorpay Key IDs are "rzp_test_" (test mode) or
+        # "rzp_live_" (live mode) plus exactly 14 alphanumeric
+        # characters (Razorpay dashboard / integration docs state
+        # the prefixes; the gitleaks razorpay rule fixes the body
+        # at 14). A Key ID is the public half of the pair, but it
+        # is pasted into session records together with the Key
+        # Secret during checkout wiring, and no pattern named the
+        # format before.
+        "razorpay_key_id",
+        re.compile(rb"rzp_(?:test|live)_[A-Za-z0-9]{14}"),
+        0,
+    ),
+    (
+        # Paddle Billing API keys are "pdl_live_apikey_" (live)
+        # or "pdl_sdbx_apikey_" (sandbox) plus a 26-character
+        # lowercase alphanumeric ID segment, an underscore, a
+        # 22-character secret segment and a 3-character version /
+        # checksum segment -- 69 characters in total, per Paddle's
+        # official authentication docs, which publish this exact
+        # regex. Billing wiring runs inside agent sessions, so
+        # the same fallback-only gap applied.
+        "paddle_api_key",
+        re.compile(
+            rb"pdl_(?:live|sdbx)_apikey_[a-z0-9]{26}_[A-Za-z0-9]{22}_[A-Za-z0-9]{3}"
+        ),
+        0,
+    ),
+    (
         # Cerebras API keys are "csk-" plus exactly 48 lowercase
         # letters or digits (Cerebras integration docs state the
         # key starts with "csk-"; the gitleaks-style rule fixes the

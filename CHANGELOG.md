@@ -9,6 +9,24 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Razorpay Key IDs
+  (`rzp_test_` / `rzp_live_` plus exactly 14 alphanumeric
+  characters; the prefixes are stated in Razorpay's
+  integration docs and the body length follows the
+  gitleaks razorpay rule) and Paddle Billing API keys
+  (`pdl_live_apikey_` / `pdl_sdbx_apikey_` plus a
+  26-character ID segment, a 22-character secret segment
+  and a 3-character version/checksum segment -- 69
+  characters in total, per the exact regex in Paddle's
+  official authentication docs). No pattern named either
+  format, so a credential pasted into a session record
+  surfaced only behind a `Bearer` prefix or a named
+  assignment, even though payment and billing wiring
+  runs inside agent sessions. Fixtures plant dummies in
+  a Codex rollout; the mutation check confirms only the
+  new pairs fail when each pattern is broken, and short
+  look-alikes do not fire.
+
 - Two new detection patterns: Clojars deploy tokens
   (`CLOJARS_` plus exactly 60 alphanumeric characters,
   case-insensitive, per the gitleaks clojars-api-token
