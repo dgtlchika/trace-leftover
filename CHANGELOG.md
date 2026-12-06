@@ -9,6 +9,20 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: NuGet API keys
+  (`oy2` plus exactly 43 lowercase alphanumeric
+  characters; documented secret examples fix that
+  shape) and Checkout.com sandbox secret keys
+  (`sk_sbox_` plus a long body; Checkout's API
+  reference fixes the sandbox secret format, and the
+  public `pk_sbox_` form is intentionally not
+  matched). No pattern named either format, so a
+  credential pasted into a session record surfaced
+  only behind a named assignment. Fixtures plant
+  dummies in a Codex rollout; the mutation check
+  confirms only the new pairs fail when each pattern
+  is broken, and short look-alikes do not fire.
+
 - Two new detection patterns: Trigger.dev secret keys
   (`tr_dev_` / `tr_prod_` plus a long body; Trigger.dev's
   authentication documentation fixes those prefixes)

@@ -1467,6 +1467,29 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # NuGet API keys start with "oy2" plus exactly 43
+        # lowercase alphanumeric characters (46 characters in
+        # total; documented secret examples fix that shape).
+        # Package-publishing wiring runs inside agent sessions,
+        # so a key pasted into a session record surfaced only
+        # behind a named assignment before.
+        "nuget_api_key",
+        re.compile(rb"oy2[a-z0-9]{43}"),
+        0,
+    ),
+    (
+        # Checkout.com sandbox secret keys are "sk_sbox_" plus
+        # a long body (Checkout's API reference fixes the
+        # sandbox secret format as "sk_sbox_..." and the public
+        # "pk_sbox_..." form is intentionally not matched; the
+        # production "sk_..." form has no distinguishing label).
+        # Payment wiring runs inside agent sessions, so the
+        # same fallback-only gap applied.
+        "checkout_sandbox_secret_key",
+        re.compile(rb"sk_sbox_[A-Za-z0-9]{20,}"),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern

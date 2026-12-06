@@ -148,6 +148,8 @@ DUMMIES: dict[str, str] = {
     "adafruit_io_key": "aio_" + "f6G7" * 7,
     "triggerdev_secret_key": "tr_prod_" + "a1B2" * 8,
     "dub_api_key": "dub_" + "c3D4" * 8,
+    "nuget_api_key": "oy2" + "a1b2c3" * 7 + "d",
+    "checkout_sandbox_secret_key": "sk_sbox_" + "e5F6" * 8,
     "supabase_secret_key": "sb_secret_" + "G7" * 20,
     "woocommerce_consumer_key": "ck_" + "a1" * 20,
     "woocommerce_consumer_secret": "cs_" + "b2" * 20,
@@ -295,6 +297,8 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + _jsonl_line(f"adafruit io key {DUMMIES['adafruit_io_key']} for feeds")
         + _jsonl_line(f"trigger key {DUMMIES['triggerdev_secret_key']} for jobs")
         + _jsonl_line(f"dub key {DUMMIES['dub_api_key']} for links")
+        + _jsonl_line(f"nuget key {DUMMIES['nuget_api_key']} for packages")
+        + _jsonl_line(f"checkout key {DUMMIES['checkout_sandbox_secret_key']} for payments")
         + _jsonl_line(f"woocommerce key {DUMMIES['woocommerce_consumer_key']} for store")
         + _jsonl_line(f"woocommerce secret {DUMMIES['woocommerce_consumer_secret']} for store")
         + _jsonl_line(f"voyage key {DUMMIES['voyage_api_key']} for embeddings")
@@ -905,6 +909,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("rollout-fixture.jsonl", "adafruit_io_key"),
     ("rollout-fixture.jsonl", "triggerdev_secret_key"),
     ("rollout-fixture.jsonl", "dub_api_key"),
+    ("rollout-fixture.jsonl", "nuget_api_key"),
+    ("rollout-fixture.jsonl", "checkout_sandbox_secret_key"),
     ("rollout-fixture.jsonl", "woocommerce_consumer_key"),
     ("rollout-fixture.jsonl", "woocommerce_consumer_secret"),
     ("rollout-fixture.jsonl", "voyage_api_key"),
