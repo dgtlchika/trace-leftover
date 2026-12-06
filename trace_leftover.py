@@ -1490,6 +1490,32 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # ClickUp personal API tokens are "pk_" plus an
+        # 8-digit user id, an underscore and a long uppercase
+        # alphanumeric body (documented examples and secret
+        # format references fix that shape; the "pk_" prefix
+        # alone is shared with public keys of other services,
+        # so the digit/underscore structure is required).
+        # Task wiring runs inside agent sessions, so the same
+        # fallback-only gap applied.
+        "clickup_personal_token",
+        re.compile(rb"pk_[0-9]{8}_[A-Z0-9]{32,}"),
+        0,
+    ),
+    (
+        # Ghost Admin API keys are an id/secret pair: exactly
+        # 24 lowercase hex characters, a colon and exactly 64
+        # lowercase hex characters (Ghost's integration docs
+        # and the official Admin API client fix that format;
+        # the read-only Content API key is a bare hex string
+        # and is intentionally not matched). Blog-publishing
+        # wiring runs inside agent sessions, so the same
+        # fallback-only gap applied.
+        "ghost_admin_api_key",
+        re.compile(rb"[0-9a-f]{24}:[0-9a-f]{64}"),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern

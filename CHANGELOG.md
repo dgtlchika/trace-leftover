@@ -9,6 +9,22 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: ClickUp personal API
+  tokens (`pk_` plus an 8-digit user id, an underscore
+  and a long uppercase alphanumeric body; documented
+  examples and secret format references fix that
+  shape) and Ghost Admin API keys (exactly 24
+  lowercase hex characters, a colon and exactly 64
+  lowercase hex characters; Ghost's integration docs
+  fix the `id:secret` format, and the bare-hex Content
+  API key is intentionally not matched). No pattern
+  named either format, so a credential pasted into a
+  session record surfaced only behind a named
+  assignment. Fixtures plant dummies in a Codex
+  rollout; the mutation check confirms only the new
+  pairs fail when each pattern is broken, and short
+  look-alikes do not fire.
+
 - Two new detection patterns: NuGet API keys
   (`oy2` plus exactly 43 lowercase alphanumeric
   characters; documented secret examples fix that
