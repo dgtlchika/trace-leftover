@@ -9,6 +9,24 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Grafana Cloud API
+  tokens (`glc_` plus a long base64 body; Grafana
+  Cloud docs and the gitleaks grafana-cloud-api-token
+  rule fix that prefix, distinct from the on-prem
+  `glsa_` service-account form) and GitLab scoped
+  access tokens (`glsoat-` plus a long body; GitLab's
+  documented token prefix list and the gitleaks
+  gitlab-scoped-access-token rule fix that shape, and
+  the existing patterns covered only `glpat-` /
+  `glrt-` / `gldt-`). No pattern named either format,
+  so a credential pasted into a session record
+  surfaced only behind a `Bearer` prefix or a named
+  assignment. Fixtures plant dummies in a Codex
+  rollout; the mutation check confirms only the new
+  pairs fail when each pattern is broken, and short
+  look-alikes do not fire.
+
+
 - Two new detection patterns: LaunchDarkly access
   tokens (`api_key-` / `sdk-` / `mob-` plus exactly 40
   lowercase hex characters; the gitleaks

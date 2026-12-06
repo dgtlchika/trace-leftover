@@ -1270,6 +1270,28 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Grafana Cloud API tokens carry a "glc_" prefix plus a
+        # long base64 body (Grafana Cloud docs and the gitleaks
+        # grafana-cloud-api-token rule fix that prefix). Cloud
+        # dashboard / alerting work runs inside agent sessions,
+        # so the same fallback-only gap applied. The on-prem
+        # service-account form "glsa_" is a separate pattern.
+        "grafana_cloud_api_token",
+        re.compile(rb"glc_[A-Za-z0-9+/=]{32,}"),
+        0,
+    ),
+    (
+        # GitLab scoped access tokens carry a "glsoat-" prefix
+        # plus a long body (GitLab's documented token prefix
+        # list and the gitleaks gitlab-scoped-access-token rule
+        # fix that shape). The existing patterns cover glpat- /
+        # glrt- / gldt- only, so a scoped token pasted into a
+        # session record surfaced only behind a named assignment.
+        "gitlab_scoped_access_token",
+        re.compile(rb"glsoat-[A-Za-z0-9_\-]{20,}"),
+        0,
+    ),
+    (
         # Samsara API tokens carry a "samsara_api_" prefix plus
         # a long alphanumeric body (the Samsara API docs show
         # bearer tokens in that prefixed form). Fleet/telematics

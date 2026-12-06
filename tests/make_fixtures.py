@@ -137,6 +137,8 @@ DUMMIES: dict[str, str] = {
     "artifactory_api_key": "AKCp" + "a1" * 34 + "Z",
     "launchdarkly_access_token": "sdk-" + "a1b2c3d4e5" * 4,
     "samsara_api_token": "samsara_api_" + "a1" * 20,
+    "grafana_cloud_api_token": "glc_" + "a1B2" * 10,
+    "gitlab_scoped_access_token": "glsoat-" + "c3" * 15,
     "woocommerce_consumer_key": "ck_" + "a1" * 20,
     "woocommerce_consumer_secret": "cs_" + "b2" * 20,
     "voyage_api_key": "pa-" + "b2" * 20,
@@ -271,6 +273,8 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + _jsonl_line(f"artifactory key {DUMMIES['artifactory_api_key']} for artifacts")
         + _jsonl_line(f"launchdarkly token {DUMMIES['launchdarkly_access_token']} for flags")
         + _jsonl_line(f"samsara token {DUMMIES['samsara_api_token']} for fleet")
+        + _jsonl_line(f"grafana cloud token {DUMMIES['grafana_cloud_api_token']} for dashboards")
+        + _jsonl_line(f"gitlab scoped token {DUMMIES['gitlab_scoped_access_token']} for ci")
         + _jsonl_line(f"woocommerce key {DUMMIES['woocommerce_consumer_key']} for store")
         + _jsonl_line(f"woocommerce secret {DUMMIES['woocommerce_consumer_secret']} for store")
         + _jsonl_line(f"voyage key {DUMMIES['voyage_api_key']} for embeddings")
@@ -869,6 +873,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("rollout-fixture.jsonl", "artifactory_api_key"),
     ("rollout-fixture.jsonl", "launchdarkly_access_token"),
     ("rollout-fixture.jsonl", "samsara_api_token"),
+    ("rollout-fixture.jsonl", "grafana_cloud_api_token"),
+    ("rollout-fixture.jsonl", "gitlab_scoped_access_token"),
     ("rollout-fixture.jsonl", "woocommerce_consumer_key"),
     ("rollout-fixture.jsonl", "woocommerce_consumer_secret"),
     ("rollout-fixture.jsonl", "voyage_api_key"),
