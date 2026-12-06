@@ -9,6 +9,19 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Nylas API keys
+  (`nyk_v0_` for existing keys / `nyk_v1_` for the
+  newer IAM keys, each plus a long body; Nylas's IAM
+  announcement documents both prefixes) and Riot
+  Games API keys (`RGAPI-` plus a UUID body in the
+  documented 8-4-4-4-12 hex shape; a bare UUID is
+  intentionally not matched). Neither format was
+  named before, so both surfaced only behind a named
+  assignment. Fixtures plant dummies in a Codex
+  rollout; the mutation check confirms only the new
+  pairs fail when each pattern is broken, and short
+  bodies / wrong prefixes / a bare UUID do not fire.
+
 - Two new detection patterns: GitLab OAuth
   application secrets (`gloas-` plus a long word /
   hyphen body) and GitLab CI/CD job tokens (`glcbt-`

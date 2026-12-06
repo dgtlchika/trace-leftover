@@ -1314,6 +1314,33 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Nylas API keys carry a versioned "nyk_" prefix:
+        # existing keys start with "nyk_v0_" and the newer
+        # IAM keys with "nyk_v1_" (Nylas IAM announcement),
+        # followed by a long body. Email / calendar wiring
+        # runs inside agent sessions, so a key pasted into a
+        # transcript only surfaced behind a named assignment
+        # before.
+        "nylas_api_key",
+        re.compile(rb"nyk_v[01]_[A-Za-z0-9_\-]{20,}"),
+        0,
+    ),
+    (
+        # Riot Games API keys are "RGAPI-" plus a UUID
+        # (the documented example shape is
+        # RGAPI-xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx, with
+        # hex digits in the 8-4-4-4-12 groups). Game-data
+        # work runs inside agent sessions, so the same
+        # fallback-only gap applied; a bare UUID without
+        # the RGAPI- prefix is intentionally not matched.
+        "riot_games_api_key",
+        re.compile(
+            rb"RGAPI-[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}"
+            rb"-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
+        ),
+        0,
+    ),
+    (
         # PlanetScale database passwords carry a "pscale_pw_"
         # prefix plus exactly 43 word / hyphen characters (the
         # gitleaks planetscale-password rule fixes that shape).

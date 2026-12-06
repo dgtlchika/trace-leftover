@@ -171,6 +171,8 @@ DUMMIES: dict[str, str] = {
     "slack_configuration_refresh_token": "xoxe-1-" + "CD34" * 37,
     "supabase_secret_key": "sb_secret_" + "G7" * 20,
     "gitlab_oauth_application_secret": "gloas-" + "aB1-" * 8,
+    "nylas_api_key": "nyk_v0_" + "aB1-" * 8,
+    "riot_games_api_key": "RGAPI-" + "12345678-1234-1234-1234-" + "123456789abc",
     "gitlab_ci_build_token": "glcbt-" + "cD2_" * 8,
     "woocommerce_consumer_key": "ck_" + "a1" * 20,
     "woocommerce_consumer_secret": "cs_" + "b2" * 20,
@@ -339,6 +341,8 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + _jsonl_line(f"cloudinary url {DUMMIES['cloudinary_url']} for media")
         + _jsonl_line(f"gitlab oauth secret {DUMMIES['gitlab_oauth_application_secret']} for the app")
         + _jsonl_line(f"gitlab ci token {DUMMIES['gitlab_ci_build_token']} for the pipeline")
+        + _jsonl_line(f"nylas key {DUMMIES['nylas_api_key']} for mail")
+        + _jsonl_line(f"riot key {DUMMIES['riot_games_api_key']} for match data")
         + _jsonl_line(f"session jwt {DUMMIES['jwt_token']} was logged")
         + _jsonl_line(f"pasted key block {DUMMIES['private_key_block']} here")
         + _jsonl_line("nothing secret in this line"),
@@ -966,6 +970,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("rollout-fixture.jsonl", "cloudinary_url"),
     ("rollout-fixture.jsonl", "gitlab_oauth_application_secret"),
     ("rollout-fixture.jsonl", "gitlab_ci_build_token"),
+    ("rollout-fixture.jsonl", "nylas_api_key"),
+    ("rollout-fixture.jsonl", "riot_games_api_key"),
     ("grok-session-fixture.jsonl", "xai_api_key"),
     ("rollout-fixture.jsonl", "jwt"),
     ("rollout-fixture.jsonl", "private_key_block"),
