@@ -9,6 +9,20 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Weights & Biases API
+  keys (`wandb_v1_` plus a long body of letters,
+  digits, underscores and hyphens; W&B's API-key
+  documentation fixes the prefix, and the older
+  40-hex format is intentionally not matched) and
+  Intercom access tokens (`dG9rO` plus 50 or more
+  base64 characters; the prefix is the base64 head
+  of the `tok:` marker). Neither format was named
+  before, so both surfaced only behind a named
+  assignment. Fixtures plant dummies in a Codex
+  rollout; the mutation check confirms only the new
+  pairs fail when each pattern is broken, and short
+  bodies / a wrong prefix do not fire.
+
 - Two new detection patterns: Harness API tokens
   (`pat.` for personal account tokens / `sat.` for
   service account tokens, plus dot-separated segments

@@ -1401,6 +1401,29 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Weights & Biases API keys retain a "wandb_v1_" prefix
+        # plus a long body of letters, digits, underscores and
+        # hyphens (W&B's API-key documentation fixes the prefix;
+        # the older 40-hex key format is a different shape and
+        # is not matched here). ML experiment tracking runs
+        # inside agent sessions, so a key pasted into a session
+        # record surfaced only behind a named assignment before.
+        "wandb_api_key",
+        re.compile(rb"wandb_v1_[A-Za-z0-9_\-]{40,}"),
+        0,
+    ),
+    (
+        # Intercom access tokens are base64 blobs starting
+        # with "dG9rO" (the base64 head of the "tok:" marker)
+        # plus 50 or more base64 characters (the leaked-secret
+        # format tables fix that shape). Support / messaging
+        # wiring runs inside agent sessions, so the same
+        # fallback-only gap applied.
+        "intercom_access_token",
+        re.compile(rb"dG9rO[A-Za-z0-9+/=_\-]{50,}"),
+        0,
+    ),
+    (
         # PlanetScale database passwords carry a "pscale_pw_"
         # prefix plus exactly 43 word / hyphen characters (the
         # gitleaks planetscale-password rule fixes that shape).

@@ -177,6 +177,8 @@ DUMMIES: dict[str, str] = {
     "deepl_api_free_key": "12345678-1234-1234-1234-" + "123456789abc" + ":fx",
     "harness_api_token": "pat." + "A1" * 11 + "." + "B2" * 12 + "." + "C3" * 10,
     "gitlab_feed_token": "glft-" + "dE3_" * 6,
+    "wandb_api_key": "wandb_v1_" + "aB1_-" * 12,
+    "intercom_access_token": "dG9rO" + "cD3_" * 14,
     "gitlab_ci_build_token": "glcbt-" + "cD2_" * 8,
     "woocommerce_consumer_key": "ck_" + "a1" * 20,
     "woocommerce_consumer_secret": "cs_" + "b2" * 20,
@@ -351,6 +353,8 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + _jsonl_line(f"deepl key {DUMMIES['deepl_api_free_key']} for translation")
         + _jsonl_line(f"harness token {DUMMIES['harness_api_token']} for the pipeline")
         + _jsonl_line(f"gitlab feed token {DUMMIES['gitlab_feed_token']} for the feed")
+        + _jsonl_line(f"wandb key {DUMMIES['wandb_api_key']} for experiments")
+        + _jsonl_line(f"intercom token {DUMMIES['intercom_access_token']} for support")
         + _jsonl_line(f"session jwt {DUMMIES['jwt_token']} was logged")
         + _jsonl_line(f"pasted key block {DUMMIES['private_key_block']} here")
         + _jsonl_line("nothing secret in this line"),
@@ -984,6 +988,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("rollout-fixture.jsonl", "deepl_api_free_key"),
     ("rollout-fixture.jsonl", "harness_api_token"),
     ("rollout-fixture.jsonl", "gitlab_feed_token"),
+    ("rollout-fixture.jsonl", "wandb_api_key"),
+    ("rollout-fixture.jsonl", "intercom_access_token"),
     ("grok-session-fixture.jsonl", "xai_api_key"),
     ("rollout-fixture.jsonl", "jwt"),
     ("rollout-fixture.jsonl", "private_key_block"),
