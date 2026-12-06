@@ -1722,6 +1722,12 @@ def print_human(
         f"file(s). ({files_scanned} files scanned; {unscanned} files not scanned)"
     )
     print("Values are masked. This tool is read-only and never modifies the files above.")
+    counts: dict[str, int] = {}
+    for f in findings:
+        counts[f["pattern"]] = counts.get(f["pattern"], 0) + f["count"]
+    print("\nFindings by pattern:")
+    for pattern, count in sorted(counts.items()):
+        print(f"  {pattern}: {count}")
 
 
 def main(argv: list[str] | None = None) -> int:

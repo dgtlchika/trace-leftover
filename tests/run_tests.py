@@ -109,8 +109,44 @@ def test_baseline() -> None:
         check("baseline options are mutually exclusive", conflict.returncode == 2)
 
 
+def test_pattern_summary() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp) / "home"
+        codex = home / ".codex"
+        codex.mkdir(parents=True)
+        first = codex / "first.jsonl"
+        second = codex / "second.jsonl"
+        openai = DUMMIES["openai_api_key"]
+        github = DUMMIES["github_token_classic"]
+        first.write_text("\n".join([openai, openai, github]), encoding="utf-8")
+        second.write_text("\n".join([openai, github, github]), encoding="utf-8")
+
+        human = run_cli(home, "--only", "codex")
+        json_result = run_cli(home, "--only", "codex", "--json")
+        findings = json.loads(json_result.stdout)["findings"]
+        check("pattern summary sums occurrences across files",
+              human.returncode == 1 and human.stdout.endswith(
+                  "Findings by pattern:\n  github_token_classic: 3\n  openai_api_key: 3\n"))
+        check("individual finding lines remain unchanged",
+              all(f"  [{f['pattern']}] x{f['count']}: {', '.join(f['samples'])}" in human.stdout
+                  for f in findings))
+
+        baseline = Path(tmp) / "baseline.json"
+        run_cli(home, "--only", "codex", "--write-baseline", str(baseline))
+        (codex / "third.jsonl").write_text(github, encoding="utf-8")
+        filtered = run_cli(home, "--only", "codex", "--baseline", str(baseline))
+        check("pattern summary excludes baseline findings and zero-count patterns",
+              filtered.returncode == 1 and filtered.stdout.endswith(
+                  "Findings by pattern:\n  github_token_classic: 1\n"))
+        (codex / "third.jsonl").unlink()
+        empty = run_cli(home, "--only", "codex", "--baseline", str(baseline))
+        check("no pattern summary when there are no findings",
+              empty.returncode == 0 and "Findings by pattern:" not in empty.stdout)
+
+
 def main() -> int:
     test_baseline()
+    test_pattern_summary()
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp) / "home"
         home.mkdir()
