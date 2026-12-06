@@ -1236,6 +1236,28 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # GoCardless access tokens are "live_" (production) or
+        # "sandbox_" plus exactly 40 characters of
+        # [A-Za-z0-9-_=] (the gitleaks gocardless-api-token rule
+        # fixes the live_ body at 40 such characters; the sandbox_
+        # form is the same token in the sandbox environment).
+        # Billing wiring runs inside agent sessions, so the same
+        # fallback-only gap applied.
+        "gocardless_api_token",
+        re.compile(rb"(?:live|sandbox)_[A-Za-z0-9\-_=]{40}"),
+        0,
+    ),
+    (
+        # JFrog Artifactory API keys are "AKCp" plus exactly 69
+        # alphanumeric characters (the gitleaks
+        # artifactory-api-key rule fixes that shape). Artifact
+        # publishing runs inside agent sessions, so the same
+        # fallback-only gap applied.
+        "artifactory_api_key",
+        re.compile(rb"AKCp[A-Za-z0-9]{69}"),
+        0,
+    ),
+    (
         # WooCommerce consumer keys are "ck_" plus exactly 40
         # lowercase hex characters (WooCommerce generates the
         # pair as "ck_" / "cs_" plus wc_rand_hash(); integration

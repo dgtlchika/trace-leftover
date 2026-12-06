@@ -9,6 +9,23 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: GoCardless access
+  tokens (`live_` / `sandbox_` plus exactly 40
+  characters of [A-Za-z0-9-_=]; the gitleaks
+  gocardless-api-token rule fixes the live_ body at
+  40 such characters) and JFrog Artifactory API keys
+  (`AKCp` plus exactly 69 alphanumeric characters;
+  the gitleaks artifactory-api-key rule fixes that
+  shape). No pattern named either format, so a
+  credential pasted into a session record surfaced
+  only behind a `Bearer` prefix or a named
+  assignment, even though billing and artifact
+  publishing run inside agent sessions. Fixtures
+  plant dummies in a Codex rollout; the mutation
+  check confirms only the new pairs fail when each
+  pattern is broken, and short look-alikes do not
+  fire.
+
 - Two new detection patterns: WooCommerce consumer
   keys (`ck_` plus exactly 40 lowercase hex characters)
   and WooCommerce consumer secrets (`cs_` plus exactly
