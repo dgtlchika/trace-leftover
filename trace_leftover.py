@@ -1592,6 +1592,35 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Adobe OAuth client secrets are "p8e-" plus exactly 32
+        # alphanumeric characters (the gitleaks adobe-client-secret
+        # rule). Adobe integration work runs inside agent sessions,
+        # so a secret pasted into a transcript only surfaced behind
+        # a Bearer <redacted> or a named assignment before.
+        "adobe_client_secret",
+        re.compile(rb"p8e-[A-Za-z0-9]{32}"),
+        0,
+    ),
+    (
+        # Microsoft Teams incoming webhook URLs embed the credential
+        # in the path: https://<tenant>.webhook.office.com/webhookb2/
+        # <group GUID>@<tenant GUID>/IncomingWebhook/<32 hex>/<GUID>,
+        # with an optional trailing segment. Notification wiring runs
+        # inside agent sessions, and the URL alone grants posting, so
+        # a pasted webhook URL was missed entirely before (same gap
+        # as the Discord / Slack webhook patterns).
+        "microsoft_teams_webhook_url",
+        re.compile(
+            rb"https://[A-Za-z0-9\-]+\.webhook\.office\.com"
+            rb"/webhookb2/"
+            rb"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+            rb"@[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+            rb"/IncomingWebhook/[0-9a-f]{32}/"
+            rb"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+        ),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern

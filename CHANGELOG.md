@@ -9,6 +9,23 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Adobe OAuth client
+  secrets (`p8e-` plus exactly 32 alphanumeric
+  characters; the gitleaks adobe-client-secret rule)
+  and Microsoft Teams incoming webhook URLs
+  (`https://<tenant>.webhook.office.com/webhookb2/`
+  plus a group GUID, a tenant GUID, the literal
+  `IncomingWebhook` segment, a 32-hex alternate id
+  and a group-owner GUID; the URL alone grants
+  posting). No pattern named either format, so a
+  credential pasted into a session record surfaced
+  only behind a Bearer <redacted> or a named assignment.
+  Fixtures plant dummies in a Codex rollout; the
+  mutation check confirms only the new pairs fail
+  when each pattern is broken, and short bodies /
+  a wrong host do not fire.
+
+
 - Two new detection patterns: Fireworks AI API
   keys (`fw_` plus a long alphanumeric body; Warp's
   secret-redaction list fixes the shape at `fw_` plus

@@ -158,6 +158,14 @@ DUMMIES: dict[str, str] = {
     "fireworks_api_key": "fw_" + "aB1c" * 8,
     "huggingface_org_token": "api_org_" + "dE2f" * 8,
     "okta_access_token": "00" + "aB3_" * 10,
+    "adobe_client_secret": "p8e-" + "aB1c" * 8,
+    "microsoft_teams_webhook_url": (
+        "https://fixture.webhook.office.com/webhookb2/"
+        "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+        "@11111111-2222-3333-4444-555555555555"
+        "/IncomingWebhook/" + "a1" * 16
+        + "/99999999-8888-7777-6666-555555555555"
+    ),
     "supabase_secret_key": "sb_secret_" + "G7" * 20,
     "woocommerce_consumer_key": "ck_" + "a1" * 20,
     "woocommerce_consumer_secret": "cs_" + "b2" * 20,
@@ -315,6 +323,8 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + _jsonl_line(f"fireworks key {DUMMIES['fireworks_api_key']} for inference")
         + _jsonl_line(f"hf org token {DUMMIES['huggingface_org_token']} for the team hub")
         + _jsonl_line(f"okta: {DUMMIES['okta_access_token']}")
+        + _jsonl_line(f"adobe secret {DUMMIES['adobe_client_secret']} for pdf services")
+        + _jsonl_line(f"teams webhook {DUMMIES['microsoft_teams_webhook_url']} for alerts")
         + _jsonl_line(f"woocommerce key {DUMMIES['woocommerce_consumer_key']} for store")
         + _jsonl_line(f"woocommerce secret {DUMMIES['woocommerce_consumer_secret']} for store")
         + _jsonl_line(f"voyage key {DUMMIES['voyage_api_key']} for embeddings")
@@ -935,6 +945,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("rollout-fixture.jsonl", "fireworks_api_key"),
     ("rollout-fixture.jsonl", "huggingface_org_token"),
     ("rollout-fixture.jsonl", "okta_access_token"),
+    ("rollout-fixture.jsonl", "adobe_client_secret"),
+    ("rollout-fixture.jsonl", "microsoft_teams_webhook_url"),
     ("rollout-fixture.jsonl", "woocommerce_consumer_key"),
     ("rollout-fixture.jsonl", "woocommerce_consumer_secret"),
     ("rollout-fixture.jsonl", "voyage_api_key"),
