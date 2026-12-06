@@ -166,6 +166,9 @@ DUMMIES: dict[str, str] = {
         "/IncomingWebhook/" + "a1" * 16
         + "/99999999-8888-7777-6666-555555555555"
     ),
+    "google_oauth_client_secret": "GOCSPX-" + "aB1-" * 7,
+    "slack_configuration_access_token": "xoxe.xoxp-1-" + "AB12" * 40,
+    "slack_configuration_refresh_token": "xoxe-1-" + "CD34" * 37,
     "supabase_secret_key": "sb_secret_" + "G7" * 20,
     "woocommerce_consumer_key": "ck_" + "a1" * 20,
     "woocommerce_consumer_secret": "cs_" + "b2" * 20,
@@ -325,6 +328,9 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + _jsonl_line(f"okta: {DUMMIES['okta_access_token']}")
         + _jsonl_line(f"adobe secret {DUMMIES['adobe_client_secret']} for pdf services")
         + _jsonl_line(f"teams webhook {DUMMIES['microsoft_teams_webhook_url']} for alerts")
+        + _jsonl_line(f"google client secret {DUMMIES['google_oauth_client_secret']} for oauth")
+        + _jsonl_line(f"slack config token {DUMMIES['slack_configuration_access_token']} for manifests")
+        + _jsonl_line(f"slack config refresh {DUMMIES['slack_configuration_refresh_token']} for rotation")
         + _jsonl_line(f"woocommerce key {DUMMIES['woocommerce_consumer_key']} for store")
         + _jsonl_line(f"woocommerce secret {DUMMIES['woocommerce_consumer_secret']} for store")
         + _jsonl_line(f"voyage key {DUMMIES['voyage_api_key']} for embeddings")
@@ -947,6 +953,9 @@ EXPECTED: set[tuple[str, str]] = {
     ("rollout-fixture.jsonl", "okta_access_token"),
     ("rollout-fixture.jsonl", "adobe_client_secret"),
     ("rollout-fixture.jsonl", "microsoft_teams_webhook_url"),
+    ("rollout-fixture.jsonl", "google_oauth_client_secret"),
+    ("rollout-fixture.jsonl", "slack_configuration_access_token"),
+    ("rollout-fixture.jsonl", "slack_configuration_refresh_token"),
     ("rollout-fixture.jsonl", "woocommerce_consumer_key"),
     ("rollout-fixture.jsonl", "woocommerce_consumer_secret"),
     ("rollout-fixture.jsonl", "voyage_api_key"),

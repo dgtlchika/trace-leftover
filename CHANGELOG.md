@@ -9,6 +9,23 @@ version tag is cut.
 
 ### Added
 
+- Three new detection patterns: Google OAuth client
+  secrets (`GOCSPX-` plus exactly 28 letters, digits,
+  underscores or hyphens; the shape secret scanners
+  key on) and Slack configuration tokens -- the access
+  form (`xoxe.xoxp-` / `xoxe.xoxb-`, a digit and a long
+  alphanumeric body) and the refresh form (`xoxe-`,
+  a digit and a long alphanumeric body, about 146
+  characters). No pattern named either format: the
+  Google coverage stopped at API keys (`AIza...`) and
+  access tokens (`ya29....`), and the Slack `xox[baprs]`
+  pattern cannot match the `xoxe` prefix, so both
+  surfaced only behind a Bearer <redacted> or a named
+  assignment. Fixtures plant dummies in a Codex
+  rollout; the mutation check confirms only the new
+  pairs fail when each pattern is broken, and short
+  bodies / wrong prefixes do not fire.
+
 - Two new detection patterns: Adobe OAuth client
   secrets (`p8e-` plus exactly 32 alphanumeric
   characters; the gitleaks adobe-client-secret rule)

@@ -1621,6 +1621,41 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Google OAuth client secrets are "GOCSPX-" plus exactly 28
+        # letters, digits, underscores or hyphens (the shape secret
+        # scanners key on; Google's own docs do not publish the
+        # format). OAuth wiring for Gmail / Drive / Calendar runs
+        # inside agent sessions, and the downloaded client JSON is
+        # exactly what gets pasted into a transcript; only the API
+        # key (AIza...) and access token (ya29....) forms were
+        # covered, so the client secret surfaced only behind a
+        # Bearer <redacted> or a named assignment before.
+        "google_oauth_client_secret",
+        re.compile(rb"GOCSPX-[A-Za-z0-9_\-]{28}"),
+        0,
+    ),
+    (
+        # Slack configuration access tokens are "xoxe.xoxp-" (or
+        # "xoxe.xoxb-"), a digit, a dash and a long uppercase /
+        # digit body (160+ characters). They drive the App Manifest
+        # APIs, so manifest work inside agent sessions pastes them
+        # into transcripts; the xox[baprs] pattern cannot match the
+        # "xoxe." prefix, so they were missed entirely before.
+        "slack_configuration_access_token",
+        re.compile(rb"xoxe\.xox[pb]-[0-9]-[A-Za-z0-9]{100,}"),
+        0,
+    ),
+    (
+        # Slack configuration refresh tokens are "xoxe-", a digit,
+        # a dash and a long alphanumeric body (about 146
+        # characters). They accompany the access token above and
+        # mint fresh pairs until rotated, so the refresh form is
+        # the longer-lived credential of the pair.
+        "slack_configuration_refresh_token",
+        re.compile(rb"xoxe-[0-9]-[A-Za-z0-9]{100,}"),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern
