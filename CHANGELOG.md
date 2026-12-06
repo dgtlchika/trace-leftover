@@ -9,6 +9,18 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: GitLab OAuth
+  application secrets (`gloas-` plus a long word /
+  hyphen body) and GitLab CI/CD job tokens (`glcbt-`
+  plus a long word / hyphen body), both from GitLab's
+  documented token prefix list. The existing GitLab
+  coverage stopped at `glpat-` / `glrt-` / `gldt-` /
+  `glsoat-`, so both formats surfaced only behind a
+  named assignment. Fixtures plant dummies in a Codex
+  rollout; the mutation check confirms only the new
+  pairs fail when each pattern is broken, and short
+  bodies / wrong prefixes do not fire.
+
 - Three new detection patterns: Google OAuth client
   secrets (`GOCSPX-` plus exactly 28 letters, digits,
   underscores or hyphens; the shape secret scanners

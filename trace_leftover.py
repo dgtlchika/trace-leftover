@@ -1292,6 +1292,28 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # GitLab OAuth application secrets carry a "gloas-"
+        # prefix (GitLab's documented token prefix list),
+        # followed by a long word / hyphen body. The existing
+        # GitLab patterns cover glpat- / glrt- / gldt- /
+        # glsoat- only, so an OAuth application secret pasted
+        # into a session record surfaced only behind a named
+        # assignment.
+        "gitlab_oauth_application_secret",
+        re.compile(rb"gloas-[A-Za-z0-9_\-]{20,}"),
+        0,
+    ),
+    (
+        # GitLab CI/CD job tokens carry a "glcbt-" prefix
+        # (GitLab's documented token prefix list), followed
+        # by a long word / hyphen body. Job tokens are printed
+        # in CI logs that agent sessions routinely capture, and
+        # no existing pattern named the format.
+        "gitlab_ci_build_token",
+        re.compile(rb"glcbt-[A-Za-z0-9_\-]{20,}"),
+        0,
+    ),
+    (
         # PlanetScale database passwords carry a "pscale_pw_"
         # prefix plus exactly 43 word / hyphen characters (the
         # gitleaks planetscale-password rule fixes that shape).

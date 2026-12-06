@@ -170,6 +170,8 @@ DUMMIES: dict[str, str] = {
     "slack_configuration_access_token": "xoxe.xoxp-1-" + "AB12" * 40,
     "slack_configuration_refresh_token": "xoxe-1-" + "CD34" * 37,
     "supabase_secret_key": "sb_secret_" + "G7" * 20,
+    "gitlab_oauth_application_secret": "gloas-" + "aB1-" * 8,
+    "gitlab_ci_build_token": "glcbt-" + "cD2_" * 8,
     "woocommerce_consumer_key": "ck_" + "a1" * 20,
     "woocommerce_consumer_secret": "cs_" + "b2" * 20,
     "voyage_api_key": "pa-" + "b2" * 20,
@@ -335,6 +337,8 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + _jsonl_line(f"woocommerce secret {DUMMIES['woocommerce_consumer_secret']} for store")
         + _jsonl_line(f"voyage key {DUMMIES['voyage_api_key']} for embeddings")
         + _jsonl_line(f"cloudinary url {DUMMIES['cloudinary_url']} for media")
+        + _jsonl_line(f"gitlab oauth secret {DUMMIES['gitlab_oauth_application_secret']} for the app")
+        + _jsonl_line(f"gitlab ci token {DUMMIES['gitlab_ci_build_token']} for the pipeline")
         + _jsonl_line(f"session jwt {DUMMIES['jwt_token']} was logged")
         + _jsonl_line(f"pasted key block {DUMMIES['private_key_block']} here")
         + _jsonl_line("nothing secret in this line"),
@@ -960,6 +964,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("rollout-fixture.jsonl", "woocommerce_consumer_secret"),
     ("rollout-fixture.jsonl", "voyage_api_key"),
     ("rollout-fixture.jsonl", "cloudinary_url"),
+    ("rollout-fixture.jsonl", "gitlab_oauth_application_secret"),
+    ("rollout-fixture.jsonl", "gitlab_ci_build_token"),
     ("grok-session-fixture.jsonl", "xai_api_key"),
     ("rollout-fixture.jsonl", "jwt"),
     ("rollout-fixture.jsonl", "private_key_block"),
