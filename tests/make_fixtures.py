@@ -152,6 +152,8 @@ DUMMIES: dict[str, str] = {
     "checkout_sandbox_secret_key": "sk_sbox_" + "e5F6" * 8,
     "clickup_personal_token": "pk_" + "12345678" + "_" + "AB12" * 9,
     "ghost_admin_api_key": "a1b2c3d4e5f6" * 2 + ":" + "b2" * 32,
+    "braintree_access_token": "access_token$production$" + "a1b2c3d4" * 2 + "$" + "e5f6" * 8,
+    "facebook_access_token": "EAACEdEose0cBA" + "Ab1" * 12,
     "supabase_secret_key": "sb_secret_" + "G7" * 20,
     "woocommerce_consumer_key": "ck_" + "a1" * 20,
     "woocommerce_consumer_secret": "cs_" + "b2" * 20,
@@ -303,6 +305,8 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + _jsonl_line(f"checkout key {DUMMIES['checkout_sandbox_secret_key']} for payments")
         + _jsonl_line(f"clickup token {DUMMIES['clickup_personal_token']} for tasks")
         + _jsonl_line(f"ghost key {DUMMIES['ghost_admin_api_key']} for publishing")
+        + _jsonl_line(f"braintree token {DUMMIES['braintree_access_token']} for payments")
+        + _jsonl_line(f"facebook token {DUMMIES['facebook_access_token']} for social")
         + _jsonl_line(f"woocommerce key {DUMMIES['woocommerce_consumer_key']} for store")
         + _jsonl_line(f"woocommerce secret {DUMMIES['woocommerce_consumer_secret']} for store")
         + _jsonl_line(f"voyage key {DUMMIES['voyage_api_key']} for embeddings")
@@ -917,6 +921,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("rollout-fixture.jsonl", "checkout_sandbox_secret_key"),
     ("rollout-fixture.jsonl", "clickup_personal_token"),
     ("rollout-fixture.jsonl", "ghost_admin_api_key"),
+    ("rollout-fixture.jsonl", "braintree_access_token"),
+    ("rollout-fixture.jsonl", "facebook_access_token"),
     ("rollout-fixture.jsonl", "woocommerce_consumer_key"),
     ("rollout-fixture.jsonl", "woocommerce_consumer_secret"),
     ("rollout-fixture.jsonl", "voyage_api_key"),

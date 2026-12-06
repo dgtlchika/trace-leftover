@@ -1516,6 +1516,29 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Braintree (PayPal) access tokens are
+        # "access_token$production$" plus exactly 16 lowercase
+        # alphanumeric characters, a "$" and exactly 32 lowercase
+        # hex characters (the gitleaks braintree-access-token rule
+        # fixes that shape; the sandbox label form is not issued
+        # for production payment wiring). Payment wiring runs
+        # inside agent sessions, so the same fallback-only gap
+        # applied.
+        "braintree_access_token",
+        re.compile(rb"access_token\$production\$[0-9a-z]{16}\$[0-9a-f]{32}"),
+        0,
+    ),
+    (
+        # Facebook access tokens start with the fixed marker
+        # "EAACEdEose0cBA" plus a long alphanumeric body (the
+        # gitleaks facebook-access-token rule fixes that shape).
+        # Social-publishing wiring runs inside agent sessions,
+        # so the same fallback-only gap applied.
+        "facebook_access_token",
+        re.compile(rb"EAACEdEose0cBA[0-9A-Za-z]{20,}"),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern

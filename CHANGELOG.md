@@ -9,6 +9,22 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Braintree access
+  tokens (`access_token$production$` plus exactly 16
+  lowercase alphanumeric characters, a `$` and
+  exactly 32 lowercase hex characters; the gitleaks
+  braintree-access-token rule fixes that shape) and
+  Facebook access tokens (the fixed marker
+  `EAACEdEose0cBA` plus a long alphanumeric body;
+  the gitleaks facebook-access-token rule fixes that
+  shape). No pattern named either format, so a
+  credential pasted into a session record surfaced
+  only behind a named assignment. Fixtures plant
+  dummies in a Codex rollout; the mutation check
+  confirms only the new pairs fail when each pattern
+  is broken, and short or mislabelled look-alikes do
+  not fire.
+
 - Two new detection patterns: ClickUp personal API
   tokens (`pk_` plus an 8-digit user id, an underscore
   and a long uppercase alphanumeric body; documented
