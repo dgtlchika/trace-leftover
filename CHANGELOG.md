@@ -9,6 +9,20 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Clojars deploy tokens
+  (`CLOJARS_` plus exactly 60 alphanumeric characters,
+  case-insensitive, per the gitleaks clojars-api-token
+  rule) and Scalingo API tokens (`tk-us-` plus exactly
+  48 word or hyphen characters, per the gitleaks
+  scalingo-api-token rule). No pattern named either
+  format, so a token pasted into a session record surfaced
+  only behind a `Bearer` prefix or a named assignment,
+  even though Clojure library publishing and PaaS
+  deployment run inside agent sessions. Fixtures plant
+  dummies in a Codex rollout; the mutation check confirms
+  only the new pairs fail when each pattern is broken,
+  and short look-alikes do not fire.
+
 - Two new detection patterns: Octopus Deploy API keys
   (`API-` plus exactly 26 uppercase alphanumeric
   characters, per the gitleaks octopus-deploy-api-key

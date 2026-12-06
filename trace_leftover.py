@@ -1164,6 +1164,26 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Clojars deploy tokens are "CLOJARS_" plus exactly 60
+        # alphanumeric characters, case-insensitive (the gitleaks
+        # clojars-api-token rule). Clojure library publishing
+        # (deps-deploy / lein deploy) runs inside agent sessions,
+        # so a token pasted into a transcript only surfaced
+        # behind a "Bearer" prefix or a named assignment before.
+        "clojars_api_token",
+        re.compile(rb"(?i)CLOJARS_[A-Za-z0-9]{60}"),
+        0,
+    ),
+    (
+        # Scalingo API tokens are "tk-us-" plus exactly 48 word
+        # or hyphen characters (the gitleaks scalingo-api-token
+        # rule). PaaS deployment work runs inside agent sessions,
+        # so the same fallback-only gap applied.
+        "scalingo_api_token",
+        re.compile(rb"tk-us-[A-Za-z0-9_\-]{48}"),
+        0,
+    ),
+    (
         # Cerebras API keys are "csk-" plus exactly 48 lowercase
         # letters or digits (Cerebras integration docs state the
         # key starts with "csk-"; the gitleaks-style rule fixes the
