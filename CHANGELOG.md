@@ -9,6 +9,21 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Fireworks AI API
+  keys (`fw_` plus a long alphanumeric body; Warp's
+  secret-redaction list fixes the shape at `fw_` plus
+  24 alphanumeric characters and Fireworks' own docs
+  use the same prefix) and Hugging Face organization
+  access tokens (`api_org_` plus a long alphanumeric
+  body; the gitleaks huggingface-organization-api-token
+  shape -- only the user-token `hf_` form was covered).
+  No pattern named either format, so a credential
+  pasted into a session record surfaced only behind a
+  Bearer <redacted> or a named assignment. Fixtures plant
+  dummies in a Codex rollout; the mutation check
+  confirms only the new pairs fail when each pattern
+  is broken, and short bodies do not fire.
+
 - Two new detection patterns: Google OAuth access
   tokens (`ya29.` plus a long base64url body; the
   gitleaks google-oauth-access-token shape) and Okta

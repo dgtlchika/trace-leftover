@@ -1551,6 +1551,30 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Fireworks AI API keys are "fw_" plus a long
+        # alphanumeric body (Warp's secret-redaction list fixes
+        # the shape at fw_ plus 24 alphanumeric characters;
+        # Fireworks' own docs use the same fw_ prefix). AI
+        # inference wiring runs inside agent sessions, so a key
+        # pasted into a transcript was missed entirely before --
+        # no pattern named the format.
+        "fireworks_api_key",
+        re.compile(rb"fw_[A-Za-z0-9]{24,}"),
+        0,
+    ),
+    (
+        # Hugging Face organization access tokens are
+        # "api_org_" plus a long alphanumeric body (the gitleaks
+        # huggingface-organization-api-token shape). Only the
+        # user-token "hf_" form was covered, so an org token --
+        # the credential shared across a team's agent sessions --
+        # pasted into a record surfaced only behind a named
+        # assignment before.
+        "huggingface_org_token",
+        re.compile(rb"api_org_[A-Za-z0-9]{20,}"),
+        0,
+    ),
+    (
         # Okta API tokens are "00" plus exactly 40 word / hyphen
         # characters (42 in total). That shape alone is too generic
         # to fire on, so -- exactly as the gitleaks
