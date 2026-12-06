@@ -1424,6 +1424,28 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Defined Networking API tokens are "dnkey-" plus a
+        # 26-character segment, a hyphen and a 52-character
+        # segment (the gitleaks defined-networking-api-token
+        # rule fixes that shape). Nebula network wiring runs
+        # inside agent sessions, so a token pasted into a
+        # session record surfaced only behind a named
+        # assignment before.
+        "defined_networking_api_token",
+        re.compile(rb"dnkey-[A-Za-z0-9=_\-]{26}-[A-Za-z0-9=_\-]{52}"),
+        0,
+    ),
+    (
+        # Adafruit IO keys are "aio_" plus exactly 28
+        # alphanumeric characters (the aio_ prefix and the
+        # 28-character body are the documented example shape).
+        # IoT wiring runs inside agent sessions, so the same
+        # fallback-only gap applied.
+        "adafruit_io_key",
+        re.compile(rb"aio_[A-Za-z0-9]{28}"),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern
