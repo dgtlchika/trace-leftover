@@ -9,6 +9,20 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: WooCommerce consumer
+  keys (`ck_` plus exactly 40 lowercase hex characters)
+  and WooCommerce consumer secrets (`cs_` plus exactly
+  40 lowercase hex characters; WooCommerce generates
+  the pair with those prefixes and 40-hex bodies, and
+  the secret is shown only once). No pattern named
+  either format, so a credential pasted into a session
+  record surfaced only behind a `Bearer` prefix or a
+  named assignment, even though store wiring runs
+  inside agent sessions. Fixtures plant dummies in a
+  Codex rollout; the mutation check confirms only the
+  new pairs fail when each pattern is broken, and short
+  look-alikes do not fire.
+
 - Two new detection patterns: Stytch project secrets
   (`secret-test-` / `secret-live-` plus a long base64
   body; the format is stated in the Stytch SDK docs,

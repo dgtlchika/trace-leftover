@@ -133,6 +133,8 @@ DUMMIES: dict[str, str] = {
     "paddle_api_key": "pdl_live_apikey_" + "a1" * 13 + "_" + "b2" * 11 + "_" + "C3d",
     "stytch_secret": "secret-live-" + "a1B2-_" * 6 + "=",
     "liveblocks_secret_key": "sk_prod_" + "c3" * 20,
+    "woocommerce_consumer_key": "ck_" + "a1" * 20,
+    "woocommerce_consumer_secret": "cs_" + "b2" * 20,
     "voyage_api_key": "pa-" + "b2" * 20,
     "cloudinary_url": "cloudinary://" + "123456789012345" + ":" + "aB3-" * 7 + "@fixturecloud",
     # JWT assembled from its three base64url segments; the header and
@@ -261,6 +263,8 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + _jsonl_line(f"paddle key {DUMMIES['paddle_api_key']} for billing")
         + _jsonl_line(f"stytch secret {DUMMIES['stytch_secret']} for auth")
         + _jsonl_line(f"liveblocks key {DUMMIES['liveblocks_secret_key']} for realtime")
+        + _jsonl_line(f"woocommerce key {DUMMIES['woocommerce_consumer_key']} for store")
+        + _jsonl_line(f"woocommerce secret {DUMMIES['woocommerce_consumer_secret']} for store")
         + _jsonl_line(f"voyage key {DUMMIES['voyage_api_key']} for embeddings")
         + _jsonl_line(f"cloudinary url {DUMMIES['cloudinary_url']} for media")
         + _jsonl_line(f"session jwt {DUMMIES['jwt_token']} was logged")
@@ -853,6 +857,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("rollout-fixture.jsonl", "paddle_api_key"),
     ("rollout-fixture.jsonl", "stytch_secret"),
     ("rollout-fixture.jsonl", "liveblocks_secret_key"),
+    ("rollout-fixture.jsonl", "woocommerce_consumer_key"),
+    ("rollout-fixture.jsonl", "woocommerce_consumer_secret"),
     ("rollout-fixture.jsonl", "voyage_api_key"),
     ("rollout-fixture.jsonl", "cloudinary_url"),
     ("grok-session-fixture.jsonl", "xai_api_key"),

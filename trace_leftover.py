@@ -1236,6 +1236,27 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # WooCommerce consumer keys are "ck_" plus exactly 40
+        # lowercase hex characters (WooCommerce generates the
+        # pair as "ck_" / "cs_" plus wc_rand_hash(); integration
+        # references fix both bodies at 40 hex digits). Store
+        # wiring runs inside agent sessions, so the same
+        # fallback-only gap applied.
+        "woocommerce_consumer_key",
+        re.compile(rb"ck_[a-f0-9]{40}"),
+        0,
+    ),
+    (
+        # WooCommerce consumer secrets are "cs_" plus exactly
+        # 40 lowercase hex characters (the secret half of the
+        # pair above; it is shown only once at generation).
+        # Store wiring runs inside agent sessions, so the same
+        # fallback-only gap applied.
+        "woocommerce_consumer_secret",
+        re.compile(rb"cs_[a-f0-9]{40}"),
+        0,
+    ),
+    (
         # Cerebras API keys are "csk-" plus exactly 48 lowercase
         # letters or digits (Cerebras integration docs state the
         # key starts with "csk-"; the gitleaks-style rule fixes the
