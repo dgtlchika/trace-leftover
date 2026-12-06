@@ -9,6 +9,24 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Google OAuth access
+  tokens (`ya29.` plus a long base64url body; the
+  gitleaks google-oauth-access-token shape) and Okta
+  API tokens (`00` plus exactly 40 word / hyphen
+  characters, 42 in total; the gitleaks
+  okta-access-token rule is semi-generic, so this
+  pattern likewise only fires behind an `okta`
+  identifier and an assignment separator, with the
+  secret as the captured group -- a bare 42-character
+  string is intentionally not matched). No pattern
+  named either format, so a credential pasted into a
+  session record surfaced only behind a Bearer prefix
+  or a named assignment. Fixtures plant dummies in a
+  Codex rollout; the mutation check confirms only the
+  new pairs fail when each pattern is broken, and
+  short bodies, a wrong prefix and a context-free Okta
+  shape do not fire.
+
 - Two new detection patterns: Braintree access
   tokens (`access_token$production$` plus exactly 16
   lowercase alphanumeric characters, a `$` and

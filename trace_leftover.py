@@ -1539,6 +1539,35 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Google OAuth access tokens are "ya29." plus a long
+        # base64url body (the gitleaks google-oauth-access-token
+        # shape; Google's own OAuth records use the same prefix).
+        # Only the AIza API-key form was covered, so an OAuth token
+        # pasted into a session record -- the standard credential in
+        # gcloud / Drive / Gmail wiring -- surfaced only behind a
+        # Bearer prefix or a named assignment before.
+        "google_oauth_access_token",
+        re.compile(rb"ya29\.[A-Za-z0-9_\-]{20,}"),
+        0,
+    ),
+    (
+        # Okta API tokens are "00" plus exactly 40 word / hyphen
+        # characters (42 in total). That shape alone is too generic
+        # to fire on, so -- exactly as the gitleaks
+        # okta-access-token rule does -- the pattern is
+        # semi-generic: it only fires behind an "okta" identifier
+        # and an assignment separator, and group 1 is the secret.
+        # SSO wiring runs inside agent sessions, so a token pasted
+        # into a transcript was missed entirely before (a bare
+        # 42-char string matches no other pattern).
+        "okta_access_token",
+        re.compile(
+            rb"(?i)okta[ \t\w.\-]{0,20}[:=][ \t\x22']{0,3}"
+            rb"(00[A-Za-z0-9_\-]{40})"
+        ),
+        1,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern
