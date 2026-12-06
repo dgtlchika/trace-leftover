@@ -1125,6 +1125,25 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Mapbox secret tokens are "sk." plus a JWT-shaped body
+        # whose first segment starts with "eyJ" (token strings
+        # begin with "pk.ey" or "sk.ey"; only the "sk." secret
+        # form is matched here, the public "pk." form is an
+        # identifier meant to be embedded in client code).
+        "mapbox_secret_token",
+        re.compile(rb"sk\.eyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{5,}"),
+        0,
+    ),
+    (
+        # MailerSend API tokens use the "mlsn." prefix plus a
+        # long JWT-shaped suffix (MailerSend docs and integration
+        # guides state the token starts with "mlsn."). A long
+        # body is required so short look-alikes do not fire.
+        "mailersend_api_token",
+        re.compile(rb"mlsn\.[A-Za-z0-9_\-]{30,}(?:\.[A-Za-z0-9_\-]{5,})*"),
+        0,
+    ),
+    (
         # Cerebras API keys are "csk-" plus exactly 48 lowercase
         # letters or digits (Cerebras integration docs state the
         # key starts with "csk-"; the gitleaks-style rule fixes the

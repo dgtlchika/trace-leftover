@@ -9,6 +9,20 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Mapbox secret tokens
+  (`sk.` plus a JWT-shaped body whose first segment starts
+  with `eyJ`; token strings begin with `pk.ey` or `sk.ey`,
+  and only the secret `sk.` form is matched -- the public
+  `pk.` form is an identifier meant for client code) and
+  MailerSend API tokens (`mlsn.` prefix plus a long body;
+  MailerSend docs and integration guides state the token
+  starts with `mlsn.`). No pattern named either format, so
+  a token pasted into a session record surfaced only behind
+  a `Bearer` prefix or a named assignment. Fixtures plant
+  dummies in a Codex rollout; the mutation check confirms
+  only the new pairs fail when each pattern is broken, and
+  short look-alikes (including `pk.eyJ...`) do not fire.
+
 - Two new detection patterns: Cerebras API keys
   (`csk-` plus exactly 48 lowercase alphanumeric characters;
   Cerebras integration docs state the key starts with

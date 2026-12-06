@@ -123,6 +123,8 @@ DUMMIES: dict[str, str] = {
     "readme_api_key": "rdme_" + "c3" * 20,
     "frameio_api_token": "fio-u-" + "d4" * 32,
     "cerebras_api_key": "csk-" + "a1" * 24,
+    "mapbox_secret_token": "sk.eyJhbGciOiJIUzI1NiJ9" + "." + "eyJ1IjoiZml4dHVyZSJ9" + "." + "c2ln" * 8,
+    "mailersend_api_token": "mlsn." + "d4" * 20,
     "voyage_api_key": "pa-" + "b2" * 20,
     "cloudinary_url": "cloudinary://" + "123456789012345" + ":" + "aB3-" * 7 + "@fixturecloud",
     # JWT assembled from its three base64url segments; the header and
@@ -241,6 +243,8 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + _jsonl_line(f"readme key {DUMMIES['readme_api_key']} for docs")
         + _jsonl_line(f"frameio token {DUMMIES['frameio_api_token']} for video")
         + _jsonl_line(f"cerebras key {DUMMIES['cerebras_api_key']} for inference")
+        + _jsonl_line(f"mapbox token {DUMMIES['mapbox_secret_token']} for maps")
+        + _jsonl_line(f"mailersend token {DUMMIES['mailersend_api_token']} for mail")
         + _jsonl_line(f"voyage key {DUMMIES['voyage_api_key']} for embeddings")
         + _jsonl_line(f"cloudinary url {DUMMIES['cloudinary_url']} for media")
         + _jsonl_line(f"session jwt {DUMMIES['jwt_token']} was logged")
@@ -823,6 +827,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("rollout-fixture.jsonl", "readme_api_key"),
     ("rollout-fixture.jsonl", "frameio_api_token"),
     ("rollout-fixture.jsonl", "cerebras_api_key"),
+    ("rollout-fixture.jsonl", "mapbox_secret_token"),
+    ("rollout-fixture.jsonl", "mailersend_api_token"),
     ("rollout-fixture.jsonl", "voyage_api_key"),
     ("rollout-fixture.jsonl", "cloudinary_url"),
     ("grok-session-fixture.jsonl", "xai_api_key"),
