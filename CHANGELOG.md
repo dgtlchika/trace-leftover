@@ -9,6 +9,22 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Coinbase access
+  tokens (exactly 64 characters of [a-z0-9_-] with
+  no fixed prefix, semi-generic behind a `coinbase`
+  identifier and an assignment separator, as fixed
+  by the gitleaks coinbase-access-token rule) and
+  Gitter access tokens (exactly 40 characters of
+  [a-z0-9_-] with no fixed prefix, semi-generic
+  behind a `gitter` identifier and an assignment
+  separator, as fixed by the gitleaks
+  gitter-access-token rule). Bare strings are
+  intentionally not matched. Fixtures plant dummies
+  in a Codex rollout; the mutation check confirms
+  only the new pairs fail when each pattern is
+  broken, and short / bare / wrong-identifier forms
+  do not fire while the canonical forms do.
+
 - Two new detection patterns: Cisco Meraki API
   keys (exactly 40 lowercase hex characters with
   no fixed prefix, semi-generic behind a `meraki`

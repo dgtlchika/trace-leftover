@@ -2013,6 +2013,39 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Coinbase access tokens have no fixed prefix, so --
+        # exactly as the gitleaks coinbase-access-token rule
+        # does (a semi-generic rule over a 64-character
+        # [a-z0-9_-] body) -- the pattern only fires behind a
+        # "coinbase" identifier and an assignment separator
+        # and captures the body. A bare 64-character string
+        # elsewhere is intentionally not matched. Crypto
+        # exchange wiring runs inside agent sessions, so a
+        # token pasted into a record was missed before.
+        "coinbase_access_token",
+        re.compile(
+            rb"(?i)(?:coinbase)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"([a-z0-9_\-]{64})(?![a-z0-9_\-])"
+        ),
+        1,
+    ),
+    (
+        # Gitter access tokens likewise have no fixed
+        # prefix, so -- exactly as the gitleaks
+        # gitter-access-token rule does (a semi-generic rule
+        # over a 40-character [a-z0-9_-] body) -- the pattern
+        # only fires behind a "gitter" identifier and an
+        # assignment separator and captures the body. A bare
+        # 40-character string elsewhere is intentionally not
+        # matched.
+        "gitter_access_token",
+        re.compile(
+            rb"(?i)(?:gitter)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"([a-z0-9_\-]{40})(?![a-z0-9_\-])"
+        ),
+        1,
+    ),
+    (
         # PlanetScale database passwords carry a "pscale_pw_"
         # prefix plus exactly 43 word / hyphen characters (the
         # gitleaks planetscale-password rule fixes that shape).
