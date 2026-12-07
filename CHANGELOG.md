@@ -9,6 +9,22 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: DigitalOcean OAuth
+  refresh tokens (`dor_v1_` plus exactly 64 lowercase
+  hex characters, as fixed by the gitleaks
+  digitalocean-refresh-token rule; the existing
+  pattern covers only the `dop_v1_` personal access
+  token form) and Artifactory reference tokens
+  (`cmVmd` plus exactly 59 alphanumeric characters,
+  as fixed by the gitleaks
+  artifactory-reference-token rule; the existing
+  pattern covers only the `AKCp...` API-key form).
+  Fixtures plant dummies in a Codex rollout; the
+  mutation check confirms only the new pairs fail
+  when each pattern is broken, and short /
+  wrong-prefix forms do not fire while the canonical
+  forms do.
+
 - Two new detection patterns: Beamer API tokens
   (`b_` plus exactly 44 lowercase alphanumeric /
   `=` / `_` / `-` characters, only behind a

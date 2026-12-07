@@ -2417,6 +2417,32 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # DigitalOcean OAuth refresh tokens are "dor_v1_" plus
+        # exactly 64 lowercase hex characters (the gitleaks
+        # digitalocean-refresh-token rule fixes that shape; the
+        # existing DigitalOcean pattern covers only the
+        # "dop_v1_" personal access token form). OAuth wiring
+        # runs inside agent sessions, so a refresh token pasted
+        # into a session record surfaced only behind a named
+        # assignment before.
+        "digitalocean_refresh_token",
+        re.compile(rb"dor_v1_[0-9a-f]{64}"),
+        0,
+    ),
+    (
+        # Artifactory reference tokens are "cmVmd" (the base64
+        # head of the "reftkn:01:" token header) plus exactly 59
+        # alphanumeric characters (the gitleaks
+        # artifactory-reference-token rule fixes that shape;
+        # the existing Artifactory pattern covers only the
+        # "AKCp..." API-key form). Repository wiring runs
+        # inside agent sessions, so the same fallback-only
+        # gap applied.
+        "artifactory_reference_token",
+        re.compile(rb"cmVmd[A-Za-z0-9]{59}"),
+        0,
+    ),
+    (
         # PlanetScale database passwords carry a "pscale_pw_"
         # prefix plus exactly 43 word / hyphen characters (the
         # gitleaks planetscale-password rule fixes that shape).

@@ -236,6 +236,8 @@ DUMMIES: dict[str, str] = {
     "facebook_app_secret": "f00d" * 8,
     "beamer_api_token": "b_" + "b34m" * 11,
     "yandex_api_key": "AQVN" + "y4nd" * 9,
+    "digitalocean_refresh_token": "dor_v1_" + "a1b2c3d4e5f60718" * 4,
+    "artifactory_reference_token": "cmVmd" + "a1B2c3" * 9 + "a1B2c",
     "ngrok_authtoken": "2" + "aB1" * 8 + "CD" + "_" + "eF2" * 7,
     "gitlab_ci_build_token": "glcbt-" + "cD2_" * 8,
     "woocommerce_consumer_key": "ck_" + "a1" * 20,
@@ -470,6 +472,8 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + _jsonl_line(f"facebook_app_secret={DUMMIES['facebook_app_secret']} was logged")
         + _jsonl_line(f"beamer_api_token={DUMMIES['beamer_api_token']} was logged")
         + _jsonl_line(f"yandex_api_key={DUMMIES['yandex_api_key']} was logged")
+        + _jsonl_line(f"digitalocean_refresh_token={DUMMIES['digitalocean_refresh_token']} was logged")
+        + _jsonl_line(f"artifactory_reference_token={DUMMIES['artifactory_reference_token']} was logged")
 + _jsonl_line(f"postmark_api_token={DUMMIES['postmark_api_token']} for push")
         + _jsonl_line(f"session jwt {DUMMIES['jwt_token']} was logged")
         + _jsonl_line(f"pasted key block {DUMMIES['private_key_block']} here")
@@ -1164,6 +1168,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("rollout-fixture.jsonl", "facebook_app_secret"),
     ("rollout-fixture.jsonl", "beamer_api_token"),
     ("rollout-fixture.jsonl", "yandex_api_key"),
+    ("rollout-fixture.jsonl", "digitalocean_refresh_token"),
+    ("rollout-fixture.jsonl", "artifactory_reference_token"),
     ("grok-session-fixture.jsonl", "xai_api_key"),
     ("rollout-fixture.jsonl", "jwt"),
     ("rollout-fixture.jsonl", "private_key_block"),
