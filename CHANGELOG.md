@@ -9,6 +9,25 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Confluent secret
+  keys (exactly 64 alphanumeric characters with no
+  fixed prefix, semi-generic behind a `confluent`
+  identifier and an assignment separator, as fixed
+  by the gitleaks confluent-secret-key rule; the
+  companion 16-character API key body is too short
+  to match on its own and stays out of scope) and
+  New Relic browser API tokens (`NRJS-` plus
+  exactly 19 lowercase hex characters, as fixed by
+  the gitleaks new-relic-browser-api-token rule;
+  the existing pattern covered only the `NRAK-`
+  user API key form). Bare strings are
+  intentionally not matched for Confluent. Fixtures
+  plant dummies in a Codex rollout; the mutation
+  check confirms only the new pairs fail when each
+  pattern is broken, and short / bare /
+  wrong-identifier forms do not fire while the
+  canonical forms do.
+
 - Two new detection patterns: Coinbase access
   tokens (exactly 64 characters of [a-z0-9_-] with
   no fixed prefix, semi-generic behind a `coinbase`

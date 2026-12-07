@@ -214,6 +214,8 @@ DUMMIES: dict[str, str] = {
     "wakatime_api_key": "waka_" + "12345678-1234-4234-8234-" + "123456789abc",
     "coinbase_access_token": "a1b2c3d4" * 8,
     "gitter_access_token": "g1t2e3r4" * 5,
+    "confluent_secret_key": "c1o2n3f4" * 8,
+    "new_relic_browser_api_token": "NRJS-" + "0123456789abcdef" + "abc",
     "ngrok_authtoken": "2" + "aB1" * 8 + "CD" + "_" + "eF2" * 7,
     "gitlab_ci_build_token": "glcbt-" + "cD2_" * 8,
     "woocommerce_consumer_key": "ck_" + "a1" * 20,
@@ -426,6 +428,8 @@ def build_fixture_home(root: Path) -> dict[str, str]:
 + _jsonl_line(f"wakatime api key {DUMMIES['wakatime_api_key']} was logged")
 + _jsonl_line(f"coinbase_access_token={DUMMIES['coinbase_access_token']} for exchange")
 + _jsonl_line(f"gitter_access_token={DUMMIES['gitter_access_token']} for chat")
+        + _jsonl_line(f"confluent_secret_key={DUMMIES['confluent_secret_key']} was pasted")
+        + _jsonl_line(f"new relic browser token {DUMMIES['new_relic_browser_api_token']} was logged")
 + _jsonl_line(f"postmark_api_token={DUMMIES['postmark_api_token']} for push")
         + _jsonl_line(f"session jwt {DUMMIES['jwt_token']} was logged")
         + _jsonl_line(f"pasted key block {DUMMIES['private_key_block']} here")
@@ -1098,6 +1102,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("rollout-fixture.jsonl", "wakatime_api_key"),
     ("rollout-fixture.jsonl", "coinbase_access_token"),
     ("rollout-fixture.jsonl", "gitter_access_token"),
+    ("rollout-fixture.jsonl", "confluent_secret_key"),
+    ("rollout-fixture.jsonl", "new_relic_browser_api_token"),
     ("grok-session-fixture.jsonl", "xai_api_key"),
     ("rollout-fixture.jsonl", "jwt"),
     ("rollout-fixture.jsonl", "private_key_block"),

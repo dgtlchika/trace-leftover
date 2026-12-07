@@ -2046,6 +2046,42 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Confluent secret keys have no fixed prefix, so --
+        # exactly as the gitleaks confluent-secret-key rule
+        # does (a semi-generic rule over a 64-character
+        # alphanumeric body) -- the pattern only fires
+        # behind a "confluent" identifier and an assignment
+        # separator and captures the body. A bare
+        # 64-character string elsewhere is intentionally
+        # not matched. (The companion confluent-access-token
+        # rule's 16-character API key body is too short to
+        # match on its own and stays out of scope.)
+        # Streaming-platform wiring runs inside agent
+        # sessions, so a secret pasted into a record was
+        # missed before.
+        "confluent_secret_key",
+        re.compile(
+            rb"(?i)(?:confluent)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"([a-z0-9]{64})(?![a-z0-9])"
+        ),
+        1,
+    ),
+    (
+        # New Relic browser API tokens (the ingest /
+        # browser-monitoring key type) are "NRJS-" plus
+        # exactly 19 lowercase hex characters, as fixed by
+        # the gitleaks new-relic-browser-api-token rule.
+        # The existing New Relic pattern covers only the
+        # "NRAK-" user API key form, so a browser token
+        # pasted into a session record surfaced only behind
+        # a named assignment. Observability wiring runs
+        # inside agent sessions, so the same fallback-only
+        # gap applied.
+        "new_relic_browser_api_token",
+        re.compile(rb"NRJS-[a-f0-9]{19}(?![a-f0-9])"),
+        0,
+    ),
+    (
         # PlanetScale database passwords carry a "pscale_pw_"
         # prefix plus exactly 43 word / hyphen characters (the
         # gitleaks planetscale-password rule fixes that shape).
