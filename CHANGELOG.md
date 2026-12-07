@@ -9,6 +9,21 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Fastly API tokens
+  (exactly 32 word / hyphen characters with no fixed
+  prefix, semi-generic behind a `fastly` identifier
+  and an assignment separator, as in the gitleaks
+  fastly-api-token rule) and Zendesk API tokens
+  (exactly 40 lowercase hex characters with no fixed
+  prefix, semi-generic behind a `zendesk` identifier
+  and an assignment separator, as in the gitleaks
+  zendesk-secret-key rule). Bare 32-character strings
+  and bare hex strings are intentionally not matched.
+  Fixtures plant dummies in a Codex rollout; the
+  mutation check confirms only the new pairs fail
+  when each pattern is broken, and short / bare forms
+  do not fire while the canonical forms do.
+
 - Two new detection patterns: GitLab incoming mail
   tokens (`glimt-` plus exactly 25 word / hyphen
   characters; the gitleaks gitlab-incoming-mail-token

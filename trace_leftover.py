@@ -1702,6 +1702,42 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Fastly API tokens are exactly 32 word / hyphen
+        # characters with no fixed prefix, so -- exactly as
+        # the gitleaks fastly-api-token rule does -- the
+        # pattern is semi-generic: it only fires behind a
+        # "fastly" identifier and an assignment separator,
+        # and group 1 is the token. CDN wiring runs inside
+        # agent sessions, so a token pasted into a record
+        # under its FASTLY_API_TOKEN name was missed before;
+        # a bare 32-character string elsewhere is
+        # intentionally not matched.
+        "fastly_api_token",
+        re.compile(
+            rb"(?i)(?:fastly)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"([0-9A-Za-z\-_]{32})(?![0-9A-Za-z\-_])"
+        ),
+        1,
+    ),
+    (
+        # Zendesk API tokens are exactly 40 lowercase hex
+        # characters with no fixed prefix, so -- exactly as
+        # the gitleaks zendesk-secret-key rule does -- the
+        # pattern is semi-generic: it only fires behind a
+        # "zendesk" identifier and an assignment separator,
+        # and group 1 is the token. Support-desk wiring runs
+        # inside agent sessions, so a token pasted into a
+        # record under its ZENDESK_API_TOKEN name was missed
+        # before; a bare 40-hex string elsewhere (a hash
+        # fragment, say) is intentionally not matched.
+        "zendesk_api_token",
+        re.compile(
+            rb"(?i)(?:zendesk)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"([0-9a-f]{40})(?![0-9a-f])"
+        ),
+        1,
+    ),
+    (
         # PlanetScale database passwords carry a "pscale_pw_"
         # prefix plus exactly 43 word / hyphen characters (the
         # gitleaks planetscale-password rule fixes that shape).
