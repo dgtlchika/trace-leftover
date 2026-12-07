@@ -3230,6 +3230,36 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # GitLab pipeline trigger tokens are "glptt-" plus exactly
+        # 40 lowercase hex characters (the gitleaks gitlab-ptt
+        # rule). CI wiring runs inside agent sessions, so a trigger
+        # token pasted into a transcript only surfaced behind a
+        # "Bearer" prefix or a named assignment before; the
+        # existing GitLab patterns cover glpat- / glrt- / gldt- /
+        # glsoat- / gloas- / glcbt- / glft- forms only.
+        "gitlab_pipeline_trigger_token",
+        re.compile(rb"glptt-[0-9a-f]{40}"),
+        0,
+    ),
+    (
+        # JFrog identity tokens are exactly 64 lowercase
+        # alphanumeric characters with no prefix, so -- as the
+        # gitleaks jfrog-identity-token rule does -- the pattern
+        # is semi-generic: it only fires behind a "jfrog" /
+        # "artifactory" identifier and an assignment separator,
+        # and group 1 is the secret. The existing JFrog pattern
+        # covers only the 73-character API key form, so an
+        # identity token pasted into a record under its JFROG
+        # name was missed before; a bare 64-character string
+        # elsewhere is intentionally not matched.
+        "jfrog_identity_token",
+        re.compile(
+            rb"(?i)(?:jfrog|artifactory)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"([a-z0-9]{64})(?![a-z0-9])"
+        ),
+        1,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern

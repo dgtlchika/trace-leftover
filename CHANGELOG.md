@@ -9,6 +9,25 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: GitLab pipeline
+  trigger tokens (`glptt-...` plus exactly 40
+  lowercase hex characters, as fixed by the
+  gitleaks gitlab-ptt rule; the existing GitLab
+  patterns cover the glpat- / glrt- / gldt- /
+  glsoat- / gloas- / glcbt- / glft- forms only)
+  and JFrog identity tokens (exactly 64
+  lowercase alphanumeric characters, only
+  behind a `jfrog` / `artifactory` identifier
+  and an assignment separator, as fixed by the
+  gitleaks jfrog-identity-token rule; the
+  existing JFrog pattern covers only the
+  73-character API key form). Fixtures plant
+  dummies in a Codex rollout; the mutation
+  check confirms only the new pairs fail when
+  each pattern is broken, and bare / short /
+  wrong-identifier forms do not fire while the
+  canonical forms do.
+
 - Two new detection patterns: Bugsnag API keys
   (exactly 32 lowercase hex characters, only
   behind a `bugsnag` identifier and an
