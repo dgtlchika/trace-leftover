@@ -1068,6 +1068,21 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Hugging Face: ~/.cache/huggingface/token + stored_tokens ------------
+    # The Hugging Face hub library / CLI stores the active access token
+    # in plaintext in the token file, and named tokens in stored_tokens
+    # beside it. No existing target reached either file.
+    hf_dir = root / ".cache" / "huggingface"
+    hf_dir.mkdir(parents=True)
+    (hf_dir / "token").write_text(
+        DUMMIES["huggingface_token"] + "\n",
+        encoding="utf-8",
+    )
+    (hf_dir / "stored_tokens").write_text(
+        "[fixture]\ntoken = " + DUMMIES["huggingface_token"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- Clean control file ------------------------------------------------
     clean = codex_sessions / "rollout-clean.jsonl"
     clean.write_text(_jsonl_line("hello world, nothing to see here"), encoding="utf-8")
@@ -1098,6 +1113,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("continue-session-fixture.json", "generic_assignment"),
     ("continue-devdata-fixture.jsonl", "bearer_token"),
     (".modal.toml", "modal_token"),
+    ("token", "huggingface_token"),
+    ("stored_tokens", "huggingface_token"),
     ("session-fixture.jsonl", "anthropic_api_key"),
     ("session-fixture.jsonl", "generic_assignment"),
     ("rollout-prefixed.jsonl", "generic_assignment"),

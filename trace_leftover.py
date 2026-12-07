@@ -4053,6 +4053,27 @@ def iter_modal_targets(home: Path):
         yield modal_file
 
 
+def iter_huggingface_targets(home: Path):
+    """Yield Hugging Face credential files under ~/.cache/huggingface.
+
+    The Hugging Face hub library / CLI stores the active access token
+    in plaintext in ~/.cache/huggingface/token (HF_HOME/token when
+    HF_HOME is set), and named tokens in
+    ~/.cache/huggingface/stored_tokens beside it. Both are loose
+    credential files outside every agent target. The rest of
+    ~/.cache/huggingface (model / dataset caches and xet/ transfer
+    state) is bulk data, not records, so it stays out of scope.
+    Layout follows the huggingface_hub token-storage documentation
+    (verified 2026-12-08); no token file was present on the measured
+    machines, so the fixture layout is documentation-based.
+    """
+    hf_dir = home / ".cache" / "huggingface"
+    for name in ("token", "stored_tokens"):
+        path = hf_dir / name
+        if path.is_file():
+            yield path
+
+
 def iter_aider_targets(home: Path):
     """Yield Aider's record files, which live in the home root itself.
 
@@ -4197,6 +4218,12 @@ def run(
             targets.extend(modal_files)
         else:
             print("note: ~/.modal.toml not found, skipped", file=sys.stderr)
+    if only in (None, "huggingface"):
+        hf_files = list(iter_huggingface_targets(home))
+        if hf_files:
+            targets.extend(hf_files)
+        else:
+            print("note: ~/.cache/huggingface/token not found, skipped", file=sys.stderr)
     if only in (None, "opencode"):
         opencode_dir = home / ".local" / "share" / "opencode"
         if opencode_dir.is_dir():
@@ -4325,7 +4352,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface"],
         default=None,
         help="Scan only one agent's records.",
     )
