@@ -9,6 +9,23 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Snyk API tokens and
+  Codecov access tokens (both are bare UUIDs with
+  no fixed prefix, so the patterns are semi-generic
+  like the Scaleway one: each only fires behind a
+  `snyk` / `codecov` identifier and an assignment
+  separator; the gitleaks snyk-api-token and
+  codecov-access-token rules use the same
+  identifier-gated UUID shape). Bare UUIDs are
+  intentionally not matched. Fixtures plant
+  dummies in a Codex rollout; the mutation check
+  confirms only the new pairs fail when each
+  pattern is broken, and bare UUIDs do not fire
+  while the canonical identifier-gated forms do.
+
+
+### Added
+
 - Two new detection patterns: Linode API tokens
   (exactly 64 lowercase hex characters with no
   fixed prefix, so the pattern is semi-generic

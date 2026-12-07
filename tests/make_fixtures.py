@@ -188,6 +188,8 @@ DUMMIES: dict[str, str] = {
     "rapidapi_access_token": "a1b2c3d4e5" * 5,
     "sendbird_access_token": "0123456789abcdef" * 2 + "01234567",
     "linode_api_token": "0123456789abcdef" * 4,
+    "snyk_api_token": "12345678-1234-1234-1234-" + "123456789abc",
+    "codecov_access_token": "87654321-4321-4321-4321-" + "cba987654321",
     "ngrok_authtoken": "2" + "aB1" * 8 + "CD" + "_" + "eF2" * 7,
     "gitlab_ci_build_token": "glcbt-" + "cD2_" * 8,
     "woocommerce_consumer_key": "ck_" + "a1" * 20,
@@ -375,6 +377,8 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + _jsonl_line(f"sendbird_api_token={DUMMIES['sendbird_access_token']} for chat")
         + _jsonl_line(f"linode_token={DUMMIES['linode_api_token']} for the vps")
         + _jsonl_line(f"ngrok authtoken {DUMMIES['ngrok_authtoken']} for the tunnel")
+        + _jsonl_line(f"snyk_token={DUMMIES['snyk_api_token']} for scanning")
+        + _jsonl_line(f"codecov_token={DUMMIES['codecov_access_token']} for coverage")
         + _jsonl_line(f"session jwt {DUMMIES['jwt_token']} was logged")
         + _jsonl_line(f"pasted key block {DUMMIES['private_key_block']} here")
         + _jsonl_line("nothing secret in this line"),
@@ -1020,6 +1024,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("rollout-fixture.jsonl", "sendbird_access_token"),
     ("rollout-fixture.jsonl", "linode_api_token"),
     ("rollout-fixture.jsonl", "ngrok_authtoken"),
+    ("rollout-fixture.jsonl", "snyk_api_token"),
+    ("rollout-fixture.jsonl", "codecov_access_token"),
     ("grok-session-fixture.jsonl", "xai_api_key"),
     ("rollout-fixture.jsonl", "jwt"),
     ("rollout-fixture.jsonl", "private_key_block"),
