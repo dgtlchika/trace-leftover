@@ -284,6 +284,14 @@ def main() -> int:
             and len(payload_p["findings"]) > 0,
         )
 
+        proc_k = run_cli(home, "--json", "--only", "kiro")
+        payload_k = json.loads(proc_k.stdout)
+        check(
+            "--only kiro scans only .kiro",
+            all(".kiro" in Path(f["path"]).parts for f in payload_k["findings"])
+            and len(payload_k["findings"]) > 0,
+        )
+
         # --- Human mode summary line (v0.2) -----------------------------------
         check(
             "human mode starts with Summary line",

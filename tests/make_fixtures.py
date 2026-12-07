@@ -1107,6 +1107,22 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Kiro CLI: ~/.kiro ---------------------------------------------------
+    # Kiro CLI keeps session records under ~/.kiro/sessions/cli and
+    # global settings (including the MCP config) under
+    # ~/.kiro/settings. No existing target reached any of them.
+    kiro_dir = root / ".kiro"
+    (kiro_dir / "sessions" / "cli").mkdir(parents=True)
+    (kiro_dir / "settings").mkdir(parents=True)
+    (kiro_dir / "sessions" / "cli" / "kiro-session-fixture.jsonl").write_text(
+        _jsonl_line(f"kiro session key {DUMMIES['anthropic_api_key']} pasted"),
+        encoding="utf-8",
+    )
+    (kiro_dir / "settings" / "mcp.json").write_text(
+        json.dumps({"mcpServers": {"fixture": {"env": {"api_key": DUMMIES["generic_assignment"]}}}}),
+        encoding="utf-8",
+    )
+
     # --- Clean control file ------------------------------------------------
     clean = codex_sessions / "rollout-clean.jsonl"
     clean.write_text(_jsonl_line("hello world, nothing to see here"), encoding="utf-8")
@@ -1143,6 +1159,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("session-store.db", "github_token_classic"),
     ("events.jsonl", "anthropic_api_key"),
     ("copilot-process-fixture.log", "bearer_token"),
+    ("kiro-session-fixture.jsonl", "anthropic_api_key"),
+    ("mcp.json", "generic_assignment"),
     ("session-fixture.jsonl", "anthropic_api_key"),
     ("session-fixture.jsonl", "generic_assignment"),
     ("rollout-prefixed.jsonl", "generic_assignment"),
