@@ -9,6 +9,25 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: AWS Bedrock
+  short-lived API keys (`bedrock-api-key-...`
+  plus a long base64 body, as fixed by the
+  gitleaks aws-amazon-bedrock-api-key-short-lived
+  rule; the existing Bedrock pattern covers
+  only the long-lived `ABSK...` form) and
+  Mailgun webhook signing keys (exactly 32
+  characters of `[a-h0-9]`, a hyphen, 8 and 8
+  more of the same, only behind a `mailgun`
+  identifier and an assignment separator, as
+  fixed by the gitleaks mailgun-signing-key
+  rule; the existing Mailgun pattern covers
+  only the `key-...` private API key form).
+  Fixtures plant dummies in a Codex rollout;
+  the mutation check confirms only the new
+  pairs fail when each pattern is broken, and
+  short / bare / wrong-identifier forms do
+  not fire while the canonical forms do.
+
 - Two new detection patterns: Plaid API
   tokens (`access-sandbox-...` /
   `access-development-...` /

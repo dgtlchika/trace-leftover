@@ -3381,6 +3381,34 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # AWS Bedrock short-lived API keys are the fixed prefix
+        # "bedrock-api-key-" plus a base64 body (the gitleaks
+        # aws-amazon-bedrock-api-key-short-lived rule anchors on the
+        # fixed base64 fragment of "bedrock.amazonaws.com" inside
+        # that body). The existing Bedrock pattern covers only the
+        # long-lived "ABSK..." form, so a short-lived key pasted
+        # into a record was missed.
+        "aws_bedrock_short_lived_api_key",
+        re.compile(rb"bedrock-api-key-[A-Za-z0-9+/=_\-]{20,}(?![A-Za-z0-9+/=_\-])"),
+        0,
+    ),
+    (
+        # Mailgun webhook signing keys are exactly 32 characters
+        # of [a-h0-9], a hyphen, 8 more and 8 more, with no service
+        # prefix, so this uses the semi-generic form: it fires only
+        # behind a `mailgun` identifier and an assignment separator
+        # and captures the body (the gitleaks mailgun-signing-key
+        # rule). The existing Mailgun pattern covers only the
+        # "key-..." private API key form, so a signing key pasted
+        # into a record was missed.
+        "mailgun_signing_key",
+        re.compile(
+            rb"(?i)(?:mailgun)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"([a-h0-9]{32}-[a-h0-9]{8}-[a-h0-9]{8})(?![a-h0-9\-])"
+        ),
+        1,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern
