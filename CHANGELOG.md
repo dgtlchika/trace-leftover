@@ -9,6 +9,26 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Dropbox long-lived
+  API tokens (11 alphanumeric characters, the fixed
+  `AAAAAAAAAA` marker and 43 characters of
+  `[a-z0-9\-_=]`, only behind a `dropbox` identifier
+  and an assignment separator, as fixed by the
+  gitleaks dropbox-long-lived-api-token rule; the
+  existing pattern covers only the `sl.` short-lived
+  form) and Bitbucket client secrets (exactly 64
+  extended alphanumeric characters, only behind a
+  `bitbucket` identifier and an assignment
+  separator, as fixed by the gitleaks
+  bitbucket-client-secret rule; the existing
+  bitbucket pattern covers only the ATBB / ATCT
+  prefixed forms, and the 32-character client ID is
+  an identifier and is not matched). Fixtures plant
+  dummies in a Codex rollout; the mutation check
+  confirms only the new pairs fail when each pattern
+  is broken, and bare / short / wrong-identifier
+  forms do not fire while the canonical forms do.
+
 - Two new detection patterns: Bittrex access
   tokens (exactly 32 alphanumeric characters, only
   behind a `bittrex` identifier and an assignment

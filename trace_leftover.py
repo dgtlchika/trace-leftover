@@ -2955,6 +2955,47 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Dropbox long-lived API tokens have no fixed prefix,
+        # so -- as the gitleaks dropbox-long-lived-api-token
+        # rule does -- the pattern is semi-generic: it only
+        # fires behind a "dropbox" identifier and an assignment
+        # separator, and group 1 is the token. The body shape
+        # is fixed by that rule: 11 alphanumeric characters,
+        # the literal marker "AAAAAAAAAA" and 43 characters of
+        # [a-z0-9\-_=]. The existing pattern covers only the
+        # "sl." short-lived form, so a long-lived token pasted
+        # into a record under its DROPBOX name was missed
+        # before; a bare token string elsewhere is
+        # intentionally not matched.
+        "dropbox_long_lived_token",
+        re.compile(
+            rb"(?i)(?:dropbox)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"([a-z0-9]{11}AAAAAAAAAA[a-z0-9\-_=]{43})(?![a-z0-9\-_=])"
+        ),
+        1,
+    ),
+    (
+        # Bitbucket client secrets are exactly 64 extended
+        # alphanumeric characters with no fixed prefix, so --
+        # as the gitleaks bitbucket-client-secret rule does --
+        # the pattern is semi-generic: it only fires behind a
+        # "bitbucket" identifier and an assignment separator,
+        # and group 1 is the secret. The existing bitbucket
+        # pattern covers only the ATBB / ATCT prefixed app
+        # password and access token forms, so an OAuth client
+        # secret pasted into a record under its BITBUCKET name
+        # was missed before; a bare 64-character string
+        # elsewhere is intentionally not matched. (The
+        # 32-character client ID half is an identifier and is
+        # not matched.)
+        "bitbucket_client_secret",
+        re.compile(
+            rb"(?i)(?:bitbucket)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"([A-Za-z0-9\-_=+]{64})(?![A-Za-z0-9\-_=+])"
+        ),
+        1,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern
