@@ -208,6 +208,8 @@ DUMMIES: dict[str, str] = {
     "lob_api_key": "live_" + "0123456789abcdef" * 2 + "012",
     "finnhub_access_token": "ab12cd34" + "ef56gh78" + "ij90",
     "twitch_api_token": "a1b2c3d4e5" * 3,
+    "messagebird_access_key": "m1b2c3d4e5" * 2 + "f6g7h",
+    "flickr_access_token": "f1l2i3c4k5" * 3 + "ab",
     "ngrok_authtoken": "2" + "aB1" * 8 + "CD" + "_" + "eF2" * 7,
     "gitlab_ci_build_token": "glcbt-" + "cD2_" * 8,
     "woocommerce_consumer_key": "ck_" + "a1" * 20,
@@ -414,6 +416,8 @@ def build_fixture_home(root: Path) -> dict[str, str]:
 + _jsonl_line(f"lob secret key {DUMMIES['lob_api_key']} for mailings")
 + _jsonl_line(f"finnhub_access_token={DUMMIES['finnhub_access_token']} for quotes")
 + _jsonl_line(f"twitch_api_token={DUMMIES['twitch_api_token']} for streams")
++ _jsonl_line(f"messagebird_access_key={DUMMIES['messagebird_access_key']} for sms")
++ _jsonl_line(f"flickr_access_token={DUMMIES['flickr_access_token']} for photos")
 + _jsonl_line(f"postmark_api_token={DUMMIES['postmark_api_token']} for push")
         + _jsonl_line(f"session jwt {DUMMIES['jwt_token']} was logged")
         + _jsonl_line(f"pasted key block {DUMMIES['private_key_block']} here")
@@ -1080,6 +1084,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("rollout-fixture.jsonl", "lob_api_key"),
     ("rollout-fixture.jsonl", "finnhub_access_token"),
     ("rollout-fixture.jsonl", "twitch_api_token"),
+    ("rollout-fixture.jsonl", "messagebird_access_key"),
+    ("rollout-fixture.jsonl", "flickr_access_token"),
     ("grok-session-fixture.jsonl", "xai_api_key"),
     ("rollout-fixture.jsonl", "jwt"),
     ("rollout-fixture.jsonl", "private_key_block"),

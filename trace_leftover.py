@@ -1942,6 +1942,44 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # MessageBird access keys are exactly 25 lowercase
+        # alphanumeric characters with no fixed prefix, so
+        # -- exactly as the gitleaks messagebird-api-token
+        # rule does -- the pattern is semi-generic: it only
+        # fires behind a "messagebird" identifier and an
+        # assignment separator, and group 1 is the key.
+        # Messaging wiring runs inside agent sessions, so
+        # a key pasted into a record under its
+        # MESSAGEBIRD_ACCESS_KEY name was missed before; a
+        # bare 25-character string elsewhere is
+        # intentionally not matched.
+        "messagebird_access_key",
+        re.compile(
+            rb"(?i)(?:messagebird)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"([a-z0-9]{25})(?![a-z0-9])"
+        ),
+        1,
+    ),
+    (
+        # Flickr access tokens are exactly 32 lowercase
+        # alphanumeric characters with no fixed prefix, so
+        # -- exactly as the gitleaks flickr-access-token
+        # rule does -- the pattern is semi-generic: it only
+        # fires behind a "flickr" identifier and an
+        # assignment separator, and group 1 is the token.
+        # Photo wiring runs inside agent sessions, so a
+        # token pasted into a record under its
+        # FLICKR_API_TOKEN name was missed before; a bare
+        # 32-character string elsewhere is intentionally
+        # not matched.
+        "flickr_access_token",
+        re.compile(
+            rb"(?i)(?:flickr)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"([a-z0-9]{32})(?![a-z0-9])"
+        ),
+        1,
+    ),
+    (
         # PlanetScale database passwords carry a "pscale_pw_"
         # prefix plus exactly 43 word / hyphen characters (the
         # gitleaks planetscale-password rule fixes that shape).
