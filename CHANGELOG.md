@@ -9,6 +9,23 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: GitLab incoming mail
+  tokens (`glimt-` plus exactly 25 word / hyphen
+  characters; the gitleaks gitlab-incoming-mail-token
+  rule fixes that shape; the existing GitLab patterns
+  covered only the glpat- / glrt- / gldt- / glsoat- /
+  gloas- / glcbt- / glft- forms) and Cohere API tokens
+  (exactly 40 alphanumeric characters with no fixed
+  prefix, semi-generic behind a `cohere` /
+  `co_api_key` identifier and an assignment
+  separator, as in the gitleaks cohere-api-token
+  rule). Bare 40-character strings are intentionally
+  not matched. Fixtures plant dummies in a Codex
+  rollout; the mutation check confirms only the
+  new pairs fail when each pattern is broken, and
+  short / bare forms do not fire while the canonical
+  forms do.
+
 - Two new detection patterns: Opsgenie API keys
   (a bare UUID with no fixed prefix, so the pattern
   is semi-generic like the Scaleway one: it only

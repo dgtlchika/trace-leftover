@@ -192,6 +192,8 @@ DUMMIES: dict[str, str] = {
     "codecov_access_token": "87654321-4321-4321-4321-" + "cba987654321",
     "opsgenie_api_key": "11112222-3333-4444-5555-" + "666677778888",
     "toggl_api_token": "abcdef0123456789" * 2,
+    "gitlab_incoming_mail_token": "glimt-" + "aB1_" * 6 + "Z",
+    "cohere_api_token": "aB3" * 13 + "Z",
     "ngrok_authtoken": "2" + "aB1" * 8 + "CD" + "_" + "eF2" * 7,
     "gitlab_ci_build_token": "glcbt-" + "cD2_" * 8,
     "woocommerce_consumer_key": "ck_" + "a1" * 20,
@@ -383,6 +385,8 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + _jsonl_line(f"codecov_token={DUMMIES['codecov_access_token']} for coverage")
         + _jsonl_line(f"opsgenie_api_key={DUMMIES['opsgenie_api_key']} for incidents")
         + _jsonl_line(f"toggl_api_token={DUMMIES['toggl_api_token']} for time tracking")
+        + _jsonl_line(f"gitlab incoming mail token {DUMMIES['gitlab_incoming_mail_token']} for issue replies")
+        + _jsonl_line(f"cohere_api_key={DUMMIES['cohere_api_token']} for embeddings")
         + _jsonl_line(f"session jwt {DUMMIES['jwt_token']} was logged")
         + _jsonl_line(f"pasted key block {DUMMIES['private_key_block']} here")
         + _jsonl_line("nothing secret in this line"),
@@ -1032,6 +1036,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("rollout-fixture.jsonl", "codecov_access_token"),
     ("rollout-fixture.jsonl", "opsgenie_api_key"),
     ("rollout-fixture.jsonl", "toggl_api_token"),
+    ("rollout-fixture.jsonl", "gitlab_incoming_mail_token"),
+    ("rollout-fixture.jsonl", "cohere_api_token"),
     ("grok-session-fixture.jsonl", "xai_api_key"),
     ("rollout-fixture.jsonl", "jwt"),
     ("rollout-fixture.jsonl", "private_key_block"),
