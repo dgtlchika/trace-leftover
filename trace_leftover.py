@@ -3197,6 +3197,39 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Bugsnag API keys are exactly 32 lowercase hex characters
+        # with no prefix (Bugsnag's own Go notifier documents the
+        # example key "c9d60ae4c7e70c4b6c4ebd3e8056d2b8"), so -- as
+        # the gitleaks bugsnag-api-key rule does -- the pattern is
+        # semi-generic: it only fires behind a "bugsnag" identifier
+        # and an assignment separator, and group 1 is the secret. A
+        # bare 32-hex string elsewhere is intentionally not matched.
+        "bugsnag_api_key",
+        re.compile(
+            rb"(?i)(?:bugsnag)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"([a-f0-9]{32})(?![a-f0-9])"
+        ),
+        1,
+    ),
+    (
+        # Rollbar access tokens in the legacy / v1 form are exactly
+        # 32 lowercase hex characters with no prefix (the rollbar-cli
+        # documentation states legacy and v1 tokens have 32
+        # hexadecimal characters), so -- as the gitleaks
+        # rollbar-access-token rule does -- the pattern is
+        # semi-generic: it only fires behind a "rollbar" identifier
+        # and an assignment separator, and group 1 is the secret.
+        # The longer v2 token form is intentionally not matched,
+        # and a bare 32-hex string elsewhere is intentionally not
+        # matched either.
+        "rollbar_access_token",
+        re.compile(
+            rb"(?i)(?:rollbar)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"([a-f0-9]{32})(?![a-f0-9])"
+        ),
+        1,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern

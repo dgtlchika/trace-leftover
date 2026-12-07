@@ -9,6 +9,25 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Bugsnag API keys
+  (exactly 32 lowercase hex characters, only
+  behind a `bugsnag` identifier and an
+  assignment separator, as fixed by the
+  gitleaks bugsnag-api-key rule and Bugsnag's
+  own documented 32-hex example key) and
+  Rollbar access tokens (the legacy / v1 form
+  of exactly 32 lowercase hex characters, only
+  behind a `rollbar` identifier and an
+  assignment separator, as fixed by the
+  gitleaks rollbar-access-token rule; the
+  longer v2 form is intentionally not
+  matched). Fixtures plant dummies in a Codex
+  rollout; the mutation check confirms only
+  the new pairs fail when each pattern is
+  broken, and bare / short / wrong-identifier
+  forms do not fire while the canonical forms
+  do.
+
 - Two new detection patterns: Heroku API keys
   in the original v1 format (a bare UUID, only
   behind a `heroku` identifier and an
