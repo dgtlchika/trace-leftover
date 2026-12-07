@@ -9,6 +9,8 @@ version tag is cut.
 
 ### Added
 
+- New scan target: Continue. `~/.continue` -- the global config (`config.yaml` and the legacy `config.json`, whose model entries can carry plaintext `apiKey` values), the `.env` secrets file, the session records under `sessions/`, and the event records under `dev_data/` (JSONL event files and the SQLite event store) -- was outside every existing target. Layout follows the official Continue documentation (verified 2026-12-08); the `index/` codebase-index tree holds code, not session records, so it stays out of scope. Fixtures plant dummies in the config, `.env`, session and dev-data stores; the mutation check confirms the new pairs fail when the target wiring is broken, and `--only continue` scans only these stores.
+
 - New scan target: OpenCode. The data directory `~/.local/share/opencode` (top-level databases and text records, including `auth.json` -- the plaintext provider credential store -- and `opencode.db`, the SQLite store of projects, sessions and messages, which in OpenCode 2 also holds the credentials; plus the `log/`, `storage/` and `project/` trees) and the global config under `~/.config/opencode` (`opencode.json` / `opencode.jsonc`, whose provider entries can carry an `apiKey`, and `service.json`) were outside every existing target. Layout follows the official OpenCode documentation (verified 2026-12-08); `snapshot/` holds git snapshots of project code, not session records, so it stays out of scope. Fixtures plant dummies in the data and config stores; the mutation check confirms the new pairs fail when the target wiring is broken, and `--only opencode` scans only these stores.
 
 - Two new detection patterns: Twitter bearer

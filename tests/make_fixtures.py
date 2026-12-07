@@ -1029,6 +1029,31 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Continue: ~/.continue ----------------------------------------------
+    # Continue keeps its global config (config.yaml, with plaintext
+    # apiKey model entries), a .env secrets file, session JSON records
+    # under sessions/ and event records under dev_data/ in ~/.continue.
+    # No existing target reached any of them.
+    cont_dir = root / ".continue"
+    (cont_dir / "sessions").mkdir(parents=True)
+    (cont_dir / "dev_data").mkdir(parents=True)
+    (cont_dir / "config.yaml").write_text(
+        "name: fixture\nmodels:\n  - name: fixture-model\n    apiKey: " + DUMMIES["anthropic_api_key"] + "\n",
+        encoding="utf-8",
+    )
+    (cont_dir / ".env").write_text(
+        "OPENAI_API_KEY=" + DUMMIES["openai_api_key"] + "\n",
+        encoding="utf-8",
+    )
+    (cont_dir / "sessions" / "continue-session-fixture.json").write_text(
+        json.dumps({"api_key": DUMMIES["generic_assignment"]}),
+        encoding="utf-8",
+    )
+    (cont_dir / "dev_data" / "continue-devdata-fixture.jsonl").write_text(
+        f"provider call: Authorization: Bearer {DUMMIES['bearer_token']}\n",
+        encoding="utf-8",
+    )
+
     # --- Clean control file ------------------------------------------------
     clean = codex_sessions / "rollout-clean.jsonl"
     clean.write_text(_jsonl_line("hello world, nothing to see here"), encoding="utf-8")
@@ -1054,6 +1079,10 @@ EXPECTED: set[tuple[str, str]] = {
     ("opencode-fixture.log", "bearer_token"),
     ("opencode-session-fixture.json", "generic_assignment"),
     ("opencode.json", "anthropic_api_key"),
+    ("config.yaml", "anthropic_api_key"),
+    (".env", "openai_api_key"),
+    ("continue-session-fixture.json", "generic_assignment"),
+    ("continue-devdata-fixture.jsonl", "bearer_token"),
     ("session-fixture.jsonl", "anthropic_api_key"),
     ("session-fixture.jsonl", "generic_assignment"),
     ("rollout-prefixed.jsonl", "generic_assignment"),

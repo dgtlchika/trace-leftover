@@ -3994,6 +3994,33 @@ def iter_opencode_config_targets(config_dir: Path):
                 yield path
 
 
+def iter_continue_targets(continue_dir: Path):
+    """Yield files to scan under ~/.continue (Continue).
+
+    Continue (the VS Code / JetBrains / CLI coding assistant) keeps
+    all of its per-user state in ~/.continue, a directory none of the
+    existing targets reach. The global config (config.yaml, and the
+    legacy config.json) stores model entries with plaintext apiKey
+    values, and ~/.continue/.env holds the secrets referenced from
+    configs. Session records live under sessions/ (one JSON file per
+    session) and telemetry/event records under dev_data/ (JSONL event
+    files plus a SQLite database). Layout per the official Continue
+    documentation (configuration / paths, verified 2026-12-08); no
+    local install existed on the measured machines, so the fixture
+    layout follows the docs rather than a live install. The index/
+    tree holds codebase indexes (code, not session records), so it
+    stays out of scope like Cursor's plugins/.
+    """
+    if continue_dir.is_dir():
+        for path in sorted(continue_dir.iterdir()):
+            if not path.is_file():
+                continue
+            if path.name == ".env" or path.suffix in {".yaml", ".yml", ".json", ".jsonc", ".txt", ".md", ".log"}:
+                yield path
+    yield from _iter_tree(continue_dir / "sessions")
+    yield from _iter_tree(continue_dir / "dev_data")
+
+
 def iter_aider_targets(home: Path):
     """Yield Aider's record files, which live in the home root itself.
 
@@ -4143,6 +4170,12 @@ def run(
         opencode_config_dir = home / ".config" / "opencode"
         if opencode_config_dir.is_dir():
             targets.extend(iter_opencode_config_targets(opencode_config_dir))
+    if only in (None, "continue"):
+        continue_dir = home / ".continue"
+        if continue_dir.is_dir():
+            targets.extend(iter_continue_targets(continue_dir))
+        else:
+            print(f"note: {continue_dir} not found, skipped", file=sys.stderr)
     if only in (None, "mem0"):
         mem0_dir = home / ".mem0"
         if mem0_dir.is_dir():
@@ -4242,7 +4275,7 @@ def main(argv: list[str] | None = None) -> int:
         description=(
             "Read-only scanner for secret-like leftovers in AI agent session "
             "records (Codex CLI / Claude Code / Gemini CLI / Antigravity CLI / "
-            "Grok Build / Cursor / Aider / Mem0 / OpenCode). Masked output, "
+            "Grok Build / Cursor / Aider / Mem0 / OpenCode / Continue). Masked output, "
             "fully offline."
         ),
     )
@@ -4254,7 +4287,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue"],
         default=None,
         help="Scan only one agent's records.",
     )
