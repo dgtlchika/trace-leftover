@@ -9,6 +9,27 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Cloudflare API
+  credentials in the current scannable format
+  (`cfk_` global keys, `cfut_` user tokens, `cfat_`
+  account tokens and `cfoat_` Wrangler OAuth tokens,
+  each plus 40 or more characters; Cloudflare's
+  token-formats documentation fixes the prefixes,
+  and the pre-2026 unprefixed forms are
+  intentionally not matched) and Upstash QStash
+  signing keys (`sig_` plus a long alphanumeric
+  body; Upstash SDK examples show the `sig_` form
+  for both current and next signing keys). Neither
+  format was named before, so both surfaced only
+  behind a named assignment. Fixtures plant dummies
+  in a Codex rollout; the mutation check confirms
+  only the new pairs fail when each pattern is
+  broken, and short bodies, a `cfx_` prefix and a
+  `sig-` prefix do not fire while the canonical
+  forms do.
+
+### Added
+
 - Two new detection patterns: Fastmail API tokens
   (`fmu1-` plus a long body of letters, digits,
   underscores and hyphens; Fastmail's JMAP / MCP

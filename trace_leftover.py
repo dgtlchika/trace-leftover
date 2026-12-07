@@ -1452,6 +1452,36 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Cloudflare's current scannable credential format
+        # carries a prefix naming the kind -- "cfk_" for the
+        # global API key, "cfut_" for user API tokens, "cfat_"
+        # for account API tokens and "cfoat_" for Wrangler
+        # OAuth access tokens -- followed by 40 characters
+        # and a checksum (Cloudflare's token-formats
+        # documentation fixes those prefixes). The pre-2026
+        # unprefixed forms are intentionally not matched
+        # here; they only surface behind a named assignment.
+        # Edge / DNS wiring runs inside agent sessions, so a
+        # token pasted into a record was missed entirely
+        # before -- no pattern named the format.
+        "cloudflare_api_token",
+        re.compile(rb"(?:cfk|cfut|cfat|cfoat)_[A-Za-z0-9_\-]{40,}"),
+        0,
+    ),
+    (
+        # Upstash QStash signing keys carry a "sig_" prefix
+        # plus a long alphanumeric body (the Upstash SDK
+        # examples show "sig_" plus 28 characters for both
+        # the current and next signing keys, which receivers
+        # use to verify webhook signatures). Queue / webhook
+        # wiring runs inside agent sessions, so a signing key
+        # pasted into a record was missed entirely before --
+        # no pattern named the format.
+        "upstash_qstash_signing_key",
+        re.compile(rb"sig_[A-Za-z0-9]{20,}"),
+        0,
+    ),
+    (
         # PlanetScale database passwords carry a "pscale_pw_"
         # prefix plus exactly 43 word / hyphen characters (the
         # gitleaks planetscale-password rule fixes that shape).
