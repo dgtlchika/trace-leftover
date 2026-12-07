@@ -9,6 +9,25 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Discord client
+  secrets (exactly 32 extended alphanumeric
+  characters, only behind a `discord` identifier
+  and an assignment separator, as fixed by the
+  gitleaks discord-client-secret rule; the existing
+  pattern covers only the three-segment bot token
+  form) and Cloudflare Global API keys (exactly 37
+  lowercase hex characters, only behind a
+  `cloudflare` identifier and an assignment
+  separator, as fixed by the gitleaks
+  cloudflare-global-api-key rule; the existing
+  pattern covers only the prefixed `cfk_` / `cfut_`
+  / `cfat_` / `cfoat_` token forms). Fixtures plant
+  dummies in a Codex rollout; the mutation check
+  confirms only the new pairs fail when each
+  pattern is broken, and bare / short /
+  wrong-identifier forms do not fire while the
+  canonical forms do.
+
 - Two new detection patterns: Twitter API
   secrets (exactly 50 alphanumeric characters, only
   behind a `twitter` identifier and an assignment

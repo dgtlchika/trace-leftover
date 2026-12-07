@@ -3033,6 +3033,43 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Discord client secrets are exactly 32 extended
+        # alphanumeric characters with no fixed prefix, so -- as
+        # the gitleaks discord-client-secret rule does -- the
+        # pattern is semi-generic: it only fires behind a
+        # "discord" identifier and an assignment separator, and
+        # group 1 is the secret. The existing discord pattern
+        # covers only the three-segment bot token form, so an
+        # OAuth client secret pasted into a record under its
+        # DISCORD name was missed before; a bare 32-character
+        # string elsewhere is intentionally not matched.
+        "discord_client_secret",
+        re.compile(
+            rb"(?i)(?:discord)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"([A-Za-z0-9_\-]{32})(?![A-Za-z0-9_\-])"
+        ),
+        1,
+    ),
+    (
+        # Cloudflare Global API keys are exactly 37 lowercase
+        # hex characters with no fixed prefix, so -- as the
+        # gitleaks cloudflare-global-api-key rule does -- the
+        # pattern is semi-generic: it only fires behind a
+        # "cloudflare" identifier and an assignment separator,
+        # and group 1 is the key. The existing cloudflare
+        # pattern covers only the prefixed cfk_ / cfut_ /
+        # cfat_ / cfoat_ token forms, so a legacy Global API
+        # key pasted into a record under its CLOUDFLARE name
+        # was missed before; a bare 37-hex string elsewhere
+        # is intentionally not matched.
+        "cloudflare_global_api_key",
+        re.compile(
+            rb"(?i)(?:cloudflare)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"([a-f0-9]{37})(?![a-f0-9])"
+        ),
+        1,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern
