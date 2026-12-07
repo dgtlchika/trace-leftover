@@ -2116,6 +2116,43 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Kraken API keys (the private-key half of an API
+        # key pair) are 80 to 90 characters from a
+        # base64-like alphabet, with no service prefix, so
+        # this uses the semi-generic form: it fires only
+        # behind a `kraken` identifier and an assignment
+        # separator and captures the key body (the shape
+        # fixed by the gitleaks kraken-access-token rule).
+        # A bare long base64-like string is intentionally
+        # not matched. Exchange wiring runs inside agent
+        # sessions, so a key pasted into a record was
+        # missed before.
+        "kraken_access_token",
+        re.compile(
+            rb"(?i)(?:kraken)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"([A-Za-z0-9/=+\-_]{80,90})(?![A-Za-z0-9/=+\-_])"
+        ),
+        1,
+    ),
+    (
+        # Sumo Logic access tokens are exactly 64 lowercase
+        # alphanumeric characters, with no service prefix,
+        # so this uses the semi-generic form: it fires only
+        # behind a `sumo` / `sumologic` identifier and an
+        # assignment separator and captures the token body
+        # (the shape fixed by the gitleaks
+        # sumologic-access-token rule). A bare 64-character
+        # string is intentionally not matched. Log-pipeline
+        # wiring runs inside agent sessions, so a token
+        # pasted into a record was missed before.
+        "sumologic_access_token",
+        re.compile(
+            rb"(?i)(?:sumologic|sumo)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"([a-z0-9]{64})(?![a-z0-9])"
+        ),
+        1,
+    ),
+    (
         # PlanetScale database passwords carry a "pscale_pw_"
         # prefix plus exactly 43 word / hyphen characters (the
         # gitleaks planetscale-password rule fixes that shape).

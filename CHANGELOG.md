@@ -9,6 +9,23 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Kraken API keys
+  (80 to 90 base64-like characters with no service
+  prefix, semi-generic behind a `kraken` identifier
+  and an assignment separator, as fixed by the
+  gitleaks kraken-access-token rule) and Sumo Logic
+  access tokens (exactly 64 lowercase alphanumeric
+  characters with no service prefix, semi-generic
+  behind a `sumo` / `sumologic` identifier and an
+  assignment separator, as fixed by the gitleaks
+  sumologic-access-token rule). Bare strings are
+  intentionally not matched for both. Fixtures
+  plant dummies in a Codex rollout; the mutation
+  check confirms only the new pairs fail when each
+  pattern is broken, and bare / short /
+  wrong-identifier forms do not fire while the
+  canonical forms do.
+
 - Two new detection patterns: Bitwarden Secrets
   Manager machine-account access tokens (`0.` plus
   a UUID, a dot, a long alphanumeric client-secret

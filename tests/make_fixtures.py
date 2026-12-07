@@ -218,6 +218,8 @@ DUMMIES: dict[str, str] = {
     "new_relic_browser_api_token": "NRJS-" + "0123456789abcdef" + "abc",
     "bitwarden_access_token": "0." + "12345678-1234-4234-8234-" + "123456789abc" + "." + "A1b2C3d4" * 4 + ":" + "MDEyMzQ1Njc4OWFiY2RlZg==",
     "jenkins_api_token": "11" + "0123456789abcdef" * 2,
+    "kraken_access_token": "kR4k" * 21,
+    "sumologic_access_token": "s1u2m3o4" * 8,
     "ngrok_authtoken": "2" + "aB1" * 8 + "CD" + "_" + "eF2" * 7,
     "gitlab_ci_build_token": "glcbt-" + "cD2_" * 8,
     "woocommerce_consumer_key": "ck_" + "a1" * 20,
@@ -434,6 +436,8 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + _jsonl_line(f"new relic browser token {DUMMIES['new_relic_browser_api_token']} was logged")
         + _jsonl_line(f"bitwarden_access_token={DUMMIES['bitwarden_access_token']} was pasted")
         + _jsonl_line(f"jenkins_api_token={DUMMIES['jenkins_api_token']} was pasted")
++ _jsonl_line(f"kraken_access_token={DUMMIES['kraken_access_token']} was pasted")
++ _jsonl_line(f"sumologic_access_token={DUMMIES['sumologic_access_token']} was pasted")
 + _jsonl_line(f"postmark_api_token={DUMMIES['postmark_api_token']} for push")
         + _jsonl_line(f"session jwt {DUMMIES['jwt_token']} was logged")
         + _jsonl_line(f"pasted key block {DUMMIES['private_key_block']} here")
@@ -1110,6 +1114,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("rollout-fixture.jsonl", "new_relic_browser_api_token"),
     ("rollout-fixture.jsonl", "bitwarden_access_token"),
     ("rollout-fixture.jsonl", "jenkins_api_token"),
+    ("rollout-fixture.jsonl", "kraken_access_token"),
+    ("rollout-fixture.jsonl", "sumologic_access_token"),
     ("grok-session-fixture.jsonl", "xai_api_key"),
     ("rollout-fixture.jsonl", "jwt"),
     ("rollout-fixture.jsonl", "private_key_block"),
