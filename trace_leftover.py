@@ -2342,6 +2342,46 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # LinkedIn client secrets are exactly 16 alphanumeric
+        # characters with no fixed prefix, so -- as the
+        # gitleaks linkedin-client-secret rule does -- the
+        # pattern is semi-generic: it only fires behind a
+        # "linkedin" / "linked_in" / "linked-in" identifier
+        # and an assignment separator, and group 1 is the
+        # secret. OAuth app wiring runs inside agent
+        # sessions, so a secret pasted into a record under
+        # its LINKEDIN_CLIENT_SECRET name was missed before;
+        # a bare 16-character string elsewhere is
+        # intentionally not matched. (The 14-character
+        # LinkedIn client ID is an identifier, not a secret,
+        # and is not matched.)
+        "linkedin_client_secret",
+        re.compile(
+            rb"(?i)(?:linked[_-]?in)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"([A-Za-z0-9]{16})(?![A-Za-z0-9])"
+        ),
+        1,
+    ),
+    (
+        # Facebook app secrets are exactly 32 lowercase hex
+        # characters with no fixed prefix, so -- as the
+        # gitleaks facebook-secret rule does -- the pattern
+        # is semi-generic: it only fires behind a "facebook"
+        # identifier and an assignment separator, and group
+        # 1 is the secret. Social-login wiring runs inside
+        # agent sessions, so a secret pasted into a record
+        # under its FACEBOOK_APP_SECRET name was missed
+        # before; a bare 32-hex string elsewhere is
+        # intentionally not matched. (The EAAC... access
+        # token form is covered separately.)
+        "facebook_app_secret",
+        re.compile(
+            rb"(?i)(?:facebook)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"([a-f0-9]{32})(?![a-f0-9])"
+        ),
+        1,
+    ),
+    (
         # PlanetScale database passwords carry a "pscale_pw_"
         # prefix plus exactly 43 word / hyphen characters (the
         # gitleaks planetscale-password rule fixes that shape).

@@ -9,6 +9,22 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: LinkedIn client
+  secrets (exactly 16 alphanumeric characters, only
+  behind a `linkedin` / `linked_in` / `linked-in`
+  identifier and an assignment separator, as fixed
+  by the gitleaks linkedin-client-secret rule; the
+  14-character client ID is an identifier and is
+  intentionally not matched) and Facebook app
+  secrets (exactly 32 lowercase hex characters, only
+  behind a `facebook` identifier and an assignment
+  separator, as fixed by the gitleaks facebook-secret
+  rule). Fixtures plant dummies in a Codex rollout;
+  the mutation check confirms only the new pairs
+  fail when each pattern is broken, and bare /
+  short / wrong-identifier forms do not fire while
+  the canonical forms do.
+
 - Two new detection patterns: OpenShift user tokens
   (a `sha256~` prefix plus exactly 43 word / hyphen
   characters, as fixed by the gitleaks
