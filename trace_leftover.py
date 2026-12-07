@@ -3283,6 +3283,28 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # GitLab session cookies are "_gitlab_session=" plus exactly
+        # 32 lowercase alphanumeric characters (the gitleaks
+        # gitlab-session-cookie rule). A session cookie pasted into
+        # a record (a copied Cookie header, a HAR dump) grants the
+        # web session, so it was missed before; the existing GitLab
+        # patterns cover token prefixes only, never cookies. Group 1
+        # is the cookie value.
+        "gitlab_session_cookie",
+        re.compile(rb"_gitlab_session=([0-9a-z]{32})(?![0-9a-z])"),
+        1,
+    ),
+    (
+        # Settlemint personal access tokens are "sm_pat_" plus
+        # exactly 16 alphanumeric characters (the gitleaks
+        # settlemint-personal-access-token rule). The existing
+        # Settlemint pattern covers only the "sm_aat_" application
+        # form, so a personal token pasted into a record was missed.
+        "settlemint_personal_access_token",
+        re.compile(rb"sm_pat_[0-9a-zA-Z]{16}(?![0-9a-zA-Z])"),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern

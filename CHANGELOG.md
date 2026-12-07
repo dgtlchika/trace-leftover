@@ -9,6 +9,24 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: GitLab session
+  cookies (`_gitlab_session=...` plus exactly
+  32 lowercase alphanumeric characters, as
+  fixed by the gitleaks gitlab-session-cookie
+  rule; the existing GitLab patterns cover
+  token prefixes only, never cookies) and
+  Settlemint personal access tokens
+  (`sm_pat_...` plus exactly 16 alphanumeric
+  characters, as fixed by the gitleaks
+  settlemint-personal-access-token rule; the
+  existing Settlemint pattern covers only the
+  `sm_aat_` application form). Fixtures plant
+  dummies in a Codex rollout; the mutation
+  check confirms only the new pairs fail when
+  each pattern is broken, and short / long /
+  wrong-prefix forms do not fire while the
+  canonical forms do.
+
 - Two new detection patterns: GitLab Kubernetes
   Agent tokens (`glagent-...` plus exactly 50
   word / hyphen / underscore characters, as
