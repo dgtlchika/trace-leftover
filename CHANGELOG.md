@@ -9,6 +9,23 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Bitwarden Secrets
+  Manager machine-account access tokens (`0.` plus
+  a UUID, a dot, a long alphanumeric client-secret
+  segment, a colon and a base64 encryption-key
+  segment, as shown in Bitwarden's official
+  access-token example) and Jenkins API tokens
+  (the modern shape is `11` plus exactly 32
+  lowercase hex characters with no service prefix,
+  semi-generic behind a `jenkins` identifier and
+  an assignment separator). Bare 34-hex strings
+  are intentionally not matched for Jenkins.
+  Fixtures plant dummies in a Codex rollout; the
+  mutation check confirms only the new pairs fail
+  when each pattern is broken, and truncated /
+  bare / wrong-identifier forms do not fire while
+  the canonical forms do.
+
 - Two new detection patterns: Confluent secret
   keys (exactly 64 alphanumeric characters with no
   fixed prefix, semi-generic behind a `confluent`

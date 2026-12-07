@@ -2082,6 +2082,40 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Bitwarden Secrets Manager machine-account access
+        # tokens are "0." plus a UUID, a dot, a long
+        # alphanumeric client-secret segment, a colon and a
+        # base64 encryption-key segment (the shape shown in
+        # Bitwarden's official access-token example). Secrets
+        # injection (BWS_ACCESS_TOKEN) runs inside agent
+        # sessions, so a token pasted into a record was
+        # missed before; the leading "0." plus UUID plus
+        # colon structure makes a bare match safe.
+        "bitwarden_access_token",
+        re.compile(
+            rb"0\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+            rb"\.[A-Za-z0-9]{20,}:[A-Za-z0-9+/]{20,}={0,2}"
+        ),
+        0,
+    ),
+    (
+        # Jenkins API tokens (the modern shape issued from
+        # the user Configure page) are "11" plus exactly 32
+        # lowercase hex characters, with no service prefix,
+        # so this uses the semi-generic form: it fires only
+        # behind a `jenkins` identifier and an assignment
+        # separator and captures the token body. A bare
+        # 34-hex string is intentionally not matched. CI
+        # wiring runs inside agent sessions, so a token
+        # pasted into a record was missed before.
+        "jenkins_api_token",
+        re.compile(
+            rb"(?i)(?:jenkins)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"(11[0-9a-f]{32})(?![0-9a-f])"
+        ),
+        1,
+    ),
+    (
         # PlanetScale database passwords carry a "pscale_pw_"
         # prefix plus exactly 43 word / hyphen characters (the
         # gitleaks planetscale-password rule fixes that shape).
