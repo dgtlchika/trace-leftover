@@ -2277,6 +2277,44 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Authress service client access keys have a
+        # structured four-segment shape: a "sc_" / "ext_" /
+        # "scauth_" / "authress_" prefixed client segment, a
+        # short key-id segment, an "acc_" account segment and
+        # a long signature segment, joined by dots (the shape
+        # fixed by the gitleaks
+        # authress-service-client-access-key rule and
+        # Authress's own secrets-scanning documentation).
+        # Access-control wiring runs inside agent sessions,
+        # so a key pasted into a record surfaced only behind
+        # a named assignment before.
+        "authress_access_key",
+        re.compile(
+            rb"(?:sc|ext|scauth|authress)_[A-Za-z0-9]{5,30}"
+            rb"\.[A-Za-z0-9]{4,6}\.acc[_\-][A-Za-z0-9\-]{10,32}"
+            rb"\.[A-Za-z0-9+/=_\-]{30,120}"
+        ),
+        0,
+    ),
+    (
+        # DroneCI access tokens are exactly 32 alphanumeric
+        # characters with no fixed prefix, so -- as the
+        # gitleaks droneci-access-token rule does -- the
+        # pattern is semi-generic: it only fires behind a
+        # "droneci" identifier and an assignment separator,
+        # and group 1 is the token. CI wiring runs inside
+        # agent sessions, so a token pasted into a record
+        # under its DRONECI_TOKEN name was missed before; a
+        # bare 32-character string elsewhere is
+        # intentionally not matched.
+        "droneci_access_token",
+        re.compile(
+            rb"(?i)(?:droneci)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"([A-Za-z0-9]{32})(?![A-Za-z0-9])"
+        ),
+        1,
+    ),
+    (
         # PlanetScale database passwords carry a "pscale_pw_"
         # prefix plus exactly 43 word / hyphen characters (the
         # gitleaks planetscale-password rule fixes that shape).

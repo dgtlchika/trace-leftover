@@ -9,6 +9,21 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Authress service
+  client access keys (a `sc_` / `ext_` / `scauth_` /
+  `authress_` prefixed client segment, a short key-id
+  segment, an `acc_` account segment and a long
+  signature segment, joined by dots, as fixed by the
+  gitleaks authress-service-client-access-key rule)
+  and DroneCI access tokens (exactly 32 alphanumeric
+  characters, only behind a `droneci` identifier and
+  an assignment separator, as fixed by the gitleaks
+  droneci-access-token rule). Fixtures plant dummies
+  in a Codex rollout; the mutation check confirms
+  only the new pairs fail when each pattern is
+  broken, and bare / short / wrong-segment forms do
+  not fire while the canonical forms do.
+
 - Two new detection patterns: Intra42 client secrets
   (the fixed `s-s4t2ud-` / `s-s4t2af-` prefix plus
   exactly 64 hex characters, as fixed by the gitleaks
