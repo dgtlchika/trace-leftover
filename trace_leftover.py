@@ -2315,6 +2315,33 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # OpenShift user tokens carry a "sha256~" prefix plus
+        # exactly 43 word / hyphen characters (the shape
+        # fixed by the gitleaks openshift-user-token rule).
+        # Cluster wiring runs inside agent sessions, so a
+        # token pasted into a record surfaced only behind a
+        # named assignment before.
+        "openshift_user_token",
+        re.compile(rb"sha256~[A-Za-z0-9_\-]{43}(?![A-Za-z0-9_\-])"),
+        0,
+    ),
+    (
+        # Azure AD client secrets have a distinctive digit
+        # plus "Q~" marker near the start: three word / tilde
+        # / dot characters, a digit, "Q~", then 31 to 34 word
+        # / tilde / dot / hyphen characters (the shape fixed
+        # by the gitleaks azure-ad-client-secret rule).
+        # App-registration wiring runs inside agent sessions,
+        # so a secret pasted into a record surfaced only
+        # behind a named assignment before.
+        "azure_ad_client_secret",
+        re.compile(
+            rb"(?<![A-Za-z0-9_~.\-])[A-Za-z0-9_~.]{3}[0-9]Q~"
+            rb"[A-Za-z0-9_~.\-]{31,34}(?![A-Za-z0-9_~.\-])"
+        ),
+        0,
+    ),
+    (
         # PlanetScale database passwords carry a "pscale_pw_"
         # prefix plus exactly 43 word / hyphen characters (the
         # gitleaks planetscale-password rule fixes that shape).

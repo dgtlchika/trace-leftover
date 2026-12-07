@@ -9,6 +9,19 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: OpenShift user tokens
+  (a `sha256~` prefix plus exactly 43 word / hyphen
+  characters, as fixed by the gitleaks
+  openshift-user-token rule) and Azure AD client
+  secrets (three word / tilde / dot characters, a
+  digit, the `Q~` marker and 31 to 34 word / tilde /
+  dot / hyphen characters, as fixed by the gitleaks
+  azure-ad-client-secret rule). Fixtures plant dummies
+  in a Codex rollout; the mutation check confirms
+  only the new pairs fail when each pattern is
+  broken, and short / wrong-marker forms do not fire
+  while the canonical forms do.
+
 - Two new detection patterns: Authress service
   client access keys (a `sc_` / `ext_` / `scauth_` /
   `authress_` prefixed client segment, a short key-id

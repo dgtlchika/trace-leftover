@@ -230,6 +230,8 @@ DUMMIES: dict[str, str] = {
     "finicity_api_token": "a1b2c3d4" * 4,
     "authress_access_key": "sc_" + "a1B2c3D4e5" + "." + "f6G7" + "." + "acc_" + "h8I9j0K1l2" + "." + "m3N4" * 10,
     "droneci_access_token": "dR0n" * 8,
+    "openshift_user_token": "sha256~" + "a1B2" * 10 + "a1B",
+    "azure_ad_client_secret": "aB3" + "7" + "Q~" + "cD4~" * 8,
     "ngrok_authtoken": "2" + "aB1" * 8 + "CD" + "_" + "eF2" * 7,
     "gitlab_ci_build_token": "glcbt-" + "cD2_" * 8,
     "woocommerce_consumer_key": "ck_" + "a1" * 20,
@@ -458,6 +460,8 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + _jsonl_line(f"finicity_api_token={DUMMIES['finicity_api_token']} was pasted")
         + _jsonl_line(f"authress access key {DUMMIES['authress_access_key']} was logged")
         + _jsonl_line(f"droneci_token={DUMMIES['droneci_access_token']} was assigned")
+        + _jsonl_line(f"openshift user token {DUMMIES['openshift_user_token']} was logged")
+        + _jsonl_line(f"azure_ad_client_secret={DUMMIES['azure_ad_client_secret']}")
 + _jsonl_line(f"postmark_api_token={DUMMIES['postmark_api_token']} for push")
         + _jsonl_line(f"session jwt {DUMMIES['jwt_token']} was logged")
         + _jsonl_line(f"pasted key block {DUMMIES['private_key_block']} here")
@@ -1146,6 +1150,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("rollout-fixture.jsonl", "finicity_api_token"),
     ("rollout-fixture.jsonl", "authress_access_key"),
     ("rollout-fixture.jsonl", "droneci_access_token"),
+    ("rollout-fixture.jsonl", "openshift_user_token"),
+    ("rollout-fixture.jsonl", "azure_ad_client_secret"),
     ("grok-session-fixture.jsonl", "xai_api_key"),
     ("rollout-fixture.jsonl", "jwt"),
     ("rollout-fixture.jsonl", "private_key_block"),
