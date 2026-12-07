@@ -79,6 +79,8 @@ DUMMIES: dict[str, str] = {
     "hubspot_private_app_token": "pat-na1-" + "a1b2c3d4" + "-" + "e5f6" + "-" + "a7b8" + "-" + "c9d0" + "-" + "e1f2a3b4c5d6",
     "sonar_token": "squ_" + "f6" * 20,
     "onepassword_service_account_token": "ops_" + "e7" * 60,
+    "modal_token_id": "ak-" + "a1" * 11,
+    "modal_token_secret": "as-" + "b2" * 11,
     "contentful_personal_access_token": "CFPAT-" + "a1" * 25,
     "docker_hub_access_token": "dckr_pat_" + "f7" * 14,
     "slack_app_level_token": "xapp-1-" + "B2" * 6 + "-" + "c3" * 20,
@@ -1054,6 +1056,18 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Modal: ~/.modal.toml (home root file) --------------------------------
+    # The Modal CLI stores the workspace token ID (ak-...) and token
+    # secret (as-...) in plaintext in ~/.modal.toml, a loose home-root
+    # file no existing target reached.
+    (root / ".modal.toml").write_text(
+        "[fixture]\n"
+        f'token_id = "{DUMMIES['modal_token_id']}"\n'
+        f'token_secret = "{DUMMIES['modal_token_secret']}"\n'
+        "active = true\n",
+        encoding="utf-8",
+    )
+
     # --- Clean control file ------------------------------------------------
     clean = codex_sessions / "rollout-clean.jsonl"
     clean.write_text(_jsonl_line("hello world, nothing to see here"), encoding="utf-8")
@@ -1083,6 +1097,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".env", "openai_api_key"),
     ("continue-session-fixture.json", "generic_assignment"),
     ("continue-devdata-fixture.jsonl", "bearer_token"),
+    (".modal.toml", "modal_token"),
     ("session-fixture.jsonl", "anthropic_api_key"),
     ("session-fixture.jsonl", "generic_assignment"),
     ("rollout-prefixed.jsonl", "generic_assignment"),

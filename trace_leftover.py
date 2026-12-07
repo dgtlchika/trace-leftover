@@ -3617,6 +3617,21 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Modal workspace tokens come in two halves, both exactly
+        # 25 characters: the token ID is "ak-" plus 22 alphanumeric
+        # characters and the token secret is "as-" plus 22
+        # alphanumeric characters (measured on a real ~/.modal.toml,
+        # 2026-12-08). The Modal CLI writes both halves in plaintext
+        # to ~/.modal.toml (see the modal scan target below), and
+        # provisioning work runs inside agent sessions, so a pasted
+        # half only surfaced behind a named assignment before. The
+        # exact length plus the negative lookahead keep longer
+        # look-alikes from firing.
+        "modal_token",
+        re.compile(rb"(?:ak|as)-[A-Za-z0-9]{22}(?![A-Za-z0-9])"),
+        0,
+    ),
+    (
         "bearer_token",
         re.compile(rb"Bearer\s+([A-Za-z0-9._\-]{20,})"),
         1,
@@ -4021,6 +4036,23 @@ def iter_continue_targets(continue_dir: Path):
     yield from _iter_tree(continue_dir / "dev_data")
 
 
+def iter_modal_targets(home: Path):
+    """Yield Modal's credential file, which lives in the home root.
+
+    The Modal CLI keeps no state directory for credentials: the
+    workspace token ID and token secret sit in plaintext in
+    ~/.modal.toml (measured on a real install, 2026-12-08: a
+    [workspace] table with token_id / token_secret entries, file
+    mode 0600). No existing target reaches a loose home-root file
+    outside its own prefix -- the same blind spot ~/.claude.json
+    and the ~/.aider* files had -- so the file is yielded directly,
+    like the Aider target does for its home-root files.
+    """
+    modal_file = home / ".modal.toml"
+    if modal_file.is_file():
+        yield modal_file
+
+
 def iter_aider_targets(home: Path):
     """Yield Aider's record files, which live in the home root itself.
 
@@ -4159,6 +4191,12 @@ def run(
             targets.extend(aider_files)
         else:
             print("note: no ~/.aider* files found, skipped", file=sys.stderr)
+    if only in (None, "modal"):
+        modal_files = list(iter_modal_targets(home))
+        if modal_files:
+            targets.extend(modal_files)
+        else:
+            print("note: ~/.modal.toml not found, skipped", file=sys.stderr)
     if only in (None, "opencode"):
         opencode_dir = home / ".local" / "share" / "opencode"
         if opencode_dir.is_dir():
@@ -4287,7 +4325,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal"],
         default=None,
         help="Scan only one agent's records.",
     )
