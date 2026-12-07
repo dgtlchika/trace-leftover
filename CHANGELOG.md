@@ -9,6 +9,25 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: RapidAPI access
+  tokens (exactly 50 characters of [a-z0-9_-] with
+  no fixed prefix, so the pattern is semi-generic
+  like the Hetzner and Datadog ones: it only fires
+  behind a `rapidapi` identifier and an assignment
+  separator; the gitleaks rapidapi-access-token
+  rule fixes the 50-character shape) and Sendbird
+  API tokens (exactly 40 lowercase hex characters,
+  likewise semi-generic behind a `sendbird`
+  identifier). Bare 50-character strings and bare
+  hex strings are intentionally not matched.
+  Fixtures plant dummies in a Codex rollout; the
+  mutation check confirms only the new pairs fail
+  when each pattern is broken, and short bodies, a
+  bare token and a bare hex string do not fire
+  while the canonical forms do.
+
+### Added
+
 - Two new detection patterns: Hetzner Cloud API
   tokens (exactly 64 alphanumeric characters with
   no fixed prefix, so the pattern is semi-generic

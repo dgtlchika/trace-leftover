@@ -1522,6 +1522,45 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # RapidAPI access tokens are exactly 50 characters
+        # of [a-z0-9_-] with no fixed prefix (the gitleaks
+        # rapidapi-access-token rule fixes that shape), so
+        # -- exactly as the Hetzner and Datadog rules above
+        # do -- the pattern is semi-generic: it only fires
+        # behind a "rapidapi" identifier and an assignment
+        # separator, and group 1 is the token. API gateway
+        # wiring runs inside agent sessions, so a key pasted
+        # into a record under its X-RapidAPI-Key /
+        # rapidapi_key name was missed before; a bare
+        # 50-character string elsewhere is intentionally
+        # not matched.
+        "rapidapi_access_token",
+        re.compile(
+            rb"(?i)(?:rapidapi)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"([A-Za-z0-9_\-]{50})(?![A-Za-z0-9_\-])"
+        ),
+        1,
+    ),
+    (
+        # Sendbird API tokens are exactly 40 lowercase hex
+        # characters with no fixed prefix (the gitleaks
+        # sendbird-access-token rule fixes that shape), so
+        # the pattern is semi-generic like the RapidAPI
+        # one: it only fires behind a "sendbird"
+        # identifier and an assignment separator, and
+        # group 1 is the token. Chat wiring runs inside
+        # agent sessions, so a token pasted into a record
+        # under its SENDBIRD_API_TOKEN name was missed
+        # before; a bare 40-hex string elsewhere (a git
+        # SHA, say) is intentionally not matched.
+        "sendbird_access_token",
+        re.compile(
+            rb"(?i)(?:sendbird)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"([0-9a-f]{40})(?![0-9a-f])"
+        ),
+        1,
+    ),
+    (
         # PlanetScale database passwords carry a "pscale_pw_"
         # prefix plus exactly 43 word / hyphen characters (the
         # gitleaks planetscale-password rule fixes that shape).
