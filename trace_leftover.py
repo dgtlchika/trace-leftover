@@ -3472,6 +3472,37 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Vercel access tokens are exactly 24 alphanumeric
+        # characters with no service prefix, so this uses the
+        # semi-generic form: it fires only behind a `vercel`
+        # identifier and an assignment separator and captures
+        # the body (the shape is fixed by the TruffleHog
+        # Vercel token detector). No Vercel pattern existed
+        # before, so a token pasted into a deploy record was
+        # missed unless a generic assignment name caught it.
+        "vercel_access_token",
+        re.compile(
+            rb"(?i)(?:vercel)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"([A-Za-z0-9]{24})(?![A-Za-z0-9])"
+        ),
+        1,
+    ),
+    (
+        # Railway API tokens are bare UUIDs with no fixed
+        # prefix, so this uses the semi-generic form: it
+        # fires only behind a `railway` identifier and an
+        # assignment separator and captures the body. No
+        # Railway pattern existed before, so a token pasted
+        # into a deploy record was missed before; a bare
+        # UUID elsewhere is intentionally not matched.
+        "railway_api_token",
+        re.compile(
+            rb"(?i)(?:railway)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?![0-9a-f\-])"
+        ),
+        1,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern

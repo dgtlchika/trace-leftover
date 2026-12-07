@@ -278,6 +278,8 @@ DUMMIES: dict[str, str] = {
     "alchemy_api_key": "alcht_" + "aB1c" * 8,
     "finicity_client_secret": "g1h2i3j4k5l6m7n8o9p0",
     "twitter_access_token": "123456789012345678" + "-" + "aB1c" * 7 + "dE",
+    "vercel_access_token": "aB1c" * 6,
+    "railway_api_token": "a1b2c3d4" + "-" + "e5f6" + "-" + "a7b8" + "-" + "c9d0" + "-" + "e1f2a3b4c5d6",
     "gitlab_runner_registration_token": "GR1348941" + "a1B2_-" * 3 + "c3",
     "squarespace_access_token": "a1b2c3d4" + "-" + "e5f6" + "-" + "a7b8" + "-" + "c9d0" + "-" + "e1f2a3b4c5d6",
     "ngrok_authtoken": "2" + "aB1" * 8 + "CD" + "_" + "eF2" * 7,
@@ -558,6 +560,8 @@ def build_fixture_home(root: Path) -> dict[str, str]:
 + _jsonl_line(f"alchemy_api_key={DUMMIES['alchemy_api_key']}")
 + _jsonl_line(f"finicity_client_secret={DUMMIES['finicity_client_secret']}")
 + _jsonl_line(f"twitter_access_token={DUMMIES['twitter_access_token']}")
++ _jsonl_line(f"vercel_access_token={DUMMIES['vercel_access_token']}")
++ _jsonl_line(f"railway_api_token={DUMMIES['railway_api_token']}")
 + _jsonl_line(f"postmark_api_token={DUMMIES['postmark_api_token']} for push")
         + _jsonl_line(f"session jwt {DUMMIES['jwt_token']} was logged")
         + _jsonl_line(f"pasted key block {DUMMIES['private_key_block']} here")
@@ -1296,6 +1300,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("rollout-fixture.jsonl", "alchemy_api_key"),
     ("rollout-fixture.jsonl", "finicity_client_secret"),
     ("rollout-fixture.jsonl", "twitter_access_token"),
+    ("rollout-fixture.jsonl", "vercel_access_token"),
+    ("rollout-fixture.jsonl", "railway_api_token"),
     ("grok-session-fixture.jsonl", "xai_api_key"),
     ("rollout-fixture.jsonl", "jwt"),
     ("rollout-fixture.jsonl", "private_key_block"),

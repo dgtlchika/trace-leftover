@@ -9,6 +9,23 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Vercel access
+  tokens (exactly 24 alphanumeric characters,
+  only behind a `vercel` identifier and an
+  assignment separator, as fixed by the
+  TruffleHog Vercel token detector; a bare
+  24-character string is intentionally not
+  matched) and Railway API tokens (a UUID,
+  only behind a `railway` identifier and an
+  assignment separator; a bare UUID is
+  intentionally not matched). Neither service
+  had a pattern before. Fixtures plant dummies
+  in a Codex rollout; the mutation check
+  confirms only the new pairs fail when each
+  pattern is broken, and bare / short /
+  wrong-identifier forms do not fire while the
+  canonical forms do.
+
 - Two new detection patterns: Finicity client
   secrets (exactly 20 lowercase alphanumeric
   characters, only behind a `finicity` identifier
