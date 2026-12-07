@@ -1774,6 +1774,40 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Klaviyo private API keys carry a "pk_" prefix plus
+        # either exactly 34 lowercase hex characters, or a
+        # 6-character account segment, an underscore and
+        # exactly 34 lowercase hex characters (Klaviyo's
+        # account-security help fixes both forms). Mail
+        # campaign work runs inside agent sessions, so a key
+        # pasted into a record only surfaced behind a named
+        # assignment before; the ClickUp "pk_" form (8-digit
+        # user id plus an underscore body) is a different
+        # shape and is not matched by this pattern.
+        "klaviyo_private_api_key",
+        re.compile(
+            rb"pk_(?:[A-Za-z0-9]{6}_)?[0-9a-f]{34}(?![0-9a-f])"
+        ),
+        0,
+    ),
+    (
+        # Braze REST API keys are bare UUIDs with no fixed
+        # prefix, so the pattern is semi-generic: it only
+        # fires behind a "braze" identifier and an assignment
+        # separator, and group 1 is the key (Braze's API
+        # documentation shows the key in UUID form).
+        # Marketing wiring runs inside agent sessions, so a
+        # key pasted into a record under its BRAZE_API_KEY
+        # name was missed before; a bare UUID elsewhere is
+        # intentionally not matched.
+        "braze_api_key",
+        re.compile(
+            rb"(?i)(?:braze)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?![0-9a-f\-])"
+        ),
+        1,
+    ),
+    (
         # PlanetScale database passwords carry a "pscale_pw_"
         # prefix plus exactly 43 word / hyphen characters (the
         # gitleaks planetscale-password rule fixes that shape).

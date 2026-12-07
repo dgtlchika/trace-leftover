@@ -9,6 +9,21 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Klaviyo private API keys
+  (`pk_...` plus exactly 34 lowercase hex characters,
+  or a 6-character account segment, an underscore and
+  exactly 34 lowercase hex characters, as fixed by
+  Klaviyo's account-security help; the ClickUp `pk_`
+  form is a different shape) and Braze REST API keys
+  (a bare UUID with no fixed prefix, semi-generic
+  behind a `braze` identifier and an assignment
+  separator, as shown in Braze's API documentation).
+  Bare UUIDs are intentionally not matched. Fixtures
+  plant dummies in a Codex rollout; the mutation check
+  confirms only the new pairs fail when each pattern
+  is broken, and short / bare forms do not fire while
+  the canonical forms do.
+
 - Two new detection patterns: PagerDuty API tokens
   (exactly 20 word / hyphen characters with no fixed
   prefix, semi-generic behind a `pagerduty` identifier
