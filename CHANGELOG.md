@@ -9,6 +9,22 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Webflow API
+  tokens (exactly 64 lowercase hex characters,
+  only behind a `webflow` identifier and an
+  assignment separator; a bare 64-hex string is
+  intentionally not matched) and Todoist API
+  tokens (exactly 40 lowercase hex characters,
+  only behind a `todoist` identifier and an
+  assignment separator; a bare 40-hex string is
+  intentionally not matched). Neither service
+  had a pattern before. Fixtures plant dummies
+  in a Codex rollout; the mutation check
+  confirms only the new pairs fail when each
+  pattern is broken, and bare / short /
+  wrong-identifier forms do not fire while the
+  canonical forms do.
+
 - Two new detection patterns: Vercel access
   tokens (exactly 24 alphanumeric characters,
   only behind a `vercel` identifier and an

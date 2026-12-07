@@ -3503,6 +3503,36 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Webflow API tokens are exactly 64 lowercase hex
+        # characters with no service prefix, so this uses the
+        # semi-generic form: it fires only behind a `webflow`
+        # identifier and an assignment separator and captures
+        # the body. No Webflow pattern existed before, so a
+        # token pasted into a record was missed before; a bare
+        # 64-hex string elsewhere is intentionally not matched.
+        "webflow_api_token",
+        re.compile(
+            rb"(?i)(?:webflow)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"([0-9a-f]{64})(?![0-9a-f])"
+        ),
+        1,
+    ),
+    (
+        # Todoist API tokens are exactly 40 lowercase hex
+        # characters with no service prefix, so this uses the
+        # semi-generic form: it fires only behind a `todoist`
+        # identifier and an assignment separator and captures
+        # the body. No Todoist pattern existed before, so a
+        # token pasted into a record was missed before; a bare
+        # 40-hex string elsewhere is intentionally not matched.
+        "todoist_api_token",
+        re.compile(
+            rb"(?i)(?:todoist)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"([0-9a-f]{40})(?![0-9a-f])"
+        ),
+        1,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern
