@@ -1878,6 +1878,32 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Ably API keys are a triple "<app ID>.<key ID>:<key
+        # value>" (Ably's REST API token request spec fixes
+        # that structure; the dashboard example shows
+        # 6-character URL-safe ID segments and a long URL-safe
+        # secret). Only the secret segment after the colon is
+        # private, but the full triple is the credential as
+        # pasted. Realtime wiring runs inside agent sessions,
+        # so a key pasted into a record was missed before.
+        "ably_api_key",
+        re.compile(rb"[A-Za-z0-9_\-]{6}\.[A-Za-z0-9_\-]{6}:[A-Za-z0-9_\-]{20,}(?![A-Za-z0-9_\-])"),
+        0,
+    ),
+    (
+        # Lob secret API keys begin with "live_" or "test_"
+        # plus exactly 35 lowercase hex characters (Lob's own
+        # OpenAPI example shows the full test key shape; the
+        # publishable keys are "[env]_pub..." and are
+        # intentionally not matched). Print-and-mail wiring
+        # runs inside agent sessions, so a secret key pasted
+        # into a record surfaced only behind a named
+        # assignment before.
+        "lob_api_key",
+        re.compile(rb"(?:live|test)_[0-9a-f]{35}(?![0-9a-f])"),
+        0,
+    ),
+    (
         # PlanetScale database passwords carry a "pscale_pw_"
         # prefix plus exactly 43 word / hyphen characters (the
         # gitleaks planetscale-password rule fixes that shape).

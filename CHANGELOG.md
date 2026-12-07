@@ -9,6 +9,21 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Ably API keys
+  (an `<app id>.<key id>:<key value>` triple with
+  6-character URL-safe ID segments and a long URL-safe
+  secret, as fixed by Ably's REST API token request
+  spec) and Lob secret API keys (`live_...` /
+  `test_...` plus exactly 35 lowercase hex characters,
+  as shown by the full test-key example in Lob's own
+  OpenAPI document; the publishable `[env]_pub...`
+  forms are intentionally not matched). Fixtures
+  plant dummies in a Codex rollout; the mutation
+  check confirms only the new pairs fail when each
+  pattern is broken, and short / publishable /
+  missing-segment forms do not fire while the
+  canonical forms do.
+
 - Two new detection patterns: ImageKit private API keys
   (`private_...` plus 20 or more alphanumeric characters;
   ImageKit's API-keys documentation states the private
