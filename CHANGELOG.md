@@ -9,6 +9,27 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Plaid API
+  tokens (`access-sandbox-...` /
+  `access-development-...` /
+  `access-production-...` plus a UUID body,
+  as fixed by the gitleaks plaid-api-token
+  rule; the existing Plaid pattern covers
+  only the 30-character secret key) and
+  Sumo Logic access IDs (`su` plus exactly
+  12 alphanumeric characters, only behind a
+  `sumo` / `sumologic` identifier and an
+  assignment separator, as fixed by the
+  gitleaks sumologic-access-id rule; the
+  existing Sumo Logic pattern covers only
+  the 64-character access token). Fixtures
+  plant dummies in a Codex rollout; the
+  mutation check confirms only the new
+  pairs fail when each pattern is broken,
+  and wrong-environment / short / bare
+  forms do not fire while the canonical
+  forms do.
+
 - Two new detection patterns: AWS Bedrock
   long-lived API keys (`ABSK...` plus 109 to
   269 base64 characters and optional padding,

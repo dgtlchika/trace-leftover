@@ -3349,6 +3349,38 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Plaid API tokens are "access-" plus an environment name
+        # (sandbox / development / production) plus a UUID (the
+        # gitleaks plaid-api-token rule). The existing Plaid pattern
+        # covers only the 30-character secret key behind a "plaid"
+        # identifier, so an access token pasted into a record was
+        # missed.
+        "plaid_api_token",
+        re.compile(
+            rb"access-(?:sandbox|development|production)-"
+            rb"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+            rb"(?![0-9a-f\-])"
+        ),
+        0,
+    ),
+    (
+        # Sumo Logic access IDs are "su" plus exactly 12
+        # alphanumeric characters, with no service prefix, so this
+        # uses the semi-generic form: it fires only behind a
+        # `sumo` / `sumologic` identifier and an assignment
+        # separator and captures the ID body (the shape fixed by
+        # the gitleaks sumologic-access-id rule). A bare
+        # 14-character string is intentionally not matched. The ID
+        # pairs with the access token above to authenticate, so a
+        # pasted pair was only half-detected before.
+        "sumologic_access_id",
+        re.compile(
+            rb"(?i)(?:sumologic|sumo)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"(su[A-Za-z0-9]{12})(?![A-Za-z0-9])"
+        ),
+        1,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern
