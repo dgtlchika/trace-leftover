@@ -9,6 +9,21 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: PagerDuty API tokens
+  (exactly 20 word / hyphen characters with no fixed
+  prefix, semi-generic behind a `pagerduty` identifier
+  and an assignment separator, as in the gitleaks
+  pagerduty-api-token rule) and Algolia API keys
+  (exactly 32 lowercase hex characters with no fixed
+  prefix, semi-generic behind an `algolia` identifier
+  and an assignment separator, as in the gitleaks
+  algolia-api-key rule). Bare 20-character strings
+  and bare hex strings are intentionally not matched.
+  Fixtures plant dummies in a Codex rollout; the
+  mutation check confirms only the new pairs fail
+  when each pattern is broken, and short / bare forms
+  do not fire while the canonical forms do.
+
 - Two new detection patterns: Fastly API tokens
   (exactly 32 word / hyphen characters with no fixed
   prefix, semi-generic behind a `fastly` identifier

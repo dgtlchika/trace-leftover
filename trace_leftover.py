@@ -1738,6 +1738,42 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # PagerDuty API tokens are exactly 20 word / hyphen
+        # characters with no fixed prefix, so -- exactly as
+        # the gitleaks pagerduty-api-token rule does -- the
+        # pattern is semi-generic: it only fires behind a
+        # "pagerduty" identifier and an assignment separator,
+        # and group 1 is the token. Incident wiring runs
+        # inside agent sessions, so a token pasted into a
+        # record under its PAGERDUTY_API_TOKEN name was
+        # missed before; a bare 20-character string elsewhere
+        # is intentionally not matched.
+        "pagerduty_api_token",
+        re.compile(
+            rb"(?i)(?:pagerduty)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"([0-9A-Za-z\-_]{20})(?![0-9A-Za-z\-_])"
+        ),
+        1,
+    ),
+    (
+        # Algolia API keys are exactly 32 lowercase hex
+        # characters with no fixed prefix, so -- exactly as
+        # the gitleaks algolia-api-key rule does -- the
+        # pattern is semi-generic: it only fires behind an
+        # "algolia" identifier and an assignment separator,
+        # and group 1 is the key. Search wiring runs inside
+        # agent sessions, so a key pasted into a record
+        # under its ALGOLIA_API_KEY name was missed before;
+        # a bare 32-hex string elsewhere (a hash fragment,
+        # say) is intentionally not matched.
+        "algolia_api_key",
+        re.compile(
+            rb"(?i)(?:algolia)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"([0-9a-f]{32})(?![0-9a-f])"
+        ),
+        1,
+    ),
+    (
         # PlanetScale database passwords carry a "pscale_pw_"
         # prefix plus exactly 43 word / hyphen characters (the
         # gitleaks planetscale-password rule fixes that shape).

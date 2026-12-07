@@ -196,6 +196,8 @@ DUMMIES: dict[str, str] = {
     "cohere_api_token": "aB3" * 13 + "Z",
     "fastly_api_token": "aB1_-xY9" * 4,
     "zendesk_api_token": "0123456789abcdef" * 2 + "01234567",
+    "pagerduty_api_token": "aB1xY2zW" * 2 + "aB1x",
+    "algolia_api_key": "fedcba9876543210" * 2,
     "ngrok_authtoken": "2" + "aB1" * 8 + "CD" + "_" + "eF2" * 7,
     "gitlab_ci_build_token": "glcbt-" + "cD2_" * 8,
     "woocommerce_consumer_key": "ck_" + "a1" * 20,
@@ -391,6 +393,8 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + _jsonl_line(f"cohere_api_key={DUMMIES['cohere_api_token']} for embeddings")
 + _jsonl_line(f"fastly_api_token={DUMMIES['fastly_api_token']} for the cdn")
 + _jsonl_line(f"zendesk_api_token={DUMMIES['zendesk_api_token']} for support")
++ _jsonl_line(f"pagerduty_api_token={DUMMIES['pagerduty_api_token']} for incidents")
++ _jsonl_line(f"algolia_api_key={DUMMIES['algolia_api_key']} for search")
         + _jsonl_line(f"session jwt {DUMMIES['jwt_token']} was logged")
         + _jsonl_line(f"pasted key block {DUMMIES['private_key_block']} here")
         + _jsonl_line("nothing secret in this line"),
@@ -1044,6 +1048,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("rollout-fixture.jsonl", "cohere_api_token"),
     ("rollout-fixture.jsonl", "fastly_api_token"),
     ("rollout-fixture.jsonl", "zendesk_api_token"),
+    ("rollout-fixture.jsonl", "pagerduty_api_token"),
+    ("rollout-fixture.jsonl", "algolia_api_key"),
     ("grok-session-fixture.jsonl", "xai_api_key"),
     ("rollout-fixture.jsonl", "jwt"),
     ("rollout-fixture.jsonl", "private_key_block"),
