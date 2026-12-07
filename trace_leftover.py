@@ -2382,6 +2382,41 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Beamer API tokens are "b_" plus exactly 44 lowercase
+        # alphanumeric / "=" / "_" / "-" characters with no
+        # other distinguishing label, so -- as the gitleaks
+        # beamer-api-token rule does -- the pattern is
+        # semi-generic: it only fires behind a "beamer"
+        # identifier and an assignment separator, and group 1
+        # is the secret. Notification wiring runs inside agent
+        # sessions, so a token pasted into a record under its
+        # BEAMER name was missed before; a bare "b_..." string
+        # elsewhere is intentionally not matched.
+        "beamer_api_token",
+        re.compile(
+            rb"(?i)(?:beamer)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"(b_[a-z0-9=_\-]{44})(?![a-z0-9=_\-])"
+        ),
+        1,
+    ),
+    (
+        # Yandex API keys are "AQVN" plus 35 to 38 word /
+        # hyphen characters, so -- as the gitleaks
+        # yandex-api-key rule does -- the pattern is
+        # semi-generic: it only fires behind a "yandex"
+        # identifier and an assignment separator, and group 1
+        # is the secret. Cloud wiring runs inside agent
+        # sessions, so a key pasted into a record under its
+        # YANDEX name was missed before; a bare "AQVN..."
+        # string elsewhere is intentionally not matched.
+        "yandex_api_key",
+        re.compile(
+            rb"(?i)(?:yandex)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"(AQVN[A-Za-z0-9_\-]{35,38})(?![A-Za-z0-9_\-])"
+        ),
+        1,
+    ),
+    (
         # PlanetScale database passwords carry a "pscale_pw_"
         # prefix plus exactly 43 word / hyphen characters (the
         # gitleaks planetscale-password rule fixes that shape).

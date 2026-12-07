@@ -9,6 +9,21 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Beamer API tokens
+  (`b_` plus exactly 44 lowercase alphanumeric /
+  `=` / `_` / `-` characters, only behind a
+  `beamer` identifier and an assignment separator,
+  as fixed by the gitleaks beamer-api-token rule)
+  and Yandex API keys (`AQVN` plus 35 to 38 word /
+  hyphen characters, only behind a `yandex`
+  identifier and an assignment separator, as fixed
+  by the gitleaks yandex-api-key rule). Fixtures
+  plant dummies in a Codex rollout; the mutation
+  check confirms only the new pairs fail when each
+  pattern is broken, and bare / short /
+  wrong-identifier forms do not fire while the
+  canonical forms do.
+
 - Two new detection patterns: LinkedIn client
   secrets (exactly 16 alphanumeric characters, only
   behind a `linkedin` / `linked_in` / `linked-in`

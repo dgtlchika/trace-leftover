@@ -234,6 +234,8 @@ DUMMIES: dict[str, str] = {
     "azure_ad_client_secret": "aB3" + "7" + "Q~" + "cD4~" * 8,
     "linkedin_client_secret": "l1nk" * 4,
     "facebook_app_secret": "f00d" * 8,
+    "beamer_api_token": "b_" + "b34m" * 11,
+    "yandex_api_key": "AQVN" + "y4nd" * 9,
     "ngrok_authtoken": "2" + "aB1" * 8 + "CD" + "_" + "eF2" * 7,
     "gitlab_ci_build_token": "glcbt-" + "cD2_" * 8,
     "woocommerce_consumer_key": "ck_" + "a1" * 20,
@@ -466,6 +468,8 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + _jsonl_line(f"azure_ad_client_secret={DUMMIES['azure_ad_client_secret']}")
         + _jsonl_line(f"linkedin_client_secret={DUMMIES['linkedin_client_secret']} was logged")
         + _jsonl_line(f"facebook_app_secret={DUMMIES['facebook_app_secret']} was logged")
+        + _jsonl_line(f"beamer_api_token={DUMMIES['beamer_api_token']} was logged")
+        + _jsonl_line(f"yandex_api_key={DUMMIES['yandex_api_key']} was logged")
 + _jsonl_line(f"postmark_api_token={DUMMIES['postmark_api_token']} for push")
         + _jsonl_line(f"session jwt {DUMMIES['jwt_token']} was logged")
         + _jsonl_line(f"pasted key block {DUMMIES['private_key_block']} here")
@@ -1158,6 +1162,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("rollout-fixture.jsonl", "azure_ad_client_secret"),
     ("rollout-fixture.jsonl", "linkedin_client_secret"),
     ("rollout-fixture.jsonl", "facebook_app_secret"),
+    ("rollout-fixture.jsonl", "beamer_api_token"),
+    ("rollout-fixture.jsonl", "yandex_api_key"),
     ("grok-session-fixture.jsonl", "xai_api_key"),
     ("rollout-fixture.jsonl", "jwt"),
     ("rollout-fixture.jsonl", "private_key_block"),
