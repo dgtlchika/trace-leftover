@@ -3163,6 +3163,40 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Heroku API keys in the original (v1) format are a bare
+        # UUID with no prefix, so -- as the gitleaks heroku-api-key
+        # rule does -- the pattern is semi-generic: it only fires
+        # behind a "heroku" identifier and an assignment separator,
+        # and group 1 is the secret. The existing Heroku pattern
+        # covers only the "HRKU-AA..." v2 form, so a v1 key pasted
+        # into a record under its HEROKU name was missed before; a
+        # bare UUID elsewhere is intentionally not matched.
+        "heroku_api_key",
+        re.compile(
+            rb"(?i)(?:heroku)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})"
+            rb"(?![0-9a-f\-])"
+        ),
+        1,
+    ),
+    (
+        # Linear client secrets are exactly 32 lowercase hex
+        # characters with no prefix, so -- as the gitleaks
+        # linear-client-secret rule does -- the pattern is
+        # semi-generic: it only fires behind a "linear" identifier
+        # and an assignment separator, and group 1 is the secret.
+        # The existing Linear pattern covers only the "lin_api_..."
+        # API key form, so an OAuth client secret pasted into a
+        # record under its LINEAR name was missed before; a bare
+        # 32-hex string elsewhere is intentionally not matched.
+        "linear_client_secret",
+        re.compile(
+            rb"(?i)(?:linear)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"([a-f0-9]{32})(?![a-f0-9])"
+        ),
+        1,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern

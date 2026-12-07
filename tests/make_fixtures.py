@@ -257,6 +257,8 @@ DUMMIES: dict[str, str] = {
     "new_relic_insert_key": "NRII-" + "a1b2c3d4" * 4,
     "onepassword_secret_key": "A3-" + "A1B2C3" + "-" + "D4E5F6G7H8I" + "-" + "J9K0L" + "-" + "M1N2O" + "-" + "P3Q4R",
     "adafruit_api_key": "a1b2c3d4" * 4,
+    "heroku_api_key": "1a2b3c4d" + "-" + "5e6f" + "-" + "4a5b" + "-" + "8c7d" + "-" + "9e0f1a2b3c4d",
+    "linear_client_secret": "f0e1d2c3" * 4,
     "squarespace_access_token": "a1b2c3d4" + "-" + "e5f6" + "-" + "a7b8" + "-" + "c9d0" + "-" + "e1f2a3b4c5d6",
     "ngrok_authtoken": "2" + "aB1" * 8 + "CD" + "_" + "eF2" * 7,
     "gitlab_ci_build_token": "glcbt-" + "cD2_" * 8,
@@ -514,6 +516,8 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + _jsonl_line(f"new_relic_insert_key={DUMMIES['new_relic_insert_key']}")
         + _jsonl_line(f"onepassword_secret_key={DUMMIES['onepassword_secret_key']}")
         + _jsonl_line(f"adafruit_api_key={DUMMIES['adafruit_api_key']}")
+        + _jsonl_line(f"heroku_api_key={DUMMIES['heroku_api_key']}")
+        + _jsonl_line(f"linear_client_secret={DUMMIES['linear_client_secret']}")
 + _jsonl_line(f"postmark_api_token={DUMMIES['postmark_api_token']} for push")
         + _jsonl_line(f"session jwt {DUMMIES['jwt_token']} was logged")
         + _jsonl_line(f"pasted key block {DUMMIES['private_key_block']} here")
@@ -1230,6 +1234,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("rollout-fixture.jsonl", "new_relic_insert_key"),
     ("rollout-fixture.jsonl", "onepassword_secret_key"),
     ("rollout-fixture.jsonl", "adafruit_api_key"),
+    ("rollout-fixture.jsonl", "heroku_api_key"),
+    ("rollout-fixture.jsonl", "linear_client_secret"),
     ("grok-session-fixture.jsonl", "xai_api_key"),
     ("rollout-fixture.jsonl", "jwt"),
     ("rollout-fixture.jsonl", "private_key_block"),

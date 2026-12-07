@@ -9,6 +9,26 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Heroku API keys
+  in the original v1 format (a bare UUID, only
+  behind a `heroku` identifier and an
+  assignment separator, as fixed by the
+  gitleaks heroku-api-key rule; the existing
+  pattern covers only the `HRKU-AA...` v2
+  form) and Linear client secrets (exactly 32
+  lowercase hex characters, only behind a
+  `linear` identifier and an assignment
+  separator, as fixed by the gitleaks
+  linear-client-secret rule; the existing
+  pattern covers only the `lin_api_...` API
+  key form). Fixtures plant dummies in a Codex
+  rollout; the mutation check confirms only
+  the new pairs fail when each pattern is
+  broken, and bare / short / wrong-identifier
+  forms do not fire while the canonical forms
+  do.
+
+
 - Two new detection patterns: 1Password secret
   keys (`A3-` plus hyphen-separated uppercase
   alphanumeric segments of 6, 11 (or 6+5), 5, 5
