@@ -9,6 +9,25 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Fastmail API tokens
+  (`fmu1-` plus a long body of letters, digits,
+  underscores and hyphens; Fastmail's JMAP / MCP
+  integration docs fix the prefix) and Scaleway
+  secret keys (a bare UUID with no fixed prefix, so
+  the pattern is semi-generic like the Okta one: it
+  only fires behind a `scaleway` / `scw` identifier
+  and an assignment separator, and a bare UUID
+  elsewhere is intentionally not matched). Neither
+  format was named before, so both surfaced only
+  behind a named assignment. Fixtures plant dummies
+  in a Codex rollout; the mutation check confirms
+  only the new pairs fail when each pattern is
+  broken, and short `fmu1-` bodies, an `fmu2-`
+  prefix, bare UUIDs and a non-hex Scaleway body do
+  not fire while the canonical forms do.
+
+### Added
+
 - Two new detection patterns: Weights & Biases API
   keys (`wandb_v1_` plus a long body of letters,
   digits, underscores and hyphens; W&B's API-key
