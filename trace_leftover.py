@@ -3409,6 +3409,35 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Iterable API keys are exactly 32 lowercase hex
+        # characters with no service prefix, so this uses the
+        # semi-generic form: it fires only behind an `iterable`
+        # identifier and an assignment separator and captures
+        # the body (the 32-hex shape is what Iterable's own API
+        # key documentation examples and incident write-ups of
+        # leaked server-side keys show). No Iterable pattern
+        # existed before, so a key pasted into a record was
+        # missed unless a generic assignment name caught it.
+        "iterable_api_key",
+        re.compile(
+            rb"(?i)(?:iterable)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"([0-9a-f]{32})(?![0-9a-f])"
+        ),
+        1,
+    ),
+    (
+        # Alchemy API keys in the current dashboard form carry
+        # the fixed prefix "alcht_" plus a long alphanumeric
+        # body (the documented example body is 32 characters;
+        # the older bare 32-character form has no prefix and is
+        # intentionally not matched). No Alchemy pattern existed
+        # before, so a current-form key pasted into a record was
+        # missed.
+        "alchemy_api_key",
+        re.compile(rb"alcht_[A-Za-z0-9]{30,64}(?![A-Za-z0-9])"),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern

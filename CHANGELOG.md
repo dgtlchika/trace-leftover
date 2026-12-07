@@ -9,6 +9,22 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Iterable API
+  keys (exactly 32 lowercase hex characters,
+  only behind an `iterable` identifier and an
+  assignment separator, as shown by Iterable's
+  API key documentation examples; a bare hex
+  string is intentionally not matched) and
+  Alchemy API keys (the current `alcht_...`
+  dashboard form plus a long alphanumeric
+  body; the older bare 32-character form is
+  intentionally not matched). Fixtures plant
+  dummies in a Codex rollout; the mutation
+  check confirms only the new pairs fail when
+  each pattern is broken, and bare / short /
+  wrong-identifier forms do not fire while
+  the canonical forms do.
+
 - Two new detection patterns: AWS Bedrock
   short-lived API keys (`bedrock-api-key-...`
   plus a long base64 body, as fixed by the
