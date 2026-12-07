@@ -1808,6 +1808,43 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Etsy access tokens are exactly 24 lowercase
+        # alphanumeric characters with no fixed prefix, so
+        # -- exactly as the gitleaks etsy-access-token rule
+        # does -- the pattern is semi-generic: it only fires
+        # behind an "etsy" identifier and an assignment
+        # separator, and group 1 is the token. Shop wiring
+        # runs inside agent sessions, so a token pasted into
+        # a record under its ETSY_ACCESS_TOKEN name was
+        # missed before; a bare 24-character string elsewhere
+        # is intentionally not matched.
+        "etsy_access_token",
+        re.compile(
+            rb"(?i)(?:etsy)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"([a-z0-9]{24})(?![a-z0-9])"
+        ),
+        1,
+    ),
+    (
+        # Mattermost access tokens are exactly 26 lowercase
+        # alphanumeric characters with no fixed prefix, so
+        # -- exactly as the gitleaks mattermost-access-token
+        # rule does -- the pattern is semi-generic: it only
+        # fires behind a "mattermost" identifier and an
+        # assignment separator, and group 1 is the token.
+        # Team-chat wiring runs inside agent sessions, so a
+        # token pasted into a record under its
+        # MATTERMOST_ACCESS_TOKEN name was missed before; a
+        # bare 26-character string elsewhere is intentionally
+        # not matched.
+        "mattermost_access_token",
+        re.compile(
+            rb"(?i)(?:mattermost)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"([a-z0-9]{26})(?![a-z0-9])"
+        ),
+        1,
+    ),
+    (
         # PlanetScale database passwords carry a "pscale_pw_"
         # prefix plus exactly 43 word / hyphen characters (the
         # gitleaks planetscale-password rule fixes that shape).

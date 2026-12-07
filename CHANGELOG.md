@@ -9,6 +9,21 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Etsy access tokens
+  (exactly 24 lowercase alphanumeric characters with
+  no fixed prefix, semi-generic behind an `etsy`
+  identifier and an assignment separator, as fixed by
+  the gitleaks etsy-access-token rule) and Mattermost
+  access tokens (exactly 26 lowercase alphanumeric
+  characters with no fixed prefix, semi-generic behind
+  a `mattermost` identifier and an assignment
+  separator, as fixed by the gitleaks
+  mattermost-access-token rule). Bare strings are
+  intentionally not matched. Fixtures plant dummies
+  in a Codex rollout; the mutation check confirms
+  only the new pairs fail when each pattern is
+  broken, and short / bare forms do not fire while
+  the canonical forms do.
 - Two new detection patterns: Klaviyo private API keys
   (`pk_...` plus exactly 34 lowercase hex characters,
   or a 6-character account segment, an underscore and
