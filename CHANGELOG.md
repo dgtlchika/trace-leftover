@@ -9,6 +9,24 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Opsgenie API keys
+  (a bare UUID with no fixed prefix, so the pattern
+  is semi-generic like the Scaleway one: it only
+  fires behind an `opsgenie` identifier and an
+  assignment separator; the gitleaks
+  opsgenie-api-key rule uses the same
+  identifier-gated UUID shape) and Toggl Track API
+  tokens (exactly 32 lowercase hex characters with
+  no fixed prefix, semi-generic behind a `toggl`
+  identifier and an assignment separator, as in
+  the gitleaks toggl-api-token rule). Bare UUIDs
+  and bare hex strings are intentionally not
+  matched. Fixtures plant dummies in a Codex
+  rollout; the mutation check confirms only the
+  new pairs fail when each pattern is broken, and
+  bare forms do not fire while the canonical
+  identifier-gated forms do.
+
 - Two new detection patterns: Snyk API tokens and
   Codecov access tokens (both are bare UUIDs with
   no fixed prefix, so the patterns are semi-generic

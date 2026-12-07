@@ -1634,6 +1634,43 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Opsgenie API keys are bare UUIDs with no fixed
+        # prefix, so -- exactly as the gitleaks
+        # opsgenie-api-key rule does -- the pattern is
+        # semi-generic: it only fires behind an
+        # "opsgenie" identifier and an assignment
+        # separator, and group 1 is the token. Incident
+        # wiring runs inside agent sessions, so a key
+        # pasted into a record under its OPSGENIE_API_KEY
+        # name was missed before; a bare UUID elsewhere
+        # is intentionally not matched.
+        "opsgenie_api_key",
+        re.compile(
+            rb"(?i)(?:opsgenie)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?![0-9a-f\-])"
+        ),
+        1,
+    ),
+    (
+        # Toggl Track API tokens are exactly 32 lowercase
+        # hex characters with no fixed prefix, so -- as
+        # the gitleaks toggl-api-token rule does -- the
+        # pattern is semi-generic: it only fires behind a
+        # "toggl" identifier and an assignment separator,
+        # and group 1 is the token. Time-tracking wiring
+        # runs inside agent sessions, so a token pasted
+        # into a record under its TOGGL_API_TOKEN name was
+        # missed before; a bare 32-hex string elsewhere
+        # (a hash fragment, say) is intentionally not
+        # matched.
+        "toggl_api_token",
+        re.compile(
+            rb"(?i)(?:toggl)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"([0-9a-f]{32})(?![0-9a-f])"
+        ),
+        1,
+    ),
+    (
         # PlanetScale database passwords carry a "pscale_pw_"
         # prefix plus exactly 43 word / hyphen characters (the
         # gitleaks planetscale-password rule fixes that shape).
