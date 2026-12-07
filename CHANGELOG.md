@@ -9,6 +9,21 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Plaid secret keys
+  (exactly 30 alphanumeric characters, only behind a
+  `plaid` identifier and an assignment separator, as
+  fixed by the gitleaks plaid-secret rule; the
+  24-character Plaid client ID is an identifier and
+  is intentionally not matched) and Travis CI access
+  tokens (exactly 22 alphanumeric characters, only
+  behind a `travis` identifier and an assignment
+  separator, as fixed by the gitleaks
+  travisci-access-token rule). Fixtures plant
+  dummies in a Codex rollout; the mutation check
+  confirms only the new pairs fail when each
+  pattern is broken, and bare / short forms do not
+  fire while the canonical forms do.
+
 - Two new detection patterns: ClickHouse Cloud API
   secret keys (the fixed `4b1d` prefix plus exactly
   38 alphanumeric characters, as fixed by the

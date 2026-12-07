@@ -2211,6 +2211,45 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Plaid secret keys are exactly 30 alphanumeric
+        # characters with no fixed prefix, so -- as the
+        # gitleaks plaid-secret rule does -- the pattern
+        # is semi-generic: it only fires behind a "plaid"
+        # identifier and an assignment separator, and
+        # group 1 is the secret. Banking-data wiring runs
+        # inside agent sessions, so a secret pasted into
+        # a record under its PLAID_SECRET name was missed
+        # before; a bare 30-character string elsewhere is
+        # intentionally not matched. (The 24-character
+        # Plaid client ID is an identifier, not a secret,
+        # and is not matched.)
+        "plaid_secret_key",
+        re.compile(
+            rb"(?i)(?:plaid)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"([A-Za-z0-9]{30})(?![A-Za-z0-9])"
+        ),
+        1,
+    ),
+    (
+        # Travis CI access tokens are exactly 22
+        # alphanumeric characters with no fixed prefix,
+        # so -- as the gitleaks travisci-access-token
+        # rule does -- the pattern is semi-generic: it
+        # only fires behind a "travis" identifier and an
+        # assignment separator, and group 1 is the token.
+        # CI wiring runs inside agent sessions, so a
+        # token pasted into a record under its
+        # TRAVIS_TOKEN name was missed before; a bare
+        # 22-character string elsewhere is intentionally
+        # not matched.
+        "travisci_access_token",
+        re.compile(
+            rb"(?i)(?:travis)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"([A-Za-z0-9]{22})(?![A-Za-z0-9])"
+        ),
+        1,
+    ),
+    (
         # PlanetScale database passwords carry a "pscale_pw_"
         # prefix plus exactly 43 word / hyphen characters (the
         # gitleaks planetscale-password rule fixes that shape).
