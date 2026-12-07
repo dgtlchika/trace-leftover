@@ -263,6 +263,8 @@ DUMMIES: dict[str, str] = {
     "rollbar_access_token": "a1b2c3d4" * 4,
     "gitlab_pipeline_trigger_token": "glptt-" + "a1b2c3d4" * 5,
     "jfrog_identity_token": "j1f2" * 16,
+    "gitlab_kubernetes_agent_token": "glagent-" + "a1B2c3_-" * 6 + "d4",
+    "settlemint_application_access_token": "sm_aat_" + "a1B2c3D4" * 2,
     "squarespace_access_token": "a1b2c3d4" + "-" + "e5f6" + "-" + "a7b8" + "-" + "c9d0" + "-" + "e1f2a3b4c5d6",
     "ngrok_authtoken": "2" + "aB1" * 8 + "CD" + "_" + "eF2" * 7,
     "gitlab_ci_build_token": "glcbt-" + "cD2_" * 8,
@@ -526,6 +528,8 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + _jsonl_line(f"rollbar_access_token={DUMMIES['rollbar_access_token']}")
         + _jsonl_line(f"gitlab_pipeline_trigger_token={DUMMIES['gitlab_pipeline_trigger_token']}")
         + _jsonl_line(f"jfrog_identity_token={DUMMIES['jfrog_identity_token']}")
+        + _jsonl_line(f"gitlab_kubernetes_agent_token={DUMMIES['gitlab_kubernetes_agent_token']}")
+        + _jsonl_line(f"settlemint_application_access_token={DUMMIES['settlemint_application_access_token']}")
 + _jsonl_line(f"postmark_api_token={DUMMIES['postmark_api_token']} for push")
         + _jsonl_line(f"session jwt {DUMMIES['jwt_token']} was logged")
         + _jsonl_line(f"pasted key block {DUMMIES['private_key_block']} here")
@@ -1248,6 +1252,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("rollout-fixture.jsonl", "rollbar_access_token"),
     ("rollout-fixture.jsonl", "gitlab_pipeline_trigger_token"),
     ("rollout-fixture.jsonl", "jfrog_identity_token"),
+    ("rollout-fixture.jsonl", "gitlab_kubernetes_agent_token"),
+    ("rollout-fixture.jsonl", "settlemint_application_access_token"),
     ("grok-session-fixture.jsonl", "xai_api_key"),
     ("rollout-fixture.jsonl", "jwt"),
     ("rollout-fixture.jsonl", "private_key_block"),

@@ -9,6 +9,24 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: GitLab Kubernetes
+  Agent tokens (`glagent-...` plus exactly 50
+  word / hyphen / underscore characters, as
+  fixed by the gitleaks
+  gitlab-kubernetes-agent-token rule; the
+  existing GitLab patterns cover the glpat- /
+  glrt- / gldt- / glsoat- / gloas- / glcbt- /
+  glft- / glptt- forms only) and Settlemint application
+  access tokens (`sm_aat_...` plus exactly 16
+  alphanumeric characters, as fixed by the
+  gitleaks settlemint-application-access-token
+  rule; no Settlemint pattern existed before).
+  Fixtures plant dummies in a Codex rollout;
+  the mutation check confirms only the new
+  pairs fail when each pattern is broken, and
+  short / wrong-prefix forms do not fire while
+  the canonical forms do.
+
 - Two new detection patterns: GitLab pipeline
   trigger tokens (`glptt-...` plus exactly 40
   lowercase hex characters, as fixed by the

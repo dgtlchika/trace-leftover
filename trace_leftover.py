@@ -3260,6 +3260,29 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # GitLab Kubernetes Agent tokens are "glagent-" plus exactly
+        # 50 word / hyphen / underscore characters (the gitleaks
+        # gitlab-kubernetes-agent-token rule). Agent tokens connect
+        # clusters to GitLab projects, so one pasted into a session
+        # record was missed before; the existing GitLab patterns
+        # cover glpat- / glrt- / gldt- / glsoat- / gloas- / glcbt- /
+        # glft- / glptt- forms only.
+        "gitlab_kubernetes_agent_token",
+        re.compile(rb"glagent-[0-9a-zA-Z_\-]{50}(?![0-9a-zA-Z_\-])"),
+        0,
+    ),
+    (
+        # Settlemint application access tokens are "sm_aat_" plus
+        # exactly 16 alphanumeric characters (the gitleaks
+        # settlemint-application-access-token rule). Blockchain
+        # platform wiring runs inside agent sessions, so one pasted
+        # into a record was missed before; no Settlemint pattern
+        # existed at all.
+        "settlemint_application_access_token",
+        re.compile(rb"sm_aat_[0-9a-zA-Z]{16}(?![0-9a-zA-Z])"),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern
