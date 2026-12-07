@@ -3305,6 +3305,29 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # GitLab feature flag client tokens are "glffct-" plus
+        # exactly 20 word / hyphen characters (the gitleaks
+        # gitlab-feature-flag-client-token rule). A client token
+        # embedded in an application config pasted into a record
+        # exposes the flag evaluation endpoint, so it was missed
+        # before; the existing GitLab patterns cover the other
+        # gl-prefixed forms only.
+        "gitlab_feature_flag_client_token",
+        re.compile(rb"glffct-[0-9a-zA-Z_\-]{20}(?![0-9a-zA-Z_\-])"),
+        0,
+    ),
+    (
+        # Settlemint service access tokens are "sm_sat_" plus
+        # exactly 16 alphanumeric characters (the gitleaks
+        # settlemint-service-access-token rule). The existing
+        # Settlemint patterns cover only the "sm_aat_" application
+        # and "sm_pat_" personal forms, so a service token pasted
+        # into a record was missed.
+        "settlemint_service_access_token",
+        re.compile(rb"sm_sat_[0-9a-zA-Z]{16}(?![0-9a-zA-Z])"),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern

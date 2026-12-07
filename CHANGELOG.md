@@ -9,6 +9,24 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: GitLab feature
+  flag client tokens (`glffct-...` plus exactly
+  20 word / hyphen characters, as fixed by the
+  gitleaks gitlab-feature-flag-client-token
+  rule; the existing GitLab patterns cover the
+  other gl-prefixed forms only) and Settlemint
+  service access tokens (`sm_sat_...` plus
+  exactly 16 alphanumeric characters, as fixed
+  by the gitleaks
+  settlemint-service-access-token rule; the
+  existing Settlemint patterns cover only the
+  `sm_aat_` application and `sm_pat_` personal
+  forms). Fixtures plant dummies in a Codex
+  rollout; the mutation check confirms only
+  the new pairs fail when each pattern is
+  broken, and short / long / wrong-prefix forms
+  do not fire while the canonical forms do.
+
 - Two new detection patterns: GitLab session
   cookies (`_gitlab_session=...` plus exactly
   32 lowercase alphanumeric characters, as
