@@ -9,6 +9,23 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Twitter API
+  secrets (exactly 50 alphanumeric characters, only
+  behind a `twitter` identifier and an assignment
+  separator, as fixed by the gitleaks
+  twitter-api-secret rule) and Contentful delivery
+  API tokens (exactly 43 characters of
+  `[a-z0-9\-_=]`, only behind a `contentful`
+  identifier and an assignment separator, as fixed
+  by the gitleaks contentful-delivery-api-token
+  rule; the existing pattern covers only the
+  `CFPAT-` personal access token form). Fixtures
+  plant dummies in a Codex rollout; the mutation
+  check confirms only the new pairs fail when each
+  pattern is broken, and bare / short /
+  wrong-identifier forms do not fire while the
+  canonical forms do.
+
 - Two new detection patterns: Dropbox long-lived
   API tokens (11 alphanumeric characters, the fixed
   `AAAAAAAAAA` marker and 43 characters of

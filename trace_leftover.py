@@ -2996,6 +2996,43 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Twitter API secrets are exactly 50 alphanumeric
+        # characters with no fixed prefix, so -- as the
+        # gitleaks twitter-api-secret rule does -- the pattern
+        # is semi-generic: it only fires behind a "twitter"
+        # identifier and an assignment separator, and group 1
+        # is the secret. No pattern above names the Twitter
+        # formats, so an API secret pasted into a record under
+        # its TWITTER name was missed before; a bare
+        # 50-character string elsewhere is intentionally not
+        # matched.
+        "twitter_api_secret",
+        re.compile(
+            rb"(?i)(?:twitter)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"([A-Za-z0-9]{50})(?![A-Za-z0-9])"
+        ),
+        1,
+    ),
+    (
+        # Contentful delivery API tokens are exactly 43
+        # characters of [a-z0-9\-_=] with no fixed prefix, so
+        # -- as the gitleaks contentful-delivery-api-token
+        # rule does -- the pattern is semi-generic: it only
+        # fires behind a "contentful" identifier and an
+        # assignment separator, and group 1 is the token. The
+        # existing contentful pattern covers only the
+        # "CFPAT-" personal access token form, so a delivery
+        # token pasted into a record under its CONTENTFUL
+        # name was missed before; a bare 43-character string
+        # elsewhere is intentionally not matched.
+        "contentful_delivery_api_token",
+        re.compile(
+            rb"(?i)(?:contentful)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"([A-Za-z0-9\-_=]{43})(?![A-Za-z0-9\-_=])"
+        ),
+        1,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern
