@@ -9,6 +9,26 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Linode API tokens
+  (exactly 64 lowercase hex characters with no
+  fixed prefix, so the pattern is semi-generic
+  like the Hetzner and Datadog ones: it only fires
+  behind a `linode` identifier and an assignment
+  separator; Linode's API documentation shows the
+  64-hex shape in its token examples) and ngrok
+  authtokens (49 characters: a 27-character first
+  segment starting with `2`, an underscore and a
+  21-character second segment, as in published
+  ngrok config examples). A bare 64-hex string is
+  intentionally not matched. Fixtures plant
+  dummies in a Codex rollout; the mutation check
+  confirms only the new pairs fail when each
+  pattern is broken, and short bodies, a bare hex
+  string and a wrong leading digit do not fire
+  while the canonical forms do.
+
+### Added
+
 - Two new detection patterns: RapidAPI access
   tokens (exactly 50 characters of [a-z0-9_-] with
   no fixed prefix, so the pattern is semi-generic

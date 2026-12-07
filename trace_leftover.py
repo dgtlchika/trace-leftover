@@ -1561,6 +1561,43 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Linode API tokens (personal access tokens and
+        # OAuth tokens) are exactly 64 lowercase hex
+        # characters with no fixed prefix (Linode's API
+        # documentation shows the 64-hex shape in its
+        # token examples), so the pattern is semi-generic
+        # like the Hetzner and Datadog ones: it only fires
+        # behind a "linode" identifier and an assignment
+        # separator, and group 1 is the token. VPS wiring
+        # runs inside agent sessions, so a token pasted
+        # into a record under its LINODE_TOKEN name was
+        # missed before; a bare 64-hex string elsewhere
+        # is intentionally not matched.
+        "linode_api_token",
+        re.compile(
+            rb"(?i)(?:linode)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"([0-9a-f]{64})(?![0-9a-f])"
+        ),
+        1,
+    ),
+    (
+        # ngrok authtokens are 49 characters: a first
+        # segment of 27 alphanumeric characters starting
+        # with the digit "2", an underscore, and a second
+        # segment of 21 alphanumeric characters (published
+        # ngrok config examples fix that shape). The token
+        # alone grants tunnel access under the account.
+        # Tunnel wiring runs inside agent sessions -- the
+        # authtoken is pasted into shell commands and the
+        # ngrok config file -- so a token in a record was
+        # missed entirely before: no pattern named the
+        # format and the underscore split keeps it out of
+        # the generic assignment fallback's charset.
+        "ngrok_authtoken",
+        re.compile(rb"2[A-Za-z0-9]{26}_[A-Za-z0-9]{21}"),
+        0,
+    ),
+    (
         # PlanetScale database passwords carry a "pscale_pw_"
         # prefix plus exactly 43 word / hyphen characters (the
         # gitleaks planetscale-password rule fixes that shape).
