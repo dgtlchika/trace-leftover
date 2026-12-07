@@ -3129,6 +3129,40 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # 1Password secret keys are "A3-" plus hyphen-separated
+        # uppercase alphanumeric segments of 6, 11 (or 6+5), 5, 5
+        # and 5 characters (the gitleaks 1password-secret-key rule
+        # fixes that shape; 1Password documents the secret key as
+        # the account credential shown only at sign-up). The
+        # existing 1Password pattern covers only the "ops_"
+        # service-account token, so a secret key pasted into a
+        # session record was missed.
+        "onepassword_secret_key",
+        re.compile(
+            rb"A3-[A-Z0-9]{6}-(?:[A-Z0-9]{11}|[A-Z0-9]{6}-[A-Z0-9]{5})"
+            rb"-[A-Z0-9]{5}-[A-Z0-9]{5}-[A-Z0-9]{5}"
+        ),
+        0,
+    ),
+    (
+        # Adafruit API keys are exactly 32 lowercase alphanumeric /
+        # underscore / hyphen characters with no prefix, so -- as
+        # the gitleaks adafruit-api-key rule does -- the pattern
+        # is semi-generic: it only fires behind an "adafruit"
+        # identifier and an assignment separator, and group 1 is
+        # the secret. The existing Adafruit pattern covers only
+        # the "aio_" IO key form, so an API key pasted into a
+        # record under its ADAFRUIT name was missed before; a bare
+        # 32-character string elsewhere is intentionally not
+        # matched.
+        "adafruit_api_key",
+        re.compile(
+            rb"(?i)(?:adafruit)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"([a-z0-9_\-]{32})(?![a-z0-9_\-])"
+        ),
+        1,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern

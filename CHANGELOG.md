@@ -9,6 +9,25 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: 1Password secret
+  keys (`A3-` plus hyphen-separated uppercase
+  alphanumeric segments of 6, 11 (or 6+5), 5, 5
+  and 5 characters, as fixed by the gitleaks
+  1password-secret-key rule; the existing
+  pattern covers only the `ops_...`
+  service-account token) and Adafruit API keys
+  (exactly 32 lowercase alphanumeric /
+  underscore / hyphen characters, only behind
+  an `adafruit` identifier and an assignment
+  separator, as fixed by the gitleaks
+  adafruit-api-key rule; the existing pattern
+  covers only the `aio_...` IO key form).
+  Fixtures plant dummies in a Codex rollout; the
+  mutation check confirms only the new pairs fail
+  when each pattern is broken, and bare / short /
+  wrong-identifier forms do not fire while the
+  canonical forms do.
+
 - Two new detection patterns: Cloudflare Origin
   CA keys (`v1.0-` plus exactly 24 lowercase hex
   characters, a hyphen and exactly 146 lowercase
