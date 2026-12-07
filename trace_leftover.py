@@ -3328,6 +3328,27 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # AWS Bedrock long-lived API keys are "ABSK" plus 109 to 269
+        # base64 characters and up to two padding characters (the
+        # gitleaks aws-amazon-bedrock-api-key-long-lived rule). The
+        # existing AWS pattern covers only AKIA / ASIA access key IDs,
+        # so a Bedrock key pasted into a record was missed.
+        "aws_bedrock_long_lived_api_key",
+        re.compile(rb"ABSK[A-Za-z0-9+/]{109,269}={0,2}(?![A-Za-z0-9+/=])"),
+        0,
+    ),
+    (
+        # GitLab runner registration tokens are the fixed prefix
+        # "GR1348941" plus exactly 20 word / hyphen characters (the
+        # gitleaks gitlab-rrt rule). The existing GitLab patterns
+        # cover the gl-prefixed forms and "glrt-" runner
+        # authentication tokens only, so a registration token pasted
+        # into a record was missed.
+        "gitlab_runner_registration_token",
+        re.compile(rb"GR1348941[A-Za-z0-9_\-]{20}(?![A-Za-z0-9_\-])"),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern
