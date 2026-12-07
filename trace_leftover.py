@@ -2843,6 +2843,44 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # JFrog API keys are exactly 73 alphanumeric characters
+        # with no fixed prefix, so -- as the gitleaks
+        # jfrog-api-key rule does -- the pattern is
+        # semi-generic: it only fires behind a "jfrog"
+        # identifier and an assignment separator, and group 1
+        # is the key. Artifact-repository wiring runs inside
+        # agent sessions, so a key pasted into a record under
+        # its JFROG_API_KEY name was missed before (the
+        # existing Artifactory patterns cover only the
+        # "AKCp..." API-key and "cmVmd..." reference-token
+        # forms); a bare 73-character string elsewhere is
+        # intentionally not matched.
+        "jfrog_api_key",
+        re.compile(
+            rb"(?i)(?:jfrog)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"([A-Za-z0-9]{73})(?![A-Za-z0-9])"
+        ),
+        1,
+    ),
+    (
+        # KuCoin access tokens are exactly 24 lowercase hex
+        # characters with no fixed prefix, so -- as the
+        # gitleaks kucoin-access-token rule does -- the
+        # pattern is semi-generic: it only fires behind a
+        # "kucoin" identifier and an assignment separator,
+        # and group 1 is the token. Exchange-API wiring runs
+        # inside agent sessions, so a token pasted into a
+        # record under its KUCOIN_TOKEN name was missed
+        # before; a bare 24-hex string elsewhere is
+        # intentionally not matched.
+        "kucoin_access_token",
+        re.compile(
+            rb"(?i)(?:kucoin)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"([0-9a-f]{24})(?![0-9a-f])"
+        ),
+        1,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern

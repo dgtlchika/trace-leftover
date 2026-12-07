@@ -9,6 +9,21 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: JFrog API keys
+  (exactly 73 alphanumeric characters, only behind a
+  `jfrog` identifier and an assignment separator, as
+  fixed by the gitleaks jfrog-api-key rule; the
+  existing Artifactory patterns cover only the
+  `AKCp...` and `cmVmd...` forms) and KuCoin access
+  tokens (exactly 24 lowercase hex characters, only
+  behind a `kucoin` identifier and an assignment
+  separator, as fixed by the gitleaks
+  kucoin-access-token rule). Fixtures plant dummies
+  in a Codex rollout; the mutation check confirms
+  only the new pairs fail when each pattern is
+  broken, and bare / short / wrong-identifier forms
+  do not fire while the canonical forms do.
+
 - Two new detection patterns: Trello access tokens
   (exactly 32 alphanumeric / hyphen characters, only
   behind a `trello` identifier and an assignment
