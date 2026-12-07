@@ -238,6 +238,8 @@ DUMMIES: dict[str, str] = {
     "yandex_api_key": "AQVN" + "y4nd" * 9,
     "digitalocean_refresh_token": "dor_v1_" + "a1b2c3d4e5f60718" * 4,
     "artifactory_reference_token": "cmVmd" + "a1B2c3" * 9 + "a1B2c",
+    "trello_access_token": "tR31" * 8,
+    "squarespace_access_token": "a1b2c3d4" + "-" + "e5f6" + "-" + "a7b8" + "-" + "c9d0" + "-" + "e1f2a3b4c5d6",
     "ngrok_authtoken": "2" + "aB1" * 8 + "CD" + "_" + "eF2" * 7,
     "gitlab_ci_build_token": "glcbt-" + "cD2_" * 8,
     "woocommerce_consumer_key": "ck_" + "a1" * 20,
@@ -474,6 +476,8 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + _jsonl_line(f"yandex_api_key={DUMMIES['yandex_api_key']} was logged")
         + _jsonl_line(f"digitalocean_refresh_token={DUMMIES['digitalocean_refresh_token']} was logged")
         + _jsonl_line(f"artifactory_reference_token={DUMMIES['artifactory_reference_token']} was logged")
+        + _jsonl_line(f"trello_token={DUMMIES['trello_access_token']} was logged")
+        + _jsonl_line(f"squarespace_token={DUMMIES['squarespace_access_token']} was logged")
 + _jsonl_line(f"postmark_api_token={DUMMIES['postmark_api_token']} for push")
         + _jsonl_line(f"session jwt {DUMMIES['jwt_token']} was logged")
         + _jsonl_line(f"pasted key block {DUMMIES['private_key_block']} here")
@@ -1170,6 +1174,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("rollout-fixture.jsonl", "yandex_api_key"),
     ("rollout-fixture.jsonl", "digitalocean_refresh_token"),
     ("rollout-fixture.jsonl", "artifactory_reference_token"),
+    ("rollout-fixture.jsonl", "trello_access_token"),
+    ("rollout-fixture.jsonl", "squarespace_access_token"),
     ("grok-session-fixture.jsonl", "xai_api_key"),
     ("rollout-fixture.jsonl", "jwt"),
     ("rollout-fixture.jsonl", "private_key_block"),

@@ -2807,6 +2807,42 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Trello access tokens are exactly 32 alphanumeric /
+        # hyphen characters with no fixed prefix, so -- as the
+        # gitleaks trello-access-token rule does -- the pattern
+        # is semi-generic: it only fires behind a "trello"
+        # identifier and an assignment separator, and group 1
+        # is the token. Board-automation wiring runs inside
+        # agent sessions, so a token pasted into a record under
+        # its TRELLO_TOKEN name was missed before; a bare
+        # 32-character string elsewhere is intentionally not
+        # matched.
+        "trello_access_token",
+        re.compile(
+            rb"(?i)(?:trello)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"([A-Za-z0-9\-]{32})(?![A-Za-z0-9\-])"
+        ),
+        1,
+    ),
+    (
+        # Squarespace access tokens are UUID-shaped (hex
+        # 8-4-4-4-12) with no fixed prefix, so -- as the
+        # gitleaks squarespace-access-token rule does -- the
+        # pattern is semi-generic: it only fires behind a
+        # "squarespace" identifier and an assignment separator,
+        # and group 1 is the token. Site-management wiring runs
+        # inside agent sessions, so a token pasted into a
+        # record under its SQUARESPACE_TOKEN name was missed
+        # before; a bare UUID elsewhere is intentionally not
+        # matched.
+        "squarespace_access_token",
+        re.compile(
+            rb"(?i)(?:squarespace)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?![0-9a-f\-])"
+        ),
+        1,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern

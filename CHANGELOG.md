@@ -9,6 +9,20 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Trello access tokens
+  (exactly 32 alphanumeric / hyphen characters, only
+  behind a `trello` identifier and an assignment
+  separator, as fixed by the gitleaks
+  trello-access-token rule) and Squarespace access
+  tokens (a UUID, only behind a `squarespace`
+  identifier and an assignment separator, as fixed by
+  the gitleaks squarespace-access-token rule).
+  Fixtures plant dummies in a Codex rollout; the
+  mutation check confirms only the new pairs fail
+  when each pattern is broken, and bare / short /
+  wrong-identifier forms do not fire while the
+  canonical forms do.
+
 - Two new detection patterns: DigitalOcean OAuth
   refresh tokens (`dor_v1_` plus exactly 64 lowercase
   hex characters, as fixed by the gitleaks
