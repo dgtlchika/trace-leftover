@@ -1083,6 +1083,30 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Muse CLI: ~/.copilot -------------------------------------
+    # Copilot CLI keeps config / MCP config / the SQLite session store
+    # at the top level of ~/.copilot, session event logs under
+    # session-state/ and process logs under logs/. No existing target
+    # reached any of them.
+    copilot_dir = root / ".copilot"
+    (copilot_dir / "session-state" / "fixture-session").mkdir(parents=True)
+    (copilot_dir / "logs").mkdir(parents=True)
+    (copilot_dir / "mcp-config.json").write_text(
+        json.dumps({"mcpServers": {"fixture": {"env": {"api_key": DUMMIES["generic_assignment"]}}}}),
+        encoding="utf-8",
+    )
+    (copilot_dir / "session-store.db").write_bytes(
+        b"SQLite format 3\x00" + DUMMIES["github_token_classic"].encode() + b"\x00"
+    )
+    (copilot_dir / "session-state" / "fixture-session" / "events.jsonl").write_text(
+        _jsonl_line(f"copilot session key {DUMMIES['anthropic_api_key']} pasted"),
+        encoding="utf-8",
+    )
+    (copilot_dir / "logs" / "copilot-process-fixture.log").write_text(
+        f"provider call: Authorization: Bearer {DUMMIES['bearer_token']}\n",
+        encoding="utf-8",
+    )
+
     # --- Clean control file ------------------------------------------------
     clean = codex_sessions / "rollout-clean.jsonl"
     clean.write_text(_jsonl_line("hello world, nothing to see here"), encoding="utf-8")
@@ -1115,6 +1139,10 @@ EXPECTED: set[tuple[str, str]] = {
     (".modal.toml", "modal_token"),
     ("token", "huggingface_token"),
     ("stored_tokens", "huggingface_token"),
+    ("mcp-config.json", "generic_assignment"),
+    ("session-store.db", "github_token_classic"),
+    ("events.jsonl", "anthropic_api_key"),
+    ("copilot-process-fixture.log", "bearer_token"),
     ("session-fixture.jsonl", "anthropic_api_key"),
     ("session-fixture.jsonl", "generic_assignment"),
     ("rollout-prefixed.jsonl", "generic_assignment"),

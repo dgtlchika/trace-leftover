@@ -276,6 +276,14 @@ def main() -> int:
             and len(payload_c["findings"]) > 0,
         )
 
+        proc_p = run_cli(home, "--json", "--only", "copilot")
+        payload_p = json.loads(proc_p.stdout)
+        check(
+            "--only copilot scans only .copilot",
+            all(".copilot" in Path(f["path"]).parts for f in payload_p["findings"])
+            and len(payload_p["findings"]) > 0,
+        )
+
         # --- Human mode summary line (v0.2) -----------------------------------
         check(
             "human mode starts with Summary line",

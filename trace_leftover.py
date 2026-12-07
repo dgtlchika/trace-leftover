@@ -4074,6 +4074,38 @@ def iter_huggingface_targets(home: Path):
             yield path
 
 
+def iter_copilot_targets(copilot_dir: Path):
+    """Yield files to scan under ~/.copilot (Muse CLI).
+
+    Muse CLI keeps all of its per-user state in ~/.copilot
+    (COPILOT_HOME overrides it), a directory none of the existing
+    targets reach. Per the official Copilot CLI configuration
+    directory reference (docs.github.com, verified 2026-12-08), the
+    top level holds config.json (automatically managed application
+    state, including authentication), settings.json, mcp-config.json
+    (user MCP server definitions, whose env blocks can carry
+    plaintext secrets) and session-store.db, the SQLite cross-session
+    store. Session records live under session-state/ (one folder per
+    session, holding an events.jsonl event log), process logs under
+    logs/, and command history under command-history-state/. Layout
+    follows that official reference; no local install existed on the
+    measured machines, so the fixture layout is documentation-based.
+    The agents/ and installed-plugins/ trees hold agent and plugin
+    definitions (code, not session records), so they stay out of
+    scope like Cursor's plugins/.
+    """
+    if copilot_dir.is_dir():
+        db_name = re.compile(r"\.(db|sqlite|sqlite3)(-wal|-shm)?$")
+        for path in sorted(copilot_dir.iterdir()):
+            if not path.is_file():
+                continue
+            if db_name.search(path.name) or path.suffix in {".jsonl", ".json", ".txt", ".md", ".log", ".yaml", ".yml"}:
+                yield path
+    yield from _iter_tree(copilot_dir / "session-state")
+    yield from _iter_tree(copilot_dir / "logs")
+    yield from _iter_tree(copilot_dir / "command-history-state")
+
+
 def iter_aider_targets(home: Path):
     """Yield Aider's record files, which live in the home root itself.
 
@@ -4224,6 +4256,12 @@ def run(
             targets.extend(hf_files)
         else:
             print("note: ~/.cache/huggingface/token not found, skipped", file=sys.stderr)
+    if only in (None, "copilot"):
+        copilot_dir = home / ".copilot"
+        if copilot_dir.is_dir():
+            targets.extend(iter_copilot_targets(copilot_dir))
+        else:
+            print(f"note: {copilot_dir} not found, skipped", file=sys.stderr)
     if only in (None, "opencode"):
         opencode_dir = home / ".local" / "share" / "opencode"
         if opencode_dir.is_dir():
@@ -4352,7 +4390,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot"],
         default=None,
         help="Scan only one agent's records.",
     )
