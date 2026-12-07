@@ -9,6 +9,25 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Twitter bearer
+  tokens (22 `A` characters followed by 80 to
+  100 alphanumeric / `%` characters, only
+  behind a `twitter` identifier and an
+  assignment separator; a bare token string is
+  intentionally not matched) and Facebook page
+  access tokens (`EAA` plus `C` or `M` and 100
+  or more alphanumeric characters). Both
+  formats follow gitleaks' published rules;
+  the existing Twitter patterns cover only
+  the API secret and access token forms, and
+  the existing Facebook pattern covers only
+  the user access token form. Fixtures plant
+  dummies in a Codex rollout; the mutation
+  check confirms only the new pairs fail when
+  each pattern is broken, and bare / short /
+  wrong-identifier forms do not fire while the
+  canonical forms do.
+
 - Two new detection patterns: PrivateAI API
   tokens (exactly 32 lowercase alphanumeric
   characters, only behind a `privateai` /

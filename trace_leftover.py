@@ -3565,6 +3565,37 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Twitter bearer tokens are 22 "A" characters followed
+        # by 80 to 100 alphanumeric / "%" characters with no
+        # service prefix, so this uses the semi-generic form:
+        # it fires only behind a `twitter` identifier and an
+        # assignment separator and captures the body (gitleaks'
+        # twitter-bearer-token rule). The existing Twitter
+        # patterns cover only the 50-character API secret and
+        # the digits-hyphen access token; a bare bearer string
+        # elsewhere is intentionally not matched.
+        "twitter_bearer_token",
+        re.compile(
+            rb"(?i)(?:twitter)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"(A{22}[A-Za-z0-9%]{80,100})(?![A-Za-z0-9%])"
+        ),
+        1,
+    ),
+    (
+        # Facebook page access tokens are "EAA" plus "C" or
+        # "M" and 100 or more alphanumeric characters
+        # (gitleaks' facebook-page-access-token rule). The
+        # existing Facebook pattern covers only the user
+        # access token form that continues with the fixed
+        # "EdEose0cBA" marker, so a page token pasted into a
+        # record was missed before.
+        "facebook_page_access_token",
+        re.compile(
+            rb"EAA[MC][A-Za-z0-9]{100,}"
+        ),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern
