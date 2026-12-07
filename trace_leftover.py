@@ -4128,6 +4128,29 @@ def iter_kiro_targets(kiro_dir: Path):
     yield from _iter_tree(kiro_dir / "settings")
 
 
+def iter_windsurf_targets(codeium_dir: Path):
+    """Yield files to scan under ~/.codeium/windsurf (Windsurf / Devin Desktop).
+
+    Windsurf (now Devin Desktop) keeps its per-user Cascade state in
+    ~/.codeium/windsurf, a directory none of the existing targets
+    reach. Conversation history lives under cascade/ as protobuf
+    (.pb) files, auto-generated memories and the global rules file
+    live under memories/, and mcp_config.json at the top level holds
+    MCP server definitions whose env blocks can carry plaintext
+    secrets. Layout follows the Windsurf / Devin Desktop
+    documentation and troubleshooting references (verified
+    2026-12-08); no local install existed on the measured machines,
+    so the fixture layout is documentation-based. The skills/,
+    global_workflows/ and hooks definitions are code, not session
+    records, so they stay out of scope.
+    """
+    yield from _iter_tree(codeium_dir / "cascade")
+    yield from _iter_tree(codeium_dir / "memories")
+    mcp = codeium_dir / "mcp_config.json"
+    if mcp.is_file():
+        yield mcp
+
+
 def iter_aider_targets(home: Path):
     """Yield Aider's record files, which live in the home root itself.
 
@@ -4284,6 +4307,12 @@ def run(
             targets.extend(iter_kiro_targets(kiro_dir))
         else:
             print(f"note: {kiro_dir} not found, skipped", file=sys.stderr)
+    if only in (None, "windsurf"):
+        windsurf_dir = home / ".codeium" / "windsurf"
+        if windsurf_dir.is_dir():
+            targets.extend(iter_windsurf_targets(windsurf_dir))
+        else:
+            print(f"note: {windsurf_dir} not found, skipped", file=sys.stderr)
     if only in (None, "copilot"):
         copilot_dir = home / ".copilot"
         if copilot_dir.is_dir():
@@ -4418,7 +4447,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf"],
         default=None,
         help="Scan only one agent's records.",
     )

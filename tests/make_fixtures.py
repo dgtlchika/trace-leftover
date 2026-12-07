@@ -1123,6 +1123,24 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Windsurf: ~/.codeium/windsurf --------------------------------------
+    # Windsurf keeps Cascade conversation history under cascade/ (.pb),
+    # memories under memories/, and the MCP config at the top level.
+    ws_dir = root / ".codeium" / "windsurf"
+    (ws_dir / "cascade").mkdir(parents=True)
+    (ws_dir / "memories").mkdir(parents=True)
+    (ws_dir / "cascade" / "windsurf-cascade-fixture.pb").write_bytes(
+        b"cascade session key " + DUMMIES["anthropic_api_key"].encode() + b" pasted"
+    )
+    (ws_dir / "memories" / "windsurf-memory-fixture.md").write_text(
+        f"# memory\n\nmy token is {DUMMIES['github_token_classic']}\n",
+        encoding="utf-8",
+    )
+    (ws_dir / "mcp_config.json").write_text(
+        json.dumps({"mcpServers": {"fixture": {"env": {"api_key": DUMMIES["generic_assignment"]}}}}),
+        encoding="utf-8",
+    )
+
     # --- Clean control file ------------------------------------------------
     clean = codex_sessions / "rollout-clean.jsonl"
     clean.write_text(_jsonl_line("hello world, nothing to see here"), encoding="utf-8")
@@ -1160,6 +1178,9 @@ EXPECTED: set[tuple[str, str]] = {
     ("events.jsonl", "anthropic_api_key"),
     ("copilot-process-fixture.log", "bearer_token"),
     ("kiro-session-fixture.jsonl", "anthropic_api_key"),
+    ("windsurf-cascade-fixture.pb", "anthropic_api_key"),
+    ("windsurf-memory-fixture.md", "github_token_classic"),
+    ("mcp_config.json", "generic_assignment"),
     ("mcp.json", "generic_assignment"),
     ("session-fixture.jsonl", "anthropic_api_key"),
     ("session-fixture.jsonl", "generic_assignment"),
