@@ -2881,6 +2881,43 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # FreshBooks access tokens are exactly 64 lowercase
+        # alphanumeric characters with no fixed prefix, so --
+        # as the gitleaks freshbooks-access-token rule does --
+        # the pattern is semi-generic: it only fires behind a
+        # "freshbooks" identifier and an assignment separator,
+        # and group 1 is the token. Accounting wiring runs
+        # inside agent sessions, so a token pasted into a
+        # record under its FRESHBOOKS_TOKEN name was missed
+        # before; a bare 64-character string elsewhere is
+        # intentionally not matched.
+        "freshbooks_access_token",
+        re.compile(
+            rb"(?i)(?:freshbooks)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"([a-z0-9]{64})(?![a-z0-9])"
+        ),
+        1,
+    ),
+    (
+        # KuCoin secret keys are UUID-shaped (hex 8-4-4-4-12)
+        # with no fixed prefix, so -- as the gitleaks
+        # kucoin-secret-key rule does -- the pattern is
+        # semi-generic: it only fires behind a "kucoin"
+        # identifier and an assignment separator, and group 1
+        # is the key. This is the secret half of the KuCoin
+        # API credential pair; the existing kucoin pattern
+        # covers only the 24-hex access token form, so a
+        # secret pasted under its KUCOIN_SECRET name was
+        # missed before; a bare UUID elsewhere is
+        # intentionally not matched.
+        "kucoin_secret_key",
+        re.compile(
+            rb"(?i)(?:kucoin)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?![0-9a-f\-])"
+        ),
+        1,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern

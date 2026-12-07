@@ -9,6 +9,21 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: FreshBooks access
+  tokens (exactly 64 lowercase alphanumeric
+  characters, only behind a `freshbooks` identifier
+  and an assignment separator, as fixed by the
+  gitleaks freshbooks-access-token rule) and KuCoin
+  secret keys (a UUID, only behind a `kucoin`
+  identifier and an assignment separator, as fixed
+  by the gitleaks kucoin-secret-key rule; the
+  existing KuCoin pattern covers only the 24-hex
+  access token form). Fixtures plant dummies in a
+  Codex rollout; the mutation check confirms only
+  the new pairs fail when each pattern is broken,
+  and bare / short / wrong-identifier forms do not
+  fire while the canonical forms do.
+
 - Two new detection patterns: JFrog API keys
   (exactly 73 alphanumeric characters, only behind a
   `jfrog` identifier and an assignment separator, as

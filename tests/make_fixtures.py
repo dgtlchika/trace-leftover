@@ -241,6 +241,8 @@ DUMMIES: dict[str, str] = {
     "trello_access_token": "tR31" * 8,
     "jfrog_api_key": "jF73" * 18 + "j",
     "kucoin_access_token": "a1b2c3d4" * 3,
+    "freshbooks_access_token": "a1b2" * 16,
+    "kucoin_secret_key": "a1b2c3d4" + "-" + "e5f6" + "-" + "a7b8" + "-" + "c9d0" + "-" + "e1f2a3b4c5d6",
     "squarespace_access_token": "a1b2c3d4" + "-" + "e5f6" + "-" + "a7b8" + "-" + "c9d0" + "-" + "e1f2a3b4c5d6",
     "ngrok_authtoken": "2" + "aB1" * 8 + "CD" + "_" + "eF2" * 7,
     "gitlab_ci_build_token": "glcbt-" + "cD2_" * 8,
@@ -482,6 +484,8 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + _jsonl_line(f"squarespace_token={DUMMIES['squarespace_access_token']} was logged")
         + _jsonl_line(f"jfrog_api_key={DUMMIES['jfrog_api_key']} was logged")
         + _jsonl_line(f"kucoin_token={DUMMIES['kucoin_access_token']} was logged")
+        + _jsonl_line(f"freshbooks_token={DUMMIES['freshbooks_access_token']} was pasted")
+        + _jsonl_line(f"kucoin_secret={DUMMIES['kucoin_secret_key']} was pasted")
 + _jsonl_line(f"postmark_api_token={DUMMIES['postmark_api_token']} for push")
         + _jsonl_line(f"session jwt {DUMMIES['jwt_token']} was logged")
         + _jsonl_line(f"pasted key block {DUMMIES['private_key_block']} here")
@@ -1182,6 +1186,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("rollout-fixture.jsonl", "squarespace_access_token"),
     ("rollout-fixture.jsonl", "jfrog_api_key"),
     ("rollout-fixture.jsonl", "kucoin_access_token"),
+    ("rollout-fixture.jsonl", "freshbooks_access_token"),
+    ("rollout-fixture.jsonl", "kucoin_secret_key"),
     ("grok-session-fixture.jsonl", "xai_api_key"),
     ("rollout-fixture.jsonl", "jwt"),
     ("rollout-fixture.jsonl", "private_key_block"),
