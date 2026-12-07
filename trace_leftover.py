@@ -3533,6 +3533,38 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # PrivateAI API tokens are exactly 32 lowercase
+        # alphanumeric characters with no service prefix, so
+        # this uses the semi-generic form: it fires only
+        # behind a `privateai` / `private_ai` / `private-ai`
+        # identifier and an assignment separator and captures
+        # the body (gitleaks' privateai-api-token rule). No
+        # PrivateAI pattern existed before; a bare 32-char
+        # string elsewhere is intentionally not matched.
+        "privateai_api_token",
+        re.compile(
+            rb"(?i)(?:private[_\-]?ai)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"([a-z0-9]{32})(?![a-z0-9])"
+        ),
+        1,
+    ),
+    (
+        # New York Times API access tokens are exactly 32
+        # characters of [a-z0-9=_-] with no service prefix,
+        # so this uses the semi-generic form: it fires only
+        # behind a `nytimes` identifier and an assignment
+        # separator and captures the body (gitleaks'
+        # nytimes-access-token rule). No NYTimes pattern
+        # existed before; a bare 32-char string elsewhere
+        # is intentionally not matched.
+        "nytimes_access_token",
+        re.compile(
+            rb"(?i)(?:nytimes)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"([a-z0-9=_\-]{32})(?![a-z0-9=_\-])"
+        ),
+        1,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern

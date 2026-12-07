@@ -9,6 +9,25 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: PrivateAI API
+  tokens (exactly 32 lowercase alphanumeric
+  characters, only behind a `privateai` /
+  `private_ai` / `private-ai` identifier and an
+  assignment separator; a bare 32-character
+  string is intentionally not matched) and
+  New York Times API access tokens (exactly 32
+  characters of `[a-z0-9=_-]`, only behind a
+  `nytimes` identifier and an assignment
+  separator; a bare 32-character string is
+  intentionally not matched). Both formats
+  follow gitleaks' published rules and neither
+  service had a pattern before. Fixtures plant
+  dummies in a Codex rollout; the mutation
+  check confirms only the new pairs fail when
+  each pattern is broken, and bare / short /
+  wrong-identifier forms do not fire while the
+  canonical forms do.
+
 - Two new detection patterns: Webflow API
   tokens (exactly 64 lowercase hex characters,
   only behind a `webflow` identifier and an
