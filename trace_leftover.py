@@ -1904,6 +1904,44 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Finnhub access tokens are exactly 20 lowercase
+        # alphanumeric characters with no fixed prefix, so
+        # -- exactly as the gitleaks finnhub-access-token
+        # rule does -- the pattern is semi-generic: it only
+        # fires behind a "finnhub" identifier and an
+        # assignment separator, and group 1 is the token.
+        # Market-data wiring runs inside agent sessions, so
+        # a token pasted into a record under its
+        # FINNHUB_API_KEY name was missed before; a bare
+        # 20-character string elsewhere is intentionally
+        # not matched.
+        "finnhub_access_token",
+        re.compile(
+            rb"(?i)(?:finnhub)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"([a-z0-9]{20})(?![a-z0-9])"
+        ),
+        1,
+    ),
+    (
+        # Twitch API tokens are exactly 30 lowercase
+        # alphanumeric characters with no fixed prefix, so
+        # -- exactly as the gitleaks twitch-api-token rule
+        # does -- the pattern is semi-generic: it only
+        # fires behind a "twitch" identifier and an
+        # assignment separator, and group 1 is the token.
+        # Streaming wiring runs inside agent sessions, so
+        # a token pasted into a record under its
+        # TWITCH_API_TOKEN name was missed before; a bare
+        # 30-character string elsewhere is intentionally
+        # not matched.
+        "twitch_api_token",
+        re.compile(
+            rb"(?i)(?:twitch)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"([a-z0-9]{30})(?![a-z0-9])"
+        ),
+        1,
+    ),
+    (
         # PlanetScale database passwords carry a "pscale_pw_"
         # prefix plus exactly 43 word / hyphen characters (the
         # gitleaks planetscale-password rule fixes that shape).
