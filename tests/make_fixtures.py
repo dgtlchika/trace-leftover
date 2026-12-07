@@ -226,6 +226,8 @@ DUMMIES: dict[str, str] = {
     "maxmind_license_key": "aB1cD2" + "_" + "eF3gH4" * 4 + "iJ5kL" + "_mmk",
     "plaid_secret_key": "pL41dS3cr3t" * 2 + "pL41dS3c",
     "travisci_access_token": "tR4v1s" * 3 + "tR4v",
+    "intra42_client_secret": "s-s4t2ud-" + "0123456789abcdef" * 4,
+    "finicity_api_token": "a1b2c3d4" * 4,
     "ngrok_authtoken": "2" + "aB1" * 8 + "CD" + "_" + "eF2" * 7,
     "gitlab_ci_build_token": "glcbt-" + "cD2_" * 8,
     "woocommerce_consumer_key": "ck_" + "a1" * 20,
@@ -450,6 +452,8 @@ def build_fixture_home(root: Path) -> dict[str, str]:
 + _jsonl_line(f"maxmind license key {DUMMIES['maxmind_license_key']} was pasted")
 + _jsonl_line(f"plaid_secret={DUMMIES['plaid_secret_key']} for banking")
         + _jsonl_line(f"travis_token={DUMMIES['travisci_access_token']} for ci")
+        + _jsonl_line(f"intra42 client secret {DUMMIES['intra42_client_secret']} was logged")
+        + _jsonl_line(f"finicity_api_token={DUMMIES['finicity_api_token']} was pasted")
 + _jsonl_line(f"postmark_api_token={DUMMIES['postmark_api_token']} for push")
         + _jsonl_line(f"session jwt {DUMMIES['jwt_token']} was logged")
         + _jsonl_line(f"pasted key block {DUMMIES['private_key_block']} here")
@@ -1134,6 +1138,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("rollout-fixture.jsonl", "maxmind_license_key"),
     ("rollout-fixture.jsonl", "plaid_secret_key"),
     ("rollout-fixture.jsonl", "travisci_access_token"),
+    ("rollout-fixture.jsonl", "intra42_client_secret"),
+    ("rollout-fixture.jsonl", "finicity_api_token"),
     ("grok-session-fixture.jsonl", "xai_api_key"),
     ("rollout-fixture.jsonl", "jwt"),
     ("rollout-fixture.jsonl", "private_key_block"),

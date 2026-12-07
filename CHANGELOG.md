@@ -9,6 +9,19 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Intra42 client secrets
+  (the fixed `s-s4t2ud-` / `s-s4t2af-` prefix plus
+  exactly 64 hex characters, as fixed by the gitleaks
+  intra42-client-secret rule) and Finicity API tokens
+  (exactly 32 lowercase hex characters, only behind a
+  `finicity` identifier and an assignment separator,
+  as fixed by the gitleaks finicity-api-token rule).
+  Fixtures plant dummies in a Codex rollout; the
+  mutation check confirms only the new pairs fail when
+  each pattern is broken, and bare / short /
+  wrong-prefix forms do not fire while the canonical
+  forms do.
+
 - Two new detection patterns: Plaid secret keys
   (exactly 30 alphanumeric characters, only behind a
   `plaid` identifier and an assignment separator, as

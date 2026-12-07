@@ -2250,6 +2250,33 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Intra42 client secrets carry a fixed
+        # "s-s4t2ud-" / "s-s4t2af-" prefix plus exactly 64
+        # hex characters (the gitleaks intra42-client-secret
+        # rule fixes that shape). 42 School API wiring runs
+        # inside agent sessions, so a secret pasted into a
+        # record surfaced only behind a named assignment
+        # before.
+        "intra42_client_secret",
+        re.compile(rb"s-s4t2(?:ud|af)-[0-9a-fA-F]{64}"),
+        0,
+    ),
+    (
+        # Finicity API tokens are exactly 32 lowercase hex
+        # characters with no fixed prefix, so -- as the
+        # gitleaks finicity-api-token rule does -- the
+        # pattern is semi-generic: it only fires behind a
+        # "finicity" identifier and an assignment separator,
+        # and group 1 is the token. A bare 32-hex string
+        # elsewhere is intentionally not matched.
+        "finicity_api_token",
+        re.compile(
+            rb"(?i)(?:finicity)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"([a-f0-9]{32})(?![a-f0-9])"
+        ),
+        1,
+    ),
+    (
         # PlanetScale database passwords carry a "pscale_pw_"
         # prefix plus exactly 43 word / hyphen characters (the
         # gitleaks planetscale-password rule fixes that shape).
