@@ -9,6 +9,24 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Bittrex access
+  tokens (exactly 32 alphanumeric characters, only
+  behind a `bittrex` identifier and an assignment
+  separator, as fixed by the gitleaks
+  bittrex-access-token rule; the gitleaks
+  bittrex-secret-key rule uses the same shape, so
+  one pattern covers both halves of the pair) and
+  Looker client secrets (exactly 24 alphanumeric
+  characters, only behind a `looker` identifier and
+  an assignment separator, as fixed by the gitleaks
+  looker-client-secret rule; the 20-character
+  Looker client ID is an identifier and is not
+  matched). Fixtures plant dummies in a Codex
+  rollout; the mutation check confirms only the
+  new pairs fail when each pattern is broken, and
+  bare / short / wrong-identifier forms do not fire
+  while the canonical forms do.
+
 - Two new detection patterns: FreshBooks access
   tokens (exactly 64 lowercase alphanumeric
   characters, only behind a `freshbooks` identifier

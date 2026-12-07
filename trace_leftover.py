@@ -2918,6 +2918,43 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Bittrex access tokens are exactly 32 alphanumeric
+        # characters with no fixed prefix, so -- as the gitleaks
+        # bittrex-access-token rule does -- the pattern is
+        # semi-generic: it only fires behind a "bittrex"
+        # identifier and an assignment separator, and group 1
+        # is the token. The gitleaks bittrex-secret-key rule
+        # uses the same shape for the secret half of the pair,
+        # so this one pattern covers both halves. Exchange
+        # wiring runs inside agent sessions, so a token pasted
+        # into a record under its BITTREX name was missed
+        # before; a bare 32-character string elsewhere is
+        # intentionally not matched.
+        "bittrex_access_token",
+        re.compile(
+            rb"(?i)(?:bittrex)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"([A-Za-z0-9]{32})(?![A-Za-z0-9])"
+        ),
+        1,
+    ),
+    (
+        # Looker client secrets are exactly 24 alphanumeric
+        # characters with no fixed prefix, so -- as the
+        # gitleaks looker-client-secret rule does -- the
+        # pattern is semi-generic: it only fires behind a
+        # "looker" identifier and an assignment separator, and
+        # group 1 is the secret. The 20-character Looker
+        # client ID is an identifier rather than a secret and
+        # is intentionally not matched, as is a bare
+        # 24-character string elsewhere.
+        "looker_client_secret",
+        re.compile(
+            rb"(?i)(?:looker)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"([A-Za-z0-9]{24})(?![A-Za-z0-9])"
+        ),
+        1,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern
