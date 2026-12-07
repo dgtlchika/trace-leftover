@@ -9,6 +9,24 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Asana client
+  secrets (exactly 32 lowercase alphanumeric
+  characters, only behind an `asana` identifier
+  and an assignment separator, as fixed by the
+  gitleaks asana-client-secret rule; the existing
+  pattern covers only the `1/...` personal access
+  token form) and Alibaba Cloud secret keys
+  (exactly 30 lowercase alphanumeric characters,
+  only behind an `alibaba` identifier and an
+  assignment separator, as fixed by the gitleaks
+  alibaba-secret-key rule; the existing pattern
+  covers only the `LTAI...` AccessKey ID form).
+  Fixtures plant dummies in a Codex rollout; the
+  mutation check confirms only the new pairs fail
+  when each pattern is broken, and bare / short /
+  wrong-identifier forms do not fire while the
+  canonical forms do.
+
 - Two new detection patterns: Discord client
   secrets (exactly 32 extended alphanumeric
   characters, only behind a `discord` identifier

@@ -3070,6 +3070,42 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Asana client secrets are exactly 32 lowercase
+        # alphanumeric characters with no fixed prefix, so -- as
+        # the gitleaks asana-client-secret rule does -- the
+        # pattern is semi-generic: it only fires behind an
+        # "asana" identifier and an assignment separator, and
+        # group 1 is the secret. The existing asana pattern
+        # covers only the "1/..." personal access token form, so
+        # an OAuth client secret pasted into a record under its
+        # ASANA name was missed before; a bare 32-character
+        # string elsewhere is intentionally not matched.
+        "asana_client_secret",
+        re.compile(
+            rb"(?i)(?:asana)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"([a-z0-9]{32})(?![a-z0-9])"
+        ),
+        1,
+    ),
+    (
+        # Alibaba Cloud secret keys are exactly 30 lowercase
+        # alphanumeric characters with no fixed prefix, so -- as
+        # the gitleaks alibaba-secret-key rule does -- the
+        # pattern is semi-generic: it only fires behind an
+        # "alibaba" identifier and an assignment separator, and
+        # group 1 is the key. The existing alibaba pattern
+        # covers only the "LTAI..." AccessKey ID form, so a
+        # secret key pasted into a record under its ALIBABA name
+        # was missed before; a bare 30-character string
+        # elsewhere is intentionally not matched.
+        "alibaba_secret_key",
+        re.compile(
+            rb"(?i)(?:alibaba)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"([a-z0-9]{30})(?![a-z0-9])"
+        ),
+        1,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern
