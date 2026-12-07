@@ -1482,6 +1482,46 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Hetzner Cloud API tokens are 64-character
+        # alphanumeric strings with no fixed prefix (the
+        # Hetzner Cloud documentation fixes the length and
+        # shows a mixed alphanumeric example), so -- exactly
+        # as the Okta and Scaleway rules above do -- the
+        # pattern is semi-generic: it only fires behind a
+        # "hetzner" / "hcloud" identifier and an assignment
+        # separator, and group 1 is the token. Cloud wiring
+        # runs inside agent sessions, so a token pasted into
+        # a record under its HCLOUD_TOKEN name was missed
+        # before; a bare 64-character string elsewhere is
+        # intentionally not matched.
+        "hetzner_cloud_api_token",
+        re.compile(
+            rb"(?i)(?:hetzner|hcloud)[ \t\w.\-]{0,20}[:=][ \t\x22']{0,3}"
+            rb"([A-Za-z0-9]{64})(?![A-Za-z0-9])"
+        ),
+        1,
+    ),
+    (
+        # Datadog API keys are exactly 32 lowercase hex
+        # characters and Datadog application keys exactly
+        # 40 (Datadog's key documentation and format checks
+        # fix those shapes), again with no fixed prefix, so
+        # the pattern is semi-generic like the Hetzner one:
+        # it only fires behind a "datadog" / "dd_api" /
+        # "dd_app" identifier and an assignment separator,
+        # and group 1 is the key. Monitoring wiring runs
+        # inside agent sessions, so a key pasted into a
+        # record under its DD_API_KEY name was missed
+        # before; a bare hex string elsewhere (a git SHA,
+        # say) is intentionally not matched.
+        "datadog_api_key",
+        re.compile(
+            rb"(?i)(?:datadog|dd_api|dd_app)[ \t\w.\-]{0,20}[:=][ \t\x22']{0,3}"
+            rb"([0-9a-f]{32}|[0-9a-f]{40})(?![0-9a-f])"
+        ),
+        1,
+    ),
+    (
         # PlanetScale database passwords carry a "pscale_pw_"
         # prefix plus exactly 43 word / hyphen characters (the
         # gitleaks planetscale-password rule fixes that shape).

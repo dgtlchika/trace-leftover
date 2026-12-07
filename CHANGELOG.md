@@ -9,6 +9,26 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Hetzner Cloud API
+  tokens (exactly 64 alphanumeric characters with
+  no fixed prefix, so the pattern is semi-generic
+  like the Okta and Scaleway ones: it only fires
+  behind a `hetzner` / `hcloud` identifier and an
+  assignment separator; Hetzner's documentation
+  fixes the 64-character length) and Datadog API
+  keys (exactly 32 lowercase hex characters, or 40
+  for application keys, likewise semi-generic
+  behind a `datadog` / `dd_api` / `dd_app`
+  identifier). Bare 64-character strings and bare
+  hex strings are intentionally not matched.
+  Fixtures plant dummies in a Codex rollout; the
+  mutation check confirms only the new pairs fail
+  when each pattern is broken, and short bodies, a
+  bare token and a bare hex string do not fire
+  while the canonical forms do.
+
+### Added
+
 - Two new detection patterns: Cloudflare API
   credentials in the current scannable format
   (`cfk_` global keys, `cfut_` user tokens, `cfat_`

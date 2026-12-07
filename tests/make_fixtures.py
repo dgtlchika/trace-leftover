@@ -183,6 +183,8 @@ DUMMIES: dict[str, str] = {
     "scaleway_secret_key": "12345678-1234-1234-1234-" + "123456789abc",
     "cloudflare_api_token": "cfut_" + "aB1-" * 12,
     "upstash_qstash_signing_key": "sig_" + "cD2" * 10,
+    "hetzner_cloud_api_token": "aB1" * 21 + "Z",
+    "datadog_api_key": "0123456789abcdef" * 2,
     "gitlab_ci_build_token": "glcbt-" + "cD2_" * 8,
     "woocommerce_consumer_key": "ck_" + "a1" * 20,
     "woocommerce_consumer_secret": "cs_" + "b2" * 20,
@@ -363,6 +365,8 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + _jsonl_line(f"scaleway_secret_key={DUMMIES['scaleway_secret_key']} for cloud")
         + _jsonl_line(f"cloudflare token {DUMMIES['cloudflare_api_token']} for dns")
         + _jsonl_line(f"qstash signing key {DUMMIES['upstash_qstash_signing_key']} for webhooks")
+        + _jsonl_line(f"hcloud_token={DUMMIES['hetzner_cloud_api_token']} for cloud")
+        + _jsonl_line(f"dd_api_key={DUMMIES['datadog_api_key']} for monitoring")
         + _jsonl_line(f"session jwt {DUMMIES['jwt_token']} was logged")
         + _jsonl_line(f"pasted key block {DUMMIES['private_key_block']} here")
         + _jsonl_line("nothing secret in this line"),
@@ -1002,6 +1006,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("rollout-fixture.jsonl", "scaleway_secret_key"),
     ("rollout-fixture.jsonl", "cloudflare_api_token"),
     ("rollout-fixture.jsonl", "upstash_qstash_signing_key"),
+    ("rollout-fixture.jsonl", "hetzner_cloud_api_token"),
+    ("rollout-fixture.jsonl", "datadog_api_key"),
     ("grok-session-fixture.jsonl", "xai_api_key"),
     ("rollout-fixture.jsonl", "jwt"),
     ("rollout-fixture.jsonl", "private_key_block"),
