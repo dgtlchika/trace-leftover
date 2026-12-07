@@ -202,6 +202,8 @@ DUMMIES: dict[str, str] = {
     "braze_api_key": "22223333-4444-5555-6666-" + "777788889999",
     "etsy_access_token": "ab12cd34" + "ef56gh78" + "ij90kl12",
     "mattermost_access_token": "mn34op56" + "qr78st90" + "uv12wx34" + "yz",
+    "imagekit_private_key": "private_" + "aB1cD2eF" * 4,
+    "postmark_api_token": "13572468-1357-2468-1357-" + "246813579abc",
     "ngrok_authtoken": "2" + "aB1" * 8 + "CD" + "_" + "eF2" * 7,
     "gitlab_ci_build_token": "glcbt-" + "cD2_" * 8,
     "woocommerce_consumer_key": "ck_" + "a1" * 20,
@@ -403,6 +405,8 @@ def build_fixture_home(root: Path) -> dict[str, str]:
 + _jsonl_line(f"braze_api_key={DUMMIES['braze_api_key']} for push")
 + _jsonl_line(f"etsy_access_token={DUMMIES['etsy_access_token']} for push")
 + _jsonl_line(f"mattermost_access_token={DUMMIES['mattermost_access_token']} for push")
++ _jsonl_line(f"imagekit_private_key={DUMMIES['imagekit_private_key']} for push")
++ _jsonl_line(f"postmark_api_token={DUMMIES['postmark_api_token']} for push")
         + _jsonl_line(f"session jwt {DUMMIES['jwt_token']} was logged")
         + _jsonl_line(f"pasted key block {DUMMIES['private_key_block']} here")
         + _jsonl_line("nothing secret in this line"),
@@ -1062,6 +1066,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("rollout-fixture.jsonl", "braze_api_key"),
     ("rollout-fixture.jsonl", "etsy_access_token"),
     ("rollout-fixture.jsonl", "mattermost_access_token"),
+    ("rollout-fixture.jsonl", "imagekit_private_key"),
+    ("rollout-fixture.jsonl", "postmark_api_token"),
     ("grok-session-fixture.jsonl", "xai_api_key"),
     ("rollout-fixture.jsonl", "jwt"),
     ("rollout-fixture.jsonl", "private_key_block"),

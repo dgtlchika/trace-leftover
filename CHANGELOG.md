@@ -9,6 +9,21 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: ImageKit private API keys
+  (`private_...` plus 20 or more alphanumeric characters;
+  ImageKit's API-keys documentation states the private
+  key always starts with `private_`, and the client-safe
+  `public_...` form is intentionally not matched) and
+  Postmark API tokens (a bare UUID with no fixed prefix,
+  semi-generic behind a `postmark` identifier and an
+  assignment separator, as shown by the UUID example in
+  Postmark's own documentation). Bare UUIDs are
+  intentionally not matched. Fixtures plant dummies in
+  a Codex rollout; the mutation check confirms only
+  the new pairs fail when each pattern is broken, and
+  short / bare / public forms do not fire while the
+  canonical forms do.
+
 - Two new detection patterns: Etsy access tokens
   (exactly 24 lowercase alphanumeric characters with
   no fixed prefix, semi-generic behind an `etsy`

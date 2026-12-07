@@ -1845,6 +1845,39 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # ImageKit private API keys always start with the
+        # "private_" prefix (ImageKit's API-keys documentation
+        # states this explicitly; the client-safe counterpart
+        # starts with "public_"). The body is alphanumeric, so
+        # snake_case identifiers such as a long
+        # "private_some_setting_name" do not fire. Media
+        # wiring runs inside agent sessions, so a private key
+        # pasted into a record was missed before -- it only
+        # surfaced behind a named assignment.
+        "imagekit_private_key",
+        re.compile(rb"private_[A-Za-z0-9]{20,}(?![A-Za-z0-9])"),
+        0,
+    ),
+    (
+        # Postmark server / account API tokens are bare UUIDs
+        # (36 characters, 8-4-4-4-12 hex; Postmark's own blog
+        # example shows the UUID shape), so the pattern is
+        # semi-generic: it only fires behind a "postmark"
+        # identifier and an assignment separator, and group 1
+        # is the token. Mail-sending wiring runs inside agent
+        # sessions, so a token pasted into a record under its
+        # POSTMARK_SERVER_TOKEN name was missed before; a bare
+        # UUID elsewhere is intentionally not matched. (The
+        # existing postman_api_key pattern covers Postman, a
+        # different service.)
+        "postmark_api_token",
+        re.compile(
+            rb"(?i)(?:postmark)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?![0-9a-f\-])"
+        ),
+        1,
+    ),
+    (
         # PlanetScale database passwords carry a "pscale_pw_"
         # prefix plus exactly 43 word / hyphen characters (the
         # gitleaks planetscale-password rule fixes that shape).
