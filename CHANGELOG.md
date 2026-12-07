@@ -9,6 +9,25 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Cloudflare Origin
+  CA keys (`v1.0-` plus exactly 24 lowercase hex
+  characters, a hyphen and exactly 146 lowercase
+  hex characters, as fixed by the gitleaks
+  cloudflare-origin-ca-key rule; the existing
+  patterns cover only the `cfk_...` / `cfut_...` /
+  `cfat_...` / `cfoat_...` API tokens and the
+  semi-generic Global API key) and New Relic
+  Insights insert keys (`NRII-` plus exactly 32
+  lowercase alphanumeric / hyphen characters, as
+  fixed by the gitleaks new-relic-insert-key rule;
+  the existing patterns cover only the `NRAK-`
+  user API key and the `NRJS-` browser token).
+  Fixtures plant dummies in a Codex rollout; the
+  mutation check confirms only the new pairs fail
+  when each pattern is broken, and short /
+  wrong-prefix forms do not fire while the
+  canonical forms do.
+
 - Two new detection patterns: Asana client
   secrets (exactly 32 lowercase alphanumeric
   characters, only behind an `asana` identifier

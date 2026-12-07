@@ -3106,6 +3106,29 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Cloudflare Origin CA keys are "v1.0-" plus exactly 24
+        # lowercase hex characters, a hyphen and exactly 146
+        # lowercase hex characters (the gitleaks
+        # cloudflare-origin-ca-key rule). The existing Cloudflare
+        # patterns cover the cfk_ / cfut_ / cfat_ / cfoat_ API
+        # tokens and the semi-generic Global API key only, so an
+        # Origin CA key pasted into a session record was missed.
+        "cloudflare_origin_ca_key",
+        re.compile(rb"v1\.0-[a-f0-9]{24}-[a-f0-9]{146}"),
+        0,
+    ),
+    (
+        # New Relic Insights insert keys are "NRII-" plus exactly
+        # 32 lowercase alphanumeric / hyphen characters (the
+        # gitleaks new-relic-insert-key rule). The existing New
+        # Relic patterns cover only the NRAK- user API key and
+        # the NRJS- browser token, so an insert key pasted into
+        # a session record was missed.
+        "new_relic_insert_key",
+        re.compile(rb"NRII-[a-z0-9\-]{32}"),
+        0,
+    ),
+    (
         # JSON Web Tokens: the header segment is base64url JSON and
         # starts with "eyJ" (the encoding of '{"'). Session records
         # routinely embed them (auth logs, API traces), and no pattern
