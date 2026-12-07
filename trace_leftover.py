@@ -3946,6 +3946,54 @@ def iter_cursor_config_targets(config_dir: Path):
                 yield path
 
 
+def iter_opencode_targets(data_dir: Path):
+    """Yield files to scan under ~/.local/share/opencode (OpenCode).
+
+    OpenCode keeps its application data outside every existing target:
+    the data directory (XDG_DATA_HOME/opencode, default
+    ~/.local/share/opencode) holds auth.json -- the plaintext provider
+    credential store (API keys and OAuth tokens added with /connect) --
+    opencode.db, the SQLite database that holds projects, sessions and
+    messages (and, in OpenCode 2, the credentials themselves), log/
+    with the application logs, and the v1 session stores under
+    storage/ and project/. Layout per the official OpenCode docs
+    (providers / troubleshooting pages, verified 2026-12-08); no local
+    install existed on the measured machines, so the fixture layout
+    follows the docs rather than a live install. snapshot/ holds git
+    snapshots of project code, not session records, so it stays out of
+    scope like Cursor's plugins/.
+    """
+    if data_dir.is_dir():
+        db_name = re.compile(r"\.(db|sqlite|sqlite3)(-wal|-shm)?$")
+        for path in sorted(data_dir.iterdir()):
+            if not path.is_file():
+                continue
+            # SQLite databases (incl. WAL/SHM sidecars) and top-level
+            # text records. auth.json -- the plaintext credential
+            # store -- is a top-level JSON file, so the suffix check
+            # is what covers it.
+            if db_name.search(path.name) or path.suffix in {".jsonl", ".json", ".txt", ".md", ".log"}:
+                yield path
+    yield from _iter_tree(data_dir / "log")
+    yield from _iter_tree(data_dir / "storage")
+    yield from _iter_tree(data_dir / "project")
+
+
+def iter_opencode_config_targets(config_dir: Path):
+    """Yield files to scan under ~/.config/opencode (OpenCode config).
+
+    The global config (opencode.json / opencode.jsonc) lives under
+    ~/.config/opencode, outside the data directory, and a provider
+    entry in it can carry its own apiKey; service.json holds the
+    variables handed to the background service in plaintext JSON.
+    Neither is reached by the data-directory scans.
+    """
+    if config_dir.is_dir():
+        for path in sorted(config_dir.iterdir()):
+            if path.is_file() and path.suffix in {".json", ".jsonc", ".txt", ".md", ".log"}:
+                yield path
+
+
 def iter_aider_targets(home: Path):
     """Yield Aider's record files, which live in the home root itself.
 
@@ -4084,6 +4132,17 @@ def run(
             targets.extend(aider_files)
         else:
             print("note: no ~/.aider* files found, skipped", file=sys.stderr)
+    if only in (None, "opencode"):
+        opencode_dir = home / ".local" / "share" / "opencode"
+        if opencode_dir.is_dir():
+            targets.extend(iter_opencode_targets(opencode_dir))
+        else:
+            print(f"note: {opencode_dir} not found, skipped", file=sys.stderr)
+        # The global config (~/.config/opencode) lives outside the
+        # data directory; scan it as part of this target too.
+        opencode_config_dir = home / ".config" / "opencode"
+        if opencode_config_dir.is_dir():
+            targets.extend(iter_opencode_config_targets(opencode_config_dir))
     if only in (None, "mem0"):
         mem0_dir = home / ".mem0"
         if mem0_dir.is_dir():
@@ -4183,7 +4242,7 @@ def main(argv: list[str] | None = None) -> int:
         description=(
             "Read-only scanner for secret-like leftovers in AI agent session "
             "records (Codex CLI / Claude Code / Gemini CLI / Antigravity CLI / "
-            "Grok Build / Cursor / Aider / Mem0). Masked output, "
+            "Grok Build / Cursor / Aider / Mem0 / OpenCode). Masked output, "
             "fully offline."
         ),
     )
@@ -4195,7 +4254,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode"],
         default=None,
         help="Scan only one agent's records.",
     )

@@ -257,6 +257,17 @@ def main() -> int:
             and len(payload_e["findings"]) > 0,
         )
 
+        proc_o = run_cli(home, "--json", "--only", "opencode")
+        payload_o = json.loads(proc_o.stdout)
+        check(
+            "--only opencode scans only opencode stores (.local/share/opencode + .config/opencode)",
+            all(
+                "opencode" in Path(f["path"]).parts
+                for f in payload_o["findings"]
+            )
+            and len(payload_o["findings"]) > 0,
+        )
+
         # --- Human mode summary line (v0.2) -----------------------------------
         check(
             "human mode starts with Summary line",

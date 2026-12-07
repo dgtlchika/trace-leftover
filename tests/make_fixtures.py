@@ -998,6 +998,37 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- OpenCode: ~/.local/share/opencode + ~/.config/opencode --------------
+    # OpenCode keeps auth.json (plaintext provider credentials) and
+    # opencode.db (SQLite sessions/messages, and v2 credentials) in its
+    # data directory, with logs and v1 session stores beside them; the
+    # global config under ~/.config/opencode can carry provider apiKey
+    # entries. No existing target reached either tree.
+    oc_dir = root / ".local" / "share" / "opencode"
+    (oc_dir / "log").mkdir(parents=True)
+    (oc_dir / "storage" / "session").mkdir(parents=True)
+    (oc_dir / "auth.json").write_text(
+        json.dumps({"openai": {"type": "api", "key": DUMMIES["slack_token"]}}),
+        encoding="utf-8",
+    )
+    (oc_dir / "opencode.db").write_bytes(
+        b"SQLite format 3\x00" + DUMMIES["github_token_classic"].encode() + b"\x00"
+    )
+    (oc_dir / "log" / "opencode-fixture.log").write_text(
+        f"provider call: Authorization: Bearer {DUMMIES['bearer_token']}\n",
+        encoding="utf-8",
+    )
+    (oc_dir / "storage" / "session" / "opencode-session-fixture.json").write_text(
+        json.dumps({"api_key": DUMMIES["generic_assignment"]}),
+        encoding="utf-8",
+    )
+    oc_config_dir = root / ".config" / "opencode"
+    oc_config_dir.mkdir(parents=True)
+    (oc_config_dir / "opencode.json").write_text(
+        json.dumps({"provider": {"anthropic": {"options": {"apiKey": DUMMIES["anthropic_api_key"]}}}}),
+        encoding="utf-8",
+    )
+
     # --- Clean control file ------------------------------------------------
     clean = codex_sessions / "rollout-clean.jsonl"
     clean.write_text(_jsonl_line("hello world, nothing to see here"), encoding="utf-8")
@@ -1018,6 +1049,11 @@ EXPECTED: set[tuple[str, str]] = {
     ("fixture.sqlite-wal", "github_token_fine_grained"),
     ("auth.json", "openai_api_key"),
     ("auth.json", "generic_assignment"),
+    ("auth.json", "slack_token"),
+    ("opencode.db", "github_token_classic"),
+    ("opencode-fixture.log", "bearer_token"),
+    ("opencode-session-fixture.json", "generic_assignment"),
+    ("opencode.json", "anthropic_api_key"),
     ("session-fixture.jsonl", "anthropic_api_key"),
     ("session-fixture.jsonl", "generic_assignment"),
     ("rollout-prefixed.jsonl", "generic_assignment"),

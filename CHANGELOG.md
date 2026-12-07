@@ -9,6 +9,8 @@ version tag is cut.
 
 ### Added
 
+- New scan target: OpenCode. The data directory `~/.local/share/opencode` (top-level databases and text records, including `auth.json` -- the plaintext provider credential store -- and `opencode.db`, the SQLite store of projects, sessions and messages, which in OpenCode 2 also holds the credentials; plus the `log/`, `storage/` and `project/` trees) and the global config under `~/.config/opencode` (`opencode.json` / `opencode.jsonc`, whose provider entries can carry an `apiKey`, and `service.json`) were outside every existing target. Layout follows the official OpenCode documentation (verified 2026-12-08); `snapshot/` holds git snapshots of project code, not session records, so it stays out of scope. Fixtures plant dummies in the data and config stores; the mutation check confirms the new pairs fail when the target wiring is broken, and `--only opencode` scans only these stores.
+
 - Two new detection patterns: Twitter bearer
   tokens (22 `A` characters followed by 80 to
   100 alphanumeric / `%` characters, only
