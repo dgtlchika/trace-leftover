@@ -2186,6 +2186,31 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # ClickHouse Cloud API secret keys begin with the
+        # fixed "4b1d" prefix plus exactly 38 alphanumeric
+        # characters (42 in total; the shape fixed by the
+        # gitleaks clickhouse-cloud-api-secret-key rule).
+        # ClickHouse Cloud wiring runs inside agent
+        # sessions, so a secret key pasted into a record
+        # only surfaced behind a named assignment before.
+        "clickhouse_cloud_secret_key",
+        re.compile(rb"4b1d[A-Za-z0-9]{38}(?![A-Za-z0-9])"),
+        0,
+    ),
+    (
+        # MaxMind license keys are two alphanumeric
+        # segments (6 and 29 characters) joined by
+        # underscores and terminated by the fixed "_mmk"
+        # suffix (the shape fixed by the gitleaks
+        # maxmind-license-key rule). GeoIP update wiring
+        # runs inside agent sessions, so a license key
+        # pasted into a record only surfaced behind a
+        # named assignment before.
+        "maxmind_license_key",
+        re.compile(rb"[A-Za-z0-9]{6}_[A-Za-z0-9]{29}_mmk(?![A-Za-z0-9_])"),
+        0,
+    ),
+    (
         # PlanetScale database passwords carry a "pscale_pw_"
         # prefix plus exactly 43 word / hyphen characters (the
         # gitleaks planetscale-password rule fixes that shape).

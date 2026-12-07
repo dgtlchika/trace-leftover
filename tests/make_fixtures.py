@@ -222,6 +222,8 @@ DUMMIES: dict[str, str] = {
     "sumologic_access_token": "s1u2m3o4" * 8,
     "onesignal_api_key": "os_v2_app_" + "oN3s" * 16,
     "sidekiq_sensitive_url": "https://" + "cafebabe" + ":" + "deadbeef" + "@gems.contribsys.com",
+    "clickhouse_cloud_secret_key": "4b1d" + "cL1c" * 9 + "Ab",
+    "maxmind_license_key": "aB1cD2" + "_" + "eF3gH4" * 4 + "iJ5kL" + "_mmk",
     "ngrok_authtoken": "2" + "aB1" * 8 + "CD" + "_" + "eF2" * 7,
     "gitlab_ci_build_token": "glcbt-" + "cD2_" * 8,
     "woocommerce_consumer_key": "ck_" + "a1" * 20,
@@ -442,6 +444,8 @@ def build_fixture_home(root: Path) -> dict[str, str]:
 + _jsonl_line(f"sumologic_access_token={DUMMIES['sumologic_access_token']} was pasted")
 + _jsonl_line(f"onesignal api key {DUMMIES['onesignal_api_key']} was logged")
 + _jsonl_line(f"gem source {DUMMIES['sidekiq_sensitive_url']} was pasted")
++ _jsonl_line(f"clickhouse cloud secret {DUMMIES['clickhouse_cloud_secret_key']} was logged")
++ _jsonl_line(f"maxmind license key {DUMMIES['maxmind_license_key']} was pasted")
 + _jsonl_line(f"postmark_api_token={DUMMIES['postmark_api_token']} for push")
         + _jsonl_line(f"session jwt {DUMMIES['jwt_token']} was logged")
         + _jsonl_line(f"pasted key block {DUMMIES['private_key_block']} here")
@@ -1122,6 +1126,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("rollout-fixture.jsonl", "sumologic_access_token"),
     ("rollout-fixture.jsonl", "onesignal_api_key"),
     ("rollout-fixture.jsonl", "sidekiq_sensitive_url"),
+    ("rollout-fixture.jsonl", "clickhouse_cloud_secret_key"),
+    ("rollout-fixture.jsonl", "maxmind_license_key"),
     ("grok-session-fixture.jsonl", "xai_api_key"),
     ("rollout-fixture.jsonl", "jwt"),
     ("rollout-fixture.jsonl", "private_key_block"),

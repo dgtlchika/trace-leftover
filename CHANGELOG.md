@@ -9,6 +9,19 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: ClickHouse Cloud API
+  secret keys (the fixed `4b1d` prefix plus exactly
+  38 alphanumeric characters, as fixed by the
+  gitleaks clickhouse-cloud-api-secret-key rule) and
+  MaxMind license keys (a 6-character alphanumeric
+  segment, an underscore, a 29-character segment and
+  the fixed `_mmk` suffix, as fixed by the gitleaks
+  maxmind-license-key rule). Fixtures plant dummies
+  in a Codex rollout; the mutation check confirms
+  only the new pairs fail when each pattern is
+  broken, and short / wrong-prefix / wrong-suffix
+  forms do not fire while the canonical forms do.
+
 - Two new detection patterns: OneSignal API keys
   (the current v2 format `os_v2_app_...` /
   `os_v2_org_...` plus a long alphanumeric body, as
