@@ -1980,6 +1980,39 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Cisco Meraki API keys are exactly 40 lowercase hex
+        # characters with no fixed prefix, so -- exactly as
+        # the gitleaks cisco-meraki-api-key rule does -- the
+        # pattern is semi-generic: it only fires behind a
+        # "meraki" identifier and an assignment separator,
+        # and group 1 is the key. Network wiring runs inside
+        # agent sessions, so a key pasted into a record under
+        # its MERAKI_API_KEY name was missed before; a bare
+        # 40-hex string elsewhere is intentionally not
+        # matched.
+        "meraki_api_key",
+        re.compile(
+            rb"(?i)(?:meraki)[ \t\w.\-]{0,20}[:=][ \t\x22\x27]{0,3}"
+            rb"([0-9a-f]{40})(?![0-9a-f])"
+        ),
+        1,
+    ),
+    (
+        # WakaTime API keys carry a "waka_" prefix plus a
+        # UUID body (WakaTime's own key validation fixes
+        # that shape: "waka_" followed by a UUID). The bare
+        # legacy UUID form is a plain UUID and is
+        # intentionally not matched. Editor time-tracking
+        # runs alongside agent sessions, so a key pasted
+        # into a record was missed before.
+        "wakatime_api_key",
+        re.compile(
+            rb"waka_[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-"
+            rb"[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
+        ),
+        0,
+    ),
+    (
         # PlanetScale database passwords carry a "pscale_pw_"
         # prefix plus exactly 43 word / hyphen characters (the
         # gitleaks planetscale-password rule fixes that shape).

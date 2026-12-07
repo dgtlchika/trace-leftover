@@ -9,6 +9,22 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Cisco Meraki API
+  keys (exactly 40 lowercase hex characters with
+  no fixed prefix, semi-generic behind a `meraki`
+  identifier and an assignment separator, as
+  fixed by the gitleaks cisco-meraki-api-key rule)
+  and WakaTime API keys (a `waka_` prefix plus a
+  UUID body, as fixed by WakaTime's own key
+  validation; the bare legacy UUID form is
+  intentionally not matched). Bare strings are
+  intentionally not matched for Meraki. Fixtures
+  plant dummies in a Codex rollout; the mutation
+  check confirms only the new pairs fail when
+  each pattern is broken, and short / bare /
+  wrong-identifier forms do not fire while the
+  canonical forms do.
+
 - Two new detection patterns: MessageBird access
   keys (exactly 25 lowercase alphanumeric characters
   with no fixed prefix, semi-generic behind a
