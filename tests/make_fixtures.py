@@ -1141,6 +1141,31 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Goose: ~/.config/goose + ~/.local/share/goose ----------------------
+    # Goose keeps its global config (config.yaml, plus the plaintext
+    # secrets.yaml fallback) under ~/.config/goose and its session
+    # database and logs under ~/.local/share/goose.
+    goose_config = root / ".config" / "goose"
+    goose_config.mkdir(parents=True)
+    (goose_config / "config.yaml").write_text(
+        json.dumps({"extensions": {"fixture": {"env": {"api_key": DUMMIES["generic_assignment"]}}}}),
+        encoding="utf-8",
+    )
+    (goose_config / "secrets.yaml").write_text(
+        f"ANTHROPIC_API_KEY: {DUMMIES['anthropic_api_key']}\n",
+        encoding="utf-8",
+    )
+    goose_data = root / ".local" / "share" / "goose" 
+    (goose_data / "sessions").mkdir(parents=True)
+    (goose_data / "logs").mkdir(parents=True)
+    (goose_data / "sessions" / "sessions.db").write_bytes(
+        b"goose session key " + DUMMIES["github_token_classic"].encode() + b" pasted"
+    )
+    (goose_data / "logs" / "goose-fixture.log").write_text(
+        f"provider call: Authorization: Bearer {DUMMIES['bearer_token']}\n",
+        encoding="utf-8",
+    )
+
     # --- Clean control file ------------------------------------------------
     clean = codex_sessions / "rollout-clean.jsonl"
     clean.write_text(_jsonl_line("hello world, nothing to see here"), encoding="utf-8")
@@ -1179,6 +1204,10 @@ EXPECTED: set[tuple[str, str]] = {
     ("copilot-process-fixture.log", "bearer_token"),
     ("kiro-session-fixture.jsonl", "anthropic_api_key"),
     ("windsurf-cascade-fixture.pb", "anthropic_api_key"),
+    ("secrets.yaml", "anthropic_api_key"),
+    ("config.yaml", "generic_assignment"),
+    ("sessions.db", "github_token_classic"),
+    ("goose-fixture.log", "bearer_token"),
     ("windsurf-memory-fixture.md", "github_token_classic"),
     ("mcp_config.json", "generic_assignment"),
     ("mcp.json", "generic_assignment"),

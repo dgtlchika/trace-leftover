@@ -4151,6 +4151,41 @@ def iter_windsurf_targets(codeium_dir: Path):
         yield mcp
 
 
+def iter_goose_config_targets(config_dir: Path):
+    """Yield Goose's config-side records under ~/.config/goose.
+
+    Goose (the Block / Agentic AI Foundation agent) keeps its global
+    config in ~/.config/goose/config.yaml -- provider and model
+    settings plus extension (MCP server) definitions whose env blocks
+    can carry plaintext secrets. Provider API keys themselves are
+    normally held in the OS keyring, but when no keyring is available
+    Goose falls back to plaintext file storage in
+    ~/.config/goose/secrets.yaml, and the ChatGPT Codex provider keeps
+    its OAuth tokens under ~/.config/goose/chatgpt_codex/. Layout
+    follows the Goose documentation (verified 2026-12-08); no local
+    install existed on the measured machines, so the fixture layout
+    is documentation-based.
+    """
+    if config_dir.is_dir():
+        for path in sorted(config_dir.iterdir()):
+            if path.is_file() and path.suffix in {".yaml", ".yml", ".json", ".txt", ".log"}:
+                yield path
+    yield from _iter_tree(config_dir / "chatgpt_codex")
+
+
+def iter_goose_targets(data_dir: Path):
+    """Yield Goose's data-side records under ~/.local/share/goose.
+
+    Session records live under sessions/ (sessions.db, the SQLite
+    store Goose has used since 1.10) and process / extension logs
+    under logs/. The scheduled_recipes/ tree holds recipe
+    definitions (prompts, not session records), so it stays out of
+    scope.
+    """
+    yield from _iter_tree(data_dir / "sessions")
+    yield from _iter_tree(data_dir / "logs")
+
+
 def iter_aider_targets(home: Path):
     """Yield Aider's record files, which live in the home root itself.
 
@@ -4313,6 +4348,17 @@ def run(
             targets.extend(iter_windsurf_targets(windsurf_dir))
         else:
             print(f"note: {windsurf_dir} not found, skipped", file=sys.stderr)
+    if only in (None, "goose"):
+        goose_data_dir = home / ".local" / "share" / "goose"
+        if goose_data_dir.is_dir():
+            targets.extend(iter_goose_targets(goose_data_dir))
+        else:
+            print(f"note: {goose_data_dir} not found, skipped", file=sys.stderr)
+        # The global config (~/.config/goose) lives outside the data
+        # directory; scan it as part of this target too.
+        goose_config_dir = home / ".config" / "goose"
+        if goose_config_dir.is_dir():
+            targets.extend(iter_goose_config_targets(goose_config_dir))
     if only in (None, "copilot"):
         copilot_dir = home / ".copilot"
         if copilot_dir.is_dir():
@@ -4447,7 +4493,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose"],
         default=None,
         help="Scan only one agent's records.",
     )
