@@ -9,6 +9,23 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: OneSignal API keys
+  (the current v2 format `os_v2_app_...` /
+  `os_v2_org_...` plus a long alphanumeric body, as
+  shown in OneSignal's Keys & IDs documentation; the
+  legacy bare-UUID REST key form is intentionally
+  not matched) and Sidekiq contribsys credentials
+  in gem-server URLs (two 8-character lowercase hex
+  segments joined by a colon as the userinfo of a
+  `gems.contribsys.com` / `enterprise.contribsys.com`
+  URL, as fixed by the gitleaks sidekiq-sensitive-url
+  rule; a bare hex pair is intentionally not
+  matched). Fixtures plant dummies in a Codex
+  rollout; the mutation check confirms only the new
+  pairs fail when each pattern is broken, and
+  short / wrong-prefix / bare forms do not fire
+  while the canonical forms do.
+
 - Two new detection patterns: Kraken API keys
   (80 to 90 base64-like characters with no service
   prefix, semi-generic behind a `kraken` identifier

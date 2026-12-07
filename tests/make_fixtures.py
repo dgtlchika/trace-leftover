@@ -220,6 +220,8 @@ DUMMIES: dict[str, str] = {
     "jenkins_api_token": "11" + "0123456789abcdef" * 2,
     "kraken_access_token": "kR4k" * 21,
     "sumologic_access_token": "s1u2m3o4" * 8,
+    "onesignal_api_key": "os_v2_app_" + "oN3s" * 16,
+    "sidekiq_sensitive_url": "https://" + "cafebabe" + ":" + "deadbeef" + "@gems.contribsys.com",
     "ngrok_authtoken": "2" + "aB1" * 8 + "CD" + "_" + "eF2" * 7,
     "gitlab_ci_build_token": "glcbt-" + "cD2_" * 8,
     "woocommerce_consumer_key": "ck_" + "a1" * 20,
@@ -438,6 +440,8 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + _jsonl_line(f"jenkins_api_token={DUMMIES['jenkins_api_token']} was pasted")
 + _jsonl_line(f"kraken_access_token={DUMMIES['kraken_access_token']} was pasted")
 + _jsonl_line(f"sumologic_access_token={DUMMIES['sumologic_access_token']} was pasted")
++ _jsonl_line(f"onesignal api key {DUMMIES['onesignal_api_key']} was logged")
++ _jsonl_line(f"gem source {DUMMIES['sidekiq_sensitive_url']} was pasted")
 + _jsonl_line(f"postmark_api_token={DUMMIES['postmark_api_token']} for push")
         + _jsonl_line(f"session jwt {DUMMIES['jwt_token']} was logged")
         + _jsonl_line(f"pasted key block {DUMMIES['private_key_block']} here")
@@ -1116,6 +1120,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("rollout-fixture.jsonl", "jenkins_api_token"),
     ("rollout-fixture.jsonl", "kraken_access_token"),
     ("rollout-fixture.jsonl", "sumologic_access_token"),
+    ("rollout-fixture.jsonl", "onesignal_api_key"),
+    ("rollout-fixture.jsonl", "sidekiq_sensitive_url"),
     ("grok-session-fixture.jsonl", "xai_api_key"),
     ("rollout-fixture.jsonl", "jwt"),
     ("rollout-fixture.jsonl", "private_key_block"),

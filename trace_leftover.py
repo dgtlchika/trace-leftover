@@ -2153,6 +2153,39 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # OneSignal API keys (the current v2 format shown in
+        # OneSignal's Keys & IDs documentation) carry an
+        # "os_v2_app_" (app-scoped) or "os_v2_org_"
+        # (organization-scoped) prefix plus a long
+        # alphanumeric body. Push-notification wiring runs
+        # inside agent sessions, so a key pasted into a
+        # record only surfaced behind a named assignment
+        # before. The legacy UUID-shaped REST key is a bare
+        # UUID and is intentionally not matched.
+        "onesignal_api_key",
+        re.compile(rb"os_v2_(?:app|org)_[A-Za-z0-9]{40,}"),
+        0,
+    ),
+    (
+        # Sidekiq Enterprise / gems.contribsys.com
+        # credentials are two 8-character lowercase hex
+        # segments joined by a colon, carried either as the
+        # userinfo of a contribsys gem-server URL or behind
+        # the BUNDLE_ENTERPRISE__CONTRIBSYS__COM /
+        # BUNDLE_GEMS__CONTRIBSYS__COM environment names
+        # (the shapes fixed by the gitleaks sidekiq-secret
+        # and sidekiq-sensitive-url rules). This pattern
+        # covers the URL form, whose credential grants gem
+        # downloads on its own; a bare hex pair with no
+        # contribsys context is intentionally not matched.
+        "sidekiq_sensitive_url",
+        re.compile(
+            rb"https?://([a-f0-9]{8}:[a-f0-9]{8})@"
+            rb"(?:gems|enterprise)\.contribsys\.com"
+        ),
+        1,
+    ),
+    (
         # PlanetScale database passwords carry a "pscale_pw_"
         # prefix plus exactly 43 word / hyphen characters (the
         # gitleaks planetscale-password rule fixes that shape).
