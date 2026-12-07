@@ -9,6 +9,25 @@ version tag is cut.
 
 ### Added
 
+- Two new detection patterns: Finicity client
+  secrets (exactly 20 lowercase alphanumeric
+  characters, only behind a `finicity` identifier
+  and an assignment separator, as fixed by the
+  gitleaks finicity-client-secret rule; the
+  existing Finicity pattern covers only the
+  32-hex API token form) and Twitter access
+  tokens (15 to 25 digits, a hyphen and 20 to
+  40 alphanumeric characters, only behind a
+  `twitter` identifier and an assignment separator,
+  as fixed by the gitleaks twitter-access-token
+  rule; the existing Twitter pattern covers only
+  the 50-character API secret form). Fixtures
+  plant dummies in a Codex rollout; the mutation
+  check confirms only the new pairs fail when
+  each pattern is broken, and bare / short /
+  wrong-identifier forms do not fire while the
+  canonical forms do.
+
 - Two new detection patterns: Iterable API
   keys (exactly 32 lowercase hex characters,
   only behind an `iterable` identifier and an
