@@ -1665,6 +1665,25 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- openwebui: ~/.open-webui ---------------------------------------
+    # Open WebUI keeps webui.db (users, chats and persisted settings
+    # including provider API keys), audit.log and top-level records in
+    # its DATA_DIR folder (the docs use ~/.open-webui as the example).
+    openwebui_dir = root / ".open-webui"
+    openwebui_dir.mkdir(parents=True)
+    (openwebui_dir / "webui.db").write_text(
+        "chat: " + DUMMIES["github_token_classic"] + "\n",
+        encoding="utf-8",
+    )
+    (openwebui_dir / "openwebui-settings-fixture.json").write_text(
+        "chat: " + DUMMIES["slack_token"] + "\n",
+        encoding="utf-8",
+    )
+    (openwebui_dir / "audit.log").write_text(
+        'api_key = "' + DUMMIES["openai_api_key"] + '"\n',
+        encoding="utf-8",
+    )
+
     # --- anythingllm: ~/.config/anythingllm-desktop/storage -----------------
     # AnythingLLM Desktop keeps anythingllm.db (workspaces, chats and
     # saved provider API keys), the app logs under logs/ and top-level
@@ -1988,6 +2007,9 @@ EXPECTED: set[tuple[str, str]] = {
     ("claude_desktop_config.json", "openai_api_key"),
     ("claudedesktop-settings-fixture.json", "slack_token"),
     ("claudedesktop-mcp-fixture.log", "github_token_classic"),
+    ("webui.db", "github_token_classic"),
+    ("openwebui-settings-fixture.json", "slack_token"),
+    ("audit.log", "openai_api_key"),
     ("kiloext-state-fixture.json", "slack_token"),
     ("kiloext-conversation-fixture.json", "github_token_classic"),
     ("kiloext-mcp-fixture.json", "openai_api_key"),

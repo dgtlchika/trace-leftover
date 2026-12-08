@@ -459,6 +459,17 @@ def main() -> int:
             and len(payload_claudedesktop["findings"]) > 0,
         )
 
+        proc_openwebui = run_cli(home, "--json", "--only", "openwebui")
+        payload_openwebui = json.loads(proc_openwebui.stdout)
+        check(
+            "--only openwebui scans only the Open WebUI data folder",
+            all(
+                ".open-webui" in Path(f["path"]).parts
+                for f in payload_openwebui["findings"]
+            )
+            and len(payload_openwebui["findings"]) > 0,
+        )
+
         proc_anythingllm = run_cli(home, "--json", "--only", "anythingllm")
         payload_anythingllm = json.loads(proc_anythingllm.stdout)
         check(
