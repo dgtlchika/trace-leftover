@@ -2196,6 +2196,32 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- plandex: ~/.plandex-home-v2 ------------------------------
+    # The Plandex CLI keeps its sign-in token (auth.json) and
+    # accounts.json at the top level of ~/.plandex-home-v2, the
+    # per-project current-plans / settings records under
+    # <project-id>/, and the provider API keys in
+    # <user-id>/<org-id>/creds.json. The cache/ tree is the
+    # tiktoken tokenizer cache and stays out of scope.
+    plandex_dir = root / ".plandex-home-v2"
+    plandex_dir.mkdir(parents=True, exist_ok=True)
+    (plandex_dir / "auth.json").write_text(
+        "plandex auth: Bearer " + DUMMIES["bearer_token"] + "\n",
+        encoding="utf-8",
+    )
+    plandex_creds = plandex_dir / "fixture-user" / "fixture-org"
+    plandex_creds.mkdir(parents=True, exist_ok=True)
+    (plandex_creds / "creds.json").write_text(
+        "plandex model credentials: " + DUMMIES["openai_api_key"] + "\n",
+        encoding="utf-8",
+    )
+    plandex_plan = plandex_dir / "fixture-project" / "fixture-plan"
+    plandex_plan.mkdir(parents=True, exist_ok=True)
+    (plandex_plan / "settings-v2.json").write_text(
+        "plandex plan settings: " + DUMMIES["slack_token"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- chatblade: ~/.cache/chatblade + ~/.config/chatblade -------
     # Chatblade stores each named session as one YAML file under
     # ~/.cache/chatblade, and custom prompts as suffix-less files

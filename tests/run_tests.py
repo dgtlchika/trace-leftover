@@ -673,6 +673,17 @@ def main() -> int:
             and len(payload_kiro_ide["findings"]) > 0,
         )
 
+        proc_plandex = run_cli(home, "--json", "--only", "plandex")
+        payload_plandex = json.loads(proc_plandex.stdout)
+        check(
+            "--only plandex scans only the Plandex home stores",
+            all(
+                ".plandex-home-v2" in Path(f["path"]).parts
+                for f in payload_plandex["findings"]
+            )
+            and len(payload_plandex["findings"]) > 0,
+        )
+
         proc_chatblade = run_cli(home, "--json", "--only", "chatblade")
         payload_chatblade = json.loads(proc_chatblade.stdout)
         check(

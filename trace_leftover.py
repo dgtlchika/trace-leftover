@@ -4741,6 +4741,37 @@ def iter_kiro_ide_targets(user_dir: Path):
                         yield path
 
 
+def iter_plandex_targets(plandex_dir: Path):
+    """Yield files to scan under ~/.plandex-home-v2 (Plandex CLI).
+
+    The Plandex CLI (plandex-ai/plandex, a terminal coding agent)
+    keeps all of its per-user state in one home folder,
+    ~/.plandex-home-v2 (its own app/cli/fs/fs.go HomePlandexDir,
+    verified 2026-12-09): auth.json, the sign-in token store
+    (HomeAuthPath), and accounts.json at the top level; one
+    <project-id> folder per project holding current-plans-v2.json
+    and the per-plan settings-v2.json model settings; and, under
+    <user-id>/<org-id>/, the creds.json model-credential store
+    (app/cli/lib/model_credentials.go), which holds the user's
+    provider API keys for custom models. The folder was outside
+    every existing target. The cache/ tree is the tiktoken
+    tokenizer cache (TIKTOKEN_CACHE_DIR is pointed at it), not a
+    record, so it stays out of scope, as does the per-project
+    .plandex-v2 tree, which lives in each project folder rather
+    than the home tree. No local install existed on the measured
+    machines, so the fixture layout is source-based.
+    """
+    if not plandex_dir.is_dir():
+        return
+    for path in sorted(plandex_dir.rglob("*")):
+        if not path.is_file():
+            continue
+        if "cache" in path.relative_to(plandex_dir).parts:
+            continue
+        if path.suffix in {".json", ".jsonl", ".txt", ".md", ".log", ".yaml", ".yml", ".toml"}:
+            yield path
+
+
 def iter_mentat_targets(mentat_dir: Path):
     """Yield files to scan under ~/.mentat (Mentat).
 
@@ -6366,6 +6397,12 @@ def run(
         if not trae_found:
             trae_default = home / ".config" / "Trae" / "User" / "globalStorage" / "state.vscdb"
             print(f"note: {trae_default} not found, skipped", file=sys.stderr)
+    if only in (None, "plandex"):
+        plandex_dir = home / ".plandex-home-v2"
+        if plandex_dir.is_dir():
+            targets.extend(iter_plandex_targets(plandex_dir))
+        else:
+            print(f"note: {plandex_dir} not found, skipped", file=sys.stderr)
     if only in (None, "kiro-ide"):
         kiro_ide_found = False
         for kiro_ide_user in (
@@ -6940,7 +6977,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex"],
         default=None,
         help="Scan only one agent's records.",
     )
