@@ -1078,6 +1078,16 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- aicommits: ~/.aicommits (home root file) ------------------------------
+    # aicommits stores the provider API key in plaintext in
+    # ~/.aicommits, a loose suffix-less home-root file no existing
+    # target reached.
+    (root / ".aicommits").write_text(
+        "provider=openai\n"
+        f"OPENAI_API_KEY={DUMMIES['openai_api_key']}\n",
+        encoding="utf-8",
+    )
+
     # --- Hugging Face: ~/.cache/huggingface/token + stored_tokens ------------
     # The Hugging Face hub library / CLI stores the active access token
     # in plaintext in the token file, and named tokens in stored_tokens
@@ -2141,6 +2151,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("continue-devdata-fixture.jsonl", "bearer_token"),
     (".modal.toml", "modal_token"),
     (".opencommit", "openai_api_key"),
+    (".aicommits", "openai_api_key"),
     ("token", "huggingface_token"),
     ("stored_tokens", "huggingface_token"),
     ("mcp-config.json", "generic_assignment"),

@@ -571,6 +571,17 @@ def main() -> int:
             and len(payload_opencommit["findings"]) > 0,
         )
 
+        proc_aicommits = run_cli(home, "--json", "--only", "aicommits")
+        payload_aicommits = json.loads(proc_aicommits.stdout)
+        check(
+            "--only aicommits scans only the aicommits config file",
+            all(
+                Path(f["path"]).name == ".aicommits"
+                for f in payload_aicommits["findings"]
+            )
+            and len(payload_aicommits["findings"]) > 0,
+        )
+
         proc_mentat = run_cli(home, "--json", "--only", "mentat")
         payload_mentat = json.loads(proc_mentat.stdout)
         check(
