@@ -5354,6 +5354,38 @@ def iter_chatbox_targets(app_dir: Path):
     yield from _iter_tree(app_dir / "logs")
 
 
+def iter_elia_targets(config_dir: Path, data_dir: Path):
+    """Yield files to scan under the Elia config and data folders.
+
+    Elia, the keyboard-centric terminal UI for chatting with LLMs,
+    follows the XDG base directory specification (its own
+    elia_chat/locations.py, verified 2026-12-08): the configuration
+    lives in ~/.config/elia/config.toml, whose [[models]] entries
+    can carry a plaintext api_key for a custom endpoint, and every
+    conversation is stored in the SQLite database
+    ~/.local/share/elia/elia.sqlite. Both folders were outside
+    every existing target. The themes/ folder under the data
+    directory holds user theme definitions, not records, so it
+    stays out of scope. No local install existed on the measured
+    machines, so the fixture layout is source-based.
+    """
+    if config_dir.is_dir():
+        for path in sorted(config_dir.iterdir()):
+            if not path.is_file():
+                continue
+            if path.suffix in {".toml", ".json", ".jsonl", ".txt", ".md", ".log", ".yaml", ".yml"}:
+                yield path
+    if data_dir.is_dir():
+        db_name = re.compile(r"\.(db|sqlite|sqlite3)(-wal|-shm)?$")
+        for path in sorted(data_dir.iterdir()):
+            if not path.is_file():
+                continue
+            if db_name.search(path.name) or path.suffix in {
+                ".json", ".jsonl", ".txt", ".md", ".log", ".yaml", ".yml", ".toml",
+            }:
+                yield path
+
+
 def iter_mem0_targets(mem0_dir: Path):
     """Yield files to scan under ~/.mem0 (Mem0 memory layer).
 
@@ -5835,6 +5867,13 @@ def run(
         if not chatbox_found:
             chatbox_default = home / ".config" / "Chatbox"
             print(f"note: {chatbox_default} not found, skipped", file=sys.stderr)
+    if only in (None, "elia"):
+        elia_config = home / ".config" / "elia"
+        elia_data = home / ".local" / "share" / "elia"
+        if elia_config.is_dir() or elia_data.is_dir():
+            targets.extend(iter_elia_targets(elia_config, elia_data))
+        else:
+            print(f"note: {elia_data} not found, skipped", file=sys.stderr)
     if only in (None, "mem0"):
         mem0_dir = home / ".mem0"
         if mem0_dir.is_dir():
@@ -5946,7 +5985,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia"],
         default=None,
         help="Scan only one agent's records.",
     )

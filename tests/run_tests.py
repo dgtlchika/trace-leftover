@@ -514,6 +514,18 @@ def main() -> int:
             and len(payload_chatbox["findings"]) > 0,
         )
 
+
+        proc_elia = run_cli(home, "--json", "--only", "elia")
+        payload_elia = json.loads(proc_elia.stdout)
+        check(
+            "--only elia scans only the Elia config and data folders",
+            all(
+                "elia" in Path(f["path"]).parts
+                for f in payload_elia["findings"]
+            )
+            and len(payload_elia["findings"]) > 0,
+        )
+
         proc_anythingllm = run_cli(home, "--json", "--only", "anythingllm")
         payload_anythingllm = json.loads(proc_anythingllm.stdout)
         check(

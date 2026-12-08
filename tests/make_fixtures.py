@@ -1756,6 +1756,28 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+
+    # --- elia: ~/.config/elia + ~/.local/share/elia --------------------
+    # Elia keeps config.toml (whose [[models]] entries can carry a
+    # plaintext api_key) in the XDG config folder and every
+    # conversation in the elia.sqlite database in the XDG data folder.
+    elia_config_dir = root / ".config" / "elia"
+    elia_config_dir.mkdir(parents=True)
+    (elia_config_dir / "config.toml").write_text(
+        'api_key = "' + DUMMIES["openai_api_key"] + '"\n',
+        encoding="utf-8",
+    )
+    elia_data_dir = root / ".local" / "share" / "elia"
+    elia_data_dir.mkdir(parents=True)
+    (elia_data_dir / "elia.sqlite").write_text(
+        "chat: " + DUMMIES["github_token_classic"] + "\n",
+        encoding="utf-8",
+    )
+    (elia_data_dir / "elia-fixture.jsonl").write_text(
+        "chat: " + DUMMIES["slack_token"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- anythingllm: ~/.config/anythingllm-desktop/storage -----------------
     # AnythingLLM Desktop keeps anythingllm.db (workspaces, chats and
     # saved provider API keys), the app logs under logs/ and top-level
@@ -2088,6 +2110,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("oterm-fixture.log", "openai_api_key"),
     ("chatbox-settings-fixture.json", "slack_token"),
     ("chatbox-fixture.log", "openai_api_key"),
+    ("elia.sqlite", "github_token_classic"),
+    ("elia-fixture.jsonl", "slack_token"),
     ("localdocs_v1.db", "slack_token"),
     ("log.txt", "openai_api_key"),
     ("audit.log", "openai_api_key"),
