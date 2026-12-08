@@ -640,6 +640,17 @@ def main() -> int:
             and len(payload_void["findings"]) > 0,
         )
 
+        proc_qoder = run_cli(home, "--json", "--only", "qoder")
+        payload_qoder = json.loads(proc_qoder.stdout)
+        check(
+            "--only qoder scans only the Qoder stores",
+            all(
+                ".qoder" in Path(f["path"]).parts or "Qoder" in Path(f["path"]).parts
+                for f in payload_qoder["findings"]
+            )
+            and len(payload_qoder["findings"]) > 0,
+        )
+
         proc_chatblade = run_cli(home, "--json", "--only", "chatblade")
         payload_chatblade = json.loads(proc_chatblade.stdout)
         check(

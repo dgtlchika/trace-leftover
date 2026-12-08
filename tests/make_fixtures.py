@@ -2115,6 +2115,38 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- qoder: ~/.qoder + Qoder IDE state.vscdb ------------------
+    # Qoder CLI keeps settings.json at the top level of ~/.qoder
+    # and one JSONL transcript per session under
+    # projects/<project>/, with the session state in
+    # projects/<project>/<session-id>/state.json. The Qoder IDE
+    # (a VS Code fork) keeps its chats in state.vscdb under its
+    # own "Qoder" user-data root.
+    qoder_dir = root / ".qoder"
+    qoder_dir.mkdir(parents=True)
+    (qoder_dir / "qoder-settings-fixture.json").write_text(
+        "token: " + DUMMIES["anthropic_api_key"] + "\n",
+        encoding="utf-8",
+    )
+    qoder_projects = qoder_dir / "projects" / "fixture"
+    qoder_projects.mkdir(parents=True)
+    (qoder_projects / "qoder-session-fixture.jsonl").write_text(
+        "chat: " + DUMMIES["slack_token"] + "\n",
+        encoding="utf-8",
+    )
+    qoder_state = qoder_projects / "session-fixture"
+    qoder_state.mkdir(parents=True)
+    (qoder_state / "qoder-state-fixture.json").write_text(
+        "Authorization: Bearer " + DUMMIES["bearer_token"] + "\n",
+        encoding="utf-8",
+    )
+    qoder_ide_dir = root / ".config" / "Qoder" / "User" / "globalStorage"
+    qoder_ide_dir.mkdir(parents=True, exist_ok=True)
+    (qoder_ide_dir / "state.vscdb").write_text(
+        "aicoding-chat-fixture chat: " + DUMMIES["openai_api_key"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- chatblade: ~/.cache/chatblade + ~/.config/chatblade -------
     # Chatblade stores each named session as one YAML file under
     # ~/.cache/chatblade, and custom prompts as suffix-less files
@@ -2535,6 +2567,10 @@ EXPECTED: set[tuple[str, str]] = {
     ("iflow-session-fixture.jsonl", "slack_token"),
     ("iflow-settings-fixture.json", "anthropic_api_key"),
     ("iflow-acp-fixture.json", "bearer_token"),
+    ("qoder-session-fixture.jsonl", "slack_token"),
+    ("qoder-settings-fixture.json", "anthropic_api_key"),
+    ("qoder-state-fixture.json", "bearer_token"),
+    ("state.vscdb", "openai_api_key"),
     ("codebuddy-session-fixture.jsonl", "slack_token"),
     ("codebuddy-settings-fixture.json", "anthropic_api_key"),
     ("codebuddy-log-fixture.log", "bearer_token"),

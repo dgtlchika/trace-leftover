@@ -4602,6 +4602,58 @@ def iter_void_targets(global_storage_dir: Path):
                 yield path
 
 
+def iter_qoder_targets(qoder_dir: Path):
+    """Yield files to scan under ~/.qoder (Qoder CLI).
+
+    Qoder CLI (Alibaba's terminal coding agent) keeps its per-user
+    state under ~/.qoder (QODER_CONFIG_DIR overrides it), per its
+    official documentation (docs.qoder.com/cli/sessions and
+    /cli/settings-reference, verified 2026-12-09): settings.json
+    at the top level holds the user configuration including the
+    mcpServers entries (whose env blocks can carry plaintext
+    secrets), and every session is recorded under projects/ as
+    projects/<project>/<session-id>.jsonl (the full conversation
+    log) plus projects/<project>/<session-id>/state.json (the
+    session state). The agents/ / commands/ definition trees and
+    hooks stay out of scope, like the other tools' definition
+    trees. No existing target reaches this folder. No local
+    install existed on the measured machines, so the fixture
+    layout is documentation-based.
+    """
+    if qoder_dir.is_dir():
+        for path in sorted(qoder_dir.iterdir()):
+            if not path.is_file():
+                continue
+            if path.suffix in {".json", ".jsonl", ".txt", ".md", ".log", ".yaml", ".yml", ".toml", ".db", ".sqlite", ".sqlite3"}:
+                yield path
+    yield from _iter_tree(qoder_dir / "projects")
+
+
+def iter_qoder_ide_targets(global_storage_dir: Path):
+    """Yield the editor global state database holding Qoder IDE chats.
+
+    The Qoder IDE (a VS Code fork from the same product family)
+    does not use the CLI's JSONL transcripts. Its chats are
+    ``aicoding-chat-<uuid>`` entries inside
+    ``User/globalStorage/state.vscdb`` under the application's
+    own ``Qoder`` user-data root, beside an
+    ``aicoding.aicoding-agent`` directory in the same
+    globalStorage folder (layout verified 2026-12-09 against the
+    deja-vu project's Qoder session-history guide, which reads
+    the CLI store and documents the IDE store it does not parse).
+    A secret pasted into a Qoder IDE chat therefore sits in that
+    SQLite database (and its -wal sidecar), which no existing
+    target reaches: the cody / void targets check other editors'
+    roots. No local install existed on the measured machines, so
+    the fixture layout is documentation-based.
+    """
+    if global_storage_dir.is_dir():
+        for name in ("state.vscdb", "state.vscdb-wal", "state.vscdb-shm"):
+            path = global_storage_dir / name
+            if path.is_file():
+                yield path
+
+
 def iter_mentat_targets(mentat_dir: Path):
     """Yield files to scan under ~/.mentat (Mentat).
 
@@ -6194,6 +6246,24 @@ def run(
         if not void_found:
             void_default = home / ".config" / "Void" / "User" / "globalStorage" / "state.vscdb"
             print(f"note: {void_default} not found, skipped", file=sys.stderr)
+    if only in (None, "qoder"):
+        qoder_found = False
+        qoder_dir = home / ".qoder"
+        if qoder_dir.is_dir():
+            qoder_found = True
+            targets.extend(iter_qoder_targets(qoder_dir))
+        for qoder_gs in (
+            home / ".config" / "Qoder" / "User" / "globalStorage",
+            home / "Library" / "Application Support" / "Qoder" / "User" / "globalStorage",
+            home / "AppData" / "Roaming" / "Qoder" / "User" / "globalStorage",
+        ):
+            if qoder_gs.is_dir():
+                qoder_files = list(iter_qoder_ide_targets(qoder_gs))
+                if qoder_files:
+                    qoder_found = True
+                    targets.extend(qoder_files)
+        if not qoder_found:
+            print(f"note: {qoder_dir} not found, skipped", file=sys.stderr)
     if only in (None, "ai-shell"):
         aishell_files = list(iter_aishell_targets(home))
         if aishell_files:
@@ -6753,7 +6823,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder"],
         default=None,
         help="Scan only one agent's records.",
     )
