@@ -481,6 +481,17 @@ def main() -> int:
             and len(payload_gpt4all["findings"]) > 0,
         )
 
+        proc_ollama = run_cli(home, "--json", "--only", "ollama")
+        payload_ollama = json.loads(proc_ollama.stdout)
+        check(
+            "--only ollama scans only the Ollama home folder",
+            all(
+                ".ollama" in Path(f["path"]).parts
+                for f in payload_ollama["findings"]
+            )
+            and len(payload_ollama["findings"]) > 0,
+        )
+
         proc_anythingllm = run_cli(home, "--json", "--only", "anythingllm")
         payload_anythingllm = json.loads(proc_anythingllm.stdout)
         check(

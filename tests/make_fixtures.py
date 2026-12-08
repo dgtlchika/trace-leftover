@@ -1702,6 +1702,24 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- ollama: ~/.ollama ---------------------------------------------
+    # Ollama keeps the CLI REPL prompt history in the suffix-less
+    # `history` file, `config.json`, and the app/server logs under logs/.
+    ollama_dir = root / ".ollama"
+    (ollama_dir / "logs").mkdir(parents=True)
+    (ollama_dir / "history").write_text(
+        "prompt: " + DUMMIES["github_token_classic"] + "\n",
+        encoding="utf-8",
+    )
+    (ollama_dir / "config.json").write_text(
+        "chat: " + DUMMIES["slack_token"] + "\n",
+        encoding="utf-8",
+    )
+    (ollama_dir / "logs" / "ollama-server-fixture.log").write_text(
+        'api_key = "' + DUMMIES["openai_api_key"] + '"\n',
+        encoding="utf-8",
+    )
+
     # --- anythingllm: ~/.config/anythingllm-desktop/storage -----------------
     # AnythingLLM Desktop keeps anythingllm.db (workspaces, chats and
     # saved provider API keys), the app logs under logs/ and top-level
@@ -2028,6 +2046,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("webui.db", "github_token_classic"),
     ("openwebui-settings-fixture.json", "slack_token"),
     ("gpt4all-chat-fixture.chat", "github_token_classic"),
+    ("history", "github_token_classic"),
+    ("ollama-server-fixture.log", "openai_api_key"),
     ("localdocs_v1.db", "slack_token"),
     ("log.txt", "openai_api_key"),
     ("audit.log", "openai_api_key"),

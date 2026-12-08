@@ -5262,6 +5262,38 @@ def iter_gpt4all_targets(data_dir: Path):
                 yield path
 
 
+def iter_ollama_targets(ollama_dir: Path):
+    """Yield files to scan under ~/.ollama (Ollama).
+
+    Ollama, the local-LLM runtime, keeps its per-user state in
+    ~/.ollama (verified 2026-12-08 against the official Ollama
+    documentation, docs.ollama.com/macos, and the observed layout):
+    the CLI REPL prompt history in the suffix-less `history` file
+    (plaintext prompts, which can include secrets pasted into a
+    prompt, so it is named explicitly), `config.json`, and the
+    app / server logs under `logs/`. Those stores were outside
+    every existing target (the lmstudio target covers only
+    ~/.lmstudio). The `models/` tree (downloaded model weights and
+    their manifests) is bulk data and stays out of scope, as does
+    the `id_ed25519` signing key pair, which is a key file itself
+    rather than a record. No local install existed on the measured
+    machines, so the fixture layout is documentation-based.
+    """
+    if ollama_dir.is_dir():
+        for path in sorted(ollama_dir.iterdir()):
+            if not path.is_file():
+                continue
+            if path.name == "history" or path.suffix in {
+                ".json", ".jsonl", ".txt", ".md", ".log", ".yaml", ".yml", ".toml", ".db",
+            }:
+                yield path
+        logs_dir = ollama_dir / "logs"
+        if logs_dir.is_dir():
+            for path in sorted(logs_dir.rglob("*")):
+                if path.is_file() and path.suffix in {".log", ".txt", ".json", ".jsonl"}:
+                    yield path
+
+
 def iter_mem0_targets(mem0_dir: Path):
     """Yield files to scan under ~/.mem0 (Mem0 memory layer).
 
@@ -5711,6 +5743,12 @@ def run(
         if not gpt4all_found:
             gpt4all_default = home / ".local" / "share" / "nomic.ai" / "GPT4All"
             print(f"note: {gpt4all_default} not found, skipped", file=sys.stderr)
+    if only in (None, "ollama"):
+        ollama_dir = home / ".ollama"
+        if ollama_dir.is_dir():
+            targets.extend(iter_ollama_targets(ollama_dir))
+        else:
+            print(f"note: {ollama_dir} not found, skipped", file=sys.stderr)
     if only in (None, "mem0"):
         mem0_dir = home / ".mem0"
         if mem0_dir.is_dir():
@@ -5822,7 +5860,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama"],
         default=None,
         help="Scan only one agent's records.",
     )
