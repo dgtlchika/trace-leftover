@@ -4322,6 +4322,33 @@ def iter_cline_targets(cline_dir: Path):
     yield from _iter_tree(data_dir / "db")
 
 
+def iter_factory_targets(factory_dir: Path):
+    """Yield files to scan under ~/.factory (Factory Droid CLI).
+
+    Factory's Droid CLI keeps its user state in ~/.factory -- a
+    directory none of the existing targets reach. Per the Factory
+    documentation (docs.factory.com, verified 2026-12-08),
+    config.json holds the bring-your-own-key model configuration
+    (plaintext provider API keys), settings.json /
+    settings.local.json hold the CLI settings, and mcp.json holds
+    the MCP server definitions (whose env blocks can carry
+    plaintext secrets). Session records live under sessions/ as
+    <uuid>.settings.json / <uuid>.jsonl pairs, and process logs
+    under logs/. The droids/, commands/ and skills/ definition
+    trees stay out of scope. Layout follows the Factory
+    documentation; no local install existed on the measured
+    machines, so the fixture layout is documentation-based.
+    """
+    yield from _iter_tree(factory_dir / "sessions")
+    yield from _iter_tree(factory_dir / "logs")
+    if factory_dir.is_dir():
+        for path in sorted(factory_dir.iterdir()):
+            if not path.is_file():
+                continue
+            if path.suffix in {".jsonl", ".json", ".txt", ".md", ".log"}:
+                yield path
+
+
 def iter_qwen_targets(qwen_dir: Path):
     """Yield files to scan under ~/.qwen (Qwen Code).
 
@@ -4553,6 +4580,12 @@ def run(
             targets.extend(iter_llm_targets(llm_dir))
         else:
             print(f"note: {llm_dir} not found, skipped", file=sys.stderr)
+    if only in (None, "factory"):
+        factory_dir = home / ".factory"
+        if factory_dir.is_dir():
+            targets.extend(iter_factory_targets(factory_dir))
+        else:
+            print(f"note: {factory_dir} not found, skipped", file=sys.stderr)
     if only in (None, "cline"):
         cline_dir = home / ".cline"
         if cline_dir.is_dir():
@@ -4693,7 +4726,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory"],
         default=None,
         help="Scan only one agent's records.",
     )

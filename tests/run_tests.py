@@ -324,6 +324,14 @@ def main() -> int:
             and len(payload_llm["findings"]) > 0,
         )
 
+        proc_factory = run_cli(home, "--json", "--only", "factory")
+        payload_factory = json.loads(proc_factory.stdout)
+        check(
+            "--only factory scans only .factory",
+            all(".factory" in Path(f["path"]).parts for f in payload_factory["findings"])
+            and len(payload_factory["findings"]) > 0,
+        )
+
         proc_cline = run_cli(home, "--json", "--only", "cline")
         payload_cline = json.loads(proc_cline.stdout)
         check(

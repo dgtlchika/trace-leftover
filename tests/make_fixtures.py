@@ -1273,6 +1273,33 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         b"SQLite format 3\x00" + DUMMIES["slack_token"].encode() + b"\x00"
     )
 
+    # --- Factory Droid: ~/.factory ------------------------------------------
+    # Factory Droid keeps BYOK provider keys in config.json, MCP
+    # definitions in mcp.json, session records under sessions/ and
+    # logs under logs/, all below ~/.factory.
+    factory_dir = root / ".factory"
+    factory_dir.mkdir(parents=True)
+    (factory_dir / "config.json").write_text(
+        json.dumps({"customModels": [{"apiKey": DUMMIES["openai_api_key"]}]}),
+        encoding="utf-8",
+    )
+    (factory_dir / "mcp.json").write_text(
+        json.dumps({"mcpServers": {"fixture": {"env": {"token": DUMMIES["slack_token"]}}}}),
+        encoding="utf-8",
+    )
+    factory_sessions = factory_dir / "sessions"
+    factory_sessions.mkdir(parents=True)
+    (factory_sessions / "factory-session-fixture.jsonl").write_text(
+        _jsonl_line(DUMMIES["anthropic_api_key"]),
+        encoding="utf-8",
+    )
+    factory_logs = factory_dir / "logs"
+    factory_logs.mkdir(parents=True)
+    (factory_logs / "factory-fixture.log").write_text(
+        "Authorization: Bearer " + DUMMIES["bearer_token"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- Clean control file ------------------------------------------------
     clean = codex_sessions / "rollout-clean.jsonl"
     clean.write_text(_jsonl_line("hello world, nothing to see here"), encoding="utf-8")
@@ -1327,6 +1354,10 @@ EXPECTED: set[tuple[str, str]] = {
     ("providers.json", "openai_api_key"),
     ("cline_mcp_settings.json", "generic_assignment"),
     ("cline-session-fixture.json", "anthropic_api_key"),
+    ("config.json", "openai_api_key"),
+    ("mcp.json", "slack_token"),
+    ("factory-session-fixture.jsonl", "anthropic_api_key"),
+    ("factory-fixture.log", "bearer_token"),
     ("sessions.db", "slack_token"),
     ("logs.db", "github_token_classic"),
     ("windsurf-memory-fixture.md", "github_token_classic"),
