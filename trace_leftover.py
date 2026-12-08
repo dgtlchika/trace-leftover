@@ -5096,6 +5096,46 @@ def iter_clineext_targets(storage_dir: Path):
     yield from _iter_tree(storage_dir / "state")
 
 
+def iter_kiloext_targets(storage_dir: Path):
+    """Yield files to scan under a Kilo Code VS Code extension globalStorage.
+
+    The Kilo Code VS Code extension (publisher kilocode, extension
+    id kilo-code) keeps its per-user records in the host editor's
+    global storage -- on Linux
+    ~/.config/Code/User/globalStorage/kilocode.kilo-code
+    (VSCodium and Code - Insiders use their own ~/.config roots) --
+    a directory none of the existing targets reach (the kilo target
+    covers the Kilo CLI's own XDG stores under ~/.local/share/kilo
+    and ~/.config/kilo, and the roo target covers the Roo Code
+    fork's storage, not this extension's). Per the Kilo Code source
+    and documentation (verified 2026-12-08), each task lives under
+    tasks/<task_id>/ as api_conversation_history.json (the full
+    prompt/response transcript sent to the model), ui_messages.json
+    and task_metadata.json, and settings/mcp_settings.json holds
+    the MCP server definitions, whose env blocks can carry
+    plaintext secrets. The per-task checkpoints/ shadow git
+    repositories are working copies of project code, not records,
+    so they stay out of scope. Layout follows the Kilo Code source;
+    no local install existed on the measured machines, so the
+    fixture layout is documentation-based.
+    """
+    if storage_dir.is_dir():
+        for path in sorted(storage_dir.iterdir()):
+            if not path.is_file():
+                continue
+            if path.suffix in {".json", ".jsonl", ".txt", ".md", ".log"}:
+                yield path
+    tasks_dir = storage_dir / "tasks"
+    if tasks_dir.is_dir():
+        for path in sorted(tasks_dir.rglob("*")):
+            if not path.is_file():
+                continue
+            if "checkpoints" in path.relative_to(tasks_dir).parts:
+                continue
+            yield path
+    yield from _iter_tree(storage_dir / "settings")
+
+
 def iter_cherry_targets(app_dir: Path):
     """Yield files to scan under a Cherry Studio app data folder.
 
@@ -5520,6 +5560,22 @@ def run(
                 / "saoudrizwan.claude-dev"
             )
             print(f"note: {clineext_default} not found, skipped", file=sys.stderr)
+    if only in (None, "kiloext"):
+        kiloext_found = False
+        for editor in ("Code", "VSCodium", "Code - Insiders"):
+            kiloext_dir = (
+                home / ".config" / editor / "User" / "globalStorage"
+                / "kilocode.kilo-code"
+            )
+            if kiloext_dir.is_dir():
+                kiloext_found = True
+                targets.extend(iter_kiloext_targets(kiloext_dir))
+        if not kiloext_found:
+            kiloext_default = (
+                home / ".config" / "Code" / "User" / "globalStorage"
+                / "kilocode.kilo-code"
+            )
+            print(f"note: {kiloext_default} not found, skipped", file=sys.stderr)
     if only in (None, "cherry"):
         cherry_found = False
         for cherry_dir in (
@@ -5644,7 +5700,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext"],
         default=None,
         help="Scan only one agent's records.",
     )

@@ -426,6 +426,17 @@ def main() -> int:
             and len(payload_clineext["findings"]) > 0,
         )
 
+        proc_kiloext = run_cli(home, "--json", "--only", "kiloext")
+        payload_kiloext = json.loads(proc_kiloext.stdout)
+        check(
+            "--only kiloext scans only the Kilo Code extension globalStorage",
+            all(
+                "kilocode.kilo-code" in Path(f["path"]).parts
+                for f in payload_kiloext["findings"]
+            )
+            and len(payload_kiloext["findings"]) > 0,
+        )
+
         proc_cherry = run_cli(home, "--json", "--only", "cherry")
         payload_cherry = json.loads(proc_cherry.stdout)
         check(

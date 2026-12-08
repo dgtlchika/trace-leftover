@@ -1588,6 +1588,33 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- kiloext: ~/.config/Code/User/globalStorage/kilocode.kilo-code
+    # The Kilo Code VS Code extension keeps each task's
+    # api_conversation_history.json under tasks/<task_id>/ and the
+    # MCP definitions in settings/mcp_settings.json inside the host
+    # editor's global storage.
+    kiloext_dir = (
+        root / ".config" / "Code" / "User" / "globalStorage"
+        / "kilocode.kilo-code"
+    )
+    kiloext_dir.mkdir(parents=True)
+    (kiloext_dir / "kiloext-state-fixture.json").write_text(
+        "chat: " + DUMMIES["slack_token"] + "\n",
+        encoding="utf-8",
+    )
+    kiloext_task = kiloext_dir / "tasks" / "kiloext_task_fixture"
+    kiloext_task.mkdir(parents=True)
+    (kiloext_task / "kiloext-conversation-fixture.json").write_text(
+        "chat: " + DUMMIES["github_token_classic"] + "\n",
+        encoding="utf-8",
+    )
+    kiloext_settings = kiloext_dir / "settings"
+    kiloext_settings.mkdir(parents=True)
+    (kiloext_settings / "kiloext-mcp-fixture.json").write_text(
+        '{"mcpServers": {"fixture": {"env": {"API_KEY": "' + DUMMIES["openai_api_key"] + '"}}}}\n',
+        encoding="utf-8",
+    )
+
     # --- cherry: ~/.config/CherryStudio -----------------------------------
     # Cherry Studio keeps its v2 conversations / agent sessions /
     # provider settings in Data/cherrystudio.sqlite, the agent
@@ -1937,6 +1964,9 @@ EXPECTED: set[tuple[str, str]] = {
     ("cherry-settings-fixture.json", "slack_token"),
     ("cherry-agent-fixture.jsonl", "bearer_token"),
     ("cherry-app-fixture.log", "openai_api_key"),
+    ("kiloext-state-fixture.json", "slack_token"),
+    ("kiloext-conversation-fixture.json", "github_token_classic"),
+    ("kiloext-mcp-fixture.json", "openai_api_key"),
     ("openhands-conversation-fixture.jsonl", "github_token_classic"),
     ("settings.json", "openai_api_key"),
     ("aichat-rag-fixture.yaml", "github_token_classic"),
