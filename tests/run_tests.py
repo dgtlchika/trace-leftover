@@ -533,7 +533,7 @@ def main() -> int:
         check(
             "--only sillytavern scans only the SillyTavern data folder",
             all(
-                "SillyTavern" in Path(f["path"]).parts
+                any(part.casefold() == "sillytavern" for part in Path(f["path"]).parts)
                 for f in payload_sillytavern["findings"]
             )
             and len(payload_sillytavern["findings"]) > 0,

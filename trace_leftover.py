@@ -6912,11 +6912,18 @@ def run(
             print(f"note: {deepchat_default} not found, skipped", file=sys.stderr)
     if only in (None, "sillytavern"):
         sillytavern_found = False
+        sillytavern_seen: set[str] = set()
         for sillytavern_dir in (
             home / "SillyTavern" / "data",
             home / "sillytavern" / "data",
         ):
             if sillytavern_dir.is_dir():
+                # On case-insensitive filesystems both roots are the
+                # same folder; scan it only once.
+                sillytavern_key = str(sillytavern_dir.resolve()).casefold()
+                if sillytavern_key in sillytavern_seen:
+                    continue
+                sillytavern_seen.add(sillytavern_key)
                 sillytavern_found = True
                 targets.extend(iter_sillytavern_targets(sillytavern_dir))
         if not sillytavern_found:
