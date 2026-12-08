@@ -4052,6 +4052,40 @@ def iter_kilo_config_targets(config_dir: Path):
             if path.is_file() and path.suffix in {".json", ".jsonc", ".txt", ".md", ".log"}:
                 yield path
 
+def iter_augment_targets(augment_dir: Path):
+    """Yield files to scan under ~/.augment (Augment Code / Auggie CLI).
+
+    Auggie (Augment Code's terminal agent) keeps its per-user state
+    in ~/.augment, the default config and cache directory (the
+    --augment-cache-dir flag relocates it), a directory none of the
+    existing targets reach. At the top level sit settings.json, the
+    user settings file whose mcpServers entries can carry plaintext
+    secrets in env blocks and remote-server headers, session.json,
+    the authentication session store written by `auggie login` (it
+    holds the access token and tenant URL, per the official SDK
+    documentation), and keybindings.json. Saved conversation
+    sessions (session files, exportable as .jsonl) and the per-session
+    task-manager state are also stored under ~/.augment, but the
+    documentation does not fix their subdirectory names, so every
+    immediate subtree is scanned except the definition trees --
+    rules/, commands/ and skills/ hold agent definitions, not session
+    records. Layout follows the official Augment documentation
+    (docs.augmentcode.com CLI settings / SDK quickstart / task
+    manager pages, verified 2026-12-08); no local install existed on
+    the measured machines, so the fixture layout is
+    documentation-based.
+    """
+    if augment_dir.is_dir():
+        db_name = re.compile(r"\.(db|sqlite|sqlite3)(-wal|-shm)?$")
+        for path in sorted(augment_dir.iterdir()):
+            if not path.is_file():
+                continue
+            if db_name.search(path.name) or path.suffix in {".jsonl", ".json", ".jsonc", ".txt", ".md", ".log", ".toml", ".yaml", ".yml"}:
+                yield path
+        for path in sorted(augment_dir.iterdir()):
+            if path.is_dir() and path.name not in {"rules", "commands", "skills"}:
+                yield from _iter_tree(path)
+
 
 def iter_continue_targets(continue_dir: Path):
     """Yield files to scan under ~/.continue (Continue).
@@ -5062,6 +5096,12 @@ def run(
         kilo_config_dir = home / ".config" / "kilo"
         if kilo_config_dir.is_dir():
             targets.extend(iter_kilo_config_targets(kilo_config_dir))
+    if only in (None, "augment"):
+        augment_dir = home / ".augment"
+        if augment_dir.is_dir():
+            targets.extend(iter_augment_targets(augment_dir))
+        else:
+            print(f"note: {augment_dir} not found, skipped", file=sys.stderr)
     if only in (None, "continue"):
         continue_dir = home / ".continue"
         if continue_dir.is_dir():
@@ -5179,7 +5219,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment"],
         default=None,
         help="Scan only one agent's records.",
     )

@@ -420,6 +420,14 @@ def main() -> int:
             and len(payload_kilo["findings"]) > 0,
         )
 
+        proc_augment = run_cli(home, "--json", "--only", "augment")
+        payload_augment = json.loads(proc_augment.stdout)
+        check(
+            "--only augment scans only .augment",
+            all(".augment" in Path(f["path"]).parts for f in payload_augment["findings"])
+            and len(payload_augment["findings"]) > 0,
+        )
+
         proc_cline = run_cli(home, "--json", "--only", "cline")
         payload_cline = json.loads(proc_cline.stdout)
         check(

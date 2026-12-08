@@ -1557,6 +1557,34 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- augment: ~/.augment -------------------------------------------------
+    # Auggie keeps user settings (settings.json, MCP entries can carry
+    # secrets) and the login session store (session.json, holds the
+    # access token) at the top level of ~/.augment; saved sessions and
+    # task state live in subtrees under the same directory.
+    augment_dir = root / ".augment"
+    augment_dir.mkdir(parents=True)
+    (augment_dir / "settings.json").write_text(
+        _jsonl_line(f"api_key = {DUMMIES['openai_api_key']}"),
+        encoding="utf-8",
+    )
+    (augment_dir / "session.json").write_text(
+        _jsonl_line(f"token {DUMMIES['github_token_classic']}"),
+        encoding="utf-8",
+    )
+    augment_sessions_dir = augment_dir / "sessions"
+    augment_sessions_dir.mkdir(parents=True)
+    (augment_sessions_dir / "augment-session-fixture.jsonl").write_text(
+        _jsonl_line(f"api_key = {DUMMIES['generic_assignment']}"),
+        encoding="utf-8",
+    )
+    augment_tasks_dir = augment_dir / "tasks"
+    augment_tasks_dir.mkdir(parents=True)
+    (augment_tasks_dir / "augment-task-fixture.json").write_text(
+        _jsonl_line(f"Authorization: Bearer {DUMMIES['bearer_token']}"),
+        encoding="utf-8",
+    )
+
     # --- Clean control file ------------------------------------------------
     clean = codex_sessions / "rollout-clean.jsonl"
     clean.write_text(_jsonl_line("hello world, nothing to see here"), encoding="utf-8")
@@ -1647,6 +1675,9 @@ EXPECTED: set[tuple[str, str]] = {
     ("kilo-fixture.log", "bearer_token"),
     ("kilo-session-fixture.json", "generic_assignment"),
     ("kilo.jsonc", "anthropic_api_key"),
+    ("session.json", "github_token_classic"),
+    ("augment-session-fixture.jsonl", "generic_assignment"),
+    ("augment-task-fixture.json", "bearer_token"),
     ("mcp.json", "github_token_classic"),
     ("openhands-conversation-fixture.jsonl", "github_token_classic"),
     ("settings.json", "openai_api_key"),
