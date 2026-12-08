@@ -426,6 +426,17 @@ def main() -> int:
             and len(payload_clineext["findings"]) > 0,
         )
 
+        proc_cherry = run_cli(home, "--json", "--only", "cherry")
+        payload_cherry = json.loads(proc_cherry.stdout)
+        check(
+            "--only cherry scans only the Cherry Studio app data folder",
+            all(
+                "CherryStudio" in Path(f["path"]).parts
+                for f in payload_cherry["findings"]
+            )
+            and len(payload_cherry["findings"]) > 0,
+        )
+
         proc_anythingllm = run_cli(home, "--json", "--only", "anythingllm")
         payload_anythingllm = json.loads(proc_anythingllm.stdout)
         check(

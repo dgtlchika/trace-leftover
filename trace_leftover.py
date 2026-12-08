@@ -5096,6 +5096,42 @@ def iter_clineext_targets(storage_dir: Path):
     yield from _iter_tree(storage_dir / "state")
 
 
+def iter_cherry_targets(app_dir: Path):
+    """Yield files to scan under a Cherry Studio app data folder.
+
+    Cherry Studio (the multi-provider desktop AI client) keeps all
+    of its per-user data in one app data folder -- on Linux
+    ~/.config/CherryStudio (macOS: ~/Library/Application
+    Support/CherryStudio, Windows: %APPDATA%\\CherryStudio) -- a
+    directory none of the existing targets reach. Per the official
+    Cherry Studio documentation (cherryai.com, verified 2026-12-08),
+    the folder holds Data/cherrystudio.sqlite, the version-2 SQLite
+    database whose tables hold the conversations, the agent
+    sessions and the provider settings (users paste an API key per
+    provider into the app), and the agent session transcripts the
+    app's built-in runtimes write under Data/Agents/. Those are
+    scanned, together with the top-level settings records and the
+    app logs under logs/. The Data/Files attachment store, the
+    knowledge-base vector stores and the Electron browser-storage
+    trees (Local Storage / IndexedDB) stay out of scope. Layout
+    follows the official Cherry Studio documentation; no local
+    install existed on the measured machines, so the fixture layout
+    is documentation-based.
+    """
+    data_dir = app_dir / "Data"
+    db = data_dir / "cherrystudio.sqlite"
+    if db.is_file():
+        yield db
+    if app_dir.is_dir():
+        for path in sorted(app_dir.iterdir()):
+            if not path.is_file():
+                continue
+            if path.suffix in {".json", ".jsonl", ".txt", ".md", ".log", ".yaml", ".yml"}:
+                yield path
+    yield from _iter_tree(data_dir / "Agents")
+    yield from _iter_tree(app_dir / "logs")
+
+
 def iter_mem0_targets(mem0_dir: Path):
     """Yield files to scan under ~/.mem0 (Mem0 memory layer).
 
@@ -5484,6 +5520,19 @@ def run(
                 / "saoudrizwan.claude-dev"
             )
             print(f"note: {clineext_default} not found, skipped", file=sys.stderr)
+    if only in (None, "cherry"):
+        cherry_found = False
+        for cherry_dir in (
+            home / ".config" / "CherryStudio",
+            home / "Library" / "Application Support" / "CherryStudio",
+            home / "AppData" / "Roaming" / "CherryStudio",
+        ):
+            if cherry_dir.is_dir():
+                cherry_found = True
+                targets.extend(iter_cherry_targets(cherry_dir))
+        if not cherry_found:
+            cherry_default = home / ".config" / "CherryStudio"
+            print(f"note: {cherry_default} not found, skipped", file=sys.stderr)
     if only in (None, "mem0"):
         mem0_dir = home / ".mem0"
         if mem0_dir.is_dir():
@@ -5595,7 +5644,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry"],
         default=None,
         help="Scan only one agent's records.",
     )

@@ -1588,6 +1588,35 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- cherry: ~/.config/CherryStudio -----------------------------------
+    # Cherry Studio keeps its v2 conversations / agent sessions /
+    # provider settings in Data/cherrystudio.sqlite, the agent
+    # session transcripts under Data/Agents/, top-level settings
+    # records, and app logs under logs/.
+    cherry_dir = root / ".config" / "CherryStudio"
+    cherry_data = cherry_dir / "Data"
+    cherry_data.mkdir(parents=True)
+    (cherry_data / "cherrystudio.sqlite").write_text(
+        "chat: " + DUMMIES["github_token_classic"] + "\n",
+        encoding="utf-8",
+    )
+    (cherry_dir / "cherry-settings-fixture.json").write_text(
+        "chat: " + DUMMIES["slack_token"] + "\n",
+        encoding="utf-8",
+    )
+    cherry_agent = cherry_data / "Agents" / "cherry_agent_fixture"
+    cherry_agent.mkdir(parents=True)
+    (cherry_agent / "cherry-agent-fixture.jsonl").write_text(
+        "curl -H 'Authorization: Bearer " + DUMMIES["bearer_token"] + "'\n",
+        encoding="utf-8",
+    )
+    cherry_logs = cherry_dir / "logs"
+    cherry_logs.mkdir(parents=True)
+    (cherry_logs / "cherry-app-fixture.log").write_text(
+        'api_key = "' + DUMMIES["openai_api_key"] + '"\n',
+        encoding="utf-8",
+    )
+
     # --- anythingllm: ~/.config/anythingllm-desktop/storage -----------------
     # AnythingLLM Desktop keeps anythingllm.db (workspaces, chats and
     # saved provider API keys), the app logs under logs/ and top-level
@@ -1904,6 +1933,10 @@ EXPECTED: set[tuple[str, str]] = {
     ("clineext-conversation-fixture.json", "github_token_classic"),
     ("clineext-mcp-fixture.json", "openai_api_key"),
     ("clineext-history-fixture.json", "bearer_token"),
+    ("cherrystudio.sqlite", "github_token_classic"),
+    ("cherry-settings-fixture.json", "slack_token"),
+    ("cherry-agent-fixture.jsonl", "bearer_token"),
+    ("cherry-app-fixture.log", "openai_api_key"),
     ("openhands-conversation-fixture.jsonl", "github_token_classic"),
     ("settings.json", "openai_api_key"),
     ("aichat-rag-fixture.yaml", "github_token_classic"),
