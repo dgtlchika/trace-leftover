@@ -356,6 +356,14 @@ def main() -> int:
             and len(payload_pi["findings"]) > 0,
         )
 
+        proc_kimi = run_cli(home, "--json", "--only", "kimi")
+        payload_kimi = json.loads(proc_kimi.stdout)
+        check(
+            "--only kimi scans only .kimi-code",
+            all(".kimi-code" in Path(f["path"]).parts for f in payload_kimi["findings"])
+            and len(payload_kimi["findings"]) > 0,
+        )
+
         proc_cline = run_cli(home, "--json", "--only", "cline")
         payload_cline = json.loads(proc_cline.stdout)
         check(

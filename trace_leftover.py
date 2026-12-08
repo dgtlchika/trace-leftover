@@ -4440,6 +4440,43 @@ def iter_pi_targets(pi_agent_dir: Path):
             if path.suffix in {".json", ".jsonl", ".txt", ".md", ".log"}:
                 yield path
 
+def iter_kimi_targets(kimi_dir: Path):
+    """Yield files to scan under ~/.kimi-code (Kimi Code CLI).
+
+    Kimi Code (Moonshot AI's terminal coding agent) keeps all of
+    its per-user state in ~/.kimi-code (KIMI_CODE_HOME overrides
+    it) -- a directory none of the existing targets reach. Per the
+    project's data-locations documentation (verified 2026-12-08),
+    the top level holds config.toml (the user config, whose
+    provider entries can carry plaintext API keys), tui.toml,
+    mcp.json (MCP server declarations, whose env blocks can hold
+    plaintext secrets) and session_index.jsonl. The credentials/
+    tree holds the OAuth credential stores (provider credentials
+    and credentials/mcp/), sessions/ holds one directory per
+    session (state.json plus agents/*/wire.jsonl transcripts and
+    per-session logs), logs/ holds the global diagnostic log, and
+    user-history/ holds the per-workdir input histories. The
+    database/ SQLite session index is a derived index of the
+    session records, so it is scanned as well. The skills/ and
+    plugins/ definition trees, the worktrees/ working copies, the
+    bin/ managed binaries and the locks/ / updates/ runtime state
+    stay out of scope.
+    Layout follows the Kimi Code documentation; no local install
+    existed on the measured machines, so the fixture layout is
+    documentation-based.
+    """
+    yield from _iter_tree(kimi_dir / "sessions")
+    yield from _iter_tree(kimi_dir / "credentials")
+    yield from _iter_tree(kimi_dir / "logs")
+    yield from _iter_tree(kimi_dir / "user-history")
+    yield from _iter_tree(kimi_dir / "database")
+    if kimi_dir.is_dir():
+        for path in sorted(kimi_dir.iterdir()):
+            if not path.is_file():
+                continue
+            if path.suffix in {".toml", ".json", ".jsonl", ".txt", ".md", ".log"}:
+                yield path
+
 
 def iter_qwen_targets(qwen_dir: Path):
     """Yield files to scan under ~/.qwen (Qwen Code).
@@ -4702,6 +4739,12 @@ def run(
             targets.extend(iter_pi_targets(pi_dir))
         else:
             print(f"note: {pi_dir} not found, skipped", file=sys.stderr)
+    if only in (None, "kimi"):
+        kimi_dir = home / ".kimi-code"
+        if kimi_dir.is_dir():
+            targets.extend(iter_kimi_targets(kimi_dir))
+        else:
+            print(f"note: {kimi_dir} not found, skipped", file=sys.stderr)
     if only in (None, "copilot"):
         copilot_dir = home / ".copilot"
         if copilot_dir.is_dir():
@@ -4836,7 +4879,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi"],
         default=None,
         help="Scan only one agent's records.",
     )

@@ -1382,6 +1382,42 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- kimi: ~/.kimi-code --------------------------------------------------
+    # Kimi Code keeps its user config (config.toml), the OAuth
+    # credential stores under credentials/, session transcripts
+    # (wire.jsonl) under sessions/, the global log under logs/
+    # and input histories under user-history/ in ~/.kimi-code.
+    kimi_dir = root / ".kimi-code"
+    kimi_dir.mkdir(parents=True)
+    (kimi_dir / "config.toml").write_text(
+        'api_key = "' + DUMMIES["slack_token"] + '"\n',
+        encoding="utf-8",
+    )
+    kimi_creds = kimi_dir / "credentials"
+    kimi_creds.mkdir(parents=True)
+    (kimi_creds / "kimi-credential-fixture.json").write_text(
+        '{"access_token": "' + DUMMIES["anthropic_api_key"] + '"}\n',
+        encoding="utf-8",
+    )
+    kimi_wire = kimi_dir / "sessions" / "wd_fixture" / "session-fixture" / "agents" / "main"
+    kimi_wire.mkdir(parents=True)
+    (kimi_wire / "kimi-wire-fixture.jsonl").write_text(
+        "prompt: " + DUMMIES["github_token_classic"] + "\n",
+        encoding="utf-8",
+    )
+    kimi_logs = kimi_dir / "logs"
+    kimi_logs.mkdir(parents=True)
+    (kimi_logs / "kimi-code.log").write_text(
+        "Authorization: Bearer " + DUMMIES["bearer_token"] + "\n",
+        encoding="utf-8",
+    )
+    kimi_history = kimi_dir / "user-history"
+    kimi_history.mkdir(parents=True)
+    (kimi_history / "kimi-history-fixture.jsonl").write_text(
+        "prompt: " + DUMMIES["openai_api_key"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- Clean control file ------------------------------------------------
     clean = codex_sessions / "rollout-clean.jsonl"
     clean.write_text(_jsonl_line("hello world, nothing to see here"), encoding="utf-8")
@@ -1452,6 +1488,11 @@ EXPECTED: set[tuple[str, str]] = {
     ("models.json", "openai_api_key"),
     ("pi-session-fixture.jsonl", "github_token_classic"),
     ("pi-debug.log", "bearer_token"),
+    ("config.toml", "slack_token"),
+    ("kimi-credential-fixture.json", "anthropic_api_key"),
+    ("kimi-wire-fixture.jsonl", "github_token_classic"),
+    ("kimi-code.log", "bearer_token"),
+    ("kimi-history-fixture.jsonl", "openai_api_key"),
     ("aichat-rag-fixture.yaml", "github_token_classic"),
     ("sessions.db", "slack_token"),
     ("logs.db", "github_token_classic"),
