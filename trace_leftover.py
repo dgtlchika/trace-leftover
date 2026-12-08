@@ -4186,6 +4186,43 @@ def iter_goose_targets(data_dir: Path):
     yield from _iter_tree(data_dir / "logs")
 
 
+def iter_amp_config_targets(config_dir: Path):
+    """Yield Amp's config-side records under ~/.config/amp.
+
+    Amp (the coding agent spun out of Sourcegraph) keeps its user
+    settings in ~/.config/amp/settings.json (or settings.jsonc) --
+    including the amp.mcpServers definitions, whose env blocks and
+    remote-server headers can carry plaintext secrets. Layout follows
+    the Amp documentation (verified 2026-12-08); no local install
+    existed on the measured machines, so the fixture layout is
+    documentation-based. The skills/ definition tree stays out of
+    scope.
+    """
+    if config_dir.is_dir():
+        for path in sorted(config_dir.iterdir()):
+            if path.is_file() and path.suffix in {".json", ".jsonc", ".txt", ".md", ".log"}:
+                yield path
+
+
+def iter_amp_targets(data_dir: Path):
+    """Yield Amp's data-side records under ~/.local/share/amp.
+
+    The saved sign-in sits in plaintext in
+    ~/.local/share/amp/secrets.json (the file `amp login` writes),
+    outside every existing target, and thread (session) records live
+    under ~/.local/share/amp/threads/. Top-level databases and text
+    records are yielded like the OpenCode data target does.
+    """
+    if data_dir.is_dir():
+        db_name = re.compile(r"\.(db|sqlite|sqlite3)(-wal|-shm)?$")
+        for path in sorted(data_dir.iterdir()):
+            if not path.is_file():
+                continue
+            if db_name.search(path.name) or path.suffix in {".jsonl", ".json", ".txt", ".md", ".log"}:
+                yield path
+    yield from _iter_tree(data_dir / "threads")
+
+
 def iter_aider_targets(home: Path):
     """Yield Aider's record files, which live in the home root itself.
 
@@ -4359,6 +4396,17 @@ def run(
         goose_config_dir = home / ".config" / "goose"
         if goose_config_dir.is_dir():
             targets.extend(iter_goose_config_targets(goose_config_dir))
+    if only in (None, "amp"):
+        amp_data_dir = home / ".local" / "share" / "amp"
+        if amp_data_dir.is_dir():
+            targets.extend(iter_amp_targets(amp_data_dir))
+        else:
+            print(f"note: {amp_data_dir} not found, skipped", file=sys.stderr)
+        # The user settings (~/.config/amp) live outside the data
+        # directory; scan them as part of this target too.
+        amp_config_dir = home / ".config" / "amp"
+        if amp_config_dir.is_dir():
+            targets.extend(iter_amp_config_targets(amp_config_dir))
     if only in (None, "copilot"):
         copilot_dir = home / ".copilot"
         if copilot_dir.is_dir():
@@ -4493,7 +4541,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp"],
         default=None,
         help="Scan only one agent's records.",
     )

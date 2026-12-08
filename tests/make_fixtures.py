@@ -1166,6 +1166,28 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Amp: ~/.config/amp + ~/.local/share/amp ----------------------------
+    # Amp keeps user settings (settings.jsonc, with amp.mcpServers env
+    # blocks) under ~/.config/amp, the plaintext saved sign-in in
+    # ~/.local/share/amp/secrets.json, and thread records under
+    # ~/.local/share/amp/threads/.
+    amp_config = root / ".config" / "amp"
+    amp_config.mkdir(parents=True)
+    (amp_config / "settings.jsonc").write_text(
+        json.dumps({"amp.mcpServers": {"fixture": {"env": {"api_key": DUMMIES["generic_assignment"]}}}}),
+        encoding="utf-8",
+    )
+    amp_data = root / ".local" / "share" / "amp"
+    (amp_data / "threads").mkdir(parents=True)
+    (amp_data / "secrets.json").write_text(
+        json.dumps({"apiKey": DUMMIES["anthropic_api_key"]}),
+        encoding="utf-8",
+    )
+    (amp_data / "threads" / "amp-thread-fixture.jsonl").write_text(
+        _jsonl_line(f"amp thread key {DUMMIES['github_token_classic']} pasted"),
+        encoding="utf-8",
+    )
+
     # --- Clean control file ------------------------------------------------
     clean = codex_sessions / "rollout-clean.jsonl"
     clean.write_text(_jsonl_line("hello world, nothing to see here"), encoding="utf-8")
@@ -1208,6 +1230,9 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.yaml", "generic_assignment"),
     ("sessions.db", "github_token_classic"),
     ("goose-fixture.log", "bearer_token"),
+    ("settings.jsonc", "generic_assignment"),
+    ("secrets.json", "anthropic_api_key"),
+    ("amp-thread-fixture.jsonl", "github_token_classic"),
     ("windsurf-memory-fixture.md", "github_token_classic"),
     ("mcp_config.json", "generic_assignment"),
     ("mcp.json", "generic_assignment"),

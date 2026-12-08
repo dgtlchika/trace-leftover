@@ -292,6 +292,14 @@ def main() -> int:
             and len(payload_k["findings"]) > 0,
         )
 
+        proc_amp = run_cli(home, "--json", "--only", "amp")
+        payload_amp = json.loads(proc_amp.stdout)
+        check(
+            "--only amp scans only amp stores (.local/share/amp + .config/amp)",
+            all(".amp" in Path(f["path"]).parts or "amp" in Path(f["path"]).parts for f in payload_amp["findings"])
+            and len(payload_amp["findings"]) > 0,
+        )
+
         # --- Human mode summary line (v0.2) -----------------------------------
         check(
             "human mode starts with Summary line",
