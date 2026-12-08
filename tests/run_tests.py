@@ -538,6 +538,17 @@ def main() -> int:
             and len(payload_chatgptcli["findings"]) > 0,
         )
 
+        proc_mel = run_cli(home, "--json", "--only", "mel")
+        payload_mel = json.loads(proc_mel.stdout)
+        check(
+            "--only mel scans only the Mel folders",
+            all(
+                "mel" in Path(f["path"]).parts or ".mel" in Path(f["path"]).parts
+                for f in payload_mel["findings"]
+            )
+            and len(payload_mel["findings"]) > 0,
+        )
+
         proc_anythingllm = run_cli(home, "--json", "--only", "anythingllm")
         payload_anythingllm = json.loads(proc_anythingllm.stdout)
         check(

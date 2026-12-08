@@ -5416,6 +5416,40 @@ def iter_chatgptcli_targets(cli_dir: Path):
                     yield path
 
 
+
+def iter_mel_targets(config_dir: Path, data_dir: Path):
+    """Yield files to scan under the Mel agentic terminal's folders.
+
+    Mel keeps its settings in ~/.mel (settings.json plus the tab
+    configs and tab settings stored under the same folder) and the
+    rest of its per-user state under ~/.local/share/mel (the official
+    Privacy documentation, openmel.dev/docs/settings/privacy,
+    verified 2026-12-08): the sign-in token in the suffix-less
+    auth_token file, the Drive objects (workflows, prompts,
+    notebooks and environment sets) under drive/, and every saved
+    conversation as JSON under accounts/<account>/conversations/.
+    On Windows the pair is %APPDATA%\\mel\\config and
+    %APPDATA%\\mel. Both Linux folders were outside every existing
+    target. No local install existed on the measured machines, so
+    the fixture layout is documentation-based.
+    """
+    text_suffixes = {".json", ".jsonl", ".txt", ".md", ".log", ".yaml", ".yml", ".toml"}
+    if config_dir.is_dir():
+        for path in sorted(config_dir.iterdir()):
+            if path.is_file() and path.suffix in text_suffixes:
+                yield path
+    if data_dir.is_dir():
+        for path in sorted(data_dir.iterdir()):
+            if path.is_file() and (path.name == "auth_token" or path.suffix in text_suffixes):
+                yield path
+        for sub in ("drive", "accounts"):
+            sub_dir = data_dir / sub
+            if sub_dir.is_dir():
+                for path in sorted(sub_dir.rglob("*")):
+                    if path.is_file() and path.suffix in text_suffixes:
+                        yield path
+
+
 def iter_mem0_targets(mem0_dir: Path):
     """Yield files to scan under ~/.mem0 (Mem0 memory layer).
 
@@ -5910,6 +5944,17 @@ def run(
             targets.extend(iter_chatgptcli_targets(chatgptcli_dir))
         else:
             print(f"note: {chatgptcli_dir} not found, skipped", file=sys.stderr)
+    if only in (None, "mel"):
+        mel_found = False
+        for mel_config, mel_data in (
+            (home / ".mel", home / ".local" / "share" / "mel"),
+            (home / "AppData" / "Roaming" / "mel" / "config", home / "AppData" / "Roaming" / "mel"),
+        ):
+            if mel_config.is_dir() or mel_data.is_dir():
+                mel_found = True
+                targets.extend(iter_mel_targets(mel_config, mel_data))
+        if not mel_found:
+            print(f"note: {home / '.local' / 'share' / 'mel'} not found, skipped", file=sys.stderr)
     if only in (None, "mem0"):
         mem0_dir = home / ".mem0"
         if mem0_dir.is_dir():
@@ -6021,7 +6066,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel"],
         default=None,
         help="Scan only one agent's records.",
     )

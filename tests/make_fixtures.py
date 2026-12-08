@@ -1802,6 +1802,36 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- mel: ~/.mel + ~/.local/share/mel ---------------------------
+    # Mel keeps settings.json and tab configs under ~/.mel, and the
+    # suffix-less auth_token sign-in token, the Drive objects under
+    # drive/ and the saved conversations under
+    # accounts/<account>/conversations/ under ~/.local/share/mel.
+    mel_config_dir = root / ".mel"
+    mel_config_dir.mkdir(parents=True)
+    (mel_config_dir / "settings.json").write_text(
+        "key: " + DUMMIES["anthropic_api_key"] + "\n",
+        encoding="utf-8",
+    )
+    mel_data_dir = root / ".local" / "share" / "mel"
+    mel_data_dir.mkdir(parents=True)
+    (mel_data_dir / "auth_token").write_text(
+        DUMMIES["github_token_classic"] + "\n",
+        encoding="utf-8",
+    )
+    mel_drive = mel_data_dir / "drive"
+    mel_drive.mkdir()
+    (mel_drive / "mel-drive-fixture.json").write_text(
+        "Authorization: Bearer " + DUMMIES["bearer_token"] + "\n",
+        encoding="utf-8",
+    )
+    mel_convo = mel_data_dir / "accounts" / "local" / "conversations"
+    mel_convo.mkdir(parents=True)
+    (mel_convo / "mel-conversation-fixture.json").write_text(
+        "chat: " + DUMMIES["slack_token"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- anythingllm: ~/.config/anythingllm-desktop/storage -----------------
     # AnythingLLM Desktop keeps anythingllm.db (workspaces, chats and
     # saved provider API keys), the app logs under logs/ and top-level
@@ -2136,6 +2166,9 @@ EXPECTED: set[tuple[str, str]] = {
     ("chatbox-fixture.log", "openai_api_key"),
     ("elia.sqlite", "github_token_classic"),
     ("chatgptcli-thread-fixture.json", "github_token_classic"),
+    ("auth_token", "github_token_classic"),
+    ("mel-conversation-fixture.json", "slack_token"),
+    ("mel-drive-fixture.json", "bearer_token"),
     ("chatgptcli-cache-fixture.json", "slack_token"),
     ("elia-fixture.jsonl", "slack_token"),
     ("localdocs_v1.db", "slack_token"),
@@ -2189,6 +2222,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("cli-config.json", "generic_assignment"),
     ("auth.json", "slack_token"),
     ("claude-mem.db", "github_token_classic"),
+    ("settings.json", "anthropic_api_key"),
     ("settings.json", "generic_assignment"),
     ("claude-mem-fixture.log", "bearer_token"),
     ("chroma.sqlite3", "aws_access_key_id"),
