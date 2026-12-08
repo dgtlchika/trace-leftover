@@ -1300,6 +1300,33 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- aichat: ~/.config/aichat -------------------------------------------
+    # aichat keeps plaintext client api_key entries in config.yaml,
+    # the saved message history in messages.md, session records
+    # under sessions/ and RAG definitions under rags/.
+    aichat_dir = root / ".config" / "aichat"
+    aichat_dir.mkdir(parents=True)
+    (aichat_dir / "config.yaml").write_text(
+        "clients:\n  - type: perplexity\n    api_key: " + DUMMIES["perplexity_api_key"] + "\n",
+        encoding="utf-8",
+    )
+    (aichat_dir / "messages.md").write_text(
+        "Authorization: Bearer " + DUMMIES["bearer_token"] + "\n",
+        encoding="utf-8",
+    )
+    aichat_sessions = aichat_dir / "sessions"
+    aichat_sessions.mkdir(parents=True)
+    (aichat_sessions / "aichat-session-fixture.yaml").write_text(
+        "messages:\n  - content: " + DUMMIES["anthropic_api_key"] + "\n",
+        encoding="utf-8",
+    )
+    aichat_rags = aichat_dir / "rags"
+    aichat_rags.mkdir(parents=True)
+    (aichat_rags / "aichat-rag-fixture.yaml").write_text(
+        "embedding_model: fixture\napi_key: " + DUMMIES["github_token_classic"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- Clean control file ------------------------------------------------
     clean = codex_sessions / "rollout-clean.jsonl"
     clean.write_text(_jsonl_line("hello world, nothing to see here"), encoding="utf-8")
@@ -1358,6 +1385,10 @@ EXPECTED: set[tuple[str, str]] = {
     ("mcp.json", "slack_token"),
     ("factory-session-fixture.jsonl", "anthropic_api_key"),
     ("factory-fixture.log", "bearer_token"),
+    ("config.yaml", "perplexity_api_key"),
+    ("messages.md", "bearer_token"),
+    ("aichat-session-fixture.yaml", "anthropic_api_key"),
+    ("aichat-rag-fixture.yaml", "github_token_classic"),
     ("sessions.db", "slack_token"),
     ("logs.db", "github_token_classic"),
     ("windsurf-memory-fixture.md", "github_token_classic"),

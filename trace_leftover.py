@@ -4349,6 +4349,33 @@ def iter_factory_targets(factory_dir: Path):
                 yield path
 
 
+def iter_aichat_targets(aichat_dir: Path):
+    """Yield files to scan under ~/.config/aichat (aichat LLM CLI).
+
+    aichat (sigoden/aichat) keeps its user state in the platform
+    config directory -- ~/.config/aichat on Linux -- a directory
+    none of the existing targets reach. Per the project's source
+    and config example (github.com/sigoden/aichat, verified
+    2026-12-08), config.yaml holds the client definitions whose
+    api_key entries are plaintext, messages.md holds the saved
+    message history (the `save` option), session records live
+    under sessions/ as YAML files, and RAG definitions live under
+    rags/. The roles/ definition tree and the agents/ tree (agent
+    definitions, with their own nested stores) stay out of scope.
+    Layout follows the aichat source; no local install existed on
+    the measured machines, so the fixture layout is
+    documentation-based.
+    """
+    yield from _iter_tree(aichat_dir / "sessions")
+    yield from _iter_tree(aichat_dir / "rags")
+    if aichat_dir.is_dir():
+        for path in sorted(aichat_dir.iterdir()):
+            if not path.is_file():
+                continue
+            if path.suffix in {".yaml", ".yml", ".json", ".txt", ".md", ".log"}:
+                yield path
+
+
 def iter_qwen_targets(qwen_dir: Path):
     """Yield files to scan under ~/.qwen (Qwen Code).
 
@@ -4592,6 +4619,12 @@ def run(
             targets.extend(iter_cline_targets(cline_dir))
         else:
             print(f"note: {cline_dir} not found, skipped", file=sys.stderr)
+    if only in (None, "aichat"):
+        aichat_dir = home / ".config" / "aichat"
+        if aichat_dir.is_dir():
+            targets.extend(iter_aichat_targets(aichat_dir))
+        else:
+            print(f"note: {aichat_dir} not found, skipped", file=sys.stderr)
     if only in (None, "copilot"):
         copilot_dir = home / ".copilot"
         if copilot_dir.is_dir():
@@ -4726,7 +4759,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat"],
         default=None,
         help="Scan only one agent's records.",
     )

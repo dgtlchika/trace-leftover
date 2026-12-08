@@ -332,6 +332,14 @@ def main() -> int:
             and len(payload_factory["findings"]) > 0,
         )
 
+        proc_aichat = run_cli(home, "--json", "--only", "aichat")
+        payload_aichat = json.loads(proc_aichat.stdout)
+        check(
+            "--only aichat scans only .config/aichat",
+            all("aichat" in Path(f["path"]).parts for f in payload_aichat["findings"])
+            and len(payload_aichat["findings"]) > 0,
+        )
+
         proc_cline = run_cli(home, "--json", "--only", "cline")
         payload_cline = json.loads(proc_cline.stdout)
         check(
