@@ -4271,6 +4271,33 @@ def iter_howtfdoi_targets(home: Path):
     yield from _iter_tree(home / ".local" / "state" / "howtfdoi")
 
 
+def iter_ccrouter_targets(home: Path):
+    """Yield Claude Code Router's config and log stores.
+
+    Claude Code Router (musistudio/claude-code-router) keeps its
+    configuration in ~/.claude-code-router/config.json, whose
+    Providers entries hold each provider's api_key in plaintext
+    (and which can also carry a top-level APIKEY for the router
+    itself), per its README (verified 2026-12-09). Its logs live
+    in the same folder: ccr-*.log server logs under logs/ and the
+    application log claude-code-router.log at the top level, and
+    request logs can echo routed credentials. No existing target
+    reaches this folder (the claude target covers ~/.claude
+    only), so the top-level text records -- with the suffix-less
+    .env named explicitly -- and the whole logs/ tree are
+    yielded. No local install existed on the measured machines,
+    so the fixture layout is documentation-based.
+    """
+    router_dir = home / ".claude-code-router"
+    if router_dir.is_dir():
+        for path in sorted(router_dir.iterdir()):
+            if not path.is_file():
+                continue
+            if path.name == ".env" or path.suffix in {".json", ".jsonl", ".yaml", ".yml", ".toml", ".txt", ".md", ".log"}:
+                yield path
+    yield from _iter_tree(router_dir / "logs")
+
+
 def iter_mentat_targets(mentat_dir: Path):
     """Yield files to scan under ~/.mentat (Mentat).
 
@@ -5786,6 +5813,12 @@ def run(
             targets.extend(howtfdoi_files)
         else:
             print("note: howtfdoi stores not found, skipped", file=sys.stderr)
+    if only in (None, "claude-code-router"):
+        ccrouter_files = list(iter_ccrouter_targets(home))
+        if ccrouter_files:
+            targets.extend(ccrouter_files)
+        else:
+            print("note: claude-code-router stores not found, skipped", file=sys.stderr)
     if only in (None, "mentat"):
         mentat_dir = home / ".mentat"
         if mentat_dir.is_dir():
@@ -6315,7 +6348,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes"],
         default=None,
         help="Scan only one agent's records.",
     )

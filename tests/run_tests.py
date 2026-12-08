@@ -605,6 +605,17 @@ def main() -> int:
             and len(payload_howtfdoi["findings"]) >= 3,
         )
 
+        proc_ccrouter = run_cli(home, "--json", "--only", "claude-code-router")
+        payload_ccrouter = json.loads(proc_ccrouter.stdout)
+        check(
+            "--only claude-code-router scans only the Claude Code Router stores",
+            all(
+                ".claude-code-router" in Path(f["path"]).parts
+                for f in payload_ccrouter["findings"]
+            )
+            and len(payload_ccrouter["findings"]) >= 3,
+        )
+
         proc_mentat = run_cli(home, "--json", "--only", "mentat")
         payload_mentat = json.loads(proc_mentat.stdout)
         check(

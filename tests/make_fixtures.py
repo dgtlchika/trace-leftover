@@ -1135,6 +1135,27 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Claude Code Router: ~/.claude-code-router -------------------------
+    # Claude Code Router stores provider api_key values in plaintext in
+    # ~/.claude-code-router/config.json and writes server request logs
+    # under ~/.claude-code-router/logs. No existing target reached them.
+    ccrouter_dir = root / ".claude-code-router"
+    ccrouter_dir.mkdir(parents=True)
+    (ccrouter_dir / "config.json").write_text(
+        f"{{\"Providers\": [{{\"name\": \"fixture\", \"api_key\": \"{DUMMIES['openrouter_api_key']}\"}}]}}\n",
+        encoding="utf-8",
+    )
+    (ccrouter_dir / "claude-code-router.log").write_text(
+        f"request header: Authorization: Bearer {DUMMIES['bearer_token']}\n",
+        encoding="utf-8",
+    )
+    ccrouter_logs_dir = ccrouter_dir / "logs"
+    ccrouter_logs_dir.mkdir(parents=True)
+    (ccrouter_logs_dir / "ccr-fixture.log").write_text(
+        f"api_key = \"{DUMMIES['generic_assignment']}\"\n",
+        encoding="utf-8",
+    )
+
     # --- Hugging Face: ~/.cache/huggingface/token + stored_tokens ------------
     # The Hugging Face hub library / CLI stores the active access token
     # in plaintext in the token file, and named tokens in stored_tokens
@@ -2202,6 +2223,9 @@ EXPECTED: set[tuple[str, str]] = {
     ("howtfdoi.yaml", "anthropic_api_key"),
     ("howtfdoi-config-fixture.json", "github_token_classic"),
     ("howtfdoi-history-fixture.jsonl", "slack_token"),
+    ("config.json", "openrouter_api_key"),
+    ("claude-code-router.log", "bearer_token"),
+    ("ccr-fixture.log", "generic_assignment"),
     ("token", "huggingface_token"),
     ("stored_tokens", "huggingface_token"),
     ("mcp-config.json", "generic_assignment"),
