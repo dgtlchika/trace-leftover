@@ -1327,6 +1327,36 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- vibe: ~/.vibe -------------------------------------------------------
+    # Mistral Vibe keeps its user config (config.toml), the .env
+    # file, the OIDC token store (oidc_tokens.json), the prompt
+    # history (vibehistory) and session logs under logs/ in
+    # ~/.vibe.
+    vibe_dir = root / ".vibe"
+    vibe_dir.mkdir(parents=True)
+    (vibe_dir / "config.toml").write_text(
+        'api_key = "' + DUMMIES["openai_api_key"] + '"\n',
+        encoding="utf-8",
+    )
+    (vibe_dir / ".env").write_text(
+        "MISTRAL_API_KEY=" + DUMMIES["anthropic_api_key"] + "\n",
+        encoding="utf-8",
+    )
+    (vibe_dir / "oidc_tokens.json").write_text(
+        '{"access_token": "' + DUMMIES["github_token_classic"] + '"}\n',
+        encoding="utf-8",
+    )
+    (vibe_dir / "vibehistory").write_text(
+        "Authorization: Bearer " + DUMMIES["bearer_token"] + "\n",
+        encoding="utf-8",
+    )
+    vibe_logs = vibe_dir / "logs" / "session"
+    vibe_logs.mkdir(parents=True)
+    (vibe_logs / "vibe-session-fixture.log").write_text(
+        "prompt: " + DUMMIES["slack_token"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- Clean control file ------------------------------------------------
     clean = codex_sessions / "rollout-clean.jsonl"
     clean.write_text(_jsonl_line("hello world, nothing to see here"), encoding="utf-8")
@@ -1388,6 +1418,11 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.yaml", "perplexity_api_key"),
     ("messages.md", "bearer_token"),
     ("aichat-session-fixture.yaml", "anthropic_api_key"),
+    ("config.toml", "openai_api_key"),
+    (".env", "anthropic_api_key"),
+    ("oidc_tokens.json", "github_token_classic"),
+    ("vibehistory", "bearer_token"),
+    ("vibe-session-fixture.log", "slack_token"),
     ("aichat-rag-fixture.yaml", "github_token_classic"),
     ("sessions.db", "slack_token"),
     ("logs.db", "github_token_classic"),

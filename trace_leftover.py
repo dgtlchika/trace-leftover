@@ -4376,6 +4376,38 @@ def iter_aichat_targets(aichat_dir: Path):
                 yield path
 
 
+def iter_vibe_targets(vibe_dir: Path):
+    """Yield files to scan under ~/.vibe (Mistral Vibe CLI).
+
+    Mistral Vibe (mistralai/mistral-vibe) keeps its user state in
+    ~/.vibe (VIBE_HOME overrides it) -- a directory none of the
+    existing targets reach. Per the project's source
+    (vibe/core/paths/_vibe_home.py and
+    docs/reference/configuration.md, verified 2026-12-08), the
+    top level holds config.toml (the user config layer, whose
+    provider entries can carry plaintext API keys), the .env file
+    (a name with no suffix, named explicitly), the OIDC and MCP
+    OAuth token stores (oidc_tokens.json /
+    mcp_oauth_tokens.json), auth_mechanism.json, and vibehistory,
+    the prompt history file (also suffix-less). Session logs live
+    under logs/ (logs/session/ plus logs/vibe.log). The worktrees/,
+    scratch/, plugin-data/ and plugin-staging/ trees hold project
+    working copies and plugin state, not session records, and the
+    skills/ / tools/ / plugins/ / agents/ definition trees stay
+    out of scope.
+    Layout follows the mistral-vibe source; no local install
+    existed on the measured machines, so the fixture layout is
+    source-based.
+    """
+    yield from _iter_tree(vibe_dir / "logs")
+    if vibe_dir.is_dir():
+        for path in sorted(vibe_dir.iterdir()):
+            if not path.is_file():
+                continue
+            if path.name in {".env", "vibehistory"} or path.suffix in {".toml", ".json", ".txt", ".md", ".log"}:
+                yield path
+
+
 def iter_qwen_targets(qwen_dir: Path):
     """Yield files to scan under ~/.qwen (Qwen Code).
 
@@ -4625,6 +4657,12 @@ def run(
             targets.extend(iter_aichat_targets(aichat_dir))
         else:
             print(f"note: {aichat_dir} not found, skipped", file=sys.stderr)
+    if only in (None, "vibe"):
+        vibe_dir = home / ".vibe"
+        if vibe_dir.is_dir():
+            targets.extend(iter_vibe_targets(vibe_dir))
+        else:
+            print(f"note: {vibe_dir} not found, skipped", file=sys.stderr)
     if only in (None, "copilot"):
         copilot_dir = home / ".copilot"
         if copilot_dir.is_dir():
@@ -4759,7 +4797,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe"],
         default=None,
         help="Scan only one agent's records.",
     )
