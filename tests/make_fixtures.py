@@ -1778,6 +1778,30 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+
+    # --- chatgptcli: ~/.chatgpt-cli -----------------------------------
+    # chatgpt-cli keeps config.yaml (plaintext api_key), one JSON
+    # history file per thread under history/ and the response cache
+    # under cache/, all inside ~/.chatgpt-cli.
+    chatgptcli_dir = root / ".chatgpt-cli"
+    chatgptcli_dir.mkdir(parents=True)
+    (chatgptcli_dir / "config.yaml").write_text(
+        'api_key: "' + DUMMIES["openai_api_key"] + '"\n',
+        encoding="utf-8",
+    )
+    chatgptcli_history = chatgptcli_dir / "history"
+    chatgptcli_history.mkdir()
+    (chatgptcli_history / "chatgptcli-thread-fixture.json").write_text(
+        "chat: " + DUMMIES["github_token_classic"] + "\n",
+        encoding="utf-8",
+    )
+    chatgptcli_cache = chatgptcli_dir / "cache"
+    chatgptcli_cache.mkdir()
+    (chatgptcli_cache / "chatgptcli-cache-fixture.json").write_text(
+        "cache: " + DUMMIES["slack_token"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- anythingllm: ~/.config/anythingllm-desktop/storage -----------------
     # AnythingLLM Desktop keeps anythingllm.db (workspaces, chats and
     # saved provider API keys), the app logs under logs/ and top-level
@@ -2111,6 +2135,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("chatbox-settings-fixture.json", "slack_token"),
     ("chatbox-fixture.log", "openai_api_key"),
     ("elia.sqlite", "github_token_classic"),
+    ("chatgptcli-thread-fixture.json", "github_token_classic"),
+    ("chatgptcli-cache-fixture.json", "slack_token"),
     ("elia-fixture.jsonl", "slack_token"),
     ("localdocs_v1.db", "slack_token"),
     ("log.txt", "openai_api_key"),

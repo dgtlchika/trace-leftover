@@ -5386,6 +5386,36 @@ def iter_elia_targets(config_dir: Path, data_dir: Path):
                 yield path
 
 
+
+def iter_chatgptcli_targets(cli_dir: Path):
+    """Yield files to scan under ~/.chatgpt-cli (chatgpt-cli).
+
+    kardolus/chatgpt-cli keeps all of its per-user state in one
+    folder, ~/.chatgpt-cli (its own internal/utils.go constants
+    DefaultConfigDir / DefaultDataDir / DefaultCacheDir, verified
+    2026-12-08; OPENAI_CONFIG_HOME can override the root): the
+    configuration config.yaml, whose api_key field holds the
+    provider key in plaintext (config/config.go), the conversation
+    history as one JSON file per thread under history/ (its own
+    history/store.go), and the response cache as JSON files under
+    cache/ (cache/store.go). The folder was outside every existing
+    target. No local install existed on the measured machines, so
+    the fixture layout is source-based.
+    """
+    if not cli_dir.is_dir():
+        return
+    text_suffixes = {".yaml", ".yml", ".json", ".jsonl", ".txt", ".md", ".log", ".toml"}
+    for path in sorted(cli_dir.iterdir()):
+        if path.is_file() and path.suffix in text_suffixes:
+            yield path
+    for sub in ("history", "cache"):
+        sub_dir = cli_dir / sub
+        if sub_dir.is_dir():
+            for path in sorted(sub_dir.rglob("*")):
+                if path.is_file() and path.suffix in text_suffixes:
+                    yield path
+
+
 def iter_mem0_targets(mem0_dir: Path):
     """Yield files to scan under ~/.mem0 (Mem0 memory layer).
 
@@ -5874,6 +5904,12 @@ def run(
             targets.extend(iter_elia_targets(elia_config, elia_data))
         else:
             print(f"note: {elia_data} not found, skipped", file=sys.stderr)
+    if only in (None, "chatgptcli"):
+        chatgptcli_dir = home / ".chatgpt-cli"
+        if chatgptcli_dir.is_dir():
+            targets.extend(iter_chatgptcli_targets(chatgptcli_dir))
+        else:
+            print(f"note: {chatgptcli_dir} not found, skipped", file=sys.stderr)
     if only in (None, "mem0"):
         mem0_dir = home / ".mem0"
         if mem0_dir.is_dir():
@@ -5985,7 +6021,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli"],
         default=None,
         help="Scan only one agent's records.",
     )

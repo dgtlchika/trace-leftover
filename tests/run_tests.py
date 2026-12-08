@@ -526,6 +526,18 @@ def main() -> int:
             and len(payload_elia["findings"]) > 0,
         )
 
+
+        proc_chatgptcli = run_cli(home, "--json", "--only", "chatgptcli")
+        payload_chatgptcli = json.loads(proc_chatgptcli.stdout)
+        check(
+            "--only chatgptcli scans only the chatgpt-cli folder",
+            all(
+                ".chatgpt-cli" in Path(f["path"]).parts
+                for f in payload_chatgptcli["findings"]
+            )
+            and len(payload_chatgptcli["findings"]) > 0,
+        )
+
         proc_anythingllm = run_cli(home, "--json", "--only", "anythingllm")
         payload_anythingllm = json.loads(proc_anythingllm.stdout)
         check(
