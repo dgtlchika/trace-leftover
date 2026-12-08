@@ -4245,6 +4245,31 @@ def iter_aicommit2_targets(home: Path):
         yield xdg_config
     yield from _iter_tree(home / ".aicommit2_log")
 
+def iter_howtfdoi_targets(home: Path):
+    """Yield howtfdoi's config and query-history stores.
+
+    howtfdoi (neckbeardprince/howtfdoi) is a terminal AI client
+    whose first-run setup wizard saves the chosen provider and its
+    API key in plaintext in the YAML config file
+    ~/.config/howtfdoi/howtfdoi.yaml (its README / Go package
+    documentation, verified 2026-12-09, shows anthropic_api_key /
+    openai_api_key entries in that file and warns that it contains
+    API keys), and whose query history is kept in XDG state
+    storage under ~/.local/state/howtfdoi/. No existing target
+    reaches either store, so the config folder's top-level text
+    records and the whole state tree are yielded. No local
+    install existed on the measured machines, so the fixture
+    layout is documentation-based.
+    """
+    config_dir = home / ".config" / "howtfdoi"
+    if config_dir.is_dir():
+        for path in sorted(config_dir.iterdir()):
+            if not path.is_file():
+                continue
+            if path.suffix in {".json", ".jsonl", ".yaml", ".yml", ".toml", ".txt", ".md", ".log"}:
+                yield path
+    yield from _iter_tree(home / ".local" / "state" / "howtfdoi")
+
 
 def iter_mentat_targets(mentat_dir: Path):
     """Yield files to scan under ~/.mentat (Mentat).
@@ -5755,6 +5780,12 @@ def run(
             targets.extend(aicommit2_files)
         else:
             print("note: aicommit2 stores not found, skipped", file=sys.stderr)
+    if only in (None, "howtfdoi"):
+        howtfdoi_files = list(iter_howtfdoi_targets(home))
+        if howtfdoi_files:
+            targets.extend(howtfdoi_files)
+        else:
+            print("note: howtfdoi stores not found, skipped", file=sys.stderr)
     if only in (None, "mentat"):
         mentat_dir = home / ".mentat"
         if mentat_dir.is_dir():
@@ -6284,7 +6315,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes"],
         default=None,
         help="Scan only one agent's records.",
     )

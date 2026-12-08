@@ -1112,6 +1112,29 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- howtfdoi: ~/.config/howtfdoi + ~/.local/state/howtfdoi ------------
+    # howtfdoi saves provider API keys in plaintext in
+    # ~/.config/howtfdoi/howtfdoi.yaml (first-run setup wizard)
+    # and keeps query history under ~/.local/state/howtfdoi.
+    # No existing target reached them.
+    howtfdoi_cfg_dir = root / ".config" / "howtfdoi"
+    howtfdoi_cfg_dir.mkdir(parents=True)
+    (howtfdoi_cfg_dir / "howtfdoi.yaml").write_text(
+        "provider: anthropic\n"
+        f"anthropic_api_key: \"{DUMMIES['anthropic_api_key']}\"\n",
+        encoding="utf-8",
+    )
+    (howtfdoi_cfg_dir / "howtfdoi-config-fixture.json").write_text(
+        f"{{\"api_key\": \"{DUMMIES['github_token_classic']}\"}}\n",
+        encoding="utf-8",
+    )
+    howtfdoi_state_dir = root / ".local" / "state" / "howtfdoi"
+    howtfdoi_state_dir.mkdir(parents=True)
+    (howtfdoi_state_dir / "howtfdoi-history-fixture.jsonl").write_text(
+        f"{{\"query\": \"token was {DUMMIES['slack_token']}\"}}\n",
+        encoding="utf-8",
+    )
+
     # --- Hugging Face: ~/.cache/huggingface/token + stored_tokens ------------
     # The Hugging Face hub library / CLI stores the active access token
     # in plaintext in the token file, and named tokens in stored_tokens
@@ -2176,6 +2199,9 @@ EXPECTED: set[tuple[str, str]] = {
     (".modal.toml", "modal_token"),
     (".opencommit", "openai_api_key"),
     (".aicommits", "openai_api_key"),
+    ("howtfdoi.yaml", "anthropic_api_key"),
+    ("howtfdoi-config-fixture.json", "github_token_classic"),
+    ("howtfdoi-history-fixture.jsonl", "slack_token"),
     ("token", "huggingface_token"),
     ("stored_tokens", "huggingface_token"),
     ("mcp-config.json", "generic_assignment"),

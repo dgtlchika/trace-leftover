@@ -594,6 +594,17 @@ def main() -> int:
             and len(payload_aicommit2["findings"]) >= 3,
         )
 
+        proc_howtfdoi = run_cli(home, "--json", "--only", "howtfdoi")
+        payload_howtfdoi = json.loads(proc_howtfdoi.stdout)
+        check(
+            "--only howtfdoi scans only the howtfdoi config and state stores",
+            all(
+                "howtfdoi" in Path(f["path"]).parts
+                for f in payload_howtfdoi["findings"]
+            )
+            and len(payload_howtfdoi["findings"]) >= 3,
+        )
+
         proc_mentat = run_cli(home, "--json", "--only", "mentat")
         payload_mentat = json.loads(proc_mentat.stdout)
         check(
