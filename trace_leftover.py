@@ -5172,6 +5172,36 @@ def iter_cherry_targets(app_dir: Path):
     yield from _iter_tree(app_dir / "logs")
 
 
+def iter_claudedesktop_targets(app_dir: Path):
+    """Yield files to scan under a Claude Desktop app data folder.
+
+    Claude Desktop keeps its per-user app data in one folder -- on
+    Linux ~/.config/Claude (macOS: ~/Library/Application
+    Support/Claude, Windows: %APPDATA%\\Claude) -- a directory none
+    of the existing targets reach (the claude target covers Claude
+    Code's ~/.claude and ~/.claude.json, a different product's
+    stores). Per the official Anthropic / MCP documentation
+    (verified 2026-12-08), the folder holds
+    claude_desktop_config.json, the MCP server configuration whose
+    mcpServers entries can carry plaintext secrets in their env
+    blocks and command arguments. That file is scanned, together
+    with the other top-level settings records and the app / MCP
+    logs under logs/ where the layout provides them. The Electron
+    browser-storage trees (Local Storage / IndexedDB / Session
+    Storage) and the cache trees stay out of scope. Layout follows
+    the official documentation; no local install existed on the
+    measured machines, so the fixture layout is
+    documentation-based.
+    """
+    if app_dir.is_dir():
+        for path in sorted(app_dir.iterdir()):
+            if not path.is_file():
+                continue
+            if path.suffix in {".json", ".jsonl", ".txt", ".md", ".log", ".yaml", ".yml"}:
+                yield path
+    yield from _iter_tree(app_dir / "logs")
+
+
 def iter_mem0_targets(mem0_dir: Path):
     """Yield files to scan under ~/.mem0 (Mem0 memory layer).
 
@@ -5589,6 +5619,19 @@ def run(
         if not cherry_found:
             cherry_default = home / ".config" / "CherryStudio"
             print(f"note: {cherry_default} not found, skipped", file=sys.stderr)
+    if only in (None, "claudedesktop"):
+        claudedesktop_found = False
+        for claudedesktop_dir in (
+            home / ".config" / "Claude",
+            home / "Library" / "Application Support" / "Claude",
+            home / "AppData" / "Roaming" / "Claude",
+        ):
+            if claudedesktop_dir.is_dir():
+                claudedesktop_found = True
+                targets.extend(iter_claudedesktop_targets(claudedesktop_dir))
+        if not claudedesktop_found:
+            claudedesktop_default = home / ".config" / "Claude"
+            print(f"note: {claudedesktop_default} not found, skipped", file=sys.stderr)
     if only in (None, "mem0"):
         mem0_dir = home / ".mem0"
         if mem0_dir.is_dir():
@@ -5700,7 +5743,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop"],
         default=None,
         help="Scan only one agent's records.",
     )

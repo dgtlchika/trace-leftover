@@ -1644,6 +1644,27 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- claudedesktop: ~/.config/Claude ----------------------------------
+    # Claude Desktop keeps claude_desktop_config.json (MCP server
+    # definitions whose env blocks can carry plaintext secrets),
+    # other top-level settings records, and app logs under logs/.
+    claudedesktop_dir = root / ".config" / "Claude"
+    claudedesktop_dir.mkdir(parents=True)
+    (claudedesktop_dir / "claude_desktop_config.json").write_text(
+        'api_key = "' + DUMMIES["openai_api_key"] + '"\n',
+        encoding="utf-8",
+    )
+    (claudedesktop_dir / "claudedesktop-settings-fixture.json").write_text(
+        "chat: " + DUMMIES["slack_token"] + "\n",
+        encoding="utf-8",
+    )
+    claudedesktop_logs = claudedesktop_dir / "logs"
+    claudedesktop_logs.mkdir(parents=True)
+    (claudedesktop_logs / "claudedesktop-mcp-fixture.log").write_text(
+        "chat: " + DUMMIES["github_token_classic"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- anythingllm: ~/.config/anythingllm-desktop/storage -----------------
     # AnythingLLM Desktop keeps anythingllm.db (workspaces, chats and
     # saved provider API keys), the app logs under logs/ and top-level
@@ -1964,6 +1985,9 @@ EXPECTED: set[tuple[str, str]] = {
     ("cherry-settings-fixture.json", "slack_token"),
     ("cherry-agent-fixture.jsonl", "bearer_token"),
     ("cherry-app-fixture.log", "openai_api_key"),
+    ("claude_desktop_config.json", "openai_api_key"),
+    ("claudedesktop-settings-fixture.json", "slack_token"),
+    ("claudedesktop-mcp-fixture.log", "github_token_classic"),
     ("kiloext-state-fixture.json", "slack_token"),
     ("kiloext-conversation-fixture.json", "github_token_classic"),
     ("kiloext-mcp-fixture.json", "openai_api_key"),

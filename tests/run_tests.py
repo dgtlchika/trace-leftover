@@ -448,6 +448,17 @@ def main() -> int:
             and len(payload_cherry["findings"]) > 0,
         )
 
+        proc_claudedesktop = run_cli(home, "--json", "--only", "claudedesktop")
+        payload_claudedesktop = json.loads(proc_claudedesktop.stdout)
+        check(
+            "--only claudedesktop scans only the Claude Desktop app data folder",
+            all(
+                "Claude" in Path(f["path"]).parts
+                for f in payload_claudedesktop["findings"]
+            )
+            and len(payload_claudedesktop["findings"]) > 0,
+        )
+
         proc_anythingllm = run_cli(home, "--json", "--only", "anythingllm")
         payload_anythingllm = json.loads(proc_anythingllm.stdout)
         check(
