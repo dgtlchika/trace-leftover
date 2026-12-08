@@ -470,6 +470,17 @@ def main() -> int:
             and len(payload_openwebui["findings"]) > 0,
         )
 
+        proc_gpt4all = run_cli(home, "--json", "--only", "gpt4all")
+        payload_gpt4all = json.loads(proc_gpt4all.stdout)
+        check(
+            "--only gpt4all scans only the GPT4All data folder",
+            all(
+                "GPT4All" in Path(f["path"]).parts
+                for f in payload_gpt4all["findings"]
+            )
+            and len(payload_gpt4all["findings"]) > 0,
+        )
+
         proc_anythingllm = run_cli(home, "--json", "--only", "anythingllm")
         payload_anythingllm = json.loads(proc_anythingllm.stdout)
         check(

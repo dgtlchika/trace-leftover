@@ -5232,6 +5232,36 @@ def iter_openwebui_targets(data_dir: Path):
                 yield path
 
 
+def iter_gpt4all_targets(data_dir: Path):
+    """Yield files to scan under a GPT4All data folder.
+
+    GPT4All, the local-LLM desktop app by Nomic, keeps its per-user
+    data in one folder -- on Linux ~/.local/share/nomic.ai/GPT4All
+    (the macOS ~/Library/Application Support/nomic.ai/GPT4All and
+    Windows %LOCALAPPDATA%\\nomic.ai\\GPT4All roots are also
+    checked). Per the GPT4All documentation (verified 2026-12-08),
+    saved conversations are kept there as gpt4all-*.chat files
+    holding the full prompt/response history, and the LocalDocs
+    index lives in a localdocs_v*.db SQLite database whose rows
+    hold chunks of the user's own documents (text pasted or indexed
+    there can include secrets). Those are scanned, together with
+    the diagnostic logs and the other top-level text records. The
+    downloaded model weights (.gguf and other model files, which
+    share the same folder) are bulk binary data and stay out of
+    scope, as do cache subtrees. Layout follows the GPT4All
+    documentation; no local install existed on the measured
+    machines, so the fixture layout is documentation-based.
+    """
+    if data_dir.is_dir():
+        for path in sorted(data_dir.iterdir()):
+            if not path.is_file():
+                continue
+            if path.name.startswith("localdocs") or path.suffix in {
+                ".chat", ".db", ".json", ".jsonl", ".txt", ".md", ".log", ".yaml", ".yml",
+            }:
+                yield path
+
+
 def iter_mem0_targets(mem0_dir: Path):
     """Yield files to scan under ~/.mem0 (Mem0 memory layer).
 
@@ -5668,6 +5698,19 @@ def run(
             targets.extend(iter_openwebui_targets(openwebui_dir))
         else:
             print(f"note: {openwebui_dir} not found, skipped", file=sys.stderr)
+    if only in (None, "gpt4all"):
+        gpt4all_found = False
+        for gpt4all_dir in (
+            home / ".local" / "share" / "nomic.ai" / "GPT4All",
+            home / "Library" / "Application Support" / "nomic.ai" / "GPT4All",
+            home / "AppData" / "Local" / "nomic.ai" / "GPT4All",
+        ):
+            if gpt4all_dir.is_dir():
+                gpt4all_found = True
+                targets.extend(iter_gpt4all_targets(gpt4all_dir))
+        if not gpt4all_found:
+            gpt4all_default = home / ".local" / "share" / "nomic.ai" / "GPT4All"
+            print(f"note: {gpt4all_default} not found, skipped", file=sys.stderr)
     if only in (None, "mem0"):
         mem0_dir = home / ".mem0"
         if mem0_dir.is_dir():
@@ -5779,7 +5822,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all"],
         default=None,
         help="Scan only one agent's records.",
     )

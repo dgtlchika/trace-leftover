@@ -1684,6 +1684,24 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- gpt4all: ~/.local/share/nomic.ai/GPT4All ----------------------
+    # GPT4All keeps saved conversations as gpt4all-*.chat files and the
+    # LocalDocs index in a localdocs_v*.db database in its data folder.
+    gpt4all_dir = root / ".local" / "share" / "nomic.ai" / "GPT4All"
+    gpt4all_dir.mkdir(parents=True)
+    (gpt4all_dir / "gpt4all-chat-fixture.chat").write_text(
+        "chat: " + DUMMIES["github_token_classic"] + "\n",
+        encoding="utf-8",
+    )
+    (gpt4all_dir / "localdocs_v1.db").write_text(
+        "chat: " + DUMMIES["slack_token"] + "\n",
+        encoding="utf-8",
+    )
+    (gpt4all_dir / "log.txt").write_text(
+        'api_key = "' + DUMMIES["openai_api_key"] + '"\n',
+        encoding="utf-8",
+    )
+
     # --- anythingllm: ~/.config/anythingllm-desktop/storage -----------------
     # AnythingLLM Desktop keeps anythingllm.db (workspaces, chats and
     # saved provider API keys), the app logs under logs/ and top-level
@@ -2009,6 +2027,9 @@ EXPECTED: set[tuple[str, str]] = {
     ("claudedesktop-mcp-fixture.log", "github_token_classic"),
     ("webui.db", "github_token_classic"),
     ("openwebui-settings-fixture.json", "slack_token"),
+    ("gpt4all-chat-fixture.chat", "github_token_classic"),
+    ("localdocs_v1.db", "slack_token"),
+    ("log.txt", "openai_api_key"),
     ("audit.log", "openai_api_key"),
     ("kiloext-state-fixture.json", "slack_token"),
     ("kiloext-conversation-fixture.json", "github_token_classic"),
