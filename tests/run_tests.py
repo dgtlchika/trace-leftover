@@ -396,6 +396,14 @@ def main() -> int:
             and len(payload_lmstudio["findings"]) > 0,
         )
 
+        proc_jan = run_cli(home, "--json", "--only", "jan")
+        payload_jan = json.loads(proc_jan.stdout)
+        check(
+            "--only jan scans only the Jan data folder",
+            all("Jan" in Path(f["path"]).parts for f in payload_jan["findings"])
+            and len(payload_jan["findings"]) > 0,
+        )
+
         proc_amazonq = run_cli(home, "--json", "--only", "amazonq")
         payload_amazonq = json.loads(proc_amazonq.stdout)
         check(

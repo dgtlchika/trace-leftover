@@ -1503,6 +1503,30 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+
+    # --- jan: ~/.local/share/Jan/data ---------------------------------------
+    # Jan keeps each chat thread as messages.jsonl + thread.json under
+    # threads/<thread_id>/, the app log under logs/, and assistant
+    # records under assistants/ in its Linux data folder.
+    jan_dir = root / ".local" / "share" / "Jan" / "data"
+    jan_dir.mkdir(parents=True)
+    (jan_dir / "jan-settings-fixture.json").write_text(
+        "chat: " + DUMMIES["slack_token"] + "\n",
+        encoding="utf-8",
+    )
+    jan_thread = jan_dir / "threads" / "jan_thread_fixture"
+    jan_thread.mkdir(parents=True)
+    (jan_thread / "jan-messages-fixture.jsonl").write_text(
+        "chat: " + DUMMIES["github_token_classic"] + "\n",
+        encoding="utf-8",
+    )
+    jan_logs = jan_dir / "logs"
+    jan_logs.mkdir(parents=True)
+    (jan_logs / "jan-app-fixture.log").write_text(
+        'api_key = "' + DUMMIES["openai_api_key"] + '"\n',
+        encoding="utf-8",
+    )
+
     # --- amazonq: ~/.aws/amazonq ---------------------------------------------
     # The legacy Amazon Q Developer CLI keeps its conversation history
     # and OAuth tokens in db.sqlite, settings/mcp config at the top
@@ -1788,6 +1812,9 @@ EXPECTED: set[tuple[str, str]] = {
     ("lmstudio-settings-fixture.json", "slack_token"),
     ("lmstudio-conversation-fixture.json", "github_token_classic"),
     ("lmstudio-preset-fixture.json", "openai_api_key"),
+    ("jan-settings-fixture.json", "slack_token"),
+    ("jan-messages-fixture.jsonl", "github_token_classic"),
+    ("jan-app-fixture.log", "openai_api_key"),
     ("openhands-conversation-fixture.jsonl", "github_token_classic"),
     ("settings.json", "openai_api_key"),
     ("aichat-rag-fixture.yaml", "github_token_classic"),

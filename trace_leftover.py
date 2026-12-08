@@ -4953,6 +4953,36 @@ def iter_lmstudio_targets(lmstudio_dir: Path):
     yield from _iter_tree(lmstudio_dir / "config-presets")
 
 
+
+def iter_jan_targets(jan_dir: Path):
+    """Yield files to scan under ~/.local/share/Jan/data (Jan).
+
+    Jan, the desktop app for running local and remote LLMs, keeps
+    its per-user data in the Jan Data Folder -- on Linux
+    ~/.local/share/Jan/data (XDG_DATA_HOME). Per the official Jan
+    documentation (docs.jan.ai, verified 2026-12-08), each chat
+    thread lives in threads/<thread_id>/ as messages.jsonl (the
+    full prompt/response history) plus thread.json, the app log
+    lives in logs/, and assistants/ holds the assistant records
+    whose settings can carry remote-provider configuration. Those
+    are scanned, together with the top-level settings records.
+    The llamacpp/ and mlx/ model stores, the extensions/ program
+    tree and the files/ user-document store stay out of scope.
+    Layout follows the official Jan documentation; no local
+    install existed on the measured machines, so the fixture
+    layout is documentation-based.
+    """
+    if jan_dir.is_dir():
+        for path in sorted(jan_dir.iterdir()):
+            if not path.is_file():
+                continue
+            if path.suffix in {".json", ".jsonl", ".txt", ".md", ".log", ".yaml", ".yml"}:
+                yield path
+    yield from _iter_tree(jan_dir / "threads")
+    yield from _iter_tree(jan_dir / "logs")
+    yield from _iter_tree(jan_dir / "assistants")
+
+
 def iter_mem0_targets(mem0_dir: Path):
     """Yield files to scan under ~/.mem0 (Mem0 memory layer).
 
@@ -5290,6 +5320,12 @@ def run(
             targets.extend(iter_lmstudio_targets(lmstudio_dir))
         else:
             print(f"note: {lmstudio_dir} not found, skipped", file=sys.stderr)
+    if only in (None, "jan"):
+        jan_dir = home / ".local" / "share" / "Jan" / "data"
+        if jan_dir.is_dir():
+            targets.extend(iter_jan_targets(jan_dir))
+        else:
+            print(f"note: {jan_dir} not found, skipped", file=sys.stderr)
     if only in (None, "mem0"):
         mem0_dir = home / ".mem0"
         if mem0_dir.is_dir():
@@ -5401,7 +5437,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan"],
         default=None,
         help="Scan only one agent's records.",
     )
