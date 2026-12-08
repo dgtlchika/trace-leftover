@@ -1887,6 +1887,28 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- hermes: ~/.hermes ---------------------------------------------------
+    # Hermes Agent keeps .env (plaintext API keys and secrets),
+    # auth.json (OAuth provider credentials), config.yaml, the
+    # state.db session database and gateway sessions under
+    # sessions/, all inside ~/.hermes.
+    hermes_dir = root / ".hermes"
+    hermes_dir.mkdir(parents=True)
+    (hermes_dir / ".env").write_text(
+        "OPENAI_API_KEY=" + DUMMIES["openai_api_key"] + "\n",
+        encoding="utf-8",
+    )
+    (hermes_dir / "auth.json").write_text(
+        "token: " + DUMMIES["github_token_classic"] + "\n",
+        encoding="utf-8",
+    )
+    hermes_sessions = hermes_dir / "sessions"
+    hermes_sessions.mkdir()
+    (hermes_sessions / "hermes-session-fixture.jsonl").write_text(
+        "chat: " + DUMMIES["slack_token"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- anythingllm: ~/.config/anythingllm-desktop/storage -----------------
     # AnythingLLM Desktop keeps anythingllm.db (workspaces, chats and
     # saved provider API keys), the app logs under logs/ and top-level
@@ -2229,6 +2251,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("mentat-config-fixture.yaml", "github_token_classic"),
     ("proxy.txt", "slack_token"),
     ("tgpt-config-fixture.json", "github_token_classic"),
+    ("hermes-session-fixture.jsonl", "slack_token"),
     ("chatblade-prompt-fixture", "slack_token"),
     ("chatgptcli-cache-fixture.json", "slack_token"),
     ("elia-fixture.jsonl", "slack_token"),

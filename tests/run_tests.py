@@ -593,6 +593,17 @@ def main() -> int:
             and len(payload_tgpt["findings"]) > 0,
         )
 
+        proc_hermes = run_cli(home, "--json", "--only", "hermes")
+        payload_hermes = json.loads(proc_hermes.stdout)
+        check(
+            "--only hermes scans only the Hermes Agent folder",
+            all(
+                ".hermes" in Path(f["path"]).parts
+                for f in payload_hermes["findings"]
+            )
+            and len(payload_hermes["findings"]) > 0,
+        )
+
         proc_anythingllm = run_cli(home, "--json", "--only", "anythingllm")
         payload_anythingllm = json.loads(proc_anythingllm.stdout)
         check(
