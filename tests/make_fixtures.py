@@ -1232,6 +1232,20 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- llm CLI: ~/.config/io.datasette.llm -------------------------------
+    # llm keeps the provider API keys saved by `llm keys set` in
+    # keys.json and the prompt / response log in logs.db, both under
+    # ~/.config/io.datasette.llm.
+    llm_dir = root / ".config" / "io.datasette.llm"
+    llm_dir.mkdir(parents=True)
+    (llm_dir / "keys.json").write_text(
+        json.dumps({"openai": DUMMIES["openai_api_key"]}),
+        encoding="utf-8",
+    )
+    (llm_dir / "logs.db").write_bytes(
+        b"SQLite format 3\x00" + DUMMIES["github_token_classic"].encode() + b"\x00"
+    )
+
     # --- Clean control file ------------------------------------------------
     clean = codex_sessions / "rollout-clean.jsonl"
     clean.write_text(_jsonl_line("hello world, nothing to see here"), encoding="utf-8")
@@ -1282,6 +1296,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("crush.json", "generic_assignment"),
     ("crushrc", "anthropic_api_key"),
     ("crush.json", "github_token_classic"),
+    ("keys.json", "openai_api_key"),
+    ("logs.db", "github_token_classic"),
     ("windsurf-memory-fixture.md", "github_token_classic"),
     ("mcp_config.json", "generic_assignment"),
     ("mcp.json", "generic_assignment"),

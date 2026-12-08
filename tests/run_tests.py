@@ -316,6 +316,14 @@ def main() -> int:
             and len(payload_crush["findings"]) > 0,
         )
 
+        proc_llm = run_cli(home, "--json", "--only", "llm")
+        payload_llm = json.loads(proc_llm.stdout)
+        check(
+            "--only llm scans only .config/io.datasette.llm",
+            all("io.datasette.llm" in Path(f["path"]).parts for f in payload_llm["findings"])
+            and len(payload_llm["findings"]) > 0,
+        )
+
         # --- Human mode summary line (v0.2) -----------------------------------
         check(
             "human mode starts with Summary line",

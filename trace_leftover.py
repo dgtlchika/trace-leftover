@@ -4264,6 +4264,32 @@ def iter_crush_targets(data_dir: Path):
                 yield path
 
 
+def iter_llm_targets(llm_dir: Path):
+    """Yield files to scan under ~/.config/io.datasette.llm (llm CLI).
+
+    Simon Willison's llm CLI keeps all of its per-user state in one
+    directory -- ~/.config/io.datasette.llm on Linux (the macOS
+    equivalent under ~/Library/Application Support stays out of
+    scope, like the other targets' platform variants) -- a directory
+    none of the existing targets reach. Per the llm documentation
+    (llm.datasette.io, verified 2026-12-08), keys.json holds the
+    provider API keys saved by `llm keys set` in plaintext, logs.db
+    is the SQLite log of prompts and responses (which can contain
+    secrets pasted into a prompt), and the same directory also holds
+    the embeddings database and template / extra-model config files.
+    Layout follows that documentation; no local install existed on
+    the measured machines, so the fixture layout is
+    documentation-based.
+    """
+    if llm_dir.is_dir():
+        db_name = re.compile(r"\.(db|sqlite|sqlite3)(-wal|-shm)?$")
+        for path in sorted(llm_dir.iterdir()):
+            if not path.is_file():
+                continue
+            if db_name.search(path.name) or path.suffix in {".jsonl", ".json", ".txt", ".md", ".log", ".yaml", ".yml"}:
+                yield path
+
+
 def iter_qwen_targets(qwen_dir: Path):
     """Yield files to scan under ~/.qwen (Qwen Code).
 
@@ -4489,6 +4515,12 @@ def run(
         crush_config_dir = home / ".config" / "crush"
         if crush_config_dir.is_dir():
             targets.extend(iter_crush_config_targets(crush_config_dir))
+    if only in (None, "llm"):
+        llm_dir = home / ".config" / "io.datasette.llm"
+        if llm_dir.is_dir():
+            targets.extend(iter_llm_targets(llm_dir))
+        else:
+            print(f"note: {llm_dir} not found, skipped", file=sys.stderr)
     if only in (None, "copilot"):
         copilot_dir = home / ".copilot"
         if copilot_dir.is_dir():
@@ -4623,7 +4655,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm"],
         default=None,
         help="Scan only one agent's records.",
     )
