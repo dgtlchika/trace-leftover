@@ -615,6 +615,17 @@ def main() -> int:
             and len(payload_k8sgpt["findings"]) > 0,
         )
 
+        proc_cody = run_cli(home, "--json", "--only", "cody")
+        payload_cody = json.loads(proc_cody.stdout)
+        check(
+            "--only cody scans only the editor global state database",
+            all(
+                Path(f["path"]).name.startswith("state.vscdb")
+                for f in payload_cody["findings"]
+            )
+            and len(payload_cody["findings"]) > 0,
+        )
+
         proc_chatblade = run_cli(home, "--json", "--only", "chatblade")
         payload_chatblade = json.loads(proc_chatblade.stdout)
         check(

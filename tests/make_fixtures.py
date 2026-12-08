@@ -2079,6 +2079,17 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- cody: ~/.config/Code/User/globalStorage/state.vscdb -------
+    # Cody (sourcegraph.cody-ai) keeps its chat history in the
+    # editor's global state database state.vscdb, not in files
+    # inside its own extension folder.
+    cody_dir = root / ".config" / "Code" / "User" / "globalStorage"
+    cody_dir.mkdir(parents=True, exist_ok=True)
+    (cody_dir / "state.vscdb").write_text(
+        "cody-local-chatHistory-v2 chat: " + DUMMIES["github_token_classic"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- chatblade: ~/.cache/chatblade + ~/.config/chatblade -------
     # Chatblade stores each named session as one YAML file under
     # ~/.cache/chatblade, and custom prompts as suffix-less files
@@ -2508,6 +2519,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("shellix-config-fixture.json", "openrouter_api_key"),
     ("k8sgpt-config-fixture.yaml", "openai_api_key"),
     (".k8sgpt.yaml", "anthropic_api_key"),
+    ("state.vscdb", "github_token_classic"),
     ("index.sqlite", "github_token_classic"),
     ("chatblade-session-fixture.yaml", "github_token_classic"),
     ("mentat-config-fixture.yaml", "github_token_classic"),
