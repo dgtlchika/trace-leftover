@@ -1464,6 +1464,23 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+
+    # --- tabby: ~/.tabby ---------------------------------------------------
+    # TabbyML keeps config.toml (http model blocks with plaintext
+    # api_key) and the daily event logs under events/ in ~/.tabby.
+    tabby_dir = root / ".tabby"
+    tabby_dir.mkdir(parents=True)
+    (tabby_dir / "config.toml").write_text(
+        'api_key = "' + DUMMIES["openai_api_key"] + '"\n',
+        encoding="utf-8",
+    )
+    tabby_events = tabby_dir / "events"
+    tabby_events.mkdir(parents=True)
+    (tabby_events / "tabby-event-fixture.json").write_text(
+        "chat: " + DUMMIES["github_token_classic"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- amazonq: ~/.aws/amazonq ---------------------------------------------
     # The legacy Amazon Q Developer CLI keeps its conversation history
     # and OAuth tokens in db.sqlite, settings/mcp config at the top
@@ -1744,6 +1761,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("mcp.json", "github_token_classic"),
     ("threads.db", "slack_token"),
     ("zed-conversation-fixture.zed.json", "github_token_classic"),
+    ("config.toml", "openai_api_key"),
+    ("tabby-event-fixture.json", "github_token_classic"),
     ("openhands-conversation-fixture.jsonl", "github_token_classic"),
     ("settings.json", "openai_api_key"),
     ("aichat-rag-fixture.yaml", "github_token_classic"),

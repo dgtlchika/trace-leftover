@@ -4898,6 +4898,34 @@ def iter_zed_config_targets(config_dir: Path):
                 yield path
 
 
+def iter_tabby_targets(tabby_dir: Path):
+    """Yield files to scan under ~/.tabby (TabbyML coding assistant).
+
+    Tabby (TabbyML/tabby), the self-hosted AI coding assistant,
+    keeps its per-user server root in ~/.tabby (TABBY_ROOT overrides
+    it). Per the official Tabby documentation (verified 2026-12-08),
+    config.toml there holds the model connection blocks -- the http
+    connectors carry a plaintext api_key -- and the repository
+    entries whose git_url can embed credentials, while events/
+    holds one JSON file per day (events/YYYY-MM-DD.json, JSON Lines
+    despite the extension) recording every completion and chat
+    event with its full prompt and code segments. Those are scanned,
+    plus the other top-level text records. The models/ weight cache,
+    the repositories/ clones and the index/ search index are code
+    and derived data, not records, and stay out of scope. Layout
+    follows the official Tabby documentation; no local install
+    existed on the measured machines, so the fixture layout is
+    documentation-based.
+    """
+    if tabby_dir.is_dir():
+        for path in sorted(tabby_dir.iterdir()):
+            if not path.is_file():
+                continue
+            if path.suffix in {".toml", ".json", ".jsonl", ".txt", ".md", ".log"}:
+                yield path
+    yield from _iter_tree(tabby_dir / "events")
+
+
 def iter_mem0_targets(mem0_dir: Path):
     """Yield files to scan under ~/.mem0 (Mem0 memory layer).
 
@@ -5223,6 +5251,12 @@ def run(
         zed_config_dir = home / ".config" / "zed"
         if zed_config_dir.is_dir():
             targets.extend(iter_zed_config_targets(zed_config_dir))
+    if only in (None, "tabby"):
+        tabby_dir = home / ".tabby"
+        if tabby_dir.is_dir():
+            targets.extend(iter_tabby_targets(tabby_dir))
+        else:
+            print(f"note: {tabby_dir} not found, skipped", file=sys.stderr)
     if only in (None, "mem0"):
         mem0_dir = home / ".mem0"
         if mem0_dir.is_dir():
@@ -5334,7 +5368,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby"],
         default=None,
         help="Scan only one agent's records.",
     )

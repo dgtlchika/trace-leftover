@@ -380,6 +380,14 @@ def main() -> int:
             and len(payload_zed["findings"]) > 0,
         )
 
+        proc_tabby = run_cli(home, "--json", "--only", "tabby")
+        payload_tabby = json.loads(proc_tabby.stdout)
+        check(
+            "--only tabby scans only .tabby",
+            all(".tabby" in Path(f["path"]).parts for f in payload_tabby["findings"])
+            and len(payload_tabby["findings"]) > 0,
+        )
+
         proc_amazonq = run_cli(home, "--json", "--only", "amazonq")
         payload_amazonq = json.loads(proc_amazonq.stdout)
         check(
