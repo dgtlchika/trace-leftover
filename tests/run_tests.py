@@ -582,6 +582,18 @@ def main() -> int:
             and len(payload_aicommits["findings"]) > 0,
         )
 
+        proc_aicommit2 = run_cli(home, "--json", "--only", "aicommit2")
+        payload_aicommit2 = json.loads(proc_aicommit2.stdout)
+        check(
+            "--only aicommit2 scans only the aicommit2 config and log stores",
+            all(
+                Path(f["path"]).name in {".aicommit2", "config.ini"}
+                or ".aicommit2_log" in Path(f["path"]).parts
+                for f in payload_aicommit2["findings"]
+            )
+            and len(payload_aicommit2["findings"]) >= 3,
+        )
+
         proc_mentat = run_cli(home, "--json", "--only", "mentat")
         payload_mentat = json.loads(proc_mentat.stdout)
         check(

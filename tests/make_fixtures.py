@@ -1088,6 +1088,30 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- aicommit2: ~/.aicommit2 + ~/.config/aicommit2/config.ini + logs ------
+    # aicommit2 stores provider API keys in plaintext in an INI
+    # config file (legacy ~/.aicommit2 in the home root, or the
+    # XDG ~/.config/aicommit2/config.ini) and writes log files
+    # under ~/.aicommit2_log. No existing target reached them.
+    (root / ".aicommit2").write_text(
+        "[OPENAI]\n"
+        f"key = \"{DUMMIES['openai_api_key']}\"\n",
+        encoding="utf-8",
+    )
+    aicommit2_cfg_dir = root / ".config" / "aicommit2"
+    aicommit2_cfg_dir.mkdir(parents=True)
+    (aicommit2_cfg_dir / "config.ini").write_text(
+        "[ANTHROPIC]\n"
+        f"key = \"{DUMMIES['anthropic_api_key']}\"\n",
+        encoding="utf-8",
+    )
+    aicommit2_log_dir = root / ".aicommit2_log"
+    aicommit2_log_dir.mkdir(parents=True)
+    (aicommit2_log_dir / "aicommit2.log").write_text(
+        f"config: api_key = \"{DUMMIES['generic_assignment']}\"\n",
+        encoding="utf-8",
+    )
+
     # --- Hugging Face: ~/.cache/huggingface/token + stored_tokens ------------
     # The Hugging Face hub library / CLI stores the active access token
     # in plaintext in the token file, and named tokens in stored_tokens

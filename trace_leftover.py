@@ -4220,6 +4220,32 @@ def iter_aicommits_targets(home: Path):
         yield aicommits_file
 
 
+def iter_aicommit2_targets(home: Path):
+    """Yield aicommit2's config files and log store.
+
+    aicommit2 (tak-bro/aicommit2, the multi-provider successor of
+    aicommits) stores provider API keys in plaintext in an INI
+    config file: the XDG location ~/.config/aicommit2/config.ini
+    on Linux, with the legacy suffix-less ~/.aicommit2 file in the
+    home root kept for backward compatibility (its README /
+    configuration documentation, verified 2026-12-09, shows
+    `aicommit2 config set OPENAI.key=<key>` writing an [OPENAI]
+    section with a `key` entry). Its log files live under
+    ~/.aicommit2_log in the home root. No existing target reaches
+    any of these -- the aicommits target covers the predecessor's
+    ~/.aicommits file only -- so they are yielded directly. No
+    local install existed on the measured machines, so the fixture
+    layout is documentation-based.
+    """
+    legacy = home / ".aicommit2"
+    if legacy.is_file():
+        yield legacy
+    xdg_config = home / ".config" / "aicommit2" / "config.ini"
+    if xdg_config.is_file():
+        yield xdg_config
+    yield from _iter_tree(home / ".aicommit2_log")
+
+
 def iter_mentat_targets(mentat_dir: Path):
     """Yield files to scan under ~/.mentat (Mentat).
 
@@ -5723,6 +5749,12 @@ def run(
             targets.extend(aicommits_files)
         else:
             print("note: ~/.aicommits not found, skipped", file=sys.stderr)
+    if only in (None, "aicommit2"):
+        aicommit2_files = list(iter_aicommit2_targets(home))
+        if aicommit2_files:
+            targets.extend(aicommit2_files)
+        else:
+            print("note: aicommit2 stores not found, skipped", file=sys.stderr)
     if only in (None, "mentat"):
         mentat_dir = home / ".mentat"
         if mentat_dir.is_dir():
@@ -6252,7 +6284,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes"],
         default=None,
         help="Scan only one agent's records.",
     )
