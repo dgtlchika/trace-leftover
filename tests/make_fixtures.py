@@ -2147,6 +2147,29 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- trae: ~/.config/Trae/User/... state.vscdb + mcp.json -----
+    # Trae (the VS Code fork) keeps per-workspace chats in
+    # User/workspaceStorage/<ws>/state.vscdb, global agent state
+    # in User/globalStorage/state.vscdb, and MCP definitions in
+    # User/mcp.json, all under its own "Trae" user-data root.
+    trae_user = root / ".config" / "Trae" / "User"
+    trae_global = trae_user / "globalStorage"
+    trae_global.mkdir(parents=True, exist_ok=True)
+    (trae_global / "state.vscdb").write_text(
+        "trae global agent state: " + DUMMIES["slack_token"] + "\n",
+        encoding="utf-8",
+    )
+    trae_ws = trae_user / "workspaceStorage" / "fixture"
+    trae_ws.mkdir(parents=True, exist_ok=True)
+    (trae_ws / "state.vscdb").write_text(
+        "trae icube chat: Bearer " + DUMMIES["bearer_token"] + "\n",
+        encoding="utf-8",
+    )
+    (trae_user / "mcp.json").write_text(
+        "token: " + DUMMIES["openai_api_key"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- chatblade: ~/.cache/chatblade + ~/.config/chatblade -------
     # Chatblade stores each named session as one YAML file under
     # ~/.cache/chatblade, and custom prompts as suffix-less files
@@ -2570,6 +2593,9 @@ EXPECTED: set[tuple[str, str]] = {
     ("qoder-session-fixture.jsonl", "slack_token"),
     ("qoder-settings-fixture.json", "anthropic_api_key"),
     ("qoder-state-fixture.json", "bearer_token"),
+    ("state.vscdb", "slack_token"),
+    ("state.vscdb", "bearer_token"),
+    ("mcp.json", "openai_api_key"),
     ("state.vscdb", "openai_api_key"),
     ("codebuddy-session-fixture.jsonl", "slack_token"),
     ("codebuddy-settings-fixture.json", "anthropic_api_key"),

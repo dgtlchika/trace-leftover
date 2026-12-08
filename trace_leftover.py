@@ -4653,6 +4653,50 @@ def iter_qoder_ide_targets(global_storage_dir: Path):
             if path.is_file():
                 yield path
 
+def iter_trae_targets(user_dir: Path):
+    """Yield Trae's state databases and MCP config under its User folder.
+
+    Trae (ByteDance's VS Code fork with a built-in AI agent) keeps
+    its per-workspace chats in the icube store inside
+    ``User/workspaceStorage/<workspace>/state.vscdb`` and its
+    global agent / model state (custom agents under
+    ``currentAgentData_*`` / ``localAgentData_*`` entries and the
+    cached model list) in ``User/globalStorage/state.vscdb``,
+    under the application's own ``Trae`` user-data root (layout
+    verified 2026-12-09 against the ai-recap and
+    claude-code-history-viewer storage maps, which list the Trae
+    workspace database as tested, and the Sync Keymapping
+    extension documentation, which reads Trae agents from the
+    global database). The user MCP definitions live in
+    ``User/mcp.json`` beside them, whose server ``env`` blocks can
+    carry plaintext secrets. No existing target reaches this
+    root: the cody / void / qoder targets check other editors'
+    roots. A secret pasted into a Trae chat therefore sits in
+    those SQLite databases (and their -wal sidecars). No local
+    install existed on the measured machines, so the fixture
+    layout is documentation-based.
+    """
+    if user_dir.is_dir():
+        mcp = user_dir / "mcp.json"
+        if mcp.is_file():
+            yield mcp
+        for sub in ("globalStorage",):
+            base = user_dir / sub
+            if base.is_dir():
+                for name in ("state.vscdb", "state.vscdb-wal", "state.vscdb-shm"):
+                    path = base / name
+                    if path.is_file():
+                        yield path
+        ws_root = user_dir / "workspaceStorage"
+        if ws_root.is_dir():
+            for ws_dir in sorted(ws_root.iterdir()):
+                if not ws_dir.is_dir():
+                    continue
+                for name in ("state.vscdb", "state.vscdb-wal", "state.vscdb-shm"):
+                    path = ws_dir / name
+                    if path.is_file():
+                        yield path
+
 
 def iter_mentat_targets(mentat_dir: Path):
     """Yield files to scan under ~/.mentat (Mentat).
@@ -6264,6 +6308,21 @@ def run(
                     targets.extend(qoder_files)
         if not qoder_found:
             print(f"note: {qoder_dir} not found, skipped", file=sys.stderr)
+    if only in (None, "trae"):
+        trae_found = False
+        for trae_user in (
+            home / ".config" / "Trae" / "User",
+            home / "Library" / "Application Support" / "Trae" / "User",
+            home / "AppData" / "Roaming" / "Trae" / "User",
+        ):
+            if trae_user.is_dir():
+                trae_files = list(iter_trae_targets(trae_user))
+                if trae_files:
+                    trae_found = True
+                    targets.extend(trae_files)
+        if not trae_found:
+            trae_default = home / ".config" / "Trae" / "User" / "globalStorage" / "state.vscdb"
+            print(f"note: {trae_default} not found, skipped", file=sys.stderr)
     if only in (None, "ai-shell"):
         aishell_files = list(iter_aishell_targets(home))
         if aishell_files:
@@ -6823,7 +6882,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae"],
         default=None,
         help="Scan only one agent's records.",
     )

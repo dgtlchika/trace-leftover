@@ -651,6 +651,17 @@ def main() -> int:
             and len(payload_qoder["findings"]) > 0,
         )
 
+        proc_trae = run_cli(home, "--json", "--only", "trae")
+        payload_trae = json.loads(proc_trae.stdout)
+        check(
+            "--only trae scans only the Trae user-data stores",
+            all(
+                "Trae" in Path(f["path"]).parts
+                for f in payload_trae["findings"]
+            )
+            and len(payload_trae["findings"]) > 0,
+        )
+
         proc_chatblade = run_cli(home, "--json", "--only", "chatblade")
         payload_chatblade = json.loads(proc_chatblade.stdout)
         check(
