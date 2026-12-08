@@ -5450,6 +5450,34 @@ def iter_mel_targets(config_dir: Path, data_dir: Path):
                         yield path
 
 
+
+def iter_chatblade_targets(cache_dir: Path, config_dir: Path | None):
+    """Yield files to scan under Chatblade's cache and prompt folders.
+
+    Chatblade (npiv/chatblade) stores every named session as one YAML
+    file per session under its cache folder -- ~/.cache/chatblade
+    when ~/.cache exists, otherwise the platform cache dir
+    (~/Library/Caches/chatblade on macOS) -- via yaml.dump of the full
+    message list (chatblade/storage.py get_cache_path /
+    get_session_path / to_cache, verified 2026-12-08). Those session
+    files are conversation records in exactly the same sense as the
+    other agents' transcripts. Custom prompts (system messages loaded
+    with -p) live as suffix-less files, or legacy <name>.yaml files,
+    under ~/.config/chatblade (storage.py load_prompt_file and the
+    README). Both folders were outside every existing target. No
+    local install existed on the measured machines, so the fixture
+    layout is source-based.
+    """
+    if cache_dir.is_dir():
+        for path in sorted(cache_dir.iterdir()):
+            if path.is_file() and path.suffix in {".yaml", ".yml"}:
+                yield path
+    if config_dir is not None and config_dir.is_dir():
+        for path in sorted(config_dir.iterdir()):
+            if path.is_file() and path.suffix in {"", ".yaml", ".yml", ".txt", ".md"}:
+                yield path
+
+
 def iter_mem0_targets(mem0_dir: Path):
     """Yield files to scan under ~/.mem0 (Mem0 memory layer).
 
@@ -5955,6 +5983,17 @@ def run(
                 targets.extend(iter_mel_targets(mel_config, mel_data))
         if not mel_found:
             print(f"note: {home / '.local' / 'share' / 'mel'} not found, skipped", file=sys.stderr)
+    if only in (None, "chatblade"):
+        chatblade_found = False
+        chatblade_config_seen = False
+        for cb_cache in (home / ".cache" / "chatblade", home / "Library" / "Caches" / "chatblade"):
+            cb_config = home / ".config" / "chatblade"
+            if cb_cache.is_dir() or (not chatblade_config_seen and cb_config.is_dir()):
+                chatblade_found = True
+                targets.extend(iter_chatblade_targets(cb_cache, None if chatblade_config_seen else cb_config))
+                chatblade_config_seen = True
+        if not chatblade_found:
+            print(f"note: {home / '.cache' / 'chatblade'} not found, skipped", file=sys.stderr)
     if only in (None, "mem0"):
         mem0_dir = home / ".mem0"
         if mem0_dir.is_dir():
@@ -6066,7 +6105,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade"],
         default=None,
         help="Scan only one agent's records.",
     )

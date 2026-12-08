@@ -1832,6 +1832,23 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- chatblade: ~/.cache/chatblade + ~/.config/chatblade -------
+    # Chatblade stores each named session as one YAML file under
+    # ~/.cache/chatblade, and custom prompts as suffix-less files
+    # under ~/.config/chatblade.
+    chatblade_cache = root / ".cache" / "chatblade"
+    chatblade_cache.mkdir(parents=True)
+    (chatblade_cache / "chatblade-session-fixture.yaml").write_text(
+        "chat: " + DUMMIES["github_token_classic"] + "\n",
+        encoding="utf-8",
+    )
+    chatblade_config = root / ".config" / "chatblade"
+    chatblade_config.mkdir(parents=True)
+    (chatblade_config / "chatblade-prompt-fixture").write_text(
+        "prompt: " + DUMMIES["slack_token"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- anythingllm: ~/.config/anythingllm-desktop/storage -----------------
     # AnythingLLM Desktop keeps anythingllm.db (workspaces, chats and
     # saved provider API keys), the app logs under logs/ and top-level
@@ -2169,6 +2186,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("auth_token", "github_token_classic"),
     ("mel-conversation-fixture.json", "slack_token"),
     ("mel-drive-fixture.json", "bearer_token"),
+    ("chatblade-session-fixture.yaml", "github_token_classic"),
+    ("chatblade-prompt-fixture", "slack_token"),
     ("chatgptcli-cache-fixture.json", "slack_token"),
     ("elia-fixture.jsonl", "slack_token"),
     ("localdocs_v1.db", "slack_token"),

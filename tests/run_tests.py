@@ -549,6 +549,17 @@ def main() -> int:
             and len(payload_mel["findings"]) > 0,
         )
 
+        proc_chatblade = run_cli(home, "--json", "--only", "chatblade")
+        payload_chatblade = json.loads(proc_chatblade.stdout)
+        check(
+            "--only chatblade scans only the Chatblade folders",
+            all(
+                "chatblade" in Path(f["path"]).parts
+                for f in payload_chatblade["findings"]
+            )
+            and len(payload_chatblade["findings"]) > 0,
+        )
+
         proc_anythingllm = run_cli(home, "--json", "--only", "anythingllm")
         payload_anythingllm = json.loads(proc_anythingllm.stdout)
         check(
