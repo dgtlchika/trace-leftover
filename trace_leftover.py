@@ -4220,6 +4220,28 @@ def iter_aicommits_targets(home: Path):
         yield aicommits_file
 
 
+def iter_aishell_targets(home: Path):
+    """Yield AI Shell's config file, which lives in the home root.
+
+    AI Shell (Builder.io, @builder.io/ai-shell, the `ai` CLI)
+    stores the OpenAI API key in plaintext in ~/.ai-shell, a
+    suffix-less file in the home root written by
+    `ai config set OPENAI_KEY=<key>` (its README / npm page,
+    verified 2026-12-09, states this creates a `.ai-shell` file
+    in the home directory). This is a different product from
+    Shell-AI (ricklamers/shell-ai, the `shai` CLI, covered by the
+    shell-ai target under ~/.config/shell-ai). No existing target
+    reaches a loose home-root file outside its own prefix -- the
+    same blind spot ~/.aicommits had -- so the file is yielded
+    directly, like the aicommits target does. No local install
+    existed on the measured machines, so the fixture layout is
+    documentation-based.
+    """
+    aishell_file = home / ".ai-shell"
+    if aishell_file.is_file():
+        yield aishell_file
+
+
 def iter_aicommit2_targets(home: Path):
     """Yield aicommit2's config files and log store.
 
@@ -5850,6 +5872,12 @@ def run(
             targets.extend(shellai_files)
         else:
             print("note: shell-ai stores not found, skipped", file=sys.stderr)
+    if only in (None, "ai-shell"):
+        aishell_files = list(iter_aishell_targets(home))
+        if aishell_files:
+            targets.extend(aishell_files)
+        else:
+            print("note: ~/.ai-shell not found, skipped", file=sys.stderr)
     if only in (None, "mentat"):
         mentat_dir = home / ".mentat"
         if mentat_dir.is_dir():
@@ -6379,7 +6407,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes"],
         default=None,
         help="Scan only one agent's records.",
     )

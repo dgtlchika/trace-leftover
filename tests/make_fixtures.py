@@ -1172,6 +1172,16 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- AI Shell (Builder.io): ~/.ai-shell --------------------------------
+    # AI Shell (@builder.io/ai-shell, the `ai` CLI) stores the OpenAI
+    # key in plaintext in ~/.ai-shell, written by
+    # `ai config set OPENAI_KEY=...`. No existing target reached it.
+    # This is a different product from Shell-AI above.
+    (root / ".ai-shell").write_text(
+        f"OPENAI_KEY={DUMMIES['openai_api_key']}\n",
+        encoding="utf-8",
+    )
+
     # --- Hugging Face: ~/.cache/huggingface/token + stored_tokens ------------
     # The Hugging Face hub library / CLI stores the active access token
     # in plaintext in the token file, and named tokens in stored_tokens

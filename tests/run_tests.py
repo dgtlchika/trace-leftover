@@ -627,6 +627,17 @@ def main() -> int:
             and len(payload_shellai["findings"]) >= 3,
         )
 
+        proc_aishell = run_cli(home, "--json", "--only", "ai-shell")
+        payload_aishell = json.loads(proc_aishell.stdout)
+        check(
+            "--only ai-shell scans only the AI Shell config file",
+            all(
+                Path(f["path"]).name == ".ai-shell"
+                for f in payload_aishell["findings"]
+            )
+            and len(payload_aishell["findings"]) > 0,
+        )
+
         proc_mentat = run_cli(home, "--json", "--only", "mentat")
         payload_mentat = json.loads(proc_mentat.stdout)
         check(
