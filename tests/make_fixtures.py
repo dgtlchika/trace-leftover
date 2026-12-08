@@ -1440,6 +1440,30 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     )
 
 
+    # --- zed: ~/.local/share/zed + ~/.config/zed ---------------------------
+    # Zed keeps native agent threads in threads/threads.db and the
+    # historical text threads as conversations/*.zed.json, and its
+    # user settings (context_servers env blocks) in ~/.config/zed.
+    zed_dir = root / ".local" / "share" / "zed"
+    zed_threads = zed_dir / "threads"
+    zed_threads.mkdir(parents=True)
+    (zed_threads / "threads.db").write_text(
+        "thread: " + DUMMIES["slack_token"] + "\n",
+        encoding="utf-8",
+    )
+    zed_conv = zed_dir / "conversations"
+    zed_conv.mkdir(parents=True)
+    (zed_conv / "zed-conversation-fixture.zed.json").write_text(
+        "prompt: " + DUMMIES["github_token_classic"] + "\n",
+        encoding="utf-8",
+    )
+    zed_config_dir = root / ".config" / "zed"
+    zed_config_dir.mkdir(parents=True)
+    (zed_config_dir / "settings.json").write_text(
+        '{"context_servers": {"fixture": {"env": {"API_TOKEN": "' + DUMMIES["openai_api_key"] + '"}}}}\n',
+        encoding="utf-8",
+    )
+
     # --- amazonq: ~/.aws/amazonq ---------------------------------------------
     # The legacy Amazon Q Developer CLI keeps its conversation history
     # and OAuth tokens in db.sqlite, settings/mcp config at the top
@@ -1718,6 +1742,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("oi-profile-fixture.yaml", "bearer_token"),
     ("oi-conversation-fixture.json", "github_token_classic"),
     ("mcp.json", "github_token_classic"),
+    ("threads.db", "slack_token"),
+    ("zed-conversation-fixture.zed.json", "github_token_classic"),
     ("openhands-conversation-fixture.jsonl", "github_token_classic"),
     ("settings.json", "openai_api_key"),
     ("aichat-rag-fixture.yaml", "github_token_classic"),

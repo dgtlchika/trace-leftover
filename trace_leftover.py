@@ -4854,6 +4854,50 @@ def iter_aider_targets(home: Path):
                 yield path
 
 
+def iter_zed_targets(data_dir: Path):
+    """Yield files to scan under ~/.local/share/zed (Zed editor data).
+
+    Zed (the open-source editor with a built-in AI agent panel)
+    keeps its per-user data in $XDG_DATA_HOME/zed -- ~/.local/share/zed
+    on Linux -- a directory none of the existing targets reach. Per
+    the Zed documentation and the zed source's paths crate (verified
+    2026-12-08), the native agent's conversation threads live in
+    threads/threads.db, a SQLite store whose threads table holds one
+    (possibly zstd-compressed) JSON document per thread -- prompts,
+    responses and tool output included -- and the historical text
+    threads live as conversations/*.zed.json in the same data
+    directory, beside the process logs under logs/. Those trees are
+    scanned; threads stored compressed may not expose their text to
+    a byte scan, which is a stated limitation, not a guarantee of
+    absence. Layout follows the Zed documentation and source; no
+    local install existed on the measured machines, so the fixture
+    layout is documentation-based.
+    """
+    yield from _iter_tree(data_dir / "threads")
+    yield from _iter_tree(data_dir / "conversations")
+    yield from _iter_tree(data_dir / "logs")
+
+
+def iter_zed_config_targets(config_dir: Path):
+    """Yield files to scan under ~/.config/zed (Zed editor config).
+
+    Zed keeps its user settings in ~/.config/zed/settings.json --
+    outside the data directory. Its context_servers (MCP) entries
+    can carry plaintext secrets in their env blocks, and its
+    language-model provider settings sit in the same file, beside
+    the other top-level text records. Layout follows the Zed
+    documentation (verified 2026-12-08); no local install existed
+    on the measured machines, so the fixture layout is
+    documentation-based.
+    """
+    if config_dir.is_dir():
+        for path in sorted(config_dir.iterdir()):
+            if not path.is_file():
+                continue
+            if path.suffix in {".json", ".jsonc", ".jsonl", ".txt", ".md", ".log"}:
+                yield path
+
+
 def iter_mem0_targets(mem0_dir: Path):
     """Yield files to scan under ~/.mem0 (Mem0 memory layer).
 
@@ -5168,6 +5212,17 @@ def run(
             targets.extend(iter_continue_targets(continue_dir))
         else:
             print(f"note: {continue_dir} not found, skipped", file=sys.stderr)
+    if only in (None, "zed"):
+        zed_dir = home / ".local" / "share" / "zed"
+        if zed_dir.is_dir():
+            targets.extend(iter_zed_targets(zed_dir))
+        else:
+            print(f"note: {zed_dir} not found, skipped", file=sys.stderr)
+        # The user settings (~/.config/zed) live outside the data
+        # directory; scan them as part of this target too.
+        zed_config_dir = home / ".config" / "zed"
+        if zed_config_dir.is_dir():
+            targets.extend(iter_zed_config_targets(zed_config_dir))
     if only in (None, "mem0"):
         mem0_dir = home / ".mem0"
         if mem0_dir.is_dir():
@@ -5279,7 +5334,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed"],
         default=None,
         help="Scan only one agent's records.",
     )
