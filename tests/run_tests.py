@@ -388,6 +388,14 @@ def main() -> int:
             and len(payload_tabby["findings"]) > 0,
         )
 
+        proc_lmstudio = run_cli(home, "--json", "--only", "lmstudio")
+        payload_lmstudio = json.loads(proc_lmstudio.stdout)
+        check(
+            "--only lmstudio scans only .lmstudio",
+            all(".lmstudio" in Path(f["path"]).parts for f in payload_lmstudio["findings"])
+            and len(payload_lmstudio["findings"]) > 0,
+        )
+
         proc_amazonq = run_cli(home, "--json", "--only", "amazonq")
         payload_amazonq = json.loads(proc_amazonq.stdout)
         check(

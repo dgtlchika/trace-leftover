@@ -1481,6 +1481,28 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- lmstudio: ~/.lmstudio ----------------------------------------------
+    # LM Studio keeps saved chats as JSON under conversations/ and
+    # saved presets under config-presets/ in ~/.lmstudio.
+    lmstudio_dir = root / ".lmstudio"
+    lmstudio_dir.mkdir(parents=True)
+    (lmstudio_dir / "lmstudio-settings-fixture.json").write_text(
+        "chat: " + DUMMIES["slack_token"] + "\n",
+        encoding="utf-8",
+    )
+    lmstudio_conversations = lmstudio_dir / "conversations"
+    lmstudio_conversations.mkdir(parents=True)
+    (lmstudio_conversations / "lmstudio-conversation-fixture.json").write_text(
+        "chat: " + DUMMIES["github_token_classic"] + "\n",
+        encoding="utf-8",
+    )
+    lmstudio_presets = lmstudio_dir / "config-presets"
+    lmstudio_presets.mkdir(parents=True)
+    (lmstudio_presets / "lmstudio-preset-fixture.json").write_text(
+        'api_key = "' + DUMMIES["openai_api_key"] + '"\n',
+        encoding="utf-8",
+    )
+
     # --- amazonq: ~/.aws/amazonq ---------------------------------------------
     # The legacy Amazon Q Developer CLI keeps its conversation history
     # and OAuth tokens in db.sqlite, settings/mcp config at the top
@@ -1763,6 +1785,9 @@ EXPECTED: set[tuple[str, str]] = {
     ("zed-conversation-fixture.zed.json", "github_token_classic"),
     ("config.toml", "openai_api_key"),
     ("tabby-event-fixture.json", "github_token_classic"),
+    ("lmstudio-settings-fixture.json", "slack_token"),
+    ("lmstudio-conversation-fixture.json", "github_token_classic"),
+    ("lmstudio-preset-fixture.json", "openai_api_key"),
     ("openhands-conversation-fixture.jsonl", "github_token_classic"),
     ("settings.json", "openai_api_key"),
     ("aichat-rag-fixture.yaml", "github_token_classic"),

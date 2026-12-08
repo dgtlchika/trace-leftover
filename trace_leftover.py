@@ -4926,6 +4926,33 @@ def iter_tabby_targets(tabby_dir: Path):
     yield from _iter_tree(tabby_dir / "events")
 
 
+def iter_lmstudio_targets(lmstudio_dir: Path):
+    """Yield files to scan under ~/.lmstudio (LM Studio).
+
+    LM Studio, the desktop app for running local LLMs, keeps its
+    per-user data in ~/.lmstudio. Per the official LM Studio
+    documentation (verified 2026-12-08), saved chats live in
+    conversations/ as one JSON file per chat holding the full
+    prompt/response history, and config-presets/ holds the saved
+    load-time presets (system prompts and settings) as JSON. The
+    top level holds the app settings records, which include the
+    optional API token for the local server. Those are scanned.
+    The models/ weight store, the bin/ and extensions/ program
+    trees and the hub/ shared-preset cache stay out of scope.
+    Layout follows the official LM Studio documentation; no local
+    install existed on the measured machines, so the fixture layout
+    is documentation-based.
+    """
+    if lmstudio_dir.is_dir():
+        for path in sorted(lmstudio_dir.iterdir()):
+            if not path.is_file():
+                continue
+            if path.suffix in {".json", ".jsonl", ".txt", ".md", ".log", ".yaml", ".yml"}:
+                yield path
+    yield from _iter_tree(lmstudio_dir / "conversations")
+    yield from _iter_tree(lmstudio_dir / "config-presets")
+
+
 def iter_mem0_targets(mem0_dir: Path):
     """Yield files to scan under ~/.mem0 (Mem0 memory layer).
 
@@ -5257,6 +5284,12 @@ def run(
             targets.extend(iter_tabby_targets(tabby_dir))
         else:
             print(f"note: {tabby_dir} not found, skipped", file=sys.stderr)
+    if only in (None, "lmstudio"):
+        lmstudio_dir = home / ".lmstudio"
+        if lmstudio_dir.is_dir():
+            targets.extend(iter_lmstudio_targets(lmstudio_dir))
+        else:
+            print(f"note: {lmstudio_dir} not found, skipped", file=sys.stderr)
     if only in (None, "mem0"):
         mem0_dir = home / ".mem0"
         if mem0_dir.is_dir():
@@ -5368,7 +5401,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio"],
         default=None,
         help="Scan only one agent's records.",
     )
