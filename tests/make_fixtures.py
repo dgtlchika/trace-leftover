@@ -2053,6 +2053,17 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- shellix: ~/.config/shellix -------------------------------
+    # Shellix stores its OpenRouter API key in plaintext in
+    # ~/.config/shellix/config.json, the sole source of its API
+    # key / model configuration.
+    shellix_dir = root / ".config" / "shellix"
+    shellix_dir.mkdir(parents=True)
+    (shellix_dir / "shellix-config-fixture.json").write_text(
+        "api_key: " + DUMMIES["openrouter_api_key"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- chatblade: ~/.cache/chatblade + ~/.config/chatblade -------
     # Chatblade stores each named session as one YAML file under
     # ~/.cache/chatblade, and custom prompts as suffix-less files
@@ -2479,6 +2490,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("anixcode-auth-fixture.json", "anthropic_api_key"),
     ("anixcode-settings-fixture.json", "bearer_token"),
     ("anixcode-sessions-fixture.db", "slack_token"),
+    ("shellix-config-fixture.json", "openrouter_api_key"),
     ("index.sqlite", "github_token_classic"),
     ("chatblade-session-fixture.yaml", "github_token_classic"),
     ("mentat-config-fixture.yaml", "github_token_classic"),

@@ -4468,6 +4468,29 @@ def iter_shellai_targets(home: Path):
             if path.name == ".env" or path.suffix in {".json", ".jsonl", ".toml", ".yaml", ".yml", ".txt", ".md", ".log"}:
                 yield path
 
+def iter_shellix_targets(shellix_dir: Path):
+    """Yield Shellix's config file under ~/.config/shellix.
+
+    Shellix (PyPI package shellix-ai, the `shellix` CLI) converts
+    natural-language requests into shell commands using OpenRouter.
+    Its PyPI project description (verified 2026-12-09) states the
+    sole source of API key / model configuration is the per-user
+    JSON file at $XDG_CONFIG_HOME/shellix/config.json, or
+    ~/.config/shellix/config.json when XDG_CONFIG_HOME is unset,
+    and that the key is stored in plaintext accessible to the
+    user's Linux account. No existing target reaches this folder,
+    so its top-level text records are yielded. No local install
+    existed on the measured machines, so the fixture layout is
+    documentation-based.
+    """
+    if shellix_dir.is_dir():
+        for path in sorted(shellix_dir.iterdir()):
+            if not path.is_file():
+                continue
+            if path.suffix in {".json", ".jsonl", ".txt", ".md", ".log", ".yaml", ".yml", ".toml"}:
+                yield path
+
+
 def iter_mentat_targets(mentat_dir: Path):
     """Yield files to scan under ~/.mentat (Mentat).
 
@@ -5995,6 +6018,12 @@ def run(
             targets.extend(shellai_files)
         else:
             print("note: shell-ai stores not found, skipped", file=sys.stderr)
+    if only in (None, "shellix"):
+        shellix_dir = home / ".config" / "shellix"
+        if shellix_dir.is_dir():
+            targets.extend(iter_shellix_targets(shellix_dir))
+        else:
+            print(f"note: {shellix_dir} not found, skipped", file=sys.stderr)
     if only in (None, "ai-shell"):
         aishell_files = list(iter_aishell_targets(home))
         if aishell_files:
@@ -6554,7 +6583,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix"],
         default=None,
         help="Scan only one agent's records.",
     )

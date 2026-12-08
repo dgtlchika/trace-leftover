@@ -593,6 +593,17 @@ def main() -> int:
             and len(payload_anixcode["findings"]) > 0,
         )
 
+        proc_shellix = run_cli(home, "--json", "--only", "shellix")
+        payload_shellix = json.loads(proc_shellix.stdout)
+        check(
+            "--only shellix scans only the shellix folder",
+            all(
+                "shellix" in Path(f["path"]).parts
+                for f in payload_shellix["findings"]
+            )
+            and len(payload_shellix["findings"]) > 0,
+        )
+
         proc_chatblade = run_cli(home, "--json", "--only", "chatblade")
         payload_chatblade = json.loads(proc_chatblade.stdout)
         check(
