@@ -4009,6 +4009,50 @@ def iter_opencode_config_targets(config_dir: Path):
                 yield path
 
 
+def iter_kilo_targets(data_dir: Path):
+    """Yield files to scan under ~/.local/share/kilo (Kilo Code).
+
+    Kilo Code (the Kilo CLI, an OpenCode fork) keeps its application
+    data in the XDG data directory (default ~/.local/share/kilo),
+    outside the OpenCode target: auth.json -- the plaintext provider
+    credential store written by /connect (0600 permissions, but still
+    plaintext) -- kilo.db, the SQLite database that holds projects,
+    sessions and messages, log/ with the application logs, and the
+    session stores under storage/. Layout per the official Kilo blog
+    and documentation (blog.kilo.ai / docs, verified 2026-12-08); no
+    local install existed on the measured machines, so the fixture
+    layout follows the docs rather than a live install. worktree/
+    holds agent worktrees of project code, not session records, so
+    it stays out of scope like OpenCode's snapshot/.
+    """
+    if data_dir.is_dir():
+        db_name = re.compile(r"\.(db|sqlite|sqlite3)(-wal|-shm)?$")
+        for path in sorted(data_dir.iterdir()):
+            if not path.is_file():
+                continue
+            if db_name.search(path.name) or path.suffix in {".jsonl", ".json", ".txt", ".md", ".log"}:
+                yield path
+    yield from _iter_tree(data_dir / "log")
+    yield from _iter_tree(data_dir / "storage")
+
+
+def iter_kilo_config_targets(config_dir: Path):
+    """Yield files to scan under ~/.config/kilo (Kilo Code config).
+
+    The global config (kilo.json / kilo.jsonc, plus the legacy
+    opencode.json name Kilo still reads in this directory) lives
+    under ~/.config/kilo, outside the data directory, and its
+    provider / MCP entries can carry plaintext API keys; tui.json
+    sits beside it. Neither is reached by the data-directory scans.
+    The agent / skills / command definition trees that can also live
+    under the config directory stay out of scope.
+    """
+    if config_dir.is_dir():
+        for path in sorted(config_dir.iterdir()):
+            if path.is_file() and path.suffix in {".json", ".jsonc", ".txt", ".md", ".log"}:
+                yield path
+
+
 def iter_continue_targets(continue_dir: Path):
     """Yield files to scan under ~/.continue (Continue).
 
@@ -5007,6 +5051,17 @@ def run(
         opencode_config_dir = home / ".config" / "opencode"
         if opencode_config_dir.is_dir():
             targets.extend(iter_opencode_config_targets(opencode_config_dir))
+    if only in (None, "kilo"):
+        kilo_dir = home / ".local" / "share" / "kilo"
+        if kilo_dir.is_dir():
+            targets.extend(iter_kilo_targets(kilo_dir))
+        else:
+            print(f"note: {kilo_dir} not found, skipped", file=sys.stderr)
+        # The global config (~/.config/kilo) lives outside the data
+        # directory; scan it as part of this target too.
+        kilo_config_dir = home / ".config" / "kilo"
+        if kilo_config_dir.is_dir():
+            targets.extend(iter_kilo_config_targets(kilo_config_dir))
     if only in (None, "continue"):
         continue_dir = home / ".continue"
         if continue_dir.is_dir():
@@ -5124,7 +5179,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo"],
         default=None,
         help="Scan only one agent's records.",
     )

@@ -1526,6 +1526,37 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- kilo: ~/.local/share/kilo + ~/.config/kilo --------------------------
+    # Kilo Code keeps credentials in the data directory auth.json and
+    # sessions in kilo.db; the global kilo.jsonc can carry provider keys.
+    kilo_data_dir = root / ".local" / "share" / "kilo"
+    kilo_data_dir.mkdir(parents=True)
+    (kilo_data_dir / "auth.json").write_text(
+        _jsonl_line(f"api_key = {DUMMIES['openai_api_key']}"),
+        encoding="utf-8",
+    )
+    (kilo_data_dir / "kilo.db").write_bytes(
+        b"SQLite format 3\x00" + f" token {DUMMIES['github_token_classic']}".encode()
+    )
+    kilo_log_dir = kilo_data_dir / "log"
+    kilo_log_dir.mkdir(parents=True)
+    (kilo_log_dir / "kilo-fixture.log").write_text(
+        _jsonl_line(f"Authorization: Bearer {DUMMIES['bearer_token']}"),
+        encoding="utf-8",
+    )
+    kilo_storage_dir = kilo_data_dir / "storage"
+    kilo_storage_dir.mkdir(parents=True)
+    (kilo_storage_dir / "kilo-session-fixture.json").write_text(
+        _jsonl_line(f"api_key = {DUMMIES['generic_assignment']}"),
+        encoding="utf-8",
+    )
+    kilo_config_dir = root / ".config" / "kilo"
+    kilo_config_dir.mkdir(parents=True)
+    (kilo_config_dir / "kilo.jsonc").write_text(
+        _jsonl_line(f"apiKey: {DUMMIES['anthropic_api_key']}"),
+        encoding="utf-8",
+    )
+
     # --- Clean control file ------------------------------------------------
     clean = codex_sessions / "rollout-clean.jsonl"
     clean.write_text(_jsonl_line("hello world, nothing to see here"), encoding="utf-8")
@@ -1612,6 +1643,10 @@ EXPECTED: set[tuple[str, str]] = {
     ("mods-conversation-fixture.json", "github_token_classic"),
     (".env", "openai_api_key"),
     ("fabric-session-fixture.json", "github_token_classic"),
+    ("kilo.db", "github_token_classic"),
+    ("kilo-fixture.log", "bearer_token"),
+    ("kilo-session-fixture.json", "generic_assignment"),
+    ("kilo.jsonc", "anthropic_api_key"),
     ("mcp.json", "github_token_classic"),
     ("openhands-conversation-fixture.jsonl", "github_token_classic"),
     ("settings.json", "openai_api_key"),

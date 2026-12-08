@@ -412,6 +412,14 @@ def main() -> int:
             and len(payload_fabric["findings"]) > 0,
         )
 
+        proc_kilo = run_cli(home, "--json", "--only", "kilo")
+        payload_kilo = json.loads(proc_kilo.stdout)
+        check(
+            "--only kilo scans only kilo stores",
+            all("kilo" in Path(f["path"]).parts for f in payload_kilo["findings"])
+            and len(payload_kilo["findings"]) > 0,
+        )
+
         proc_cline = run_cli(home, "--json", "--only", "cline")
         payload_cline = json.loads(proc_cline.stdout)
         check(
