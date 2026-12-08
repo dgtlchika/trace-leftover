@@ -662,6 +662,17 @@ def main() -> int:
             and len(payload_trae["findings"]) > 0,
         )
 
+        proc_kiro_ide = run_cli(home, "--json", "--only", "kiro-ide")
+        payload_kiro_ide = json.loads(proc_kiro_ide.stdout)
+        check(
+            "--only kiro-ide scans only the Kiro IDE user-data stores",
+            all(
+                "Kiro" in Path(f["path"]).parts
+                for f in payload_kiro_ide["findings"]
+            )
+            and len(payload_kiro_ide["findings"]) > 0,
+        )
+
         proc_chatblade = run_cli(home, "--json", "--only", "chatblade")
         payload_chatblade = json.loads(proc_chatblade.stdout)
         check(

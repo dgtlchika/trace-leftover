@@ -4698,6 +4698,49 @@ def iter_trae_targets(user_dir: Path):
                         yield path
 
 
+def iter_kiro_ide_targets(user_dir: Path):
+    """Yield Kiro IDE's agent records under its User folder.
+
+    Kiro IDE (AWS's agentic editor, a VS Code fork) is a different
+    product from Kiro CLI: the CLI target scans ``~/.kiro``, but the
+    IDE keeps its records under its own ``Kiro`` user-data root
+    (``~/.config/Kiro`` on Linux, ``~/Library/Application
+    Support/Kiro`` on macOS, ``%APPDATA%\\Kiro`` on Windows).
+    Inside ``User/globalStorage/kiro.kiroagent/`` the agent writes
+    its full execution records (suffix-less files holding the
+    complete conversation, tool calls and model responses), the
+    ``.chat`` session files and the ``workspace-sessions/`` JSON
+    records with their ``sessions.json`` index, plus the
+    ``dev_data/`` and ``index/`` SQLite stores. The global state
+    database ``User/globalStorage/state.vscdb`` and the
+    per-workspace ``User/workspaceStorage/<workspace>/state.vscdb``
+    sit beside that tree. Layout verified 2026-12-09 against the
+    AWS Builder Center session-recovery write-up, the kiro-history
+    path table and the Kiro telemetry/storage write-ups, which all
+    place the IDE agent store at ``kiro.kiroagent`` under the Kiro
+    user-data root (the CLI store under ``~/.kiro`` is separate).
+    No local install existed on the measured machines, so the
+    fixture layout is documentation-based.
+    """
+    if user_dir.is_dir():
+        yield from _iter_tree(user_dir / "globalStorage" / "kiro.kiroagent")
+        global_storage = user_dir / "globalStorage"
+        if global_storage.is_dir():
+            for name in ("state.vscdb", "state.vscdb-wal", "state.vscdb-shm"):
+                path = global_storage / name
+                if path.is_file():
+                    yield path
+        ws_root = user_dir / "workspaceStorage"
+        if ws_root.is_dir():
+            for ws_dir in sorted(ws_root.iterdir()):
+                if not ws_dir.is_dir():
+                    continue
+                for name in ("state.vscdb", "state.vscdb-wal", "state.vscdb-shm"):
+                    path = ws_dir / name
+                    if path.is_file():
+                        yield path
+
+
 def iter_mentat_targets(mentat_dir: Path):
     """Yield files to scan under ~/.mentat (Mentat).
 
@@ -6323,6 +6366,21 @@ def run(
         if not trae_found:
             trae_default = home / ".config" / "Trae" / "User" / "globalStorage" / "state.vscdb"
             print(f"note: {trae_default} not found, skipped", file=sys.stderr)
+    if only in (None, "kiro-ide"):
+        kiro_ide_found = False
+        for kiro_ide_user in (
+            home / ".config" / "Kiro" / "User",
+            home / "Library" / "Application Support" / "Kiro" / "User",
+            home / "AppData" / "Roaming" / "Kiro" / "User",
+        ):
+            if kiro_ide_user.is_dir():
+                kiro_ide_files = list(iter_kiro_ide_targets(kiro_ide_user))
+                if kiro_ide_files:
+                    kiro_ide_found = True
+                    targets.extend(kiro_ide_files)
+        if not kiro_ide_found:
+            kiro_ide_default = home / ".config" / "Kiro" / "User" / "globalStorage" / "kiro.kiroagent"
+            print(f"note: {kiro_ide_default} not found, skipped", file=sys.stderr)
     if only in (None, "ai-shell"):
         aishell_files = list(iter_aishell_targets(home))
         if aishell_files:
@@ -6882,7 +6940,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide"],
         default=None,
         help="Scan only one agent's records.",
     )

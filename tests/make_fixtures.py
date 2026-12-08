@@ -2170,6 +2170,32 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- kiro-ide: ~/.config/Kiro/User/globalStorage/... -----------
+    # Kiro IDE (a VS Code fork, distinct from Kiro CLI's ~/.kiro)
+    # keeps its agent execution records, .chat files and
+    # workspace-sessions under User/globalStorage/kiro.kiroagent/,
+    # plus the global/workspace state.vscdb databases, all under
+    # its own "Kiro" user-data root.
+    kiro_ide_user = root / ".config" / "Kiro" / "User"
+    kiro_ide_global = kiro_ide_user / "globalStorage"
+    kiro_ide_global.mkdir(parents=True, exist_ok=True)
+    (kiro_ide_global / "state.vscdb").write_text(
+        "kiro ide global state: " + DUMMIES["openai_api_key"] + "\n",
+        encoding="utf-8",
+    )
+    kiro_ws_sessions = kiro_ide_global / "kiro.kiroagent" / "workspace-sessions"
+    kiro_ws_sessions.mkdir(parents=True, exist_ok=True)
+    (kiro_ws_sessions / "kiro-ide-session-fixture.json").write_text(
+        "kiro ide workspace session: " + DUMMIES["slack_token"] + "\n",
+        encoding="utf-8",
+    )
+    kiro_exec_dir = kiro_ide_global / "kiro.kiroagent" / "default" / "fixture"
+    kiro_exec_dir.mkdir(parents=True, exist_ok=True)
+    (kiro_exec_dir / "kiro-ide-execution-fixture").write_text(
+        "kiro ide execution record: Bearer " + DUMMIES["bearer_token"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- chatblade: ~/.cache/chatblade + ~/.config/chatblade -------
     # Chatblade stores each named session as one YAML file under
     # ~/.cache/chatblade, and custom prompts as suffix-less files
