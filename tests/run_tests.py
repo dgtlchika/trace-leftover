@@ -348,6 +348,14 @@ def main() -> int:
             and len(payload_vibe["findings"]) > 0,
         )
 
+        proc_pi = run_cli(home, "--json", "--only", "pi")
+        payload_pi = json.loads(proc_pi.stdout)
+        check(
+            "--only pi scans only .pi/agent",
+            all(".pi" in Path(f["path"]).parts for f in payload_pi["findings"])
+            and len(payload_pi["findings"]) > 0,
+        )
+
         proc_cline = run_cli(home, "--json", "--only", "cline")
         payload_cline = json.loads(proc_cline.stdout)
         check(

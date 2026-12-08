@@ -1357,6 +1357,31 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- pi: ~/.pi/agent -----------------------------------------------------
+    # Pi keeps its credential store (auth.json), model/provider
+    # config (models.json), session transcripts under sessions/
+    # and the diagnostics log (pi-debug.log) in ~/.pi/agent.
+    pi_dir = root / ".pi" / "agent"
+    pi_dir.mkdir(parents=True)
+    (pi_dir / "auth.json").write_text(
+        '{"anthropic": {"type": "api_key", "key": "' + DUMMIES["anthropic_api_key"] + '"}}\n',
+        encoding="utf-8",
+    )
+    (pi_dir / "models.json").write_text(
+        '{"providers": {"fixture": {"apiKey": "' + DUMMIES["openai_api_key"] + '"}}}\n',
+        encoding="utf-8",
+    )
+    pi_sessions = pi_dir / "sessions" / "--home-fixture--"
+    pi_sessions.mkdir(parents=True)
+    (pi_sessions / "pi-session-fixture.jsonl").write_text(
+        "prompt: " + DUMMIES["github_token_classic"] + "\n",
+        encoding="utf-8",
+    )
+    (pi_dir / "pi-debug.log").write_text(
+        "Authorization: Bearer " + DUMMIES["bearer_token"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- Clean control file ------------------------------------------------
     clean = codex_sessions / "rollout-clean.jsonl"
     clean.write_text(_jsonl_line("hello world, nothing to see here"), encoding="utf-8")
@@ -1423,6 +1448,10 @@ EXPECTED: set[tuple[str, str]] = {
     ("oidc_tokens.json", "github_token_classic"),
     ("vibehistory", "bearer_token"),
     ("vibe-session-fixture.log", "slack_token"),
+    ("auth.json", "anthropic_api_key"),
+    ("models.json", "openai_api_key"),
+    ("pi-session-fixture.jsonl", "github_token_classic"),
+    ("pi-debug.log", "bearer_token"),
     ("aichat-rag-fixture.yaml", "github_token_classic"),
     ("sessions.db", "slack_token"),
     ("logs.db", "github_token_classic"),

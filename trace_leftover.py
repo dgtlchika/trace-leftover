@@ -4408,6 +4408,39 @@ def iter_vibe_targets(vibe_dir: Path):
                 yield path
 
 
+def iter_pi_targets(pi_agent_dir: Path):
+    """Yield files to scan under ~/.pi/agent (Pi coding agent).
+
+    Pi (the earendil-works/pi terminal coding agent, formerly
+    @mariozechner/pi-coding-agent) keeps all of its per-user state
+    in ~/.pi/agent (PI_CODING_AGENT_DIR overrides it) -- a
+    directory none of the existing targets reach. Per the Pi
+    documentation (pi.dev/docs and the project's docs, verified
+    2026-12-08), the top level holds auth.json (the credential
+    store written by /login: plaintext provider API keys and OAuth
+    tokens, mode 0600), settings.json, models.json and
+    models-store.json (custom provider entries can carry an
+    apiKey), mcp.json (MCP server definitions, whose env blocks
+    can hold plaintext secrets), trust.json and the pi-debug.log
+    diagnostics log. Sessions auto-save as JSONL transcripts
+    under sessions/ (one --<cwd>-- subdirectory per working
+    directory). The extensions/ / skills/ / prompts/ / themes/ /
+    packages/ / hooks/ / tools/ / commands/ definition trees and
+    the bin/ tree (auto-downloaded fd / ripgrep binaries) stay
+    out of scope.
+    Layout follows the Pi documentation; no local install existed
+    on the measured machines, so the fixture layout is
+    documentation-based.
+    """
+    yield from _iter_tree(pi_agent_dir / "sessions")
+    if pi_agent_dir.is_dir():
+        for path in sorted(pi_agent_dir.iterdir()):
+            if not path.is_file():
+                continue
+            if path.suffix in {".json", ".jsonl", ".txt", ".md", ".log"}:
+                yield path
+
+
 def iter_qwen_targets(qwen_dir: Path):
     """Yield files to scan under ~/.qwen (Qwen Code).
 
@@ -4663,6 +4696,12 @@ def run(
             targets.extend(iter_vibe_targets(vibe_dir))
         else:
             print(f"note: {vibe_dir} not found, skipped", file=sys.stderr)
+    if only in (None, "pi"):
+        pi_dir = home / ".pi" / "agent"
+        if pi_dir.is_dir():
+            targets.extend(iter_pi_targets(pi_dir))
+        else:
+            print(f"note: {pi_dir} not found, skipped", file=sys.stderr)
     if only in (None, "copilot"):
         copilot_dir = home / ".copilot"
         if copilot_dir.is_dir():
@@ -4797,7 +4836,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi"],
         default=None,
         help="Scan only one agent's records.",
     )
