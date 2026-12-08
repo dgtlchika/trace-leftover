@@ -4341,6 +4341,30 @@ def iter_codebuddy_targets(codebuddy_dir: Path, home: Path):
     yield from _iter_tree(codebuddy_dir / "debug")
 
 
+def iter_anixcode_targets(anixcode_dir: Path):
+    """Yield files to scan under ~/.config/anixcode (anixcode).
+
+    anixcode (PyPI package anixcode, a terminal AI coding agent)
+    keeps its keys and settings outside the project folder, under
+    ~/.config/anixcode on Linux (per its PyPI project description,
+    verified 2026-12-09): settings.json holds the provider, model
+    and permission settings, auth.json holds the API keys (readable
+    only by the user), and sessions.db holds the session history.
+    The user-defined command definitions under commands/ are
+    prompt definitions, not session records, and stay out of
+    scope, like the other tools' definition trees. No existing
+    target reaches this folder. No local install existed on the
+    measured machines, so the fixture layout is
+    documentation-based.
+    """
+    if anixcode_dir.is_dir():
+        for path in sorted(anixcode_dir.iterdir()):
+            if not path.is_file():
+                continue
+            if path.suffix in {".json", ".jsonl", ".txt", ".md", ".log", ".yaml", ".yml", ".toml", ".db", ".sqlite", ".sqlite3"}:
+                yield path
+
+
 def iter_aicommit2_targets(home: Path):
     """Yield aicommit2's config files and log store.
 
@@ -5995,6 +6019,12 @@ def run(
             targets.extend(iter_codebuddy_targets(codebuddy_dir, home))
         else:
             print(f"note: {codebuddy_dir} not found, skipped", file=sys.stderr)
+    if only in (None, "anixcode"):
+        anixcode_dir = home / ".config" / "anixcode"
+        if anixcode_dir.is_dir():
+            targets.extend(iter_anixcode_targets(anixcode_dir))
+        else:
+            print(f"note: {anixcode_dir} not found, skipped", file=sys.stderr)
     if only in (None, "mentat"):
         mentat_dir = home / ".mentat"
         if mentat_dir.is_dir():
@@ -6524,7 +6554,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode"],
         default=None,
         help="Scan only one agent's records.",
     )

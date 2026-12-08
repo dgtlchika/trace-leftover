@@ -2034,6 +2034,25 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- anixcode: ~/.config/anixcode ------------------------------
+    # anixcode keeps settings.json, auth.json (API keys) and
+    # sessions.db at the top level of ~/.config/anixcode. The
+    # commands/ definition tree stays out of scope.
+    anixcode_dir = root / ".config" / "anixcode"
+    anixcode_dir.mkdir(parents=True)
+    (anixcode_dir / "anixcode-auth-fixture.json").write_text(
+        "token: " + DUMMIES["anthropic_api_key"] + "\n",
+        encoding="utf-8",
+    )
+    (anixcode_dir / "anixcode-settings-fixture.json").write_text(
+        "Authorization: Bearer " + DUMMIES["bearer_token"] + "\n",
+        encoding="utf-8",
+    )
+    (anixcode_dir / "anixcode-sessions-fixture.db").write_text(
+        "chat: " + DUMMIES["slack_token"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- chatblade: ~/.cache/chatblade + ~/.config/chatblade -------
     # Chatblade stores each named session as one YAML file under
     # ~/.cache/chatblade, and custom prompts as suffix-less files
@@ -2457,6 +2476,9 @@ EXPECTED: set[tuple[str, str]] = {
     ("codebuddy-session-fixture.jsonl", "slack_token"),
     ("codebuddy-settings-fixture.json", "anthropic_api_key"),
     ("codebuddy-log-fixture.log", "bearer_token"),
+    ("anixcode-auth-fixture.json", "anthropic_api_key"),
+    ("anixcode-settings-fixture.json", "bearer_token"),
+    ("anixcode-sessions-fixture.db", "slack_token"),
     ("index.sqlite", "github_token_classic"),
     ("chatblade-session-fixture.yaml", "github_token_classic"),
     ("mentat-config-fixture.yaml", "github_token_classic"),

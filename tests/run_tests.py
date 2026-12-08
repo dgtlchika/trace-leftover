@@ -582,6 +582,17 @@ def main() -> int:
             and len(payload_codebuddy["findings"]) > 0,
         )
 
+        proc_anixcode = run_cli(home, "--json", "--only", "anixcode")
+        payload_anixcode = json.loads(proc_anixcode.stdout)
+        check(
+            "--only anixcode scans only the anixcode folder",
+            all(
+                "anixcode" in Path(f["path"]).parts
+                for f in payload_anixcode["findings"]
+            )
+            and len(payload_anixcode["findings"]) > 0,
+        )
+
         proc_chatblade = run_cli(home, "--json", "--only", "chatblade")
         payload_chatblade = json.loads(proc_chatblade.stdout)
         check(
