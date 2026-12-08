@@ -2004,6 +2004,36 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- codebuddy: ~/.codebuddy -----------------------------------
+    # CodeBuddy Code keeps settings.json / mcp.json and
+    # history.jsonl at the top level of ~/.codebuddy, per-project
+    # session transcripts under projects/ and logs under logs/.
+    # The agents/ / rules/ / skills/ definitions and file-history/
+    # snapshots stay out of scope. The home-root ~/.codebuddy.json
+    # main config is scanned as well.
+    codebuddy_dir = root / ".codebuddy"
+    codebuddy_dir.mkdir(parents=True)
+    (codebuddy_dir / "codebuddy-settings-fixture.json").write_text(
+        "token: " + DUMMIES["anthropic_api_key"] + "\n",
+        encoding="utf-8",
+    )
+    codebuddy_projects = codebuddy_dir / "projects" / "fixture"
+    codebuddy_projects.mkdir(parents=True)
+    (codebuddy_projects / "codebuddy-session-fixture.jsonl").write_text(
+        "chat: " + DUMMIES["slack_token"] + "\n",
+        encoding="utf-8",
+    )
+    codebuddy_logs = codebuddy_dir / "logs"
+    codebuddy_logs.mkdir(parents=True)
+    (codebuddy_logs / "codebuddy-log-fixture.log").write_text(
+        "Authorization: Bearer " + DUMMIES["bearer_token"] + "\n",
+        encoding="utf-8",
+    )
+    (root / ".codebuddy.json").write_text(
+        "token: " + DUMMIES["github_token_classic"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- chatblade: ~/.cache/chatblade + ~/.config/chatblade -------
     # Chatblade stores each named session as one YAML file under
     # ~/.cache/chatblade, and custom prompts as suffix-less files
@@ -2424,6 +2454,9 @@ EXPECTED: set[tuple[str, str]] = {
     ("iflow-session-fixture.jsonl", "slack_token"),
     ("iflow-settings-fixture.json", "anthropic_api_key"),
     ("iflow-acp-fixture.json", "bearer_token"),
+    ("codebuddy-session-fixture.jsonl", "slack_token"),
+    ("codebuddy-settings-fixture.json", "anthropic_api_key"),
+    ("codebuddy-log-fixture.log", "bearer_token"),
     ("index.sqlite", "github_token_classic"),
     ("chatblade-session-fixture.yaml", "github_token_classic"),
     ("mentat-config-fixture.yaml", "github_token_classic"),

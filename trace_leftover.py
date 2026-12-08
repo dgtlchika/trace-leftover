@@ -4302,6 +4302,45 @@ def iter_iflow_targets(iflow_dir: Path):
     yield from _iter_tree(iflow_dir / "conversations")
 
 
+def iter_codebuddy_targets(codebuddy_dir: Path, home: Path):
+    """Yield files to scan under ~/.codebuddy (CodeBuddy Code).
+
+    CodeBuddy Code (Tencent's terminal coding agent, also shipped
+    as WorkBuddy Code CLI) keeps its per-user state under
+    ~/.codebuddy (CODEBUDDY_CONFIG_DIR overrides it), per its
+    official .codebuddy Directory Structure documentation
+    (workbuddy.ai/docs/cli/codebuddy-dir, verified 2026-12-09):
+    settings.json / settings.local.json at the top level hold the
+    user configuration including the env block applied to every
+    session, mcp.json holds the global MCP server definitions
+    (whose env blocks can carry plaintext secrets), and
+    history.jsonl holds the conversation history. Session records
+    live under projects/ (one JSONL per session, with sub-agent
+    transcripts nested under each session) and sessions/, logs
+    under logs/ and debug output under debug/. The main config
+    file ~/.codebuddy.json in the home root (the user-scope MCP
+    store) is yielded as well. The agents/ / rules/ / skills/
+    definition trees and the file-history/ file snapshots stay
+    out of scope, like the other tools' definition and snapshot
+    trees. No existing target reaches this folder. No local
+    install existed on the measured machines, so the fixture
+    layout is documentation-based.
+    """
+    main_config = home / ".codebuddy.json"
+    if main_config.is_file():
+        yield main_config
+    if codebuddy_dir.is_dir():
+        for path in sorted(codebuddy_dir.iterdir()):
+            if not path.is_file():
+                continue
+            if path.suffix in {".json", ".jsonl", ".txt", ".md", ".log", ".yaml", ".yml", ".toml", ".db", ".sqlite", ".sqlite3"}:
+                yield path
+    yield from _iter_tree(codebuddy_dir / "projects")
+    yield from _iter_tree(codebuddy_dir / "sessions")
+    yield from _iter_tree(codebuddy_dir / "logs")
+    yield from _iter_tree(codebuddy_dir / "debug")
+
+
 def iter_aicommit2_targets(home: Path):
     """Yield aicommit2's config files and log store.
 
@@ -5950,6 +5989,12 @@ def run(
             targets.extend(iter_iflow_targets(iflow_dir))
         else:
             print(f"note: {iflow_dir} not found, skipped", file=sys.stderr)
+    if only in (None, "codebuddy"):
+        codebuddy_dir = home / ".codebuddy"
+        if codebuddy_dir.is_dir():
+            targets.extend(iter_codebuddy_targets(codebuddy_dir, home))
+        else:
+            print(f"note: {codebuddy_dir} not found, skipped", file=sys.stderr)
     if only in (None, "mentat"):
         mentat_dir = home / ".mentat"
         if mentat_dir.is_dir():
@@ -6479,7 +6524,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy"],
         default=None,
         help="Scan only one agent's records.",
     )

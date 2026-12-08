@@ -571,6 +571,17 @@ def main() -> int:
             and len(payload_iflow["findings"]) > 0,
         )
 
+        proc_codebuddy = run_cli(home, "--json", "--only", "codebuddy")
+        payload_codebuddy = json.loads(proc_codebuddy.stdout)
+        check(
+            "--only codebuddy scans only the CodeBuddy folders",
+            all(
+                ".codebuddy" in Path(f["path"]).parts or Path(f["path"]).name == ".codebuddy.json"
+                for f in payload_codebuddy["findings"]
+            )
+            and len(payload_codebuddy["findings"]) > 0,
+        )
+
         proc_chatblade = run_cli(home, "--json", "--only", "chatblade")
         payload_chatblade = json.loads(proc_chatblade.stdout)
         check(
