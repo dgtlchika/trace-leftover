@@ -3961,6 +3961,35 @@ def iter_cursor_config_targets(config_dir: Path):
                 yield path
 
 
+def iter_cursor_app_targets(global_storage_dir: Path):
+    """Yield the Cursor IDE global state database holding its chats.
+
+    The Cursor desktop IDE (a VS Code fork) does not keep its
+    composer / agent chat history in files under ~/.cursor -- that
+    home belongs to the agent CLI. The IDE stores every
+    conversation in the ``cursorDiskKV`` table of
+    ``User/globalStorage/state.vscdb`` under its own ``Cursor``
+    user-data root (Linux ~/.config/Cursor, macOS
+    ~/Library/Application Support/Cursor, Windows
+    %APPDATA%/Cursor): ``composerData:<id>`` rows carry the
+    session headers and ``bubbleId:<id>:<bubble>`` rows the
+    individual messages (layout verified 2026-12-09 against the
+    Cursor forum's chat-recovery write-ups and independent
+    state.vscdb readers). A secret pasted into a Cursor chat
+    therefore sits in that SQLite database (and its -wal sidecar),
+    which no existing target reaches: the cursor target scans only
+    ~/.cursor and the CLI's ~/.config/cursor, and the cody / void
+    targets check other editors' roots beside it. No local Cursor
+    IDE install existed on the measured machines, so the fixture
+    layout is documentation-based.
+    """
+    if global_storage_dir.is_dir():
+        for name in ("state.vscdb", "state.vscdb-wal", "state.vscdb-shm"):
+            path = global_storage_dir / name
+            if path.is_file():
+                yield path
+
+
 def iter_opencode_targets(data_dir: Path):
     """Yield files to scan under ~/.local/share/opencode (OpenCode).
 
@@ -6046,6 +6075,17 @@ def run(
         cursor_config_dir = home / ".config" / "cursor"
         if cursor_config_dir.is_dir():
             targets.extend(iter_cursor_config_targets(cursor_config_dir))
+        # The desktop IDE keeps its composer / agent chat history in
+        # the global state database under its own "Cursor" user-data
+        # root, outside both stores above; scan it as part of this
+        # target too.
+        for cursor_app_dir in (
+            home / ".config" / "Cursor" / "User" / "globalStorage",
+            home / "Library" / "Application Support" / "Cursor" / "User" / "globalStorage",
+            home / "AppData" / "Roaming" / "Cursor" / "User" / "globalStorage",
+        ):
+            if cursor_app_dir.is_dir():
+                targets.extend(iter_cursor_app_targets(cursor_app_dir))
     if only in (None, "claude-mem"):
         mem_dir = home / ".claude-mem"
         if mem_dir.is_dir():

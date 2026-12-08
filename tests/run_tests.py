@@ -223,9 +223,11 @@ def main() -> int:
         proc_u = run_cli(home, "--json", "--only", "cursor")
         payload_u = json.loads(proc_u.stdout)
         check(
-            "--only cursor scans only cursor stores (.cursor + .config/cursor)",
+            "--only cursor scans only cursor stores (.cursor + .config/cursor + Cursor IDE app data)",
             all(
-                ".cursor" in Path(f["path"]).parts or "cursor" in Path(f["path"]).parts
+                ".cursor" in Path(f["path"]).parts
+                or "cursor" in Path(f["path"]).parts
+                or "Cursor" in Path(f["path"]).parts
                 for f in payload_u["findings"]
             )
             and len(payload_u["findings"]) > 0,

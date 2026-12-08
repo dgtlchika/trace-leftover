@@ -932,6 +932,20 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Cursor IDE app data: ~/.config/Cursor/User/globalStorage ------------
+    # The desktop IDE keeps its composer / agent chats in the
+    # cursorDiskKV table of state.vscdb under its own "Cursor"
+    # user-data root, outside ~/.cursor and ~/.config/cursor. The
+    # bearer dummy makes the (state.vscdb, bearer_token) pair unique
+    # to this file (the cody / void databases use other dummies).
+    cursor_app_dir = root / ".config" / "Cursor" / "User" / "globalStorage"
+    cursor_app_dir.mkdir(parents=True, exist_ok=True)
+    (cursor_app_dir / "state.vscdb").write_text(
+        "cursorDiskKV composerData bubbleId chat: Authorization: Bearer "
+        + DUMMIES["bearer_token"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- Aider: ~/.aider* (home root files) -----------------------------------
     # Aider keeps its config and histories as loose ~/.aider* files in
     # the home root (no state directory). The conf can carry api-key
@@ -2588,6 +2602,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("cursor-transcript-fixture.jsonl", "openai_api_key"),
     ("mcp-auth.json", "slack_token"),
     ("cursor-chat-fixture.jsonl", "github_token_classic"),
+    ("state.vscdb", "bearer_token"),
     ("cli-config.json", "generic_assignment"),
     ("auth.json", "slack_token"),
     ("claude-mem.db", "github_token_classic"),
