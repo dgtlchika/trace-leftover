@@ -1473,6 +1473,27 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- gptme: ~/.config/gptme + ~/.local/share/gptme ------------------------
+    # gptme keeps provider API keys in the [env] section of config.toml
+    # (and, per its docs, secrets in config.local.toml beside it), and
+    # stores full conversation transcripts under logs/<id>/.
+    gptme_config_dir = root / ".config" / "gptme"
+    gptme_config_dir.mkdir(parents=True)
+    (gptme_config_dir / "config.toml").write_text(
+        '[env]\nOPENAI_API_KEY = "' + DUMMIES["openai_api_key"] + '"\n',
+        encoding="utf-8",
+    )
+    (gptme_config_dir / "config.local.toml").write_text(
+        '[env]\nANTHROPIC_API_KEY = "' + DUMMIES["anthropic_api_key"] + '"\n',
+        encoding="utf-8",
+    )
+    gptme_conv_dir = root / ".local" / "share" / "gptme" / "logs" / "fixture-conversation"
+    gptme_conv_dir.mkdir(parents=True)
+    (gptme_conv_dir / "conversation.jsonl").write_text(
+        _jsonl_line(f"token pasted in conversation {DUMMIES['github_token_classic']}"),
+        encoding="utf-8",
+    )
+
     # --- Clean control file ------------------------------------------------
     clean = codex_sessions / "rollout-clean.jsonl"
     clean.write_text(_jsonl_line("hello world, nothing to see here"), encoding="utf-8")
@@ -1553,6 +1574,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".cli_bash_history", "bearer_token"),
     (".sgptrc", "openai_api_key"),
     ("shellgpt-chat-fixture.jsonl", "slack_token"),
+    ("config.local.toml", "anthropic_api_key"),
+    ("conversation.jsonl", "github_token_classic"),
     ("mcp.json", "github_token_classic"),
     ("openhands-conversation-fixture.jsonl", "github_token_classic"),
     ("settings.json", "openai_api_key"),

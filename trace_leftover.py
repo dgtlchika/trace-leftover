@@ -4567,6 +4567,53 @@ def iter_shellgpt_targets(shellgpt_dir: Path):
                 yield path
 
 
+def iter_gptme_config_targets(config_dir: Path):
+    """Yield files to scan under ~/.config/gptme (gptme config).
+
+    gptme (the terminal AI agent) keeps its global configuration in
+    ~/.config/gptme -- a directory none of the existing targets
+    reach. Per the gptme configuration documentation (gptme.org,
+    verified 2026-12-08), config.toml can carry provider API keys
+    in its [env] section, and the documentation directs users to
+    keep secrets in config.local.toml in the same directory (the
+    web UI setup wizard writes keys there), with config.runtime.toml
+    as a third layer. Those TOML files are scanned, along with the
+    other top-level text records. The plugins/ definition tree
+    stays out of scope.
+    """
+    if config_dir.is_dir():
+        for path in sorted(config_dir.iterdir()):
+            if not path.is_file():
+                continue
+            if path.suffix in {".toml", ".json", ".jsonl", ".txt", ".md", ".log"}:
+                yield path
+
+
+def iter_gptme_targets(data_dir: Path):
+    """Yield files to scan under ~/.local/share/gptme (gptme data).
+
+    gptme stores every conversation under
+    ~/.local/share/gptme/logs/<conversation-id>/ -- per the gptme
+    glossary (gptme.org, verified 2026-12-08) each conversation
+    directory holds conversation.jsonl (the full transcript,
+    including tool calls and their output), branches/*.jsonl and
+    the events.jsonl checkpoint log. The logs/ tree is scanned
+    recursively, along with the top-level text records in the data
+    directory (such as user-memories.md). No other top-level trees
+    are documented as record stores, so they stay out of scope.
+    Layout follows the gptme documentation; no local install
+    existed on the measured machines, so the fixture layout is
+    documentation-based.
+    """
+    yield from _iter_tree(data_dir / "logs")
+    if data_dir.is_dir():
+        for path in sorted(data_dir.iterdir()):
+            if not path.is_file():
+                continue
+            if path.suffix in {".json", ".jsonl", ".txt", ".md", ".log"}:
+                yield path
+
+
 def iter_qwen_targets(qwen_dir: Path):
     """Yield files to scan under ~/.qwen (Qwen Code).
 
@@ -4852,6 +4899,17 @@ def run(
             targets.extend(iter_shellgpt_targets(shellgpt_dir))
         else:
             print(f"note: {shellgpt_dir} not found, skipped", file=sys.stderr)
+    if only in (None, "gptme"):
+        gptme_config_dir = home / ".config" / "gptme"
+        if gptme_config_dir.is_dir():
+            targets.extend(iter_gptme_config_targets(gptme_config_dir))
+        else:
+            print(f"note: {gptme_config_dir} not found, skipped", file=sys.stderr)
+        gptme_data_dir = home / ".local" / "share" / "gptme"
+        if gptme_data_dir.is_dir():
+            targets.extend(iter_gptme_targets(gptme_data_dir))
+        else:
+            print(f"note: {gptme_data_dir} not found, skipped", file=sys.stderr)
     if only in (None, "copilot"):
         copilot_dir = home / ".copilot"
         if copilot_dir.is_dir():
@@ -4986,7 +5044,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme"],
         default=None,
         help="Scan only one agent's records.",
     )

@@ -388,6 +388,14 @@ def main() -> int:
             and len(payload_shellgpt["findings"]) > 0,
         )
 
+        proc_gptme = run_cli(home, "--json", "--only", "gptme")
+        payload_gptme = json.loads(proc_gptme.stdout)
+        check(
+            "--only gptme scans only gptme stores",
+            all("gptme" in Path(f["path"]).parts for f in payload_gptme["findings"])
+            and len(payload_gptme["findings"]) > 0,
+        )
+
         proc_cline = run_cli(home, "--json", "--only", "cline")
         payload_cline = json.loads(proc_cline.stdout)
         check(
