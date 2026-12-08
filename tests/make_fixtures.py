@@ -1527,6 +1527,33 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- roo: ~/.config/Code/User/globalStorage/rooveterinaryinc.roo-cline --
+    # Roo Code keeps each task's api_conversation_history.json /
+    # ui_messages.json under tasks/<task_id>/ and the MCP server
+    # definitions in settings/cline_mcp_settings.json inside the host
+    # editor's global storage.
+    roo_dir = (
+        root / ".config" / "Code" / "User" / "globalStorage"
+        / "rooveterinaryinc.roo-cline"
+    )
+    roo_dir.mkdir(parents=True)
+    (roo_dir / "roo-state-fixture.json").write_text(
+        "chat: " + DUMMIES["slack_token"] + "\n",
+        encoding="utf-8",
+    )
+    roo_task = roo_dir / "tasks" / "roo_task_fixture"
+    roo_task.mkdir(parents=True)
+    (roo_task / "roo-conversation-fixture.json").write_text(
+        "chat: " + DUMMIES["github_token_classic"] + "\n",
+        encoding="utf-8",
+    )
+    roo_settings = roo_dir / "settings"
+    roo_settings.mkdir(parents=True)
+    (roo_settings / "roo-mcp-fixture.json").write_text(
+        '{"mcpServers": {"fixture": {"env": {"API_KEY": "' + DUMMIES["openai_api_key"] + '"}}}}\n',
+        encoding="utf-8",
+    )
+
     # --- amazonq: ~/.aws/amazonq ---------------------------------------------
     # The legacy Amazon Q Developer CLI keeps its conversation history
     # and OAuth tokens in db.sqlite, settings/mcp config at the top
@@ -1815,6 +1842,9 @@ EXPECTED: set[tuple[str, str]] = {
     ("jan-settings-fixture.json", "slack_token"),
     ("jan-messages-fixture.jsonl", "github_token_classic"),
     ("jan-app-fixture.log", "openai_api_key"),
+    ("roo-state-fixture.json", "slack_token"),
+    ("roo-conversation-fixture.json", "github_token_classic"),
+    ("roo-mcp-fixture.json", "openai_api_key"),
     ("openhands-conversation-fixture.jsonl", "github_token_classic"),
     ("settings.json", "openai_api_key"),
     ("aichat-rag-fixture.yaml", "github_token_classic"),

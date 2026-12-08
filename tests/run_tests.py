@@ -404,6 +404,17 @@ def main() -> int:
             and len(payload_jan["findings"]) > 0,
         )
 
+        proc_roo = run_cli(home, "--json", "--only", "roo")
+        payload_roo = json.loads(proc_roo.stdout)
+        check(
+            "--only roo scans only the Roo Code globalStorage",
+            all(
+                "rooveterinaryinc.roo-cline" in Path(f["path"]).parts
+                for f in payload_roo["findings"]
+            )
+            and len(payload_roo["findings"]) > 0,
+        )
+
         proc_amazonq = run_cli(home, "--json", "--only", "amazonq")
         payload_amazonq = json.loads(proc_amazonq.stdout)
         check(

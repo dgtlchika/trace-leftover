@@ -4983,6 +4983,45 @@ def iter_jan_targets(jan_dir: Path):
     yield from _iter_tree(jan_dir / "assistants")
 
 
+def iter_roo_targets(storage_dir: Path):
+    """Yield files to scan under a Roo Code globalStorage directory.
+
+    Roo Code (the VS Code extension published by RooVeterinaryInc,
+    extension id roo-cline) keeps its per-user records in the host
+    editor's global storage -- on Linux
+    ~/.config/Code/User/globalStorage/rooveterinaryinc.roo-cline
+    (VSCodium and Code - Insiders use their own ~/.config roots) --
+    a directory none of the existing targets reach (the Kilo Code
+    target covers the Kilo CLI's own XDG stores, not this extension
+    storage). Per the Roo Code source and documentation (verified
+    2026-12-08), each task lives under tasks/<task_id>/ as
+    api_conversation_history.json (the full prompt/response
+    transcript sent to the model), ui_messages.json and
+    task_metadata.json, and settings/cline_mcp_settings.json holds
+    the MCP server definitions, whose env blocks can carry
+    plaintext secrets. The per-task checkpoints/ shadow git
+    repositories are working copies of project code, not records,
+    so they stay out of scope. Layout follows the Roo Code source;
+    no local install existed on the measured machines, so the
+    fixture layout is documentation-based.
+    """
+    if storage_dir.is_dir():
+        for path in sorted(storage_dir.iterdir()):
+            if not path.is_file():
+                continue
+            if path.suffix in {".json", ".jsonl", ".txt", ".md", ".log"}:
+                yield path
+    tasks_dir = storage_dir / "tasks"
+    if tasks_dir.is_dir():
+        for path in sorted(tasks_dir.rglob("*")):
+            if not path.is_file():
+                continue
+            if "checkpoints" in path.relative_to(tasks_dir).parts:
+                continue
+            yield path
+    yield from _iter_tree(storage_dir / "settings")
+
+
 def iter_mem0_targets(mem0_dir: Path):
     """Yield files to scan under ~/.mem0 (Mem0 memory layer).
 
@@ -5326,6 +5365,22 @@ def run(
             targets.extend(iter_jan_targets(jan_dir))
         else:
             print(f"note: {jan_dir} not found, skipped", file=sys.stderr)
+    if only in (None, "roo"):
+        roo_found = False
+        for editor in ("Code", "VSCodium", "Code - Insiders"):
+            roo_dir = (
+                home / ".config" / editor / "User" / "globalStorage"
+                / "rooveterinaryinc.roo-cline"
+            )
+            if roo_dir.is_dir():
+                roo_found = True
+                targets.extend(iter_roo_targets(roo_dir))
+        if not roo_found:
+            roo_default = (
+                home / ".config" / "Code" / "User" / "globalStorage"
+                / "rooveterinaryinc.roo-cline"
+            )
+            print(f"note: {roo_default} not found, skipped", file=sys.stderr)
     if only in (None, "mem0"):
         mem0_dir = home / ".mem0"
         if mem0_dir.is_dir():
@@ -5437,7 +5492,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo"],
         default=None,
         help="Scan only one agent's records.",
     )
