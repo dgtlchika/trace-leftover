@@ -324,6 +324,14 @@ def main() -> int:
             and len(payload_llm["findings"]) > 0,
         )
 
+        proc_cline = run_cli(home, "--json", "--only", "cline")
+        payload_cline = json.loads(proc_cline.stdout)
+        check(
+            "--only cline scans only .cline",
+            all(".cline" in Path(f["path"]).parts for f in payload_cline["findings"])
+            and len(payload_cline["findings"]) > 0,
+        )
+
         # --- Human mode summary line (v0.2) -----------------------------------
         check(
             "human mode starts with Summary line",

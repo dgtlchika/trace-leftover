@@ -4289,6 +4289,38 @@ def iter_llm_targets(llm_dir: Path):
             if db_name.search(path.name) or path.suffix in {".jsonl", ".json", ".txt", ".md", ".log", ".yaml", ".yml"}:
                 yield path
 
+def iter_cline_targets(cline_dir: Path):
+    """Yield files to scan under ~/.cline (Cline CLI).
+
+    Cline (the VS Code extension family and its standalone CLI) keeps
+    its global state in ~/.cline -- the CLI reference names ~/.cline
+    as the default configuration directory and ~/.cline/data as the
+    default data directory (docs.cline.bot, verified 2026-12-08) --
+    a directory none of the existing targets reach. Per that
+    reference, data/settings/providers.json holds the provider API
+    keys saved by `cline auth` in plaintext,
+    data/settings/cline_mcp_settings.json holds the MCP server
+    definitions (whose env blocks can carry plaintext secrets),
+    data/sessions/ holds the session transcripts and checkpoints,
+    and data/db/ holds the SQLite session store. The rules/,
+    hooks/, skills/ and workflows/ definition trees and the
+    worktrees/ scratch tree (agent working directories, i.e. code)
+    stay out of scope. Layout follows the official Cline CLI
+    reference; no local install existed on the measured machines,
+    so the fixture layout is documentation-based.
+    """
+    data_dir = cline_dir / "data"
+    if data_dir.is_dir():
+        db_name = re.compile(r"\.(db|sqlite|sqlite3)(-wal|-shm)?$")
+        for path in sorted(data_dir.iterdir()):
+            if not path.is_file():
+                continue
+            if db_name.search(path.name) or path.suffix in {".jsonl", ".json", ".txt", ".md", ".log"}:
+                yield path
+    yield from _iter_tree(data_dir / "settings")
+    yield from _iter_tree(data_dir / "sessions")
+    yield from _iter_tree(data_dir / "db")
+
 
 def iter_qwen_targets(qwen_dir: Path):
     """Yield files to scan under ~/.qwen (Qwen Code).
@@ -4521,6 +4553,12 @@ def run(
             targets.extend(iter_llm_targets(llm_dir))
         else:
             print(f"note: {llm_dir} not found, skipped", file=sys.stderr)
+    if only in (None, "cline"):
+        cline_dir = home / ".cline"
+        if cline_dir.is_dir():
+            targets.extend(iter_cline_targets(cline_dir))
+        else:
+            print(f"note: {cline_dir} not found, skipped", file=sys.stderr)
     if only in (None, "copilot"):
         copilot_dir = home / ".copilot"
         if copilot_dir.is_dir():
@@ -4655,7 +4693,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline"],
         default=None,
         help="Scan only one agent's records.",
     )

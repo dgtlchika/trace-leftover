@@ -1246,6 +1246,33 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         b"SQLite format 3\x00" + DUMMIES["github_token_classic"].encode() + b"\x00"
     )
 
+    # --- Cline: ~/.cline/data ----------------------------------------------
+    # Cline keeps provider API keys in data/settings/providers.json,
+    # MCP definitions in data/settings/cline_mcp_settings.json, session
+    # transcripts under data/sessions/ and the SQLite session store
+    # under data/db/, all below ~/.cline.
+    cline_settings = root / ".cline" / "data" / "settings"
+    cline_settings.mkdir(parents=True)
+    (cline_settings / "providers.json").write_text(
+        json.dumps({"openai": DUMMIES["openai_api_key"]}),
+        encoding="utf-8",
+    )
+    (cline_settings / "cline_mcp_settings.json").write_text(
+        json.dumps({"mcpServers": {"fixture": {"env": {"api_key": DUMMIES["generic_assignment"]}}}}),
+        encoding="utf-8",
+    )
+    cline_sessions = root / ".cline" / "data" / "sessions"
+    cline_sessions.mkdir(parents=True)
+    (cline_sessions / "cline-session-fixture.json").write_text(
+        json.dumps({"text": DUMMIES["anthropic_api_key"]}),
+        encoding="utf-8",
+    )
+    cline_db = root / ".cline" / "data" / "db"
+    cline_db.mkdir(parents=True)
+    (cline_db / "sessions.db").write_bytes(
+        b"SQLite format 3\x00" + DUMMIES["slack_token"].encode() + b"\x00"
+    )
+
     # --- Clean control file ------------------------------------------------
     clean = codex_sessions / "rollout-clean.jsonl"
     clean.write_text(_jsonl_line("hello world, nothing to see here"), encoding="utf-8")
@@ -1297,6 +1324,10 @@ EXPECTED: set[tuple[str, str]] = {
     ("crushrc", "anthropic_api_key"),
     ("crush.json", "github_token_classic"),
     ("keys.json", "openai_api_key"),
+    ("providers.json", "openai_api_key"),
+    ("cline_mcp_settings.json", "generic_assignment"),
+    ("cline-session-fixture.json", "anthropic_api_key"),
+    ("sessions.db", "slack_token"),
     ("logs.db", "github_token_classic"),
     ("windsurf-memory-fixture.md", "github_token_classic"),
     ("mcp_config.json", "generic_assignment"),
