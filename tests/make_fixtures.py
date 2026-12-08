@@ -1510,6 +1510,22 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- fabric: ~/.config/fabric -------------------------------------------
+    # Fabric keeps provider API keys in the plaintext .env file and
+    # saves conversation contexts / sessions under the same directory.
+    fabric_dir = root / ".config" / "fabric"
+    fabric_dir.mkdir(parents=True)
+    (fabric_dir / ".env").write_text(
+        "OPENAI_API_KEY=" + DUMMIES["openai_api_key"] + "\n",
+        encoding="utf-8",
+    )
+    fabric_session_dir = fabric_dir / "sessions" / "fixture-session"
+    fabric_session_dir.mkdir(parents=True)
+    (fabric_session_dir / "fabric-session-fixture.json").write_text(
+        _jsonl_line(f"token pasted in session {DUMMIES['github_token_classic']}"),
+        encoding="utf-8",
+    )
+
     # --- Clean control file ------------------------------------------------
     clean = codex_sessions / "rollout-clean.jsonl"
     clean.write_text(_jsonl_line("hello world, nothing to see here"), encoding="utf-8")
@@ -1594,6 +1610,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("conversation.jsonl", "github_token_classic"),
     ("mods.yml", "openai_api_key"),
     ("mods-conversation-fixture.json", "github_token_classic"),
+    (".env", "openai_api_key"),
+    ("fabric-session-fixture.json", "github_token_classic"),
     ("mcp.json", "github_token_classic"),
     ("openhands-conversation-fixture.jsonl", "github_token_classic"),
     ("settings.json", "openai_api_key"),

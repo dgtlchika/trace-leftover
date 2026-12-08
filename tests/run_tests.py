@@ -404,6 +404,14 @@ def main() -> int:
             and len(payload_mods["findings"]) > 0,
         )
 
+        proc_fabric = run_cli(home, "--json", "--only", "fabric")
+        payload_fabric = json.loads(proc_fabric.stdout)
+        check(
+            "--only fabric scans only fabric stores",
+            all("fabric" in Path(f["path"]).parts for f in payload_fabric["findings"])
+            and len(payload_fabric["findings"]) > 0,
+        )
+
         proc_cline = run_cli(home, "--json", "--only", "cline")
         payload_cline = json.loads(proc_cline.stdout)
         check(

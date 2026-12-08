@@ -4603,6 +4603,33 @@ def iter_mods_targets(cache_dir: Path):
     yield from _iter_tree(cache_dir / "conversations")
 
 
+def iter_fabric_targets(config_dir: Path):
+    """Yield files to scan under ~/.config/fabric (Fabric).
+
+    Fabric (danielmiessler/fabric, the open-source AI pattern
+    framework) keeps its configuration in ~/.config/fabric -- a
+    directory none of the existing targets reach. Per the Fabric
+    configuration documentation (verified 2026-12-08), the .env
+    file there stores provider API keys in plaintext (a file name
+    with no suffix a suffix-based filter could match, so it is
+    named explicitly), config.yaml holds persistent settings, and
+    the saved conversation records live under contexts/ and
+    sessions/. Pasted secrets in a saved session therefore persist
+    there. The patterns/ and strategies/ definition trees stay out
+    of scope. Layout follows the Fabric documentation; no local
+    install existed on the measured machines, so the fixture layout
+    is documentation-based.
+    """
+    yield from _iter_tree(config_dir / "contexts")
+    yield from _iter_tree(config_dir / "sessions")
+    if config_dir.is_dir():
+        for path in sorted(config_dir.iterdir()):
+            if not path.is_file():
+                continue
+            if path.name == ".env" or path.suffix in {".yaml", ".yml", ".json", ".jsonl", ".txt", ".md", ".log"}:
+                yield path
+
+
 def iter_gptme_config_targets(config_dir: Path):
     """Yield files to scan under ~/.config/gptme (gptme config).
 
@@ -4957,6 +4984,12 @@ def run(
             targets.extend(iter_mods_targets(mods_cache_dir))
         else:
             print(f"note: {mods_cache_dir} not found, skipped", file=sys.stderr)
+    if only in (None, "fabric"):
+        fabric_dir = home / ".config" / "fabric"
+        if fabric_dir.is_dir():
+            targets.extend(iter_fabric_targets(fabric_dir))
+        else:
+            print(f"note: {fabric_dir} not found, skipped", file=sys.stderr)
     if only in (None, "copilot"):
         copilot_dir = home / ".copilot"
         if copilot_dir.is_dir():
@@ -5091,7 +5124,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric"],
         default=None,
         help="Scan only one agent's records.",
     )
