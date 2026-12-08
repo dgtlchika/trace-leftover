@@ -4543,6 +4543,36 @@ def iter_cody_targets(global_storage_dir: Path):
                 yield path
 
 
+def iter_void_targets(global_storage_dir: Path):
+    """Yield the editor global state database holding Void's chats.
+
+    Void (voideditor/void) is a VS Code fork whose built-in AI
+    agent does not keep its chat threads in plain files. Its
+    chatThreadService stores every thread as one JSON value under
+    the key ``void.chatThreadStorageII`` through the workbench
+    storage service at application scope (layout verified
+    2026-12-09 against the public voideditor/void source:
+    src/vs/workbench/contrib/void/browser/chatThreadService.ts and
+    common/storageKeys.ts; product.json names the application
+    "Void"). Application-scope storage in the VS Code platform
+    persists in ``User/globalStorage/state.vscdb`` under the
+    application's own user-data root, which no existing target
+    reaches: the cody target checks only the Code / VSCodium /
+    Code - Insiders roots beside it, and the extension targets
+    scan their own folders. A secret pasted into a Void chat (or
+    an API key typed into its settings pane, stored under
+    ``void.settingsServiceStorageII`` in the same database)
+    therefore sits in that SQLite database (and its -wal
+    sidecar). No local install existed on the measured machines,
+    so the fixture layout is source-based.
+    """
+    if global_storage_dir.is_dir():
+        for name in ("state.vscdb", "state.vscdb-wal", "state.vscdb-shm"):
+            path = global_storage_dir / name
+            if path.is_file():
+                yield path
+
+
 def iter_mentat_targets(mentat_dir: Path):
     """Yield files to scan under ~/.mentat (Mentat).
 
@@ -6109,6 +6139,21 @@ def run(
         if not cody_found:
             cody_default = home / ".config" / "Code" / "User" / "globalStorage" / "state.vscdb"
             print(f"note: {cody_default} not found, skipped", file=sys.stderr)
+    if only in (None, "void"):
+        void_found = False
+        for void_dir in (
+            home / ".config" / "Void" / "User" / "globalStorage",
+            home / "Library" / "Application Support" / "Void" / "User" / "globalStorage",
+            home / "AppData" / "Roaming" / "Void" / "User" / "globalStorage",
+        ):
+            if void_dir.is_dir():
+                void_files = list(iter_void_targets(void_dir))
+                if void_files:
+                    void_found = True
+                    targets.extend(void_files)
+        if not void_found:
+            void_default = home / ".config" / "Void" / "User" / "globalStorage" / "state.vscdb"
+            print(f"note: {void_default} not found, skipped", file=sys.stderr)
     if only in (None, "ai-shell"):
         aishell_files = list(iter_aishell_targets(home))
         if aishell_files:
@@ -6668,7 +6713,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void"],
         default=None,
         help="Scan only one agent's records.",
     )

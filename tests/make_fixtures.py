@@ -2090,6 +2090,17 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- void: ~/.config/Void/User/globalStorage/state.vscdb -------
+    # Void (the VS Code fork) keeps its AI chat threads in the
+    # editor's global state database state.vscdb under its own
+    # "Void" user-data root, not under the Code roots.
+    void_dir = root / ".config" / "Void" / "User" / "globalStorage"
+    void_dir.mkdir(parents=True, exist_ok=True)
+    (void_dir / "state.vscdb").write_text(
+        "void.chatThreadStorageII chat: " + DUMMIES["anthropic_api_key"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- chatblade: ~/.cache/chatblade + ~/.config/chatblade -------
     # Chatblade stores each named session as one YAML file under
     # ~/.cache/chatblade, and custom prompts as suffix-less files

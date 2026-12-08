@@ -626,6 +626,18 @@ def main() -> int:
             and len(payload_cody["findings"]) > 0,
         )
 
+        proc_void = run_cli(home, "--json", "--only", "void")
+        payload_void = json.loads(proc_void.stdout)
+        check(
+            "--only void scans only the Void editor global state database",
+            all(
+                Path(f["path"]).name.startswith("state.vscdb")
+                and "Void" in Path(f["path"]).parts
+                for f in payload_void["findings"]
+            )
+            and len(payload_void["findings"]) > 0,
+        )
+
         proc_chatblade = run_cli(home, "--json", "--only", "chatblade")
         payload_chatblade = json.loads(proc_chatblade.stdout)
         check(
