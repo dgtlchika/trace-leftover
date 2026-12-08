@@ -517,6 +517,17 @@ def main() -> int:
         )
 
 
+        proc_deepchat = run_cli(home, "--json", "--only", "deepchat")
+        payload_deepchat = json.loads(proc_deepchat.stdout)
+        check(
+            "--only deepchat scans only the DeepChat app data folder",
+            all(
+                "DeepChat" in Path(f["path"]).parts
+                for f in payload_deepchat["findings"]
+            )
+            and len(payload_deepchat["findings"]) > 0,
+        )
+
         proc_elia = run_cli(home, "--json", "--only", "elia")
         payload_elia = json.loads(proc_elia.stdout)
         check(

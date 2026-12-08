@@ -1885,6 +1885,26 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     )
 
 
+    # --- deepchat: ~/.config/DeepChat ---------------------------------
+    # DeepChat keeps app_db/agent.db (provider / MCP settings and chat
+    # projections), top-level JSON records such as app-settings.json
+    # and the native session history under dim/.
+    deepchat_dir = root / ".config" / "DeepChat"
+    (deepchat_dir / "app_db").mkdir(parents=True)
+    (deepchat_dir / "dim").mkdir(parents=True)
+    (deepchat_dir / "app_db" / "agent.db").write_text(
+        "chat: " + DUMMIES["github_token_classic"] + "\n",
+        encoding="utf-8",
+    )
+    (deepchat_dir / "deepchat-mcp-fixture.json").write_text(
+        "chat: " + DUMMIES["slack_token"] + "\n",
+        encoding="utf-8",
+    )
+    (deepchat_dir / "dim" / "deepchat-session-fixture.jsonl").write_text(
+        'api_key = "' + DUMMIES["openai_api_key"] + '"\n',
+        encoding="utf-8",
+    )
+
     # --- elia: ~/.config/elia + ~/.local/share/elia --------------------
     # Elia keeps config.toml (whose [[models]] entries can carry a
     # plaintext api_key) in the XDG config folder and every
@@ -2631,6 +2651,9 @@ EXPECTED: set[tuple[str, str]] = {
     ("oterm-fixture.log", "openai_api_key"),
     ("chatbox-settings-fixture.json", "slack_token"),
     ("chatbox-fixture.log", "openai_api_key"),
+    ("agent.db", "github_token_classic"),
+    ("deepchat-mcp-fixture.json", "slack_token"),
+    ("deepchat-session-fixture.jsonl", "openai_api_key"),
     ("elia.sqlite", "github_token_classic"),
     ("chatgptcli-thread-fixture.json", "github_token_classic"),
     ("auth_token", "github_token_classic"),

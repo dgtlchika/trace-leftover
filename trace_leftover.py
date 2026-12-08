@@ -6017,6 +6017,37 @@ def iter_chatbox_targets(app_dir: Path):
     yield from _iter_tree(app_dir / "logs")
 
 
+def iter_deepchat_targets(app_dir: Path):
+    """Yield files to scan under a DeepChat app data folder.
+
+    DeepChat (ThinkInAIXYZ/deepchat), the open-source desktop AI
+    client, keeps its per-user data in the Electron userData folder
+    -- on Linux ~/.config/DeepChat (macOS:
+    ~/Library/Application Support/DeepChat, Windows:
+    %APPDATA%\\DeepChat) -- per its own data-locations reference
+    (verified 2026-12-09). The folder holds app_db/agent.db, the
+    SQLite store for provider, MCP and app settings and the chat
+    projections (with the legacy app_db/chat.db beside it), the
+    top-level JSON records (app-settings.json, whose providers
+    entries can carry plaintext API keys, mcp-settings.json,
+    custom_prompts.json, system_prompts.json and
+    database-security.json), and the built-in agent's native
+    session history under dim/. Those stores were outside every
+    existing target. The Electron browser-storage trees and the
+    cache trees stay out of scope. No local install existed on the
+    measured machines, so the fixture layout follows the project's
+    data-locations reference.
+    """
+    if app_dir.is_dir():
+        for path in sorted(app_dir.iterdir()):
+            if not path.is_file():
+                continue
+            if path.suffix in {".json", ".jsonl", ".txt", ".md", ".log", ".yaml", ".yml", ".toml"}:
+                yield path
+    yield from _iter_tree(app_dir / "app_db")
+    yield from _iter_tree(app_dir / "dim")
+
+
 def iter_elia_targets(config_dir: Path, data_dir: Path):
     """Yield files to scan under the Elia config and data folders.
 
@@ -6831,6 +6862,19 @@ def run(
         if not chatbox_found:
             chatbox_default = home / ".config" / "Chatbox"
             print(f"note: {chatbox_default} not found, skipped", file=sys.stderr)
+    if only in (None, "deepchat"):
+        deepchat_found = False
+        for deepchat_dir in (
+            home / ".config" / "DeepChat",
+            home / "Library" / "Application Support" / "DeepChat",
+            home / "AppData" / "Roaming" / "DeepChat",
+        ):
+            if deepchat_dir.is_dir():
+                deepchat_found = True
+                targets.extend(iter_deepchat_targets(deepchat_dir))
+        if not deepchat_found:
+            deepchat_default = home / ".config" / "DeepChat"
+            print(f"note: {deepchat_default} not found, skipped", file=sys.stderr)
     if only in (None, "elia"):
         elia_config = home / ".config" / "elia"
         elia_data = home / ".local" / "share" / "elia"
@@ -6977,7 +7021,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat"],
         default=None,
         help="Scan only one agent's records.",
     )
