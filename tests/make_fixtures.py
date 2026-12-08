@@ -1738,6 +1738,24 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- chatbox: ~/.config/Chatbox -----------------------------------
+    # Chatbox keeps config.json (provider API keys entered in Settings),
+    # other top-level settings records and app logs under logs/.
+    chatbox_dir = root / ".config" / "Chatbox"
+    (chatbox_dir / "logs").mkdir(parents=True)
+    (chatbox_dir / "config.json").write_text(
+        "chat: " + DUMMIES["github_token_classic"] + "\n",
+        encoding="utf-8",
+    )
+    (chatbox_dir / "chatbox-settings-fixture.json").write_text(
+        "chat: " + DUMMIES["slack_token"] + "\n",
+        encoding="utf-8",
+    )
+    (chatbox_dir / "logs" / "chatbox-fixture.log").write_text(
+        'api_key = "' + DUMMIES["openai_api_key"] + '"\n',
+        encoding="utf-8",
+    )
+
     # --- anythingllm: ~/.config/anythingllm-desktop/storage -----------------
     # AnythingLLM Desktop keeps anythingllm.db (workspaces, chats and
     # saved provider API keys), the app logs under logs/ and top-level
@@ -2068,6 +2086,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("ollama-server-fixture.log", "openai_api_key"),
     ("store.db", "github_token_classic"),
     ("oterm-fixture.log", "openai_api_key"),
+    ("chatbox-settings-fixture.json", "slack_token"),
+    ("chatbox-fixture.log", "openai_api_key"),
     ("localdocs_v1.db", "slack_token"),
     ("log.txt", "openai_api_key"),
     ("audit.log", "openai_api_key"),

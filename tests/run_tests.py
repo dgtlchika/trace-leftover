@@ -503,6 +503,17 @@ def main() -> int:
             and len(payload_oterm["findings"]) > 0,
         )
 
+        proc_chatbox = run_cli(home, "--json", "--only", "chatbox")
+        payload_chatbox = json.loads(proc_chatbox.stdout)
+        check(
+            "--only chatbox scans only the Chatbox app data folder",
+            all(
+                "Chatbox" in Path(f["path"]).parts
+                for f in payload_chatbox["findings"]
+            )
+            and len(payload_chatbox["findings"]) > 0,
+        )
+
         proc_anythingllm = run_cli(home, "--json", "--only", "anythingllm")
         payload_anythingllm = json.loads(proc_anythingllm.stdout)
         check(

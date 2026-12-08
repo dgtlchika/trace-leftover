@@ -5328,6 +5328,32 @@ def iter_oterm_targets(data_dir: Path):
     yield from _iter_tree(data_dir / "logs")
 
 
+def iter_chatbox_targets(app_dir: Path):
+    """Yield files to scan under a Chatbox app data folder.
+
+    Chatbox, the cross-platform AI chat client, keeps its per-user
+    app data in one folder -- on Linux ~/.config/Chatbox (macOS:
+    ~/Library/Application Support/Chatbox, Windows:
+    %APPDATA%\\Chatbox) -- a directory none of the existing
+    targets reach. The folder holds config.json, the configuration
+    whose provider entries can carry plaintext API keys entered in
+    Settings, together with the other top-level settings records
+    and the app logs under logs/ where the layout provides them.
+    The Electron browser-storage trees (Local Storage / IndexedDB /
+    Session Storage) and the cache trees stay out of scope. Layout
+    follows the Chatbox documentation / observed app-data layout
+    (verified 2026-12-08); no local install existed on the measured
+    machines, so the fixture layout is documentation-based.
+    """
+    if app_dir.is_dir():
+        for path in sorted(app_dir.iterdir()):
+            if not path.is_file():
+                continue
+            if path.suffix in {".json", ".jsonl", ".txt", ".md", ".log", ".yaml", ".yml", ".toml"}:
+                yield path
+    yield from _iter_tree(app_dir / "logs")
+
+
 def iter_mem0_targets(mem0_dir: Path):
     """Yield files to scan under ~/.mem0 (Mem0 memory layer).
 
@@ -5796,6 +5822,19 @@ def run(
         if not oterm_found:
             oterm_default = home / ".local" / "share" / "oterm"
             print(f"note: {oterm_default} not found, skipped", file=sys.stderr)
+    if only in (None, "chatbox"):
+        chatbox_found = False
+        for chatbox_dir in (
+            home / ".config" / "Chatbox",
+            home / "Library" / "Application Support" / "Chatbox",
+            home / "AppData" / "Roaming" / "Chatbox",
+        ):
+            if chatbox_dir.is_dir():
+                chatbox_found = True
+                targets.extend(iter_chatbox_targets(chatbox_dir))
+        if not chatbox_found:
+            chatbox_default = home / ".config" / "Chatbox"
+            print(f"note: {chatbox_default} not found, skipped", file=sys.stderr)
     if only in (None, "mem0"):
         mem0_dir = home / ".mem0"
         if mem0_dir.is_dir():
@@ -5907,7 +5946,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox"],
         default=None,
         help="Scan only one agent's records.",
     )
