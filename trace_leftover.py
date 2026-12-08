@@ -4222,6 +4222,30 @@ def iter_mentat_targets(mentat_dir: Path):
                 yield path
 
 
+def iter_tgpt_targets(tgpt_dir: Path):
+    """Yield files to scan under a tgpt configuration folder.
+
+    tgpt (aandrew-me/tgpt), a cross-platform terminal AI client,
+    keeps its configuration in ~/.config/tgpt on GNU/Linux and in
+    ~/Library/Application Support/tgpt on macOS (its README /
+    package documentation, verified 2026-12-09), directories none
+    of the existing targets reach. The documented file there is
+    proxy.txt, the proxy configuration, whose single URL can embed
+    proxy credentials (http://user:pass@host form), and the other
+    top-level text records in the same folder are yielded as well.
+    Conversation logs are written only to a user-chosen --log path,
+    so they stay out of scope. No local install existed on the
+    measured machines, so the fixture layout is
+    documentation-based.
+    """
+    if tgpt_dir.is_dir():
+        for path in sorted(tgpt_dir.iterdir()):
+            if not path.is_file():
+                continue
+            if path.suffix in {".json", ".jsonl", ".yaml", ".yml", ".toml", ".txt", ".md", ".log"}:
+                yield path
+
+
 def iter_huggingface_targets(home: Path):
     """Yield Hugging Face credential files under ~/.cache/huggingface.
 
@@ -5652,6 +5676,18 @@ def run(
             targets.extend(iter_mentat_targets(mentat_dir))
         else:
             print(f"note: {mentat_dir} not found, skipped", file=sys.stderr)
+    if only in (None, "tgpt"):
+        tgpt_found = False
+        for tgpt_dir in (
+            home / ".config" / "tgpt",
+            home / "Library" / "Application Support" / "tgpt",
+        ):
+            if tgpt_dir.is_dir():
+                tgpt_found = True
+                targets.extend(iter_tgpt_targets(tgpt_dir))
+        if not tgpt_found:
+            tgpt_default = home / ".config" / "tgpt"
+            print(f"note: {tgpt_default} not found, skipped", file=sys.stderr)
     if only in (None, "huggingface"):
         hf_files = list(iter_huggingface_targets(home))
         if hf_files:
@@ -6157,7 +6193,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt"],
         default=None,
         help="Scan only one agent's records.",
     )

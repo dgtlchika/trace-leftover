@@ -582,6 +582,17 @@ def main() -> int:
             and len(payload_mentat["findings"]) > 0,
         )
 
+        proc_tgpt = run_cli(home, "--json", "--only", "tgpt")
+        payload_tgpt = json.loads(proc_tgpt.stdout)
+        check(
+            "--only tgpt scans only the tgpt config folder",
+            all(
+                "tgpt" in Path(f["path"]).parts
+                for f in payload_tgpt["findings"]
+            )
+            and len(payload_tgpt["findings"]) > 0,
+        )
+
         proc_anythingllm = run_cli(home, "--json", "--only", "anythingllm")
         payload_anythingllm = json.loads(proc_anythingllm.stdout)
         check(

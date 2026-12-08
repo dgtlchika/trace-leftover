@@ -1873,6 +1873,20 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- tgpt: ~/.config/tgpt ----------------------------------------------
+    # tgpt keeps its configuration in ~/.config/tgpt; the documented
+    # proxy.txt there can embed proxy credentials in its URL.
+    tgpt_dir = root / ".config" / "tgpt"
+    tgpt_dir.mkdir(parents=True)
+    (tgpt_dir / "proxy.txt").write_text(
+        "proxy: " + DUMMIES["slack_token"] + "\n",
+        encoding="utf-8",
+    )
+    (tgpt_dir / "tgpt-config-fixture.json").write_text(
+        "chat: " + DUMMIES["github_token_classic"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- anythingllm: ~/.config/anythingllm-desktop/storage -----------------
     # AnythingLLM Desktop keeps anythingllm.db (workspaces, chats and
     # saved provider API keys), the app logs under logs/ and top-level
@@ -2213,6 +2227,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("mel-drive-fixture.json", "bearer_token"),
     ("chatblade-session-fixture.yaml", "github_token_classic"),
     ("mentat-config-fixture.yaml", "github_token_classic"),
+    ("proxy.txt", "slack_token"),
+    ("tgpt-config-fixture.json", "github_token_classic"),
     ("chatblade-prompt-fixture", "slack_token"),
     ("chatgptcli-cache-fixture.json", "slack_token"),
     ("elia-fixture.jsonl", "slack_token"),
