@@ -4506,6 +4506,38 @@ def iter_openhands_targets(openhands_dir: Path):
                 yield path
 
 
+def iter_amazonq_targets(amazonq_dir: Path):
+    """Yield files to scan under ~/.aws/amazonq (Amazon Q Developer CLI).
+
+    The legacy Amazon Q Developer CLI (the predecessor of Kiro CLI)
+    keeps its per-user state in ~/.aws/amazonq -- a directory none of
+    the existing targets reach (the kiro target looks at ~/.kiro
+    only). Its main store is db.sqlite, a SQLite database whose
+    conversations table holds the chat history and whose auth_kv
+    table holds OAuth tokens; settings.json and mcp.json (whose MCP
+    server env blocks can carry plaintext secrets) sit at the top
+    level, and releases 1.16.0-1.19.x also wrote a shell history to
+    .cli_bash_history -- a file name with no suffix a suffix-based
+    filter could match, so it is named explicitly. Layout follows the
+    amazon-q-developer-cli persistence references (verified
+    2026-12-08); no local install existed on the measured machines,
+    so the fixture layout is documentation-based. The shadow/
+    checkpoint repositories hold project code, and the agents/ and
+    cli-agents/ trees hold definitions, so they stay out of scope.
+    """
+    for name in ("db.sqlite", "db.sqlite-wal", "db.sqlite-shm",
+                 ".cli_bash_history"):
+        path = amazonq_dir / name
+        if path.is_file():
+            yield path
+    if amazonq_dir.is_dir():
+        for path in sorted(amazonq_dir.iterdir()):
+            if not path.is_file():
+                continue
+            if path.suffix in {".json", ".jsonl", ".txt", ".md", ".log"}:
+                yield path
+
+
 def iter_qwen_targets(qwen_dir: Path):
     """Yield files to scan under ~/.qwen (Qwen Code).
 
@@ -4779,6 +4811,12 @@ def run(
             targets.extend(iter_openhands_targets(openhands_dir))
         else:
             print(f"note: {openhands_dir} not found, skipped", file=sys.stderr)
+    if only in (None, "amazonq"):
+        amazonq_dir = home / ".aws" / "amazonq"
+        if amazonq_dir.is_dir():
+            targets.extend(iter_amazonq_targets(amazonq_dir))
+        else:
+            print(f"note: {amazonq_dir} not found, skipped", file=sys.stderr)
     if only in (None, "copilot"):
         copilot_dir = home / ".copilot"
         if copilot_dir.is_dir():
@@ -4913,7 +4951,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq"],
         default=None,
         help="Scan only one agent's records.",
     )

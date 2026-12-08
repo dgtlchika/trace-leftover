@@ -1439,6 +1439,26 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+
+    # --- amazonq: ~/.aws/amazonq ---------------------------------------------
+    # The legacy Amazon Q Developer CLI keeps its conversation history
+    # and OAuth tokens in db.sqlite, settings/mcp config at the top
+    # level of ~/.aws/amazonq, and a shell history in .cli_bash_history.
+    amazonq_dir = root / ".aws" / "amazonq"
+    amazonq_dir.mkdir(parents=True)
+    (amazonq_dir / "db.sqlite").write_text(
+        "conversation: " + DUMMIES["slack_token"] + "\n",
+        encoding="utf-8",
+    )
+    (amazonq_dir / ".cli_bash_history").write_text(
+        "curl -H 'Authorization: Bearer " + DUMMIES["bearer_token"] + "'\n",
+        encoding="utf-8",
+    )
+    (amazonq_dir / "mcp.json").write_text(
+        '{"mcpServers": {"fixture": {"env": {"API_TOKEN": "' + DUMMIES["github_token_classic"] + '"}}}}\n',
+        encoding="utf-8",
+    )
+
     # --- Clean control file ------------------------------------------------
     clean = codex_sessions / "rollout-clean.jsonl"
     clean.write_text(_jsonl_line("hello world, nothing to see here"), encoding="utf-8")
@@ -1515,6 +1535,9 @@ EXPECTED: set[tuple[str, str]] = {
     ("kimi-code.log", "bearer_token"),
     ("kimi-history-fixture.jsonl", "openai_api_key"),
     ("agent_settings.json", "anthropic_api_key"),
+    ("db.sqlite", "slack_token"),
+    (".cli_bash_history", "bearer_token"),
+    ("mcp.json", "github_token_classic"),
     ("openhands-conversation-fixture.jsonl", "github_token_classic"),
     ("settings.json", "openai_api_key"),
     ("aichat-rag-fixture.yaml", "github_token_classic"),

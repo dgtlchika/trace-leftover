@@ -372,6 +372,14 @@ def main() -> int:
             and len(payload_openhands["findings"]) > 0,
         )
 
+        proc_amazonq = run_cli(home, "--json", "--only", "amazonq")
+        payload_amazonq = json.loads(proc_amazonq.stdout)
+        check(
+            "--only amazonq scans only .aws/amazonq",
+            all("amazonq" in Path(f["path"]).parts for f in payload_amazonq["findings"])
+            and len(payload_amazonq["findings"]) > 0,
+        )
+
         proc_cline = run_cli(home, "--json", "--only", "cline")
         payload_cline = json.loads(proc_cline.stdout)
         check(
