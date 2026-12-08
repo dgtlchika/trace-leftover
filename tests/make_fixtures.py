@@ -1980,6 +1980,30 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- iflow: ~/.iflow -------------------------------------------
+    # iFlow CLI keeps settings.json (plaintext apiKey) at the top
+    # level of ~/.iflow, per-project session transcripts under
+    # projects/ and ACP-mode conversations under acp/sessions/.
+    # The snapshots/ and cache/ checkpoint stores stay out of scope.
+    iflow_dir = root / ".iflow"
+    iflow_dir.mkdir(parents=True)
+    (iflow_dir / "iflow-settings-fixture.json").write_text(
+        "token: " + DUMMIES["anthropic_api_key"] + "\n",
+        encoding="utf-8",
+    )
+    iflow_projects = iflow_dir / "projects" / "fixture"
+    iflow_projects.mkdir(parents=True)
+    (iflow_projects / "iflow-session-fixture.jsonl").write_text(
+        "chat: " + DUMMIES["slack_token"] + "\n",
+        encoding="utf-8",
+    )
+    iflow_acp = iflow_dir / "acp" / "sessions"
+    iflow_acp.mkdir(parents=True)
+    (iflow_acp / "iflow-acp-fixture.json").write_text(
+        "Authorization: Bearer " + DUMMIES["bearer_token"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- chatblade: ~/.cache/chatblade + ~/.config/chatblade -------
     # Chatblade stores each named session as one YAML file under
     # ~/.cache/chatblade, and custom prompts as suffix-less files
@@ -2397,6 +2421,9 @@ EXPECTED: set[tuple[str, str]] = {
     ("yottacode-session-fixture.json", "slack_token"),
     ("yottacode-auth-fixture.json", "anthropic_api_key"),
     ("yottacode-subagent-fixture.jsonl", "bearer_token"),
+    ("iflow-session-fixture.jsonl", "slack_token"),
+    ("iflow-settings-fixture.json", "anthropic_api_key"),
+    ("iflow-acp-fixture.json", "bearer_token"),
     ("index.sqlite", "github_token_classic"),
     ("chatblade-session-fixture.yaml", "github_token_classic"),
     ("mentat-config-fixture.yaml", "github_token_classic"),

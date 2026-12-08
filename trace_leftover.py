@@ -4273,6 +4273,34 @@ def iter_yottacode_targets(yotta_dir: Path):
     yield from _iter_tree(yotta_dir / "sessions")
     yield from _iter_tree(yotta_dir / "memory")
 
+def iter_iflow_targets(iflow_dir: Path):
+    """Yield files to scan under ~/.iflow (iFlow CLI).
+
+    iFlow CLI, a terminal coding agent, keeps its per-user state
+    under ~/.iflow (its official CLI Configuration documentation,
+    platform.iflow.cn, verified 2026-12-09): settings.json at the
+    top level holds the apiKey credential in plaintext, projects/
+    holds the per-project session transcripts
+    (projects/<project>/session-<id>.jsonl), acp/sessions/ holds
+    the ACP-mode conversations as one JSON file per session, and
+    conversations/ holds saved conversations. Those are scanned,
+    together with the other top-level text records. The snapshots/
+    shadow-git store and the cache/ checkpoint snapshots hold
+    project-code snapshots, so they stay out of scope, like the
+    other tools' checkpoint trees. No existing target reaches
+    this folder. No local install existed on the measured
+    machines, so the fixture layout is documentation-based.
+    """
+    if iflow_dir.is_dir():
+        for path in sorted(iflow_dir.iterdir()):
+            if not path.is_file():
+                continue
+            if path.suffix in {".json", ".jsonl", ".txt", ".md", ".log", ".yaml", ".yml", ".toml", ".db", ".sqlite", ".sqlite3"}:
+                yield path
+    yield from _iter_tree(iflow_dir / "projects")
+    yield from _iter_tree(iflow_dir / "acp")
+    yield from _iter_tree(iflow_dir / "conversations")
+
 
 def iter_aicommit2_targets(home: Path):
     """Yield aicommit2's config files and log store.
@@ -5916,6 +5944,12 @@ def run(
             targets.extend(iter_yottacode_targets(yottacode_dir))
         else:
             print(f"note: {yottacode_dir} not found, skipped", file=sys.stderr)
+    if only in (None, "iflow"):
+        iflow_dir = home / ".iflow"
+        if iflow_dir.is_dir():
+            targets.extend(iter_iflow_targets(iflow_dir))
+        else:
+            print(f"note: {iflow_dir} not found, skipped", file=sys.stderr)
     if only in (None, "mentat"):
         mentat_dir = home / ".mentat"
         if mentat_dir.is_dir():
@@ -6445,7 +6479,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow"],
         default=None,
         help="Scan only one agent's records.",
     )

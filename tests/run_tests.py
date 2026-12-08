@@ -560,6 +560,17 @@ def main() -> int:
             and len(payload_yottacode["findings"]) > 0,
         )
 
+        proc_iflow = run_cli(home, "--json", "--only", "iflow")
+        payload_iflow = json.loads(proc_iflow.stdout)
+        check(
+            "--only iflow scans only the iFlow folder",
+            all(
+                ".iflow" in Path(f["path"]).parts
+                for f in payload_iflow["findings"]
+            )
+            and len(payload_iflow["findings"]) > 0,
+        )
+
         proc_chatblade = run_cli(home, "--json", "--only", "chatblade")
         payload_chatblade = json.loads(proc_chatblade.stdout)
         check(
