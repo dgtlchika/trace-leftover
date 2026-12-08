@@ -549,6 +549,17 @@ def main() -> int:
             and len(payload_mel["findings"]) > 0,
         )
 
+        proc_yottacode = run_cli(home, "--json", "--only", "yottacode")
+        payload_yottacode = json.loads(proc_yottacode.stdout)
+        check(
+            "--only yottacode scans only the YottaCode folder",
+            all(
+                ".yottacode" in Path(f["path"]).parts
+                for f in payload_yottacode["findings"]
+            )
+            and len(payload_yottacode["findings"]) > 0,
+        )
+
         proc_chatblade = run_cli(home, "--json", "--only", "chatblade")
         payload_chatblade = json.loads(proc_chatblade.stdout)
         check(

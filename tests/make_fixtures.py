@@ -1946,6 +1946,40 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- yottacode: ~/.yottacode -----------------------------------
+    # YottaCode keeps its OAuth token stores under auth/, the saved
+    # conversations under sessions/ (with index.sqlite as the FTS5
+    # index over them), the agent-managed memories under memory/ and
+    # config.toml at the top level of ~/.yottacode. The checkpoints/
+    # snapshot store stays out of scope.
+    yotta_dir = root / ".yottacode"
+    yotta_dir.mkdir(parents=True)
+    (yotta_dir / "config.toml").write_text(
+        "key: " + DUMMIES["openai_api_key"] + "\n",
+        encoding="utf-8",
+    )
+    (yotta_dir / "index.sqlite").write_bytes(
+        b"SQLite format 3\x00" + DUMMIES["github_token_classic"].encode() + b"\n"
+    )
+    yotta_auth = yotta_dir / "auth"
+    yotta_auth.mkdir()
+    (yotta_auth / "yottacode-auth-fixture.json").write_text(
+        "token: " + DUMMIES["anthropic_api_key"] + "\n",
+        encoding="utf-8",
+    )
+    yotta_sessions = yotta_dir / "sessions"
+    yotta_sessions.mkdir()
+    (yotta_sessions / "yottacode-session-fixture.json").write_text(
+        "chat: " + DUMMIES["slack_token"] + "\n",
+        encoding="utf-8",
+    )
+    yotta_memory = yotta_dir / "memory" / "projects" / "fixture" / "subagents"
+    yotta_memory.mkdir(parents=True)
+    (yotta_memory / "yottacode-subagent-fixture.jsonl").write_text(
+        "Authorization: Bearer " + DUMMIES["bearer_token"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- chatblade: ~/.cache/chatblade + ~/.config/chatblade -------
     # Chatblade stores each named session as one YAML file under
     # ~/.cache/chatblade, and custom prompts as suffix-less files
@@ -2360,6 +2394,10 @@ EXPECTED: set[tuple[str, str]] = {
     ("auth_token", "github_token_classic"),
     ("mel-conversation-fixture.json", "slack_token"),
     ("mel-drive-fixture.json", "bearer_token"),
+    ("yottacode-session-fixture.json", "slack_token"),
+    ("yottacode-auth-fixture.json", "anthropic_api_key"),
+    ("yottacode-subagent-fixture.jsonl", "bearer_token"),
+    ("index.sqlite", "github_token_classic"),
     ("chatblade-session-fixture.yaml", "github_token_classic"),
     ("mentat-config-fixture.yaml", "github_token_classic"),
     ("proxy.txt", "slack_token"),

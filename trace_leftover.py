@@ -4242,6 +4242,38 @@ def iter_aishell_targets(home: Path):
         yield aishell_file
 
 
+def iter_yottacode_targets(yotta_dir: Path):
+    """Yield files to scan under ~/.yottacode (YottaCode).
+
+    YottaCode, a terminal coding agent, keeps most of its on-disk
+    state under ~/.yottacode (its official Configuration
+    documentation, yottacode.ai/docs/configuration, verified
+    2026-12-09): auth/ holds the provider OAuth token stores plus
+    per-account model caches (*-models.json), sessions/ holds the
+    saved conversations and index.sqlite is the FTS5 index over
+    them, memory/ holds the agent-managed user/project memories
+    (subagent run transcripts nest under
+    memory/projects/<slug>/subagents/), and the top level holds
+    config.toml (the provider profiles and tunables; the
+    documentation states its provider header values are stored in
+    plaintext) and USER.md. Those are scanned. The checkpoints/
+    snapshot store holds snapshots of project code, so it stays
+    out of scope, like the other tools' checkpoint trees. No
+    existing target reaches this folder. No local install existed
+    on the measured machines, so the fixture layout is
+    documentation-based.
+    """
+    if yotta_dir.is_dir():
+        for path in sorted(yotta_dir.iterdir()):
+            if not path.is_file():
+                continue
+            if path.suffix in {".json", ".jsonl", ".txt", ".md", ".log", ".yaml", ".yml", ".toml", ".db", ".sqlite", ".sqlite3"}:
+                yield path
+    yield from _iter_tree(yotta_dir / "auth")
+    yield from _iter_tree(yotta_dir / "sessions")
+    yield from _iter_tree(yotta_dir / "memory")
+
+
 def iter_aicommit2_targets(home: Path):
     """Yield aicommit2's config files and log store.
 
@@ -5878,6 +5910,12 @@ def run(
             targets.extend(aishell_files)
         else:
             print("note: ~/.ai-shell not found, skipped", file=sys.stderr)
+    if only in (None, "yottacode"):
+        yottacode_dir = home / ".yottacode"
+        if yottacode_dir.is_dir():
+            targets.extend(iter_yottacode_targets(yottacode_dir))
+        else:
+            print(f"note: {yottacode_dir} not found, skipped", file=sys.stderr)
     if only in (None, "mentat"):
         mentat_dir = home / ".mentat"
         if mentat_dir.is_dir():
@@ -6407,7 +6445,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode"],
         default=None,
         help="Scan only one agent's records.",
     )
