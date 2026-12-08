@@ -560,6 +560,17 @@ def main() -> int:
             and len(payload_chatblade["findings"]) > 0,
         )
 
+        proc_opencommit = run_cli(home, "--json", "--only", "opencommit")
+        payload_opencommit = json.loads(proc_opencommit.stdout)
+        check(
+            "--only opencommit scans only the OpenCommit config file",
+            all(
+                Path(f["path"]).name == ".opencommit"
+                for f in payload_opencommit["findings"]
+            )
+            and len(payload_opencommit["findings"]) > 0,
+        )
+
         proc_anythingllm = run_cli(home, "--json", "--only", "anythingllm")
         payload_anythingllm = json.loads(proc_anythingllm.stdout)
         check(

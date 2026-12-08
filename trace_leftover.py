@@ -4182,6 +4182,25 @@ def iter_modal_targets(home: Path):
         yield modal_file
 
 
+def iter_opencommit_targets(home: Path):
+    """Yield OpenCommit's config file, which lives in the home root.
+
+    OpenCommit (oco) stores the provider API key in plaintext in
+    ~/.opencommit, an INI-style suffix-less file written by
+    `oco config set OCO_API_KEY=...` (the project's README states
+    "Your API key is stored locally in the ~/.opencommit config
+    file", verified 2026-12-08). No existing target reaches a loose
+    home-root file outside its own prefix -- the same blind spot
+    ~/.modal.toml had -- so the file is yielded directly, like the
+    Modal target does for its home-root file. No local install
+    existed on the measured machines, so the fixture layout is
+    documentation-based.
+    """
+    opencommit_file = home / ".opencommit"
+    if opencommit_file.is_file():
+        yield opencommit_file
+
+
 def iter_huggingface_targets(home: Path):
     """Yield Hugging Face credential files under ~/.cache/huggingface.
 
@@ -5600,6 +5619,12 @@ def run(
             targets.extend(modal_files)
         else:
             print("note: ~/.modal.toml not found, skipped", file=sys.stderr)
+    if only in (None, "opencommit"):
+        opencommit_files = list(iter_opencommit_targets(home))
+        if opencommit_files:
+            targets.extend(opencommit_files)
+        else:
+            print("note: ~/.opencommit not found, skipped", file=sys.stderr)
     if only in (None, "huggingface"):
         hf_files = list(iter_huggingface_targets(home))
         if hf_files:
@@ -6105,7 +6130,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade"],
         default=None,
         help="Scan only one agent's records.",
     )
