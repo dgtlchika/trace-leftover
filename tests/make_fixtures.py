@@ -1554,6 +1554,40 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- clineext: ~/.config/Code/User/globalStorage/saoudrizwan.claude-dev
+    # The Cline VS Code extension keeps each task's
+    # api_conversation_history.json under tasks/<task_id>/, the task
+    # index under state/, and the MCP definitions in
+    # settings/cline_mcp_settings.json inside the host editor's
+    # global storage.
+    clineext_dir = (
+        root / ".config" / "Code" / "User" / "globalStorage"
+        / "saoudrizwan.claude-dev"
+    )
+    clineext_dir.mkdir(parents=True)
+    (clineext_dir / "clineext-state-fixture.json").write_text(
+        "chat: " + DUMMIES["slack_token"] + "\n",
+        encoding="utf-8",
+    )
+    clineext_task = clineext_dir / "tasks" / "clineext_task_fixture"
+    clineext_task.mkdir(parents=True)
+    (clineext_task / "clineext-conversation-fixture.json").write_text(
+        "chat: " + DUMMIES["github_token_classic"] + "\n",
+        encoding="utf-8",
+    )
+    clineext_settings = clineext_dir / "settings"
+    clineext_settings.mkdir(parents=True)
+    (clineext_settings / "clineext-mcp-fixture.json").write_text(
+        '{"mcpServers": {"fixture": {"env": {"API_KEY": "' + DUMMIES["openai_api_key"] + '"}}}}\n',
+        encoding="utf-8",
+    )
+    clineext_state = clineext_dir / "state"
+    clineext_state.mkdir(parents=True)
+    (clineext_state / "clineext-history-fixture.json").write_text(
+        "curl -H 'Authorization: Bearer " + DUMMIES["bearer_token"] + "'\n",
+        encoding="utf-8",
+    )
+
     # --- anythingllm: ~/.config/anythingllm-desktop/storage -----------------
     # AnythingLLM Desktop keeps anythingllm.db (workspaces, chats and
     # saved provider API keys), the app logs under logs/ and top-level
@@ -1866,6 +1900,10 @@ EXPECTED: set[tuple[str, str]] = {
     ("roo-state-fixture.json", "slack_token"),
     ("roo-conversation-fixture.json", "github_token_classic"),
     ("roo-mcp-fixture.json", "openai_api_key"),
+    ("clineext-state-fixture.json", "slack_token"),
+    ("clineext-conversation-fixture.json", "github_token_classic"),
+    ("clineext-mcp-fixture.json", "openai_api_key"),
+    ("clineext-history-fixture.json", "bearer_token"),
     ("openhands-conversation-fixture.jsonl", "github_token_classic"),
     ("settings.json", "openai_api_key"),
     ("aichat-rag-fixture.yaml", "github_token_classic"),

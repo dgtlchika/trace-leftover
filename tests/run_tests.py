@@ -415,6 +415,17 @@ def main() -> int:
             and len(payload_roo["findings"]) > 0,
         )
 
+        proc_clineext = run_cli(home, "--json", "--only", "clineext")
+        payload_clineext = json.loads(proc_clineext.stdout)
+        check(
+            "--only clineext scans only the Cline extension globalStorage",
+            all(
+                "saoudrizwan.claude-dev" in Path(f["path"]).parts
+                for f in payload_clineext["findings"]
+            )
+            and len(payload_clineext["findings"]) > 0,
+        )
+
         proc_anythingllm = run_cli(home, "--json", "--only", "anythingllm")
         payload_anythingllm = json.loads(proc_anythingllm.stdout)
         check(

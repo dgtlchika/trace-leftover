@@ -5054,6 +5054,48 @@ def iter_roo_targets(storage_dir: Path):
     yield from _iter_tree(storage_dir / "settings")
 
 
+def iter_clineext_targets(storage_dir: Path):
+    """Yield files to scan under a Cline VS Code extension globalStorage.
+
+    The Cline VS Code extension (publisher saoudrizwan, extension
+    claude-dev) keeps its per-user records in the host editor's
+    global storage -- on Linux
+    ~/.config/Code/User/globalStorage/saoudrizwan.claude-dev
+    (VSCodium and Code - Insiders use their own ~/.config roots) --
+    a directory none of the existing targets reach (the cline target
+    covers the standalone CLI's ~/.cline store, and the roo target
+    covers the Roo Code fork's storage, not this extension's). Per
+    the Cline source and documentation (verified 2026-12-08), each
+    task lives under tasks/<task_id>/ as
+    api_conversation_history.json (the full prompt/response
+    transcript sent to the model), ui_messages.json,
+    context_history.json and task_metadata.json, state/taskHistory.json
+    is the task index, globalState.json / secrets.json sit at the top
+    level, and settings/cline_mcp_settings.json holds the MCP server
+    definitions, whose env blocks can carry plaintext secrets. The
+    checkpoints/ shadow git repositories are working copies of
+    project code, not records, so they stay out of scope. Layout
+    follows the Cline source; no local install existed on the
+    measured machines, so the fixture layout is documentation-based.
+    """
+    if storage_dir.is_dir():
+        for path in sorted(storage_dir.iterdir()):
+            if not path.is_file():
+                continue
+            if path.suffix in {".json", ".jsonl", ".txt", ".md", ".log"}:
+                yield path
+    tasks_dir = storage_dir / "tasks"
+    if tasks_dir.is_dir():
+        for path in sorted(tasks_dir.rglob("*")):
+            if not path.is_file():
+                continue
+            if "checkpoints" in path.relative_to(tasks_dir).parts:
+                continue
+            yield path
+    yield from _iter_tree(storage_dir / "settings")
+    yield from _iter_tree(storage_dir / "state")
+
+
 def iter_mem0_targets(mem0_dir: Path):
     """Yield files to scan under ~/.mem0 (Mem0 memory layer).
 
@@ -5426,6 +5468,22 @@ def run(
                 / "rooveterinaryinc.roo-cline"
             )
             print(f"note: {roo_default} not found, skipped", file=sys.stderr)
+    if only in (None, "clineext"):
+        clineext_found = False
+        for editor in ("Code", "VSCodium", "Code - Insiders"):
+            clineext_dir = (
+                home / ".config" / editor / "User" / "globalStorage"
+                / "saoudrizwan.claude-dev"
+            )
+            if clineext_dir.is_dir():
+                clineext_found = True
+                targets.extend(iter_clineext_targets(clineext_dir))
+        if not clineext_found:
+            clineext_default = (
+                home / ".config" / "Code" / "User" / "globalStorage"
+                / "saoudrizwan.claude-dev"
+            )
+            print(f"note: {clineext_default} not found, skipped", file=sys.stderr)
     if only in (None, "mem0"):
         mem0_dir = home / ".mem0"
         if mem0_dir.is_dir():
@@ -5537,7 +5595,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext"],
         default=None,
         help="Scan only one agent's records.",
     )
