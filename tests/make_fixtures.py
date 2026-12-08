@@ -1905,6 +1905,31 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- sillytavern: ~/SillyTavern/data/<user> ------------------------
+    # SillyTavern keeps each user's secrets.json (the plaintext
+    # provider API-key store) and settings.json at the root of the
+    # user folder under the data root, the chat transcripts under
+    # chats/ and the backups under backups/.
+    st_user = root / "SillyTavern" / "data" / "default-user"
+    (st_user / "chats").mkdir(parents=True)
+    (st_user / "backups").mkdir(parents=True)
+    (st_user / "secrets.json").write_text(
+        json.dumps({"api_key_openai": DUMMIES["openai_api_key"]}),
+        encoding="utf-8",
+    )
+    (st_user / "settings.json").write_text(
+        "chat: " + DUMMIES["github_token_classic"] + "\n",
+        encoding="utf-8",
+    )
+    (st_user / "chats" / "sillytavern-chat-fixture.jsonl").write_text(
+        'api_key = "' + DUMMIES["slack_token"] + '"\n',
+        encoding="utf-8",
+    )
+    (st_user / "backups" / "sillytavern-backup-fixture.json").write_text(
+        "Authorization: Bearer " + DUMMIES["bearer_token"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- elia: ~/.config/elia + ~/.local/share/elia --------------------
     # Elia keeps config.toml (whose [[models]] entries can carry a
     # plaintext api_key) in the XDG config folder and every
@@ -2654,6 +2679,10 @@ EXPECTED: set[tuple[str, str]] = {
     ("agent.db", "github_token_classic"),
     ("deepchat-mcp-fixture.json", "slack_token"),
     ("deepchat-session-fixture.jsonl", "openai_api_key"),
+    ("secrets.json", "openai_api_key"),
+    ("settings.json", "github_token_classic"),
+    ("sillytavern-chat-fixture.jsonl", "slack_token"),
+    ("sillytavern-backup-fixture.json", "bearer_token"),
     ("elia.sqlite", "github_token_classic"),
     ("chatgptcli-thread-fixture.json", "github_token_classic"),
     ("auth_token", "github_token_classic"),

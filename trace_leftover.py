@@ -6047,6 +6047,41 @@ def iter_deepchat_targets(app_dir: Path):
     yield from _iter_tree(app_dir / "app_db")
     yield from _iter_tree(app_dir / "dim")
 
+def iter_sillytavern_targets(data_dir: Path):
+    """Yield files to scan under a SillyTavern data directory.
+
+    SillyTavern (SillyTavern/SillyTavern), the self-hosted LLM
+    front end, keeps every user's records under one data root --
+    ./data relative to the install folder by default (the
+    dataRoot key in default/config.yaml; a home install therefore
+    lands in ~/SillyTavern/data, and the lowercase ~/sillytavern
+    root is checked as well). Each user handle folder there (the
+    default is default-user, per src/constants.js
+    USER_DIRECTORY_TEMPLATE / DEFAULT_USER, verified 2026-12-09)
+    holds secrets.json at its root -- the plaintext store for the
+    provider API keys entered in the UI (src/endpoints/secrets.js
+    SECRETS_FILE: api_key_openai, api_key_claude, api_key_makersuite
+    and dozens more) -- plus settings.json, the chat transcripts
+    under chats/ and group chats/, and the backups/ tree, whose
+    files include chat backups and the secrets_migration_*.json
+    secret-store backups. All of those were outside every existing
+    target. The _storage / _uploads stores and the thumbnail and
+    asset trees are bulk or derived data and stay out of scope.
+    No local install existed on the measured machines, so the
+    fixture layout follows the project's own source.
+    """
+    if not data_dir.is_dir():
+        return
+    text_suffixes = {".json", ".jsonl", ".txt", ".md", ".log", ".yaml", ".yml", ".toml"}
+    for user_dir in sorted(data_dir.iterdir()):
+        if not user_dir.is_dir() or user_dir.name.startswith("_"):
+            continue
+        for path in sorted(user_dir.iterdir()):
+            if path.is_file() and path.suffix in text_suffixes:
+                yield path
+        for sub in ("chats", "group chats", "backups"):
+            yield from _iter_tree(user_dir / sub)
+
 
 def iter_elia_targets(config_dir: Path, data_dir: Path):
     """Yield files to scan under the Elia config and data folders.
@@ -6875,6 +6910,18 @@ def run(
         if not deepchat_found:
             deepchat_default = home / ".config" / "DeepChat"
             print(f"note: {deepchat_default} not found, skipped", file=sys.stderr)
+    if only in (None, "sillytavern"):
+        sillytavern_found = False
+        for sillytavern_dir in (
+            home / "SillyTavern" / "data",
+            home / "sillytavern" / "data",
+        ):
+            if sillytavern_dir.is_dir():
+                sillytavern_found = True
+                targets.extend(iter_sillytavern_targets(sillytavern_dir))
+        if not sillytavern_found:
+            sillytavern_default = home / "SillyTavern" / "data"
+            print(f"note: {sillytavern_default} not found, skipped", file=sys.stderr)
     if only in (None, "elia"):
         elia_config = home / ".config" / "elia"
         elia_data = home / ".local" / "share" / "elia"
@@ -7021,7 +7068,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern"],
         default=None,
         help="Scan only one agent's records.",
     )

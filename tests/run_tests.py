@@ -528,6 +528,17 @@ def main() -> int:
             and len(payload_deepchat["findings"]) > 0,
         )
 
+        proc_sillytavern = run_cli(home, "--json", "--only", "sillytavern")
+        payload_sillytavern = json.loads(proc_sillytavern.stdout)
+        check(
+            "--only sillytavern scans only the SillyTavern data folder",
+            all(
+                "SillyTavern" in Path(f["path"]).parts
+                for f in payload_sillytavern["findings"]
+            )
+            and len(payload_sillytavern["findings"]) > 0,
+        )
+
         proc_elia = run_cli(home, "--json", "--only", "elia")
         payload_elia = json.loads(proc_elia.stdout)
         check(
