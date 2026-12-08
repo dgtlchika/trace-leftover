@@ -396,6 +396,14 @@ def main() -> int:
             and len(payload_gptme["findings"]) > 0,
         )
 
+        proc_mods = run_cli(home, "--json", "--only", "mods")
+        payload_mods = json.loads(proc_mods.stdout)
+        check(
+            "--only mods scans only mods stores",
+            all("mods" in Path(f["path"]).parts for f in payload_mods["findings"])
+            and len(payload_mods["findings"]) > 0,
+        )
+
         proc_cline = run_cli(home, "--json", "--only", "cline")
         payload_cline = json.loads(proc_cline.stdout)
         check(

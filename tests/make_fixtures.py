@@ -1494,6 +1494,22 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- mods: ~/.config/mods + ~/.cache/mods --------------------------------
+    # Mods keeps provider api-key entries in mods.yml and saves full
+    # conversation message arrays as JSON under the cache tree.
+    mods_config_dir = root / ".config" / "mods"
+    mods_config_dir.mkdir(parents=True)
+    (mods_config_dir / "mods.yml").write_text(
+        "apis:\n  openai:\n    api-key: " + DUMMIES["openai_api_key"] + "\n",
+        encoding="utf-8",
+    )
+    mods_conv_dir = root / ".cache" / "mods" / "conversations"
+    mods_conv_dir.mkdir(parents=True)
+    (mods_conv_dir / "mods-conversation-fixture.json").write_text(
+        _jsonl_line(f"token pasted in conversation {DUMMIES['github_token_classic']}"),
+        encoding="utf-8",
+    )
+
     # --- Clean control file ------------------------------------------------
     clean = codex_sessions / "rollout-clean.jsonl"
     clean.write_text(_jsonl_line("hello world, nothing to see here"), encoding="utf-8")
@@ -1576,6 +1592,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("shellgpt-chat-fixture.jsonl", "slack_token"),
     ("config.local.toml", "anthropic_api_key"),
     ("conversation.jsonl", "github_token_classic"),
+    ("mods.yml", "openai_api_key"),
+    ("mods-conversation-fixture.json", "github_token_classic"),
     ("mcp.json", "github_token_classic"),
     ("openhands-conversation-fixture.jsonl", "github_token_classic"),
     ("settings.json", "openai_api_key"),

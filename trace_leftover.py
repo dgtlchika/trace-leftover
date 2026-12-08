@@ -4567,6 +4567,42 @@ def iter_shellgpt_targets(shellgpt_dir: Path):
                 yield path
 
 
+def iter_mods_config_targets(config_dir: Path):
+    """Yield files to scan under ~/.config/mods (Mods config).
+
+    Mods (the Charmbracelet terminal AI client) keeps its settings
+    in ~/.config/mods/mods.yml -- a directory none of the existing
+    targets reach. The apis entries in mods.yml can carry a
+    plaintext api-key for each provider, beside the other top-level
+    text records. Layout follows the mods source (config.go uses
+    the XDG config path mods/mods.yml, verified 2026-12-08); no
+    local install existed on the measured machines, so the fixture
+    layout is documentation-based.
+    """
+    if config_dir.is_dir():
+        for path in sorted(config_dir.iterdir()):
+            if not path.is_file():
+                continue
+            if path.suffix in {".yml", ".yaml", ".json", ".jsonl", ".txt", ".md", ".log"}:
+                yield path
+
+
+def iter_mods_targets(cache_dir: Path):
+    """Yield files to scan under ~/.cache/mods (Mods conversations).
+
+    Mods saves every conversation under
+    ~/.cache/mods/conversations/ -- per the mods architecture
+    documentation the full message arrays are stored as JSON files
+    there, beside the mods.db SQLite metadata store. Pasted secrets
+    in a conversation therefore persist on disk there. The
+    conversations/ tree is scanned recursively. Layout follows the
+    mods documentation (verified 2026-12-08); no local install
+    existed on the measured machines, so the fixture layout is
+    documentation-based.
+    """
+    yield from _iter_tree(cache_dir / "conversations")
+
+
 def iter_gptme_config_targets(config_dir: Path):
     """Yield files to scan under ~/.config/gptme (gptme config).
 
@@ -4910,6 +4946,17 @@ def run(
             targets.extend(iter_gptme_targets(gptme_data_dir))
         else:
             print(f"note: {gptme_data_dir} not found, skipped", file=sys.stderr)
+    if only in (None, "mods"):
+        mods_config_dir = home / ".config" / "mods"
+        if mods_config_dir.is_dir():
+            targets.extend(iter_mods_config_targets(mods_config_dir))
+        else:
+            print(f"note: {mods_config_dir} not found, skipped", file=sys.stderr)
+        mods_cache_dir = home / ".cache" / "mods"
+        if mods_cache_dir.is_dir():
+            targets.extend(iter_mods_targets(mods_cache_dir))
+        else:
+            print(f"note: {mods_cache_dir} not found, skipped", file=sys.stderr)
     if only in (None, "copilot"):
         copilot_dir = home / ".copilot"
         if copilot_dir.is_dir():
@@ -5044,7 +5091,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods"],
         default=None,
         help="Scan only one agent's records.",
     )
