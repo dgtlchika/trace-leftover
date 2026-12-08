@@ -492,6 +492,17 @@ def main() -> int:
             and len(payload_ollama["findings"]) > 0,
         )
 
+        proc_oterm = run_cli(home, "--json", "--only", "oterm")
+        payload_oterm = json.loads(proc_oterm.stdout)
+        check(
+            "--only oterm scans only the oterm data folder",
+            all(
+                "oterm" in Path(f["path"]).parts
+                for f in payload_oterm["findings"]
+            )
+            and len(payload_oterm["findings"]) > 0,
+        )
+
         proc_anythingllm = run_cli(home, "--json", "--only", "anythingllm")
         payload_anythingllm = json.loads(proc_anythingllm.stdout)
         check(

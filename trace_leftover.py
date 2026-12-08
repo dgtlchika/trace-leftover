@@ -5294,6 +5294,40 @@ def iter_ollama_targets(ollama_dir: Path):
                     yield path
 
 
+def iter_oterm_targets(data_dir: Path):
+    """Yield files to scan under an oterm data folder.
+
+    oterm, the text-based client for Ollama and other providers,
+    keeps all of its per-user data in one data folder -- on Linux
+    ~/.local/share/oterm (XDG_DATA_HOME replaces the base, and
+    OTERM_DATA_DIR overrides the folder outright; the macOS
+    ~/Library/Application Support/oterm and Windows
+    %APPDATA%\\oterm roots are also checked). Per the official
+    oterm documentation (ggozad.github.io/oterm, verified
+    2026-12-08), the folder holds config.json (the provider
+    configuration, whose provider entries can carry plaintext API
+    keys for cloud providers), store.db (the SQLite database of
+    every persistent chat session, with its messages and system
+    prompts) and memory.db (the long-term memory store), plus the
+    saved logs. Those stores were outside every existing target
+    (the ollama target covers only the Ollama runtime's ~/.ollama
+    home, a different product's store). The downloads/ folder of
+    saved response images is user content, not a record, so it
+    stays out of scope. No local install existed on the measured
+    machines, so the fixture layout is documentation-based.
+    """
+    if data_dir.is_dir():
+        db_name = re.compile(r"\.(db|sqlite|sqlite3)(-wal|-shm)?$")
+        for path in sorted(data_dir.iterdir()):
+            if not path.is_file():
+                continue
+            if db_name.search(path.name) or path.suffix in {
+                ".json", ".jsonl", ".txt", ".md", ".log", ".yaml", ".yml", ".toml",
+            }:
+                yield path
+    yield from _iter_tree(data_dir / "logs")
+
+
 def iter_mem0_targets(mem0_dir: Path):
     """Yield files to scan under ~/.mem0 (Mem0 memory layer).
 
@@ -5749,6 +5783,19 @@ def run(
             targets.extend(iter_ollama_targets(ollama_dir))
         else:
             print(f"note: {ollama_dir} not found, skipped", file=sys.stderr)
+    if only in (None, "oterm"):
+        oterm_found = False
+        for oterm_dir in (
+            home / ".local" / "share" / "oterm",
+            home / "Library" / "Application Support" / "oterm",
+            home / "AppData" / "Roaming" / "oterm",
+        ):
+            if oterm_dir.is_dir():
+                oterm_found = True
+                targets.extend(iter_oterm_targets(oterm_dir))
+        if not oterm_found:
+            oterm_default = home / ".local" / "share" / "oterm"
+            print(f"note: {oterm_default} not found, skipped", file=sys.stderr)
     if only in (None, "mem0"):
         mem0_dir = home / ".mem0"
         if mem0_dir.is_dir():
@@ -5860,7 +5907,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm"],
         default=None,
         help="Scan only one agent's records.",
     )
