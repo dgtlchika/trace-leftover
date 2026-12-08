@@ -308,6 +308,14 @@ def main() -> int:
             and len(payload_q["findings"]) > 0,
         )
 
+        proc_crush = run_cli(home, "--json", "--only", "crush")
+        payload_crush = json.loads(proc_crush.stdout)
+        check(
+            "--only crush scans only crush stores (.local/share/crush + .config/crush)",
+            all("crush" in Path(f["path"]).parts for f in payload_crush["findings"])
+            and len(payload_crush["findings"]) > 0,
+        )
+
         # --- Human mode summary line (v0.2) -----------------------------------
         check(
             "human mode starts with Summary line",

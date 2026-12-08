@@ -1211,6 +1211,27 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Crush: ~/.config/crush + ~/.local/share/crush ----------------------
+    # Crush keeps its global config (crushrc / crush.json, whose provider
+    # entries can carry API keys) under ~/.config/crush, and the saved
+    # sign-in tokens in ~/.local/share/crush/crush.json.
+    crush_config = root / ".config" / "crush"
+    crush_config.mkdir(parents=True)
+    (crush_config / "crush.json").write_text(
+        json.dumps({"providers": {"api_key": DUMMIES["generic_assignment"]}}),
+        encoding="utf-8",
+    )
+    (crush_config / "crushrc").write_text(
+        f"provider add fixture {DUMMIES['anthropic_api_key']}\n",
+        encoding="utf-8",
+    )
+    crush_data = root / ".local" / "share" / "crush"
+    crush_data.mkdir(parents=True)
+    (crush_data / "crush.json").write_text(
+        json.dumps({"token": DUMMIES["github_token_classic"]}),
+        encoding="utf-8",
+    )
+
     # --- Clean control file ------------------------------------------------
     clean = codex_sessions / "rollout-clean.jsonl"
     clean.write_text(_jsonl_line("hello world, nothing to see here"), encoding="utf-8")
@@ -1258,6 +1279,9 @@ EXPECTED: set[tuple[str, str]] = {
     ("amp-thread-fixture.jsonl", "github_token_classic"),
     ("oauth_creds.json", "anthropic_api_key"),
     ("qwen-session-fixture.jsonl", "github_token_classic"),
+    ("crush.json", "generic_assignment"),
+    ("crushrc", "anthropic_api_key"),
+    ("crush.json", "github_token_classic"),
     ("windsurf-memory-fixture.md", "github_token_classic"),
     ("mcp_config.json", "generic_assignment"),
     ("mcp.json", "generic_assignment"),

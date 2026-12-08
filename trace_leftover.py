@@ -4223,6 +4223,47 @@ def iter_amp_targets(data_dir: Path):
     yield from _iter_tree(data_dir / "threads")
 
 
+def iter_crush_config_targets(config_dir: Path):
+    """Yield Crush's config-side records under ~/.config/crush.
+
+    Crush (Charm's terminal coding agent) keeps its global config in
+    ~/.config/crush -- crushrc, a Bash file whose provider / env setup
+    can carry plaintext API keys, and the deprecated crush.json, whose
+    provider entries can also carry an api_key. Both names matter:
+    crushrc has no suffix a suffix-based filter could match, so it is
+    named explicitly. Layout follows the Crush documentation
+    (verified 2026-12-08); no local install existed on the measured
+    machines, so the fixture layout is documentation-based. The
+    skills/ definition tree stays out of scope.
+    """
+    if config_dir.is_dir():
+        for path in sorted(config_dir.iterdir()):
+            if not path.is_file():
+                continue
+            if path.name == "crushrc" or path.suffix in {".json", ".txt", ".md", ".log"}:
+                yield path
+
+
+def iter_crush_targets(data_dir: Path):
+    """Yield Crush's data-side records under ~/.local/share/crush.
+
+    Crush saves its sign-in tokens and other remembered state in
+    plaintext JSON in ~/.local/share/crush/crush.json (the file
+    `crush login` writes), outside every existing target. The data
+    directory holds JSON state only, so top-level databases and text
+    records are yielded like the Amp data target does. Per-project
+    session databases live in each project's .crush/ directory, not
+    in the home tree, so they stay out of scope here.
+    """
+    if data_dir.is_dir():
+        db_name = re.compile(r"\.(db|sqlite|sqlite3)(-wal|-shm)?$")
+        for path in sorted(data_dir.iterdir()):
+            if not path.is_file():
+                continue
+            if db_name.search(path.name) or path.suffix in {".jsonl", ".json", ".txt", ".md", ".log"}:
+                yield path
+
+
 def iter_qwen_targets(qwen_dir: Path):
     """Yield files to scan under ~/.qwen (Qwen Code).
 
@@ -4439,6 +4480,15 @@ def run(
             targets.extend(iter_qwen_targets(qwen_dir))
         else:
             print(f"note: {qwen_dir} not found, skipped", file=sys.stderr)
+    if only in (None, "crush"):
+        crush_data_dir = home / ".local" / "share" / "crush"
+        if crush_data_dir.is_dir():
+            targets.extend(iter_crush_targets(crush_data_dir))
+        else:
+            print(f"note: {crush_data_dir} not found, skipped", file=sys.stderr)
+        crush_config_dir = home / ".config" / "crush"
+        if crush_config_dir.is_dir():
+            targets.extend(iter_crush_config_targets(crush_config_dir))
     if only in (None, "copilot"):
         copilot_dir = home / ".copilot"
         if copilot_dir.is_dir():
@@ -4573,7 +4623,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush"],
         default=None,
         help="Scan only one agent's records.",
     )
