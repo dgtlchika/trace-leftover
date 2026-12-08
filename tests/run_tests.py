@@ -604,6 +604,17 @@ def main() -> int:
             and len(payload_shellix["findings"]) > 0,
         )
 
+        proc_k8sgpt = run_cli(home, "--json", "--only", "k8sgpt")
+        payload_k8sgpt = json.loads(proc_k8sgpt.stdout)
+        check(
+            "--only k8sgpt scans only the k8sgpt stores",
+            all(
+                "k8sgpt" in Path(f["path"]).name
+                for f in payload_k8sgpt["findings"]
+            )
+            and len(payload_k8sgpt["findings"]) > 0,
+        )
+
         proc_chatblade = run_cli(home, "--json", "--only", "chatblade")
         payload_chatblade = json.loads(proc_chatblade.stdout)
         check(

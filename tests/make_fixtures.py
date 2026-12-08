@@ -2064,6 +2064,21 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- k8sgpt: ~/.config/k8sgpt + ~/.k8sgpt.yaml -----------------
+    # K8sGPT stores its config, including the provider API keys in
+    # plaintext, in k8sgpt.yaml under ~/.config/k8sgpt (Linux);
+    # the legacy home-root ~/.k8sgpt.yaml is migrated on startup.
+    k8sgpt_dir = root / ".config" / "k8sgpt"
+    k8sgpt_dir.mkdir(parents=True)
+    (k8sgpt_dir / "k8sgpt-config-fixture.yaml").write_text(
+        "password: " + DUMMIES["openai_api_key"] + "\n",
+        encoding="utf-8",
+    )
+    (root / ".k8sgpt.yaml").write_text(
+        "password: " + DUMMIES["anthropic_api_key"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- chatblade: ~/.cache/chatblade + ~/.config/chatblade -------
     # Chatblade stores each named session as one YAML file under
     # ~/.cache/chatblade, and custom prompts as suffix-less files
@@ -2491,6 +2506,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("anixcode-settings-fixture.json", "bearer_token"),
     ("anixcode-sessions-fixture.db", "slack_token"),
     ("shellix-config-fixture.json", "openrouter_api_key"),
+    ("k8sgpt-config-fixture.yaml", "openai_api_key"),
+    (".k8sgpt.yaml", "anthropic_api_key"),
     ("index.sqlite", "github_token_classic"),
     ("chatblade-session-fixture.yaml", "github_token_classic"),
     ("mentat-config-fixture.yaml", "github_token_classic"),

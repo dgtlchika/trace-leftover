@@ -4491,6 +4491,32 @@ def iter_shellix_targets(shellix_dir: Path):
                 yield path
 
 
+def iter_k8sgpt_targets(config_dir: Path):
+    """Yield K8sGPT's config file under its per-user config folder.
+
+    K8sGPT (k8sgpt-ai/k8sgpt) stores its configuration in
+    k8sgpt.yaml inside the per-user config folder -- on Linux
+    $XDG_CONFIG_HOME/k8sgpt (default ~/.config/k8sgpt), on macOS
+    ~/Library/Application Support/k8sgpt, on Windows
+    %LOCALAPPDATA%/k8sgpt. The project's own README states the
+    data is stored in plain text, including the AI provider API
+    keys (the providers' `password` entries), and its security
+    self-assessment repeats that (verified 2026-12-09). On startup
+    the legacy ~/.k8sgpt.yaml in the home root is migrated to the
+    XDG location, so that legacy file is yielded as well when it
+    still exists. No existing target reaches these folders, so
+    the config folder's top-level text records are yielded. No
+    local install existed on the measured machines, so the
+    fixture layout is documentation-based.
+    """
+    if config_dir.is_dir():
+        for path in sorted(config_dir.iterdir()):
+            if not path.is_file():
+                continue
+            if path.suffix in {".json", ".jsonl", ".txt", ".md", ".log", ".yaml", ".yml", ".toml"}:
+                yield path
+
+
 def iter_mentat_targets(mentat_dir: Path):
     """Yield files to scan under ~/.mentat (Mentat).
 
@@ -6024,6 +6050,23 @@ def run(
             targets.extend(iter_shellix_targets(shellix_dir))
         else:
             print(f"note: {shellix_dir} not found, skipped", file=sys.stderr)
+    if only in (None, "k8sgpt"):
+        k8sgpt_found = False
+        for k8sgpt_dir in (
+            home / ".config" / "k8sgpt",
+            home / "Library" / "Application Support" / "k8sgpt",
+            home / "AppData" / "Local" / "k8sgpt",
+        ):
+            if k8sgpt_dir.is_dir():
+                k8sgpt_found = True
+                targets.extend(iter_k8sgpt_targets(k8sgpt_dir))
+        legacy_k8sgpt = home / ".k8sgpt.yaml"
+        if legacy_k8sgpt.is_file():
+            k8sgpt_found = True
+            targets.append(legacy_k8sgpt)
+        if not k8sgpt_found:
+            k8sgpt_default = home / ".config" / "k8sgpt"
+            print(f"note: {k8sgpt_default} not found, skipped", file=sys.stderr)
     if only in (None, "ai-shell"):
         aishell_files = list(iter_aishell_targets(home))
         if aishell_files:
@@ -6583,7 +6626,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt"],
         default=None,
         help="Scan only one agent's records.",
     )
