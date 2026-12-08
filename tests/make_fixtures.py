@@ -1554,6 +1554,27 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- anythingllm: ~/.config/anythingllm-desktop/storage -----------------
+    # AnythingLLM Desktop keeps anythingllm.db (workspaces, chats and
+    # saved provider API keys), the app logs under logs/ and top-level
+    # settings records in its storage folder.
+    anythingllm_dir = root / ".config" / "anythingllm-desktop" / "storage"
+    anythingllm_dir.mkdir(parents=True)
+    (anythingllm_dir / "anythingllm.db").write_text(
+        "chat: " + DUMMIES["github_token_classic"] + "\n",
+        encoding="utf-8",
+    )
+    (anythingllm_dir / "anythingllm-settings-fixture.json").write_text(
+        "chat: " + DUMMIES["slack_token"] + "\n",
+        encoding="utf-8",
+    )
+    anythingllm_logs = anythingllm_dir / "logs"
+    anythingllm_logs.mkdir(parents=True)
+    (anythingllm_logs / "anythingllm-app-fixture.log").write_text(
+        'api_key = "' + DUMMIES["openai_api_key"] + '"\n',
+        encoding="utf-8",
+    )
+
     # --- amazonq: ~/.aws/amazonq ---------------------------------------------
     # The legacy Amazon Q Developer CLI keeps its conversation history
     # and OAuth tokens in db.sqlite, settings/mcp config at the top

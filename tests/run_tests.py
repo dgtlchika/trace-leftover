@@ -415,6 +415,17 @@ def main() -> int:
             and len(payload_roo["findings"]) > 0,
         )
 
+        proc_anythingllm = run_cli(home, "--json", "--only", "anythingllm")
+        payload_anythingllm = json.loads(proc_anythingllm.stdout)
+        check(
+            "--only anythingllm scans only the AnythingLLM storage folder",
+            all(
+                "anythingllm-desktop" in Path(f["path"]).parts
+                for f in payload_anythingllm["findings"]
+            )
+            and len(payload_anythingllm["findings"]) > 0,
+        )
+
         proc_amazonq = run_cli(home, "--json", "--only", "amazonq")
         payload_amazonq = json.loads(proc_amazonq.stdout)
         check(

@@ -4983,6 +4983,38 @@ def iter_jan_targets(jan_dir: Path):
     yield from _iter_tree(jan_dir / "assistants")
 
 
+def iter_anythingllm_targets(storage_dir: Path):
+    """Yield files to scan under an AnythingLLM Desktop storage folder.
+
+    AnythingLLM Desktop keeps all of its per-user data in one
+    storage folder -- on Linux ~/.config/anythingllm-desktop/storage
+    (macOS: ~/Library/Application Support/anythingllm-desktop/storage,
+    Windows: %APPDATA%\\anythingllm-desktop\\storage) -- a directory
+    none of the existing targets reach. Per the official AnythingLLM
+    documentation (docs.anythingllm.com, verified 2026-12-08), the
+    folder holds anythingllm.db, the SQLite application database
+    whose tables hold the workspaces, the full chat history and the
+    saved provider API keys, plus the app logs under logs/. Those
+    are scanned, together with the top-level settings records. The
+    documents/ parsed-upload store, the lancedb/ and vector-cache/
+    derived vector stores, the models/ weight store and the
+    plugins/ program tree (custom agent skills) stay out of scope.
+    Layout follows the official AnythingLLM documentation; no local
+    install existed on the measured machines, so the fixture layout
+    is documentation-based.
+    """
+    db = storage_dir / "anythingllm.db"
+    if db.is_file():
+        yield db
+    if storage_dir.is_dir():
+        for path in sorted(storage_dir.iterdir()):
+            if not path.is_file():
+                continue
+            if path.suffix in {".json", ".jsonl", ".txt", ".md", ".log", ".yaml", ".yml"}:
+                yield path
+    yield from _iter_tree(storage_dir / "logs")
+
+
 def iter_roo_targets(storage_dir: Path):
     """Yield files to scan under a Roo Code globalStorage directory.
 
@@ -5365,6 +5397,19 @@ def run(
             targets.extend(iter_jan_targets(jan_dir))
         else:
             print(f"note: {jan_dir} not found, skipped", file=sys.stderr)
+    if only in (None, "anythingllm"):
+        anythingllm_found = False
+        for anythingllm_dir in (
+            home / ".config" / "anythingllm-desktop" / "storage",
+            home / "Library" / "Application Support" / "anythingllm-desktop" / "storage",
+            home / "AppData" / "Roaming" / "anythingllm-desktop" / "storage",
+        ):
+            if anythingllm_dir.is_dir():
+                anythingllm_found = True
+                targets.extend(iter_anythingllm_targets(anythingllm_dir))
+        if not anythingllm_found:
+            anythingllm_default = home / ".config" / "anythingllm-desktop" / "storage"
+            print(f"note: {anythingllm_default} not found, skipped", file=sys.stderr)
     if only in (None, "roo"):
         roo_found = False
         for editor in ("Code", "VSCodium", "Code - Insiders"):
@@ -5492,7 +5537,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm"],
         default=None,
         help="Scan only one agent's records.",
     )
