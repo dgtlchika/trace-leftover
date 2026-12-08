@@ -1418,6 +1418,27 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- openhands: ~/.openhands ---------------------------------------------
+    # OpenHands keeps agent_settings.json (LLM block can carry an API
+    # key), mcp.json and legacy settings.json at the top level of
+    # ~/.openhands, and conversation history under conversations/.
+    openhands_dir = root / ".openhands"
+    openhands_dir.mkdir(parents=True)
+    (openhands_dir / "agent_settings.json").write_text(
+        '{"llm": {"api_key": "' + DUMMIES["anthropic_api_key"] + '"}}\n',
+        encoding="utf-8",
+    )
+    openhands_conv = openhands_dir / "conversations" / "conv-fixture"
+    openhands_conv.mkdir(parents=True)
+    (openhands_conv / "openhands-conversation-fixture.jsonl").write_text(
+        "prompt: " + DUMMIES["github_token_classic"] + "\n",
+        encoding="utf-8",
+    )
+    (openhands_dir / "settings.json").write_text(
+        '{"llm_api_key": "' + DUMMIES["openai_api_key"] + '"}\n',
+        encoding="utf-8",
+    )
+
     # --- Clean control file ------------------------------------------------
     clean = codex_sessions / "rollout-clean.jsonl"
     clean.write_text(_jsonl_line("hello world, nothing to see here"), encoding="utf-8")
@@ -1493,6 +1514,9 @@ EXPECTED: set[tuple[str, str]] = {
     ("kimi-wire-fixture.jsonl", "github_token_classic"),
     ("kimi-code.log", "bearer_token"),
     ("kimi-history-fixture.jsonl", "openai_api_key"),
+    ("agent_settings.json", "anthropic_api_key"),
+    ("openhands-conversation-fixture.jsonl", "github_token_classic"),
+    ("settings.json", "openai_api_key"),
     ("aichat-rag-fixture.yaml", "github_token_classic"),
     ("sessions.db", "slack_token"),
     ("logs.db", "github_token_classic"),

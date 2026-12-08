@@ -364,6 +364,14 @@ def main() -> int:
             and len(payload_kimi["findings"]) > 0,
         )
 
+        proc_openhands = run_cli(home, "--json", "--only", "openhands")
+        payload_openhands = json.loads(proc_openhands.stdout)
+        check(
+            "--only openhands scans only .openhands",
+            all(".openhands" in Path(f["path"]).parts for f in payload_openhands["findings"])
+            and len(payload_openhands["findings"]) > 0,
+        )
+
         proc_cline = run_cli(home, "--json", "--only", "cline")
         payload_cline = json.loads(proc_cline.stdout)
         check(

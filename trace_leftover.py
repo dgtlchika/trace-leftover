@@ -4478,6 +4478,34 @@ def iter_kimi_targets(kimi_dir: Path):
                 yield path
 
 
+def iter_openhands_targets(openhands_dir: Path):
+    """Yield files to scan under ~/.openhands (OpenHands CLI).
+
+    OpenHands (the open-source coding agent, formerly OpenDevin)
+    keeps its per-user state in ~/.openhands -- a directory none of
+    the existing targets reach. Per the OpenHands CLI package
+    documentation (PyPI openhands, verified 2026-12-08), the top
+    level holds agent_settings.json (the persisted agent spec,
+    whose LLM block can carry a plaintext API key), cli_config.json,
+    mcp.json (MCP server definitions, whose env blocks can hold
+    plaintext secrets) and the legacy settings.json, and the
+    conversations/ tree holds the conversation history that
+    --resume reads. Those records are scanned; no other top-level
+    trees are documented as record stores, so they stay out of
+    scope.
+    Layout follows the OpenHands CLI documentation; no local
+    install existed on the measured machines, so the fixture layout
+    is documentation-based.
+    """
+    yield from _iter_tree(openhands_dir / "conversations")
+    if openhands_dir.is_dir():
+        for path in sorted(openhands_dir.iterdir()):
+            if not path.is_file():
+                continue
+            if path.suffix in {".json", ".jsonl", ".txt", ".md", ".log"}:
+                yield path
+
+
 def iter_qwen_targets(qwen_dir: Path):
     """Yield files to scan under ~/.qwen (Qwen Code).
 
@@ -4745,6 +4773,12 @@ def run(
             targets.extend(iter_kimi_targets(kimi_dir))
         else:
             print(f"note: {kimi_dir} not found, skipped", file=sys.stderr)
+    if only in (None, "openhands"):
+        openhands_dir = home / ".openhands"
+        if openhands_dir.is_dir():
+            targets.extend(iter_openhands_targets(openhands_dir))
+        else:
+            print(f"note: {openhands_dir} not found, skipped", file=sys.stderr)
     if only in (None, "copilot"):
         copilot_dir = home / ".copilot"
         if copilot_dir.is_dir():
@@ -4879,7 +4913,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands"],
         default=None,
         help="Scan only one agent's records.",
     )
