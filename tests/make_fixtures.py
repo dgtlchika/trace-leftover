@@ -1156,6 +1156,22 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Shell-AI: ~/.config/shell-ai --------------------------------------
+    # Shell-AI (shai) stores provider keys in plaintext in
+    # ~/.config/shell-ai/config.json (OPENAI_API_KEY / GROQ_API_KEY);
+    # the current rewrite's config.toml in the same folder holds
+    # per-provider api_key entries. No existing target reached them.
+    shellai_dir = root / ".config" / "shell-ai"
+    shellai_dir.mkdir(parents=True)
+    (shellai_dir / "config.json").write_text(
+        f"{{\"OPENAI_API_KEY\": \"{DUMMIES['openai_api_key']}\", \"GROQ_API_KEY\": \"{DUMMIES['groq_api_key']}\"}}\n",
+        encoding="utf-8",
+    )
+    (shellai_dir / "config.toml").write_text(
+        f"api_key = \"{DUMMIES['perplexity_api_key']}\"\n",
+        encoding="utf-8",
+    )
+
     # --- Hugging Face: ~/.cache/huggingface/token + stored_tokens ------------
     # The Hugging Face hub library / CLI stores the active access token
     # in plaintext in the token file, and named tokens in stored_tokens
@@ -2226,6 +2242,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.json", "openrouter_api_key"),
     ("claude-code-router.log", "bearer_token"),
     ("ccr-fixture.log", "generic_assignment"),
+    ("config.json", "groq_api_key"),
+    ("config.toml", "perplexity_api_key"),
     ("token", "huggingface_token"),
     ("stored_tokens", "huggingface_token"),
     ("mcp-config.json", "generic_assignment"),

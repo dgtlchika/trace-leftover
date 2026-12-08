@@ -616,6 +616,17 @@ def main() -> int:
             and len(payload_ccrouter["findings"]) >= 3,
         )
 
+        proc_shellai = run_cli(home, "--json", "--only", "shell-ai")
+        payload_shellai = json.loads(proc_shellai.stdout)
+        check(
+            "--only shell-ai scans only the Shell-AI config stores",
+            all(
+                "shell-ai" in Path(f["path"]).parts
+                for f in payload_shellai["findings"]
+            )
+            and len(payload_shellai["findings"]) >= 3,
+        )
+
         proc_mentat = run_cli(home, "--json", "--only", "mentat")
         payload_mentat = json.loads(proc_mentat.stdout)
         check(

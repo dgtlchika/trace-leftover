@@ -4298,6 +4298,31 @@ def iter_ccrouter_targets(home: Path):
     yield from _iter_tree(router_dir / "logs")
 
 
+
+def iter_shellai_targets(home: Path):
+    """Yield Shell-AI's config stores under ~/.config/shell-ai.
+
+    Shell-AI (ricklamers/shell-ai, the `shai` CLI) can store its
+    settings in a JSON configuration file at
+    ~/.config/shell-ai/config.json, whose OPENAI_API_KEY /
+    GROQ_API_KEY entries hold provider keys in plaintext (the
+    project documentation even advises chmod 600 on the file), per
+    the shell-ai README / PyPI page (verified 2026-12-09). The
+    current Rust rewrite reads config.toml in the same folder,
+    whose per-provider api_key entries are likewise plaintext, and
+    still honours the legacy JSON file. No existing target reaches
+    ~/.config/shell-ai, so the folder's top-level text records are
+    yielded. No local install existed on the measured machines, so
+    the fixture layout is documentation-based.
+    """
+    config_dir = home / ".config" / "shell-ai"
+    if config_dir.is_dir():
+        for path in sorted(config_dir.iterdir()):
+            if not path.is_file():
+                continue
+            if path.name == ".env" or path.suffix in {".json", ".jsonl", ".toml", ".yaml", ".yml", ".txt", ".md", ".log"}:
+                yield path
+
 def iter_mentat_targets(mentat_dir: Path):
     """Yield files to scan under ~/.mentat (Mentat).
 
@@ -5819,6 +5844,12 @@ def run(
             targets.extend(ccrouter_files)
         else:
             print("note: claude-code-router stores not found, skipped", file=sys.stderr)
+    if only in (None, "shell-ai"):
+        shellai_files = list(iter_shellai_targets(home))
+        if shellai_files:
+            targets.extend(shellai_files)
+        else:
+            print("note: shell-ai stores not found, skipped", file=sys.stderr)
     if only in (None, "mentat"):
         mentat_dir = home / ".mentat"
         if mentat_dir.is_dir():
@@ -6348,7 +6379,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes"],
         default=None,
         help="Scan only one agent's records.",
     )
