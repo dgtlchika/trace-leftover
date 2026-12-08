@@ -4201,6 +4201,27 @@ def iter_opencommit_targets(home: Path):
         yield opencommit_file
 
 
+def iter_mentat_targets(mentat_dir: Path):
+    """Yield files to scan under ~/.mentat (Mentat).
+
+    Mentat (AbanteAI) keeps its per-user state in ~/.mentat, a
+    directory none of the existing targets reach. Its setup docs
+    (PyPI mentat / mentat-ai, verified 2026-12-08) direct users to
+    place a .env file holding OPENAI_API_KEY=<key> in ~/.mentat/.env,
+    and its user configuration lives in the same directory
+    (config.yaml). Both are plaintext records, so the top-level text
+    records are yielded, with the suffix-less .env named explicitly.
+    No local install existed on the measured machines, so the
+    fixture layout is documentation-based.
+    """
+    if mentat_dir.is_dir():
+        for path in sorted(mentat_dir.iterdir()):
+            if not path.is_file():
+                continue
+            if path.name == ".env" or path.suffix in {".json", ".jsonl", ".yaml", ".yml", ".toml", ".txt", ".md", ".log"}:
+                yield path
+
+
 def iter_huggingface_targets(home: Path):
     """Yield Hugging Face credential files under ~/.cache/huggingface.
 
@@ -5625,6 +5646,12 @@ def run(
             targets.extend(opencommit_files)
         else:
             print("note: ~/.opencommit not found, skipped", file=sys.stderr)
+    if only in (None, "mentat"):
+        mentat_dir = home / ".mentat"
+        if mentat_dir.is_dir():
+            targets.extend(iter_mentat_targets(mentat_dir))
+        else:
+            print(f"note: {mentat_dir} not found, skipped", file=sys.stderr)
     if only in (None, "huggingface"):
         hf_files = list(iter_huggingface_targets(home))
         if hf_files:
@@ -6130,7 +6157,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat"],
         default=None,
         help="Scan only one agent's records.",
     )

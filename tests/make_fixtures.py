@@ -1859,6 +1859,20 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- mentat: ~/.mentat ---------------------------------------------------
+    # Mentat directs users to place a .env holding OPENAI_API_KEY in
+    # ~/.mentat/.env; its user config (config.yaml) sits beside it.
+    mentat_dir = root / ".mentat"
+    mentat_dir.mkdir(parents=True)
+    (mentat_dir / ".env").write_text(
+        "OPENAI_API_KEY=" + DUMMIES["openai_api_key"] + "\n",
+        encoding="utf-8",
+    )
+    (mentat_dir / "mentat-config-fixture.yaml").write_text(
+        "chat: " + DUMMIES["github_token_classic"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- anythingllm: ~/.config/anythingllm-desktop/storage -----------------
     # AnythingLLM Desktop keeps anythingllm.db (workspaces, chats and
     # saved provider API keys), the app logs under logs/ and top-level
@@ -2198,6 +2212,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("mel-conversation-fixture.json", "slack_token"),
     ("mel-drive-fixture.json", "bearer_token"),
     ("chatblade-session-fixture.yaml", "github_token_classic"),
+    ("mentat-config-fixture.yaml", "github_token_classic"),
     ("chatblade-prompt-fixture", "slack_token"),
     ("chatgptcli-cache-fixture.json", "slack_token"),
     ("elia-fixture.jsonl", "slack_token"),

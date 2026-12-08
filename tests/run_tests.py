@@ -571,6 +571,17 @@ def main() -> int:
             and len(payload_opencommit["findings"]) > 0,
         )
 
+        proc_mentat = run_cli(home, "--json", "--only", "mentat")
+        payload_mentat = json.loads(proc_mentat.stdout)
+        check(
+            "--only mentat scans only the Mentat folder",
+            all(
+                ".mentat" in Path(f["path"]).parts
+                for f in payload_mentat["findings"]
+            )
+            and len(payload_mentat["findings"]) > 0,
+        )
+
         proc_anythingllm = run_cli(home, "--json", "--only", "anythingllm")
         payload_anythingllm = json.loads(proc_anythingllm.stdout)
         check(
