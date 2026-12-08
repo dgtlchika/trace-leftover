@@ -539,6 +539,17 @@ def main() -> int:
             and len(payload_sillytavern["findings"]) > 0,
         )
 
+        proc_textgen = run_cli(home, "--json", "--only", "textgen")
+        payload_textgen = json.loads(proc_textgen.stdout)
+        check(
+            "--only textgen scans only the text-generation-webui user_data folder",
+            all(
+                any(part.casefold() in ("text-generation-webui", "textgen") for part in Path(f["path"]).parts)
+                for f in payload_textgen["findings"]
+            )
+            and len(payload_textgen["findings"]) > 0,
+        )
+
         proc_elia = run_cli(home, "--json", "--only", "elia")
         payload_elia = json.loads(proc_elia.stdout)
         check(

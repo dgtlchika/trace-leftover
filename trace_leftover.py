@@ -6083,6 +6083,36 @@ def iter_sillytavern_targets(data_dir: Path):
             yield from _iter_tree(user_dir / sub)
 
 
+def iter_textgen_targets(user_data_dir: Path):
+    """Yield files to scan under a text-generation-webui user_data folder.
+
+    text-generation-webui (oobabooga/text-generation-webui, now
+    oobabooga/textgen), the self-hosted LLM web UI, keeps every
+    per-user record under user_data/ inside the install folder --
+    a home install therefore lands in ~/text-generation-webui or
+    ~/textgen -- per its own README / install docs (verified
+    2026-12-09). The conversation histories are saved as JSON logs
+    under logs/ (chat/, instruct/ and notebook/ subfolders), the
+    UI settings live under settings/ and as top-level records, and
+    CMD_FLAGS.txt at the user_data root holds the persistent
+    command-line flags, which can include the --api-key value that
+    guards the built-in API. All of those were outside every
+    existing target. The models/, loras/, cache/ and training/
+    trees are bulk model or derived data and stay out of scope, as
+    do the characters/ and presets/ definition trees. No local
+    install existed on the measured machines, so the fixture
+    layout follows the project's own documentation.
+    """
+    if user_data_dir.is_dir():
+        for path in sorted(user_data_dir.iterdir()):
+            if not path.is_file():
+                continue
+            if path.suffix in {".json", ".jsonl", ".txt", ".md", ".log", ".yaml", ".yml", ".toml"}:
+                yield path
+    yield from _iter_tree(user_data_dir / "logs")
+    yield from _iter_tree(user_data_dir / "settings")
+
+
 def iter_elia_targets(config_dir: Path, data_dir: Path):
     """Yield files to scan under the Elia config and data folders.
 
@@ -6929,6 +6959,23 @@ def run(
         if not sillytavern_found:
             sillytavern_default = home / "SillyTavern" / "data"
             print(f"note: {sillytavern_default} not found, skipped", file=sys.stderr)
+    if only in (None, "textgen"):
+        textgen_found = False
+        textgen_seen: set[str] = set()
+        for textgen_dir in (
+            home / "text-generation-webui" / "user_data",
+            home / "textgen" / "user_data",
+        ):
+            if textgen_dir.is_dir():
+                textgen_key = str(textgen_dir.resolve()).casefold()
+                if textgen_key in textgen_seen:
+                    continue
+                textgen_seen.add(textgen_key)
+                textgen_found = True
+                targets.extend(iter_textgen_targets(textgen_dir))
+        if not textgen_found:
+            textgen_default = home / "text-generation-webui" / "user_data"
+            print(f"note: {textgen_default} not found, skipped", file=sys.stderr)
     if only in (None, "elia"):
         elia_config = home / ".config" / "elia"
         elia_data = home / ".local" / "share" / "elia"
@@ -7075,7 +7122,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen"],
         default=None,
         help="Scan only one agent's records.",
     )

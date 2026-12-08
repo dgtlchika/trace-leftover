@@ -1930,6 +1930,32 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- textgen: ~/text-generation-webui/user_data -------------------
+    # text-generation-webui saves conversation histories as JSON
+    # logs under user_data/logs/, UI settings under user_data/settings/
+    # and persistent flags (which can include --api-key) in
+    # user_data/CMD_FLAGS.txt.
+    tg_data = root / "text-generation-webui" / "user_data"
+    (tg_data / "logs" / "chat").mkdir(parents=True)
+    (tg_data / "logs" / "instruct").mkdir(parents=True)
+    (tg_data / "settings").mkdir(parents=True)
+    (tg_data / "CMD_FLAGS.txt").write_text(
+        "--api-key " + DUMMIES["openai_api_key"] + "\n",
+        encoding="utf-8",
+    )
+    (tg_data / "settings" / "textgen-settings-fixture.json").write_text(
+        "chat: " + DUMMIES["github_token_classic"] + "\n",
+        encoding="utf-8",
+    )
+    (tg_data / "logs" / "chat" / "textgen-chat-fixture.json").write_text(
+        'api_key = "' + DUMMIES["slack_token"] + '"\n',
+        encoding="utf-8",
+    )
+    (tg_data / "logs" / "instruct" / "textgen-instruct-fixture.json").write_text(
+        "Authorization: Bearer " + DUMMIES["bearer_token"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- elia: ~/.config/elia + ~/.local/share/elia --------------------
     # Elia keeps config.toml (whose [[models]] entries can carry a
     # plaintext api_key) in the XDG config folder and every
@@ -2683,6 +2709,10 @@ EXPECTED: set[tuple[str, str]] = {
     ("settings.json", "github_token_classic"),
     ("sillytavern-chat-fixture.jsonl", "slack_token"),
     ("sillytavern-backup-fixture.json", "bearer_token"),
+    ("CMD_FLAGS.txt", "openai_api_key"),
+    ("textgen-settings-fixture.json", "github_token_classic"),
+    ("textgen-chat-fixture.json", "slack_token"),
+    ("textgen-instruct-fixture.json", "bearer_token"),
     ("elia.sqlite", "github_token_classic"),
     ("chatgptcli-thread-fixture.json", "github_token_classic"),
     ("auth_token", "github_token_classic"),
