@@ -380,6 +380,14 @@ def main() -> int:
             and len(payload_amazonq["findings"]) > 0,
         )
 
+        proc_shellgpt = run_cli(home, "--json", "--only", "shellgpt")
+        payload_shellgpt = json.loads(proc_shellgpt.stdout)
+        check(
+            "--only shellgpt scans only .config/shell_gpt",
+            all("shell_gpt" in Path(f["path"]).parts for f in payload_shellgpt["findings"])
+            and len(payload_shellgpt["findings"]) > 0,
+        )
+
         proc_cline = run_cli(home, "--json", "--only", "cline")
         payload_cline = json.loads(proc_cline.stdout)
         check(

@@ -4538,6 +4538,35 @@ def iter_amazonq_targets(amazonq_dir: Path):
                 yield path
 
 
+def iter_shellgpt_targets(shellgpt_dir: Path):
+    """Yield files to scan under ~/.config/shell_gpt (Shell GPT).
+
+    Shell GPT (the sgpt CLI) keeps its per-user state in
+    ~/.config/shell_gpt -- a directory none of the existing targets
+    reach. Its runtime configuration file .sgptrc stores the
+    OPENAI_API_KEY in plaintext (the key is prompted for on first
+    run and saved there), and the name carries no suffix a
+    suffix-based filter could match, so it is named explicitly.
+    The other top-level text records are scanned as well. The
+    roles/ and functions/ trees hold user-defined prompt and
+    function definitions, so they stay out of scope, and the chat
+    cache defaults to /tmp/shell_gpt/chat_cache, outside the home
+    tree, so it stays out of scope too. Layout follows the
+    shell_gpt documentation (PyPI shell-gpt, verified 2026-12-08);
+    no local install existed on the measured machines, so the
+    fixture layout is documentation-based.
+    """
+    sgptrc = shellgpt_dir / ".sgptrc"
+    if sgptrc.is_file():
+        yield sgptrc
+    if shellgpt_dir.is_dir():
+        for path in sorted(shellgpt_dir.iterdir()):
+            if not path.is_file():
+                continue
+            if path.suffix in {".json", ".jsonl", ".txt", ".md", ".log"}:
+                yield path
+
+
 def iter_qwen_targets(qwen_dir: Path):
     """Yield files to scan under ~/.qwen (Qwen Code).
 
@@ -4817,6 +4846,12 @@ def run(
             targets.extend(iter_amazonq_targets(amazonq_dir))
         else:
             print(f"note: {amazonq_dir} not found, skipped", file=sys.stderr)
+    if only in (None, "shellgpt"):
+        shellgpt_dir = home / ".config" / "shell_gpt"
+        if shellgpt_dir.is_dir():
+            targets.extend(iter_shellgpt_targets(shellgpt_dir))
+        else:
+            print(f"note: {shellgpt_dir} not found, skipped", file=sys.stderr)
     if only in (None, "copilot"):
         copilot_dir = home / ".copilot"
         if copilot_dir.is_dir():
@@ -4951,7 +4986,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt"],
         default=None,
         help="Scan only one agent's records.",
     )

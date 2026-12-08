@@ -1459,6 +1459,20 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- shellgpt: ~/.config/shell_gpt ---------------------------------------
+    # Shell GPT stores the prompted-for OpenAI API key in plaintext in
+    # .sgptrc (a suffix-less name), beside top-level text records.
+    shellgpt_dir = root / ".config" / "shell_gpt"
+    shellgpt_dir.mkdir(parents=True)
+    (shellgpt_dir / ".sgptrc").write_text(
+        "OPENAI_API_KEY=" + DUMMIES["openai_api_key"] + "\n",
+        encoding="utf-8",
+    )
+    (shellgpt_dir / "shellgpt-chat-fixture.jsonl").write_text(
+        _jsonl_line(f"token pasted in chat {DUMMIES['slack_token']}"),
+        encoding="utf-8",
+    )
+
     # --- Clean control file ------------------------------------------------
     clean = codex_sessions / "rollout-clean.jsonl"
     clean.write_text(_jsonl_line("hello world, nothing to see here"), encoding="utf-8")
@@ -1537,6 +1551,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("agent_settings.json", "anthropic_api_key"),
     ("db.sqlite", "slack_token"),
     (".cli_bash_history", "bearer_token"),
+    (".sgptrc", "openai_api_key"),
+    ("shellgpt-chat-fixture.jsonl", "slack_token"),
     ("mcp.json", "github_token_classic"),
     ("openhands-conversation-fixture.jsonl", "github_token_classic"),
     ("settings.json", "openai_api_key"),
