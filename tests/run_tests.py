@@ -428,6 +428,18 @@ def main() -> int:
             and len(payload_augment["findings"]) > 0,
         )
 
+        proc_oi = run_cli(home, "--json", "--only", "openinterpreter")
+        payload_oi = json.loads(proc_oi.stdout)
+        check(
+            "--only openinterpreter scans only openinterpreter stores",
+            all(
+                ".openinterpreter" in Path(f["path"]).parts
+                or "open-interpreter" in Path(f["path"]).parts
+                for f in payload_oi["findings"]
+            )
+            and len(payload_oi["findings"]) > 0,
+        )
+
         proc_cline = run_cli(home, "--json", "--only", "cline")
         payload_cline = json.loads(proc_cline.stdout)
         check(

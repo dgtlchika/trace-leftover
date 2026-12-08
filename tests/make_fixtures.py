@@ -1585,6 +1585,41 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- openinterpreter: ~/.openinterpreter + legacy config ---------------
+    # The current (Rust) Open Interpreter keeps Codex-style session
+    # rollouts, logs and a plaintext auth.json in ~/.openinterpreter;
+    # the legacy Python tool kept profiles (which can carry an inline
+    # api_key) and conversations under ~/.config/open-interpreter.
+    oi_dir = root / ".openinterpreter"
+    oi_sessions = oi_dir / "sessions" / "2026" / "12" / "08"
+    oi_sessions.mkdir(parents=True)
+    (oi_sessions / "oi-session-fixture.jsonl").write_text(
+        _jsonl_line(f"api_key = {DUMMIES['generic_assignment']}"),
+        encoding="utf-8",
+    )
+    oi_log_dir = oi_dir / "log"
+    oi_log_dir.mkdir(parents=True)
+    (oi_log_dir / "oi-log-fixture.log").write_text(
+        _jsonl_line(f"token {DUMMIES['slack_token']}"),
+        encoding="utf-8",
+    )
+    (oi_dir / "auth.json").write_text(
+        _jsonl_line(f"api_key = {DUMMIES['openai_api_key']}"),
+        encoding="utf-8",
+    )
+    oi_profiles = root / ".config" / "open-interpreter" / "profiles"
+    oi_profiles.mkdir(parents=True)
+    (oi_profiles / "oi-profile-fixture.yaml").write_text(
+        _jsonl_line(f"Authorization: Bearer {DUMMIES['bearer_token']}"),
+        encoding="utf-8",
+    )
+    oi_convs = root / ".config" / "open-interpreter" / "conversations"
+    oi_convs.mkdir(parents=True)
+    (oi_convs / "oi-conversation-fixture.json").write_text(
+        _jsonl_line(f"token {DUMMIES['github_token_classic']}"),
+        encoding="utf-8",
+    )
+
     # --- Clean control file ------------------------------------------------
     clean = codex_sessions / "rollout-clean.jsonl"
     clean.write_text(_jsonl_line("hello world, nothing to see here"), encoding="utf-8")
@@ -1678,6 +1713,10 @@ EXPECTED: set[tuple[str, str]] = {
     ("session.json", "github_token_classic"),
     ("augment-session-fixture.jsonl", "generic_assignment"),
     ("augment-task-fixture.json", "bearer_token"),
+    ("oi-session-fixture.jsonl", "generic_assignment"),
+    ("oi-log-fixture.log", "slack_token"),
+    ("oi-profile-fixture.yaml", "bearer_token"),
+    ("oi-conversation-fixture.json", "github_token_classic"),
     ("mcp.json", "github_token_classic"),
     ("openhands-conversation-fixture.jsonl", "github_token_classic"),
     ("settings.json", "openai_api_key"),

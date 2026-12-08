@@ -4087,6 +4087,57 @@ def iter_augment_targets(augment_dir: Path):
                 yield from _iter_tree(path)
 
 
+def iter_openinterpreter_targets(oi_dir: Path):
+    """Yield files to scan under ~/.openinterpreter (Open Interpreter).
+
+    The current Open Interpreter is a Rust fork of Muse and
+    keeps the same layout in its own home, ~/.openinterpreter --
+    a directory none of the existing targets reach (the Codex target
+    scans only ~/.codex). Inside sit the session rollouts under
+    sessions/ and archived_sessions/, the log/ store, shell_snapshots/
+    and cache/, plus top-level records including auth.json, the
+    plaintext credential store used when file storage is chosen, and
+    config.toml, whose provider and mcp_servers entries can carry
+    inline tokens. Layout follows the official Open Interpreter
+    configuration documentation (openinterpreter.com, verified
+    2026-12-08); no local install existed on the measured machines,
+    so the fixture layout is documentation-based.
+    """
+    yield from _iter_tree(oi_dir / "sessions")
+    yield from _iter_tree(oi_dir / "archived_sessions")
+    yield from _iter_tree(oi_dir / "log")
+    yield from _iter_tree(oi_dir / "shell_snapshots")
+    yield from _iter_tree(oi_dir / "cache")
+    if oi_dir.is_dir():
+        db_name = re.compile(r"\.(db|sqlite|sqlite3)(-wal|-shm)?$")
+        for path in sorted(oi_dir.iterdir()):
+            if not path.is_file():
+                continue
+            if db_name.search(path.name) or path.suffix in {".jsonl", ".json", ".txt", ".md", ".log", ".toml"}:
+                yield path
+
+
+def iter_openinterpreter_legacy_targets(config_dir: Path):
+    """Yield files to scan under ~/.config/open-interpreter.
+
+    The legacy Python Open Interpreter (0.x) kept its profiles --
+    YAML or Python files whose llm section can carry an inline
+    api_key -- under ~/.config/open-interpreter/profiles/, and its
+    saved conversations under ~/.config/open-interpreter/
+    conversations/. Installs of the Python tool leave these behind
+    even after the current Rust tool is adopted, and no existing
+    target reaches this directory. Layout follows the legacy
+    profile documentation (verified 2026-12-08); the fixture layout
+    is documentation-based.
+    """
+    yield from _iter_tree(config_dir / "profiles")
+    yield from _iter_tree(config_dir / "conversations")
+    if config_dir.is_dir():
+        for path in sorted(config_dir.iterdir()):
+            if path.is_file() and path.suffix in {".jsonl", ".json", ".txt", ".md", ".log", ".toml", ".yaml", ".yml"}:
+                yield path
+
+
 def iter_continue_targets(continue_dir: Path):
     """Yield files to scan under ~/.continue (Continue).
 
@@ -5102,6 +5153,15 @@ def run(
             targets.extend(iter_augment_targets(augment_dir))
         else:
             print(f"note: {augment_dir} not found, skipped", file=sys.stderr)
+    if only in (None, "openinterpreter"):
+        oi_dir = home / ".openinterpreter"
+        if oi_dir.is_dir():
+            targets.extend(iter_openinterpreter_targets(oi_dir))
+        else:
+            print(f"note: {oi_dir} not found, skipped", file=sys.stderr)
+        oi_legacy_dir = home / ".config" / "open-interpreter"
+        if oi_legacy_dir.is_dir():
+            targets.extend(iter_openinterpreter_legacy_targets(oi_legacy_dir))
     if only in (None, "continue"):
         continue_dir = home / ".continue"
         if continue_dir.is_dir():
@@ -5219,7 +5279,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter"],
         default=None,
         help="Scan only one agent's records.",
     )
