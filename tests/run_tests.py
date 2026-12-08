@@ -300,6 +300,14 @@ def main() -> int:
             and len(payload_amp["findings"]) > 0,
         )
 
+        proc_q = run_cli(home, "--json", "--only", "qwen")
+        payload_q = json.loads(proc_q.stdout)
+        check(
+            "--only qwen scans only .qwen",
+            all(".qwen" in Path(f["path"]).parts for f in payload_q["findings"])
+            and len(payload_q["findings"]) > 0,
+        )
+
         # --- Human mode summary line (v0.2) -----------------------------------
         check(
             "human mode starts with Summary line",

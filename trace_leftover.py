@@ -4223,6 +4223,32 @@ def iter_amp_targets(data_dir: Path):
     yield from _iter_tree(data_dir / "threads")
 
 
+def iter_qwen_targets(qwen_dir: Path):
+    """Yield files to scan under ~/.qwen (Qwen Code).
+
+    Qwen Code (the Qwen team's Gemini CLI fork) keeps its user state
+    in ~/.qwen -- a directory none of the existing targets reach (the
+    gemini target looks at ~/.gemini only). The user settings
+    (~/.qwen/settings.json) hold modelProviders, env and mcpServers
+    entries that can carry plaintext API keys, the OAuth sign-in is
+    saved in ~/.qwen/oauth_creds.json, and API keys can also sit in
+    ~/.qwen/.env -- a file name with no suffix a suffix-based filter
+    could match, so it is named explicitly. Per-project session and
+    memory records live under ~/.qwen/projects/. The agents/,
+    commands/ and skills/ definition trees stay out of scope.
+    Layout follows the Qwen Code documentation (verified 2026-12-08);
+    no local install existed on the measured machines, so the fixture
+    layout is documentation-based.
+    """
+    yield from _iter_tree(qwen_dir / "projects")
+    if qwen_dir.is_dir():
+        for path in sorted(qwen_dir.iterdir()):
+            if not path.is_file():
+                continue
+            if path.name == ".env" or path.suffix in {".jsonl", ".json", ".txt", ".md", ".log"}:
+                yield path
+
+
 def iter_aider_targets(home: Path):
     """Yield Aider's record files, which live in the home root itself.
 
@@ -4407,6 +4433,12 @@ def run(
         amp_config_dir = home / ".config" / "amp"
         if amp_config_dir.is_dir():
             targets.extend(iter_amp_config_targets(amp_config_dir))
+    if only in (None, "qwen"):
+        qwen_dir = home / ".qwen"
+        if qwen_dir.is_dir():
+            targets.extend(iter_qwen_targets(qwen_dir))
+        else:
+            print(f"note: {qwen_dir} not found, skipped", file=sys.stderr)
     if only in (None, "copilot"):
         copilot_dir = home / ".copilot"
         if copilot_dir.is_dir():
@@ -4541,7 +4573,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen"],
         default=None,
         help="Scan only one agent's records.",
     )

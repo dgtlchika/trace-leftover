@@ -1188,6 +1188,29 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Qwen Code: ~/.qwen -------------------------------------------------
+    # Qwen Code keeps user settings (settings.json, with env / mcpServers
+    # entries), the OAuth sign-in (oauth_creds.json) and an API-key .env
+    # under ~/.qwen, and per-project session records under projects/.
+    qwen = root / ".qwen"
+    (qwen / "projects" / "fixture-project" / "chats").mkdir(parents=True)
+    (qwen / "settings.json").write_text(
+        json.dumps({"env": {"api_key": DUMMIES["generic_assignment"]}}),
+        encoding="utf-8",
+    )
+    (qwen / "oauth_creds.json").write_text(
+        json.dumps({"access_token": DUMMIES["anthropic_api_key"]}),
+        encoding="utf-8",
+    )
+    (qwen / ".env").write_text(
+        f"OPENAI_API_KEY={DUMMIES['openai_api_key']}\n",
+        encoding="utf-8",
+    )
+    (qwen / "projects" / "fixture-project" / "chats" / "qwen-session-fixture.jsonl").write_text(
+        _jsonl_line(f"qwen session key {DUMMIES['github_token_classic']} pasted"),
+        encoding="utf-8",
+    )
+
     # --- Clean control file ------------------------------------------------
     clean = codex_sessions / "rollout-clean.jsonl"
     clean.write_text(_jsonl_line("hello world, nothing to see here"), encoding="utf-8")
@@ -1233,6 +1256,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("settings.jsonc", "generic_assignment"),
     ("secrets.json", "anthropic_api_key"),
     ("amp-thread-fixture.jsonl", "github_token_classic"),
+    ("oauth_creds.json", "anthropic_api_key"),
+    ("qwen-session-fixture.jsonl", "github_token_classic"),
     ("windsurf-memory-fixture.md", "github_token_classic"),
     ("mcp_config.json", "generic_assignment"),
     ("mcp.json", "generic_assignment"),
