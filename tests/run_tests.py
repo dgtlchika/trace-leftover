@@ -683,6 +683,17 @@ def main() -> int:
             and len(payload_supabase["findings"]) > 0,
         )
 
+        proc_netlify = run_cli(home, "--json", "--only", "netlify")
+        payload_netlify = json.loads(proc_netlify.stdout)
+        check(
+            "--only netlify scans only the netlify config.json files",
+            all(
+                Path(f["path"]).name == "config.json"
+                for f in payload_netlify["findings"]
+            )
+            and len(payload_netlify["findings"]) > 0,
+        )
+
         proc_pulumi = run_cli(home, "--json", "--only", "pulumi")
         payload_pulumi = json.loads(proc_pulumi.stdout)
         check(

@@ -1090,6 +1090,25 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Netlify CLI: ~/.config/netlify/config.json
+    # `netlify login` stores the account access token in the
+    # global config.json (users.<id>.auth.token), per
+    # Netlify's own CLI get-started docs.
+    (root / ".config" / "netlify").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "netlify" / "config.json").write_text(
+        json.dumps(
+            {
+                "users": {
+                    "fixture-user": {
+                        "auth": {"token": DUMMIES["netlify_access_token"]}
+                    }
+                }
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
     # --- Pulumi CLI: ~/.pulumi/credentials.json
     # After `pulumi login`, credentials are recorded in this
     # JSON file (accessTokens map), per Pulumi's own docs.
@@ -3026,6 +3045,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("continue-devdata-fixture.jsonl", "bearer_token"),
     (".netrc", "wandb_api_key"),
     ("access-token", "supabase_access_token"),
+    ("config.json", "netlify_access_token"),
     ("credentials.json", "pulumi_access_token"),
     ("config.yaml", "digitalocean_token"),
     ("credentials.tfrc.json", "openai_api_key"),
