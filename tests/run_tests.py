@@ -628,6 +628,17 @@ def main() -> int:
             and len(payload_parllama["findings"]) > 0,
         )
 
+        proc_flowise = run_cli(home, "--json", "--only", "flowise")
+        payload_flowise = json.loads(proc_flowise.stdout)
+        check(
+            "--only flowise scans only the Flowise data folder",
+            all(
+                ".flowise" in Path(f["path"]).parts
+                for f in payload_flowise["findings"]
+            )
+            and len(payload_flowise["findings"]) > 0,
+        )
+
         proc_witsy = run_cli(home, "--json", "--only", "witsy")
         payload_witsy = json.loads(proc_witsy.stdout)
         check(

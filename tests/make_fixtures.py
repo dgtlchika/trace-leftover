@@ -2088,6 +2088,23 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- flowise: ~/.flowise (server data folder)
+    # Flowise's SQLite database holds the saved Credentials
+    # (provider API keys) and chat records, and its server logs
+    # sit under logs/ in the same data folder.
+    flowise_dir = root / ".flowise"
+    flowise_dir.mkdir(parents=True)
+    (flowise_dir / "database.sqlite").write_text(
+        "credential: " + DUMMIES["openai_api_key"] + "\n",
+        encoding="utf-8",
+    )
+    flowise_logs = flowise_dir / "logs"
+    flowise_logs.mkdir()
+    (flowise_logs / "flowise.log").write_text(
+        "Authorization: Bearer " + DUMMIES["bearer_token"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- witsy: ~/.config/Witsy (Electron userData folder)
     # Witsy's primary config settings.json can carry literal
     # secrets in MCP server env / header blocks, and the bundled
@@ -2951,6 +2968,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("msty.db", "github_token_classic"),
     ("settings.json", "bearer_token"),
     ("cli.json", "github_token_classic"),
+    ("database.sqlite", "openai_api_key"),
+    ("flowise.log", "bearer_token"),
     ("khoj-conversation-logs-fixture.json", "github_token_classic"),
     (".env", "openai_api_key"),
     ("parllama-chat-fixture.json", "github_token_classic"),

@@ -6350,6 +6350,43 @@ def iter_parllama_targets(data_dir: Path):
                 yield path
 
 
+def iter_flowise_targets(data_dir: Path):
+    """Yield record files under a Flowise data folder.
+
+    Flowise, the open-source visual builder for LLM applications
+    and agents, keeps its server state in ~/.flowise by default
+    (DATABASE_PATH defaults to ~/.flowise, BLOB_STORAGE_PATH to
+    ~/.flowise/storage and the documented deployments point
+    SECRETKEY_PATH and LOG_PATH into the same folder; verified
+    against the project's environment-variable documentation on
+    2026-12-09). That folder holds database.sqlite -- the SQLite
+    database with the chatflows, the saved Credentials (provider
+    API keys, stored encrypted), chat messages and the API keys
+    Flowise itself issues -- the encryption.key file that decrypts
+    those credentials when SECRETKEY_PATH is pointed at the data
+    folder, and the server logs under logs/. The database and the
+    key belong together: a leftover copy of this folder is a
+    working credential store, yet it sat outside every existing
+    target. The storage/ subtree holds user-uploaded files rather
+    than records, so it stays out of scope. No local install
+    existed on the measured machines, so the fixture layout is
+    documentation-based.
+    """
+    excluded = {"storage"}
+    if data_dir.is_dir():
+        for path in sorted(data_dir.rglob("*")):
+            if not path.is_file():
+                continue
+            if any(part in excluded for part in path.relative_to(data_dir).parts[:-1]):
+                continue
+            if path.suffix in {
+                ".json", ".jsonl", ".txt", ".md", ".log",
+                ".yaml", ".yml", ".toml", ".key",
+                ".db", ".sqlite", ".sqlite3",
+            }:
+                yield path
+
+
 def iter_witsy_targets(app_dir: Path):
     """Yield record files under a Witsy user data folder.
 
@@ -7478,6 +7515,12 @@ def run(
             targets.extend(iter_parllama_targets(parllama_dir))
         else:
             print(f"note: {parllama_dir} not found, skipped", file=sys.stderr)
+    if only in (None, "flowise"):
+        flowise_dir = home / ".flowise"
+        if flowise_dir.is_dir():
+            targets.extend(iter_flowise_targets(flowise_dir))
+        else:
+            print(f"note: {flowise_dir} not found, skipped", file=sys.stderr)
     if only in (None, "witsy"):
         witsy_found = False
         witsy_seen: set[str] = set()
@@ -7708,7 +7751,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise"],
         default=None,
         help="Scan only one agent's records.",
     )
