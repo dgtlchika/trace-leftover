@@ -716,6 +716,17 @@ def main() -> int:
             and len(payload_vercel["findings"]) > 0,
         )
 
+        proc_railway = run_cli(home, "--json", "--only", "railway")
+        payload_railway = json.loads(proc_railway.stdout)
+        check(
+            "--only railway scans only the railway config.json files",
+            all(
+                Path(f["path"]).name == "config.json"
+                for f in payload_railway["findings"]
+            )
+            and len(payload_railway["findings"]) > 0,
+        )
+
         proc_pulumi = run_cli(home, "--json", "--only", "pulumi")
         payload_pulumi = json.loads(proc_pulumi.stdout)
         check(

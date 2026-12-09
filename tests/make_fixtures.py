@@ -1129,6 +1129,16 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Railway CLI: ~/.railway/config.json
+    # The CLI stores its login session (access / refresh
+    # tokens) in this plaintext JSON config, per
+    # railwayapp/cli (src/config.rs).
+    (root / ".railway").mkdir(parents=True, exist_ok=True)
+    (root / ".railway" / "config.json").write_text(
+        '{\n  "user": {\n    "accessToken": "' + DUMMIES["anthropic_api_key"] + '",\n    "refreshToken": "' + DUMMIES["anthropic_api_key"] + '"\n  }\n}\n',
+        encoding="utf-8",
+    )
+
     # --- Pulumi CLI: ~/.pulumi/credentials.json
     # After `pulumi login`, credentials are recorded in this
     # JSON file (accessTokens map), per Pulumi's own docs.
@@ -3053,6 +3063,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("fixture.sqlite-wal", "google_api_key"),
     ("fixture.sqlite-wal", "github_token_fine_grained"),
     ("auth.json", "openai_api_key"),
+    ("config.json", "anthropic_api_key"),
     ("auth.json", "generic_assignment"),
     ("auth.json", "slack_token"),
     ("opencode.db", "github_token_classic"),
