@@ -1149,6 +1149,16 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Hetzner Cloud hcloud CLI: ~/.config/hcloud/cli.toml
+    # Contexts in cli.toml always store their API token in
+    # plaintext, per the hcloud configuration reference.
+    (root / ".config/hcloud").mkdir(parents=True, exist_ok=True)
+    (root / ".config/hcloud/cli.toml").write_text(
+        'active_context = "prod"\n\n[contexts.prod]\nname = "prod"\ntoken = "'
+        + DUMMIES["generic_assignment"] + '"\n',
+        encoding="utf-8",
+    )
+
     # --- Neon CLI: ~/.config/neon/credentials.json (+ legacy neonctl)
     # `neon login` saves credentials to credentials.json under
     # ~/.config/neon (legacy: ~/.config/neonctl), per Neon docs.
@@ -3102,6 +3112,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("auth.json", "openai_api_key"),
     ("credentials.json", "pulumi_access_token"),
     ("credentials.json", "neon_api_key"),
+    ("cli.toml", "generic_assignment"),
     ("config.yaml", "digitalocean_token"),
     ("credentials.tfrc.json", "openai_api_key"),
     ("credentials", "openai_api_key"),

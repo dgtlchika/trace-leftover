@@ -738,6 +738,17 @@ def main() -> int:
             and len(payload_flyctl["findings"]) > 0,
         )
 
+        proc_hcloud = run_cli(home, "--json", "--only", "hcloud")
+        payload_hcloud = json.loads(proc_hcloud.stdout)
+        check(
+            "--only hcloud scans only the hcloud cli.toml file",
+            all(
+                Path(f["path"]).name == "cli.toml"
+                for f in payload_hcloud["findings"]
+            )
+            and len(payload_hcloud["findings"]) > 0,
+        )
+
         proc_neon = run_cli(home, "--json", "--only", "neon")
         payload_neon = json.loads(proc_neon.stdout)
         check(
