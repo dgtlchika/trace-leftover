@@ -2088,6 +2088,23 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- khoj: ~/.khoj (khoj.yml config + conversation log)
+    # Khoj keeps its plaintext provider key in ~/.khoj/khoj.yml
+    # and its full conversation record in the conversation
+    # log file under processor/conversation/.
+    khoj_dir = root / ".khoj"
+    khoj_conv_dir = khoj_dir / "processor" / "conversation"
+    khoj_conv_dir.mkdir(parents=True)
+    (khoj_dir / "khoj.yml").write_text(
+        "processor:\n  conversation:\n    openai-api-key: "
+        + DUMMIES["openai_api_key"] + "\n",
+        encoding="utf-8",
+    )
+    (khoj_conv_dir / "khoj-conversation-logs-fixture.json").write_text(
+        "chat: " + DUMMIES["github_token_classic"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- elia: ~/.config/elia + ~/.local/share/elia --------------------
     # Elia keeps config.toml (whose [[models]] entries can carry a
     # plaintext api_key) in the XDG config folder and every
@@ -2857,6 +2874,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("session-fixture.jsonl", "github_token_classic"),
     ("conversation.toml", "bearer_token"),
     ("elia.sqlite", "github_token_classic"),
+    ("khoj.yml", "openai_api_key"),
+    ("khoj-conversation-logs-fixture.json", "github_token_classic"),
     (".env", "openai_api_key"),
     ("parllama-chat-fixture.json", "github_token_classic"),
     ("chatgptcli-thread-fixture.json", "github_token_classic"),

@@ -628,6 +628,17 @@ def main() -> int:
             and len(payload_parllama["findings"]) > 0,
         )
 
+        proc_khoj = run_cli(home, "--json", "--only", "khoj")
+        payload_khoj = json.loads(proc_khoj.stdout)
+        check(
+            "--only khoj scans only the Khoj home directory",
+            all(
+                ".khoj" in Path(f["path"]).parts
+                for f in payload_khoj["findings"]
+            )
+            and len(payload_khoj["findings"]) > 0,
+        )
+
         proc_elia = run_cli(home, "--json", "--only", "elia")
         payload_elia = json.loads(proc_elia.stdout)
         check(

@@ -6350,6 +6350,43 @@ def iter_parllama_targets(data_dir: Path):
                 yield path
 
 
+def iter_khoj_targets(khoj_dir: Path):
+    """Yield record files under the Khoj home directory.
+
+    Khoj, the self-hosted personal AI assistant, keeps all of its
+    per-user state in one home directory, ~/.khoj (its official
+    self-hosting documentation, docs.khoj.dev "Self-Host",
+    verified 2026-12-09, starts with `mkdir ~/.khoj` and places
+    the deployment's docker-compose.yml there, whose environment
+    entries hold KHOJ_ADMIN_PASSWORD, KHOJ_DJANGO_SECRET_KEY and
+    the provider API keys such as OPENAI_API_KEY in plaintext).
+    The classic pip install documented in the project's README
+    keeps its configuration in ~/.khoj/khoj.yml, whose
+    processor.conversation openai-api-key field holds the
+    provider key in plaintext, and the conversation log file
+    (conversation-logfile, by default
+    ~/.khoj/processor/conversation/conversation_logs.json)
+    holds the full chat record. All of that was outside every
+    existing target: no target reaches ~/.khoj. The search/
+    subtree holds downloaded search/embedding models, not
+    records, so it stays out of scope. No local install existed
+    on the measured machines, so the fixture layout is
+    documentation-based.
+    """
+    if khoj_dir.is_dir():
+        for path in sorted(khoj_dir.rglob("*")):
+            if not path.is_file():
+                continue
+            rel_parts = path.relative_to(khoj_dir).parts
+            if rel_parts and rel_parts[0] == "search":
+                continue
+            if path.name == ".env" or path.suffix in {
+                ".json", ".jsonl", ".txt", ".md", ".log",
+                ".yaml", ".yml", ".toml", ".ini",
+            }:
+                yield path
+
+
 def iter_elia_targets(config_dir: Path, data_dir: Path):
     """Yield files to scan under the Elia config and data folders.
 
@@ -7281,6 +7318,12 @@ def run(
             targets.extend(iter_parllama_targets(parllama_dir))
         else:
             print(f"note: {parllama_dir} not found, skipped", file=sys.stderr)
+    if only in (None, "khoj"):
+        khoj_dir = home / ".khoj"
+        if khoj_dir.is_dir():
+            targets.extend(iter_khoj_targets(khoj_dir))
+        else:
+            print(f"note: {khoj_dir} not found, skipped", file=sys.stderr)
     if only in (None, "elia"):
         elia_config = home / ".config" / "elia"
         elia_data = home / ".local" / "share" / "elia"
@@ -7427,7 +7470,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj"],
         default=None,
         help="Scan only one agent's records.",
     )
