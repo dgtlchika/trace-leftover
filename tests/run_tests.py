@@ -672,6 +672,17 @@ def main() -> int:
             and len(payload_wandb["findings"]) > 0,
         )
 
+        proc_pulumi = run_cli(home, "--json", "--only", "pulumi")
+        payload_pulumi = json.loads(proc_pulumi.stdout)
+        check(
+            "--only pulumi scans only the .pulumi/credentials.json file",
+            all(
+                Path(f["path"]).name == "credentials.json"
+                for f in payload_pulumi["findings"]
+            )
+            and len(payload_pulumi["findings"]) > 0,
+        )
+
         proc_terraform = run_cli(home, "--json", "--only", "terraform")
         payload_terraform = json.loads(proc_terraform.stdout)
         check(

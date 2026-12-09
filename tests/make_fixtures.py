@@ -1080,6 +1080,26 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Pulumi CLI: ~/.pulumi/credentials.json
+    # After `pulumi login`, credentials are recorded in this
+    # JSON file (accessTokens map), per Pulumi's own docs.
+    (root / ".pulumi").mkdir(parents=True, exist_ok=True)
+    (root / ".pulumi" / "credentials.json").write_text(
+        '{\n'
+        '  "current": "https://api.pulumi.com",\n'
+        '  "accessTokens": {\n'
+        '    "https://api.pulumi.com": "' + DUMMIES["pulumi_access_token"] + '"\n'
+        '  },\n'
+        '  "accounts": {\n'
+        '    "https://api.pulumi.com": {\n'
+        '      "accessToken": "' + DUMMIES["pulumi_access_token"] + '",\n'
+        '      "username": "fixture-user"\n'
+        '    }\n'
+        '  }\n'
+        '}\n',
+        encoding="utf-8",
+    )
+
     # --- Terraform CLI: ~/.terraform.d/credentials.tfrc.json
     # `terraform login` saves the API token in plaintext in
     # this JSON file (credentials.<host>.token), per
@@ -2984,6 +3004,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("continue-session-fixture.json", "generic_assignment"),
     ("continue-devdata-fixture.jsonl", "bearer_token"),
     (".netrc", "wandb_api_key"),
+    ("credentials.json", "pulumi_access_token"),
     ("credentials.tfrc.json", "openai_api_key"),
     ("credentials", "openai_api_key"),
     (".comet.config", "openai_api_key"),
