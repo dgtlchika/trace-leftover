@@ -958,6 +958,18 @@ def main() -> int:
             and len(payload_glab["findings"]) > 0,
         )
 
+        proc_stripe = run_cli(home, "--json", "--only", "stripe-cli")
+        payload_stripe = json.loads(proc_stripe.stdout)
+        check(
+            "--only stripe-cli scans only the Stripe CLI config file",
+            all(
+                Path(f["path"]).name == "config.toml"
+                and "stripe" in Path(f["path"]).parts
+                for f in payload_stripe["findings"]
+            )
+            and len(payload_stripe["findings"]) > 0,
+        )
+
         proc_kubeconfig = run_cli(home, "--json", "--only", "kubeconfig")
         payload_kubeconfig = json.loads(proc_kubeconfig.stdout)
         check(

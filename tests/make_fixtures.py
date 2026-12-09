@@ -1319,6 +1319,16 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Stripe CLI (stripe-cli): ~/.config/stripe/config.toml
+    # `stripe login` stores the live/test API key in plaintext
+    # TOML as live_mode_api_key under a profile table.
+    (root / ".config" / "stripe").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "stripe" / "config.toml").write_text(
+        "[default]\n"
+        'live_mode_api_key = "' + DUMMIES["stripe_secret_key"] + '"\n',
+        encoding="utf-8",
+    )
+
     # --- HashiCorp Vault CLI (vault): ~/.vault-token
     # The default token helper writes the token returned by
     # `vault login` as raw plaintext into ~/.vault-token.
@@ -3525,6 +3535,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("NuGet.Config", "nuget_api_key"),
     ("credentials.toml", "generic_assignment"),
     ("config.yml", "generic_assignment"),
+    ("config.toml", "stripe_secret_key"),
     (".npmrc", "npm_token"),
     ("clouds.yaml", "generic_assignment"),
     ("upctl.yaml", "generic_assignment"),
