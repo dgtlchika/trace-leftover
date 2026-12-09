@@ -890,6 +890,17 @@ def main() -> int:
             and len(payload_openstack["findings"]) > 0,
         )
 
+        proc_npm = run_cli(home, "--json", "--only", "npm")
+        payload_npm = json.loads(proc_npm.stdout)
+        check(
+            "--only npm scans only the .npmrc file",
+            all(
+                Path(f["path"]).name == ".npmrc"
+                for f in payload_npm["findings"]
+            )
+            and len(payload_npm["findings"]) > 0,
+        )
+
         proc_kubeconfig = run_cli(home, "--json", "--only", "kubeconfig")
         payload_kubeconfig = json.loads(proc_kubeconfig.stdout)
         check(

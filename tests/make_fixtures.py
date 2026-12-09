@@ -1256,6 +1256,15 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- npm (npm): ~/.npmrc
+    # npm's per-user config file; the registry-scoped
+    # _authToken line holds the authentication token in
+    # plaintext.
+    (root / ".npmrc").write_text(
+        "//registry.npmjs.org/:_authToken=" + DUMMIES["npm_token"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- HashiCorp Vault CLI (vault): ~/.vault-token
     # The default token helper writes the token returned by
     # `vault login` as raw plaintext into ~/.vault-token.
@@ -3457,6 +3466,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("application_default_credentials.json", "google_oauth_client_secret"),
     ("oci_api_key.pem", "private_key_block"),
     (".vault-token", "hashicorp_vault_token"),
+    (".npmrc", "npm_token"),
     ("clouds.yaml", "generic_assignment"),
     ("upctl.yaml", "generic_assignment"),
     ("exoscale.toml", "generic_assignment"),
