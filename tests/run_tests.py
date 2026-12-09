@@ -672,6 +672,17 @@ def main() -> int:
             and len(payload_wandb["findings"]) > 0,
         )
 
+        proc_clearml = run_cli(home, "--json", "--only", "clearml")
+        payload_clearml = json.loads(proc_clearml.stdout)
+        check(
+            "--only clearml scans only the clearml.conf file",
+            all(
+                Path(f["path"]).name == "clearml.conf"
+                for f in payload_clearml["findings"]
+            )
+            and len(payload_clearml["findings"]) > 0,
+        )
+
         proc_kaggle = run_cli(home, "--json", "--only", "kaggle")
         payload_kaggle = json.loads(proc_kaggle.stdout)
         check(

@@ -4213,6 +4213,25 @@ def iter_wandb_targets(home: Path):
         yield netrc_file
 
 
+def iter_clearml_targets(home: Path):
+    """Yield ClearML's config file, which lives in the home root.
+
+    ClearML (the experiment-tracking / MLOps SDK and agent) keeps
+    its server credentials in plaintext in ~/clearml.conf (Linux /
+    macOS; %USERPROFILE%\\clearml.conf on Windows): the HOCON
+    `api.credentials` block holds `access_key` and `secret_key`
+    (ClearML Configuration File reference, verified 2026-12-09).
+    No existing target reaches a loose home-root file outside its
+    own prefix -- the same blind spot ~/.netrc and ~/.modal.toml
+    had -- so the file is yielded directly. No local install
+    existed on the measured machines, so the fixture layout is
+    documentation-based.
+    """
+    clearml_file = home / "clearml.conf"
+    if clearml_file.is_file():
+        yield clearml_file
+
+
 def iter_modal_targets(home: Path):
     """Yield Modal's credential file, which lives in the home root.
 
@@ -7060,6 +7079,12 @@ def run(
             targets.extend(wandb_files)
         else:
             print("note: ~/.netrc not found, skipped", file=sys.stderr)
+    if only in (None, "clearml"):
+        clearml_files = list(iter_clearml_targets(home))
+        if clearml_files:
+            targets.extend(clearml_files)
+        else:
+            print("note: ~/clearml.conf not found, skipped", file=sys.stderr)
     if only in (None, "modal"):
         modal_files = list(iter_modal_targets(home))
         if modal_files:
@@ -8012,7 +8037,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml"],
         default=None,
         help="Scan only one agent's records.",
     )

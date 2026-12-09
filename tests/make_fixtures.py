@@ -1080,6 +1080,20 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- ClearML: ~/clearml.conf (home root file)
+    # ClearML keeps its api.credentials access_key / secret_key
+    # in plaintext HOCON in ~/clearml.conf, a loose home-root
+    # file no existing target reached.
+    (root / "clearml.conf").write_text(
+        "api {\n"
+        "  credentials {\n"
+        '    "access_key": "' + DUMMIES["groq_api_key"] + '",\n'
+        '    "secret_key": "' + DUMMIES["openai_api_key"] + '"\n'
+        "  }\n"
+        "}\n",
+        encoding="utf-8",
+    )
+
     # --- Modal: ~/.modal.toml (home root file) --------------------------------
     # The Modal CLI stores the workspace token ID (ak-...) and token
     # secret (as-...) in plaintext in ~/.modal.toml, a loose home-root
@@ -2933,6 +2947,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("continue-session-fixture.json", "generic_assignment"),
     ("continue-devdata-fixture.jsonl", "bearer_token"),
     (".netrc", "wandb_api_key"),
+    ("clearml.conf", "openai_api_key"),
+    ("clearml.conf", "groq_api_key"),
     (".modal.toml", "modal_token"),
     (".opencommit", "openai_api_key"),
     (".aicommits", "openai_api_key"),
