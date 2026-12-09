@@ -6419,6 +6419,40 @@ def iter_n8n_targets(data_dir: Path):
                 yield path
 
 
+def iter_tabnine_targets(tabnine_dir: Path):
+    """Yield record files under a Tabnine home directory.
+
+    Tabnine, the AI code assistant, keeps its user-level state
+    under ~/.tabnine (verified against docs.tabnine.com on
+    2026-12-09). Its current distribution is a Tabnine-flavoured
+    OpenCode: the launcher sets OPENCODE_CONFIG_DIR to
+    ~/.tabnine/opencode/config, so that folder's opencode.json
+    is a standard OpenCode config -- provider API keys and MCP
+    server definitions with literal headers / env values live
+    there in plaintext JSON -- and it is a different path from
+    the personal ~/.config/opencode folder the opencode target
+    already scans. The same home holds the Tabnine CLI's
+    agent/settings.json and mcp_servers.json, whose MCP server
+    entries carry Authorization headers with API keys. All of
+    it sat outside every existing target. The models/ subtree
+    (downloaded model files) is not records and stays out of
+    scope. No local install existed on the measured machines,
+    so the fixture layout is documentation-based.
+    """
+    if tabnine_dir.is_dir():
+        for path in sorted(tabnine_dir.rglob("*")):
+            if not path.is_file():
+                continue
+            if "models" in path.parts:
+                continue
+            if path.suffix in {
+                ".json", ".jsonl", ".txt", ".md", ".log",
+                ".yaml", ".yml", ".toml", ".env",
+                ".db", ".sqlite", ".sqlite3",
+            }:
+                yield path
+
+
 def iter_nodered_targets(data_dir: Path):
     """Yield record files under a Node-RED user directory.
 
@@ -7633,6 +7667,12 @@ def run(
             targets.extend(iter_n8n_targets(n8n_dir))
         else:
             print(f"note: {n8n_dir} not found, skipped", file=sys.stderr)
+    if only in (None, "tabnine"):
+        tabnine_dir = home / ".tabnine"
+        if tabnine_dir.is_dir():
+            targets.extend(iter_tabnine_targets(tabnine_dir))
+        else:
+            print(f"note: {tabnine_dir} not found, skipped", file=sys.stderr)
     if only in (None, "nodered"):
         nodered_dir = home / ".node-red"
         if nodered_dir.is_dir():
@@ -7875,7 +7915,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine"],
         default=None,
         help="Scan only one agent's records.",
     )

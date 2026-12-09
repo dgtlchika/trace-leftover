@@ -2121,6 +2121,23 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- tabnine: ~/.tabnine (home directory)
+    tabnine_dir = root / ".tabnine"
+    (tabnine_dir / "opencode" / "config").mkdir(parents=True)
+    (tabnine_dir / "opencode" / "config" / "opencode.json").write_text(
+        "apiKey: " + DUMMIES["openai_api_key"] + "\n",
+        encoding="utf-8",
+    )
+    (tabnine_dir / "agent").mkdir(parents=True)
+    (tabnine_dir / "agent" / "settings.json").write_text(
+        "apiKey: " + DUMMIES["groq_api_key"] + "\n",
+        encoding="utf-8",
+    )
+    (tabnine_dir / "mcp_servers.json").write_text(
+        "credential: " + DUMMIES["openai_api_key"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- nodered: ~/.node-red (user directory)
     nodered_dir = root / ".node-red"
     nodered_dir.mkdir(parents=True)
@@ -3022,6 +3039,9 @@ EXPECTED: set[tuple[str, str]] = {
     ("config", "openai_api_key"),
     ("n8n.log", "bearer_token"),
     ("flows_cred.json", "openai_api_key"),
+    ("opencode.json", "openai_api_key"),
+    ("settings.json", "groq_api_key"),
+    ("mcp_servers.json", "openai_api_key"),
     ("settings.js", "openai_api_key"),
     (".config.runtime.json", "bearer_token"),
     ("langflow.log", "bearer_token"),

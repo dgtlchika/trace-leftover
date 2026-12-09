@@ -650,6 +650,17 @@ def main() -> int:
             and len(payload_n8n["findings"]) > 0,
         )
 
+        proc_tabnine = run_cli(home, "--json", "--only", "tabnine")
+        payload_tabnine = json.loads(proc_tabnine.stdout)
+        check(
+            "--only tabnine scans only the Tabnine home directory",
+            all(
+                ".tabnine" in Path(f["path"]).parts
+                for f in payload_tabnine["findings"]
+            )
+            and len(payload_tabnine["findings"]) > 0,
+        )
+
         proc_nodered = run_cli(home, "--json", "--only", "nodered")
         payload_nodered = json.loads(proc_nodered.stdout)
         check(
