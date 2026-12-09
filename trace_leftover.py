@@ -6350,6 +6350,42 @@ def iter_parllama_targets(data_dir: Path):
                 yield path
 
 
+def iter_nanocoder_targets(nanocoder_dir: Path):
+    """Yield record files under one Nanocoder per-user folder.
+
+    Nanocoder (Nano-Collective/nanocoder), the local-first CLI
+    coding agent, splits its per-user state across a configuration
+    folder and an application data folder (its official
+    documentation, docs.nanocollective.org "Configuration",
+    "Preferences" and "Session Management", verified 2026-12-09).
+    The configuration folder -- ~/.config/nanocoder on Linux,
+    ~/Library/Preferences/nanocoder on macOS,
+    ~/AppData/Roaming/nanocoder on Windows -- holds
+    agents.config.json, whose provider entries carry a plaintext
+    apiKey, and nanocoder-preferences.json. The data folder --
+    ~/.local/share/nanocoder on Linux,
+    ~/Library/Application Support/nanocoder on macOS, the same
+    Roaming folder on Windows -- holds sessions/ with the full
+    auto-saved conversation history (plus the sessions.json
+    index) and artifacts/ with per-session plan/task files.
+    Legacy user-level files ~/.agents.config.json and
+    ~/.nanocoder-preferences.json are wired separately in run().
+    All of that was outside every existing target. The lock file
+    sessions.json.lock is not a record and stays out via its
+    suffix. No local install existed on the measured machines,
+    so the fixture layout is documentation-based.
+    """
+    if nanocoder_dir.is_dir():
+        for path in sorted(nanocoder_dir.rglob("*")):
+            if not path.is_file():
+                continue
+            if path.suffix in {
+                ".json", ".jsonl", ".txt", ".md", ".log",
+                ".yaml", ".yml", ".toml", ".ini",
+            }:
+                yield path
+
+
 def iter_khoj_targets(khoj_dir: Path):
     """Yield record files under the Khoj home directory.
 
@@ -7318,6 +7354,32 @@ def run(
             targets.extend(iter_parllama_targets(parllama_dir))
         else:
             print(f"note: {parllama_dir} not found, skipped", file=sys.stderr)
+    if only in (None, "nanocoder"):
+        nanocoder_found = False
+        nanocoder_seen: set[str] = set()
+        for nanocoder_dir in (
+            home / ".config" / "nanocoder",
+            home / ".local" / "share" / "nanocoder",
+            home / "Library" / "Preferences" / "nanocoder",
+            home / "Library" / "Application Support" / "nanocoder",
+            home / "AppData" / "Roaming" / "nanocoder",
+        ):
+            if nanocoder_dir.is_dir():
+                nanocoder_key = str(nanocoder_dir.resolve()).casefold()
+                if nanocoder_key in nanocoder_seen:
+                    continue
+                nanocoder_seen.add(nanocoder_key)
+                nanocoder_found = True
+                targets.extend(iter_nanocoder_targets(nanocoder_dir))
+        for legacy_file in (
+            home / ".agents.config.json",
+            home / ".nanocoder-preferences.json",
+        ):
+            if legacy_file.is_file():
+                nanocoder_found = True
+                targets.append(legacy_file)
+        if not nanocoder_found:
+            print(f"note: {home / '.config' / 'nanocoder'} not found, skipped", file=sys.stderr)
     if only in (None, "khoj"):
         khoj_dir = home / ".khoj"
         if khoj_dir.is_dir():
@@ -7470,7 +7532,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder"],
         default=None,
         help="Scan only one agent's records.",
     )

@@ -628,6 +628,17 @@ def main() -> int:
             and len(payload_parllama["findings"]) > 0,
         )
 
+        proc_nanocoder = run_cli(home, "--json", "--only", "nanocoder")
+        payload_nanocoder = json.loads(proc_nanocoder.stdout)
+        check(
+            "--only nanocoder scans only the Nanocoder config and data folders",
+            all(
+                "nanocoder" in Path(f["path"]).parts
+                for f in payload_nanocoder["findings"]
+            )
+            and len(payload_nanocoder["findings"]) > 0,
+        )
+
         proc_khoj = run_cli(home, "--json", "--only", "khoj")
         payload_khoj = json.loads(proc_khoj.stdout)
         check(

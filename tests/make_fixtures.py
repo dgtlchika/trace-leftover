@@ -2088,6 +2088,25 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- nanocoder: ~/.config/nanocoder + ~/.local/share/nanocoder
+    # Nanocoder keeps its plaintext provider apiKey in the
+    # agents.config.json of its config folder and its full
+    # auto-saved conversation history under sessions/ in its
+    # data folder.
+    nanocoder_config_dir = root / ".config" / "nanocoder"
+    nanocoder_config_dir.mkdir(parents=True)
+    (nanocoder_config_dir / "agents.config.json").write_text(
+        '{\"providers\": [{\"name\": \"fixture\", \"apiKey\": \"'
+        + DUMMIES["openai_api_key"] + '\"}]}\n',
+        encoding="utf-8",
+    )
+    nanocoder_sessions_dir = root / ".local" / "share" / "nanocoder" / "sessions"
+    nanocoder_sessions_dir.mkdir(parents=True)
+    (nanocoder_sessions_dir / "nanocoder-session-fixture.json").write_text(
+        "chat: " + DUMMIES["github_token_classic"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- khoj: ~/.khoj (khoj.yml config + conversation log)
     # Khoj keeps its plaintext provider key in ~/.khoj/khoj.yml
     # and its full conversation record in the conversation
@@ -2875,6 +2894,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("conversation.toml", "bearer_token"),
     ("elia.sqlite", "github_token_classic"),
     ("khoj.yml", "openai_api_key"),
+    ("agents.config.json", "openai_api_key"),
+    ("nanocoder-session-fixture.json", "github_token_classic"),
     ("khoj-conversation-logs-fixture.json", "github_token_classic"),
     (".env", "openai_api_key"),
     ("parllama-chat-fixture.json", "github_token_classic"),
