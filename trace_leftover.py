@@ -6486,6 +6486,33 @@ def iter_atomic_agent_targets(atomic_dir: Path):
                 yield path
 
 
+def iter_kaggle_targets(kaggle_dir: Path):
+    """Yield credential files under a Kaggle CLI config directory.
+
+    The Kaggle CLI keeps its per-user credentials in ~/.kaggle
+    on Linux and macOS (%USERPROFILE%\\.kaggle on Windows), a
+    directory none of the existing targets reach. kaggle.json
+    holds the legacy API credentials -- {"username": ..., "key":
+    ...} with the API key in plaintext -- and the extensionless
+    access_token file holds the OAuth access token that
+    `kaggle auth login` / KAGGLE_API_TOKEN workflows rely on.
+    Layout verified against the Kaggle/kaggle-cli documentation
+    (docs/configuration.md and skills/references/auth.md) on
+    2026-12-09. No local install existed on the measured
+    machines, so the fixture layout is documentation-based.
+    """
+    if kaggle_dir.is_dir():
+        for path in sorted(kaggle_dir.iterdir()):
+            if not path.is_file():
+                continue
+            if path.name == "access_token" or path.suffix in {
+                ".json", ".jsonl", ".txt", ".md", ".log",
+                ".yaml", ".yml", ".toml",
+                ".db", ".sqlite", ".sqlite3",
+            }:
+                yield path
+
+
 def iter_nodered_targets(data_dir: Path):
     """Yield record files under a Node-RED user directory.
 
@@ -7700,6 +7727,12 @@ def run(
             targets.extend(iter_n8n_targets(n8n_dir))
         else:
             print(f"note: {n8n_dir} not found, skipped", file=sys.stderr)
+    if only in (None, "kaggle"):
+        kaggle_dir = home / ".kaggle"
+        if kaggle_dir.is_dir():
+            targets.extend(iter_kaggle_targets(kaggle_dir))
+        else:
+            print(f"note: {kaggle_dir} not found, skipped", file=sys.stderr)
     if only in (None, "atomic-agent"):
         atomic_dir = home / ".atomic-agent"
         if atomic_dir.is_dir():
@@ -7954,7 +7987,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle"],
         default=None,
         help="Scan only one agent's records.",
     )

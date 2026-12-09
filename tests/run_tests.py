@@ -661,6 +661,17 @@ def main() -> int:
             and len(payload_atomic["findings"]) > 0,
         )
 
+        proc_kaggle = run_cli(home, "--json", "--only", "kaggle")
+        payload_kaggle = json.loads(proc_kaggle.stdout)
+        check(
+            "--only kaggle scans only the Kaggle config directory",
+            all(
+                ".kaggle" in Path(f["path"]).parts
+                for f in payload_kaggle["findings"]
+            )
+            and len(payload_kaggle["findings"]) > 0,
+        )
+
         proc_tabnine = run_cli(home, "--json", "--only", "tabnine")
         payload_tabnine = json.loads(proc_tabnine.stdout)
         check(

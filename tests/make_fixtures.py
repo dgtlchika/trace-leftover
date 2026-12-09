@@ -2141,6 +2141,18 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- kaggle: ~/.kaggle (config directory)
+    kaggle_dir = root / ".kaggle"
+    kaggle_dir.mkdir(parents=True)
+    (kaggle_dir / "kaggle.json").write_text(
+        '{"username": "fixture-user", "key": "' + DUMMIES["openai_api_key"] + '"}\n',
+        encoding="utf-8",
+    )
+    (kaggle_dir / "access_token").write_text(
+        DUMMIES["groq_api_key"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- tabnine: ~/.tabnine (home directory)
     tabnine_dir = root / ".tabnine"
     (tabnine_dir / "opencode" / "config").mkdir(parents=True)
@@ -3062,6 +3074,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("opencode.json", "openai_api_key"),
     ("settings.json", "groq_api_key"),
     ("mcp_servers.json", "openai_api_key"),
+    ("kaggle.json", "openai_api_key"),
+    ("access_token", "groq_api_key"),
     ("config.json", "perplexity_api_key"),
     ("sessions.sqlite", "openai_api_key"),
     ("memory.sqlite", "groq_api_key"),
