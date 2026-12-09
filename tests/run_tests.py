@@ -772,6 +772,18 @@ def main() -> int:
             and len(payload_aliyun["findings"]) > 0,
         )
 
+        proc_yc = run_cli(home, "--json", "--only", "yc")
+        payload_yc = json.loads(proc_yc.stdout)
+        check(
+            "--only yc scans only the yandex-cloud config file",
+            all(
+                Path(f["path"]).name == "config.yaml"
+                and "yandex-cloud" in Path(f["path"]).parts
+                for f in payload_yc["findings"]
+            )
+            and len(payload_yc["findings"]) > 0,
+        )
+
         proc_hcloud = run_cli(home, "--json", "--only", "hcloud")
         payload_hcloud = json.loads(proc_hcloud.stdout)
         check(

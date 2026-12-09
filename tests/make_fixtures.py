@@ -1179,6 +1179,17 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Yandex Cloud CLI (yc): ~/.config/yandex-cloud/config.yaml
+    # Profiles saved by `yc config set token ...` / `yc init`
+    # keep the OAuth token in this plaintext YAML config.
+    (root / ".config" / "yandex-cloud").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "yandex-cloud" / "config.yaml").write_text(
+        "current: default\nprofiles:\n  default:\n"
+        "    token: " + DUMMIES["generic_assignment"] + "\n"
+        "    cloud-id: fixture-cloud\n",
+        encoding="utf-8",
+    )
+
     # --- Hetzner Cloud hcloud CLI: ~/.config/hcloud/cli.toml
     # Contexts in cli.toml always store their API token in
     # plaintext, per the hcloud configuration reference.
