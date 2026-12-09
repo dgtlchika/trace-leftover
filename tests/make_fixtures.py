@@ -2121,6 +2121,26 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- atomic-agent: ~/.atomic-agent (state directory)
+    atomic_dir = root / ".atomic-agent"
+    atomic_dir.mkdir(parents=True)
+    (atomic_dir / ".env").write_text(
+        "OPENAI_API_KEY=" + DUMMIES["openai_api_key"] + "\n",
+        encoding="utf-8",
+    )
+    (atomic_dir / "config.json").write_text(
+        "apiKey: " + DUMMIES["perplexity_api_key"] + "\n",
+        encoding="utf-8",
+    )
+    (atomic_dir / "sessions.sqlite").write_text(
+        "credential: " + DUMMIES["openai_api_key"] + "\n",
+        encoding="utf-8",
+    )
+    (atomic_dir / "memory.sqlite").write_text(
+        "apiKey: " + DUMMIES["groq_api_key"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- tabnine: ~/.tabnine (home directory)
     tabnine_dir = root / ".tabnine"
     (tabnine_dir / "opencode" / "config").mkdir(parents=True)
@@ -3042,6 +3062,9 @@ EXPECTED: set[tuple[str, str]] = {
     ("opencode.json", "openai_api_key"),
     ("settings.json", "groq_api_key"),
     ("mcp_servers.json", "openai_api_key"),
+    ("config.json", "perplexity_api_key"),
+    ("sessions.sqlite", "openai_api_key"),
+    ("memory.sqlite", "groq_api_key"),
     ("settings.js", "openai_api_key"),
     (".config.runtime.json", "bearer_token"),
     ("langflow.log", "bearer_token"),

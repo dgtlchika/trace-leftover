@@ -650,6 +650,17 @@ def main() -> int:
             and len(payload_n8n["findings"]) > 0,
         )
 
+        proc_atomic = run_cli(home, "--json", "--only", "atomic-agent")
+        payload_atomic = json.loads(proc_atomic.stdout)
+        check(
+            "--only atomic-agent scans only the Atomic Agent state directory",
+            all(
+                ".atomic-agent" in Path(f["path"]).parts
+                for f in payload_atomic["findings"]
+            )
+            and len(payload_atomic["findings"]) > 0,
+        )
+
         proc_tabnine = run_cli(home, "--json", "--only", "tabnine")
         payload_tabnine = json.loads(proc_tabnine.stdout)
         check(

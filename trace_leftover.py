@@ -6453,6 +6453,39 @@ def iter_tabnine_targets(tabnine_dir: Path):
                 yield path
 
 
+def iter_atomic_agent_targets(atomic_dir: Path):
+    """Yield record files under an Atomic Agent state directory.
+
+    Atomic Agent, a local-first terminal / desktop AI agent,
+    keeps everything it persists in one state directory,
+    ~/.atomic-agent by default (ATOMIC_AGENT_STATE_DIR can
+    relocate it; verified against atomicagent.io docs on
+    2026-12-09). Inside it, the .env file in the root holds
+    the secrets -- provider API keys and bot tokens such as
+    TELEGRAM_BOT_TOKEN -- in plaintext (mode 0600), config.json
+    is the plain-JSON user settings file, sessions.sqlite holds
+    the chats and their history, memory.sqlite holds what the
+    agent remembers, traces are NDJSON, and the backups /
+    doctor-backups subtrees hold further copies of config.json
+    and .env. All of it sat outside every existing target. The
+    downloaded-models subtree is not records and stays out of
+    scope. No local install existed on the measured machines,
+    so the fixture layout is documentation-based.
+    """
+    if atomic_dir.is_dir():
+        for path in sorted(atomic_dir.rglob("*")):
+            if not path.is_file():
+                continue
+            if "models" in path.parts:
+                continue
+            if path.name == ".env" or path.suffix in {
+                ".json", ".jsonl", ".ndjson", ".txt", ".md", ".log",
+                ".yaml", ".yml", ".toml",
+                ".db", ".sqlite", ".sqlite3",
+            }:
+                yield path
+
+
 def iter_nodered_targets(data_dir: Path):
     """Yield record files under a Node-RED user directory.
 
@@ -7667,6 +7700,12 @@ def run(
             targets.extend(iter_n8n_targets(n8n_dir))
         else:
             print(f"note: {n8n_dir} not found, skipped", file=sys.stderr)
+    if only in (None, "atomic-agent"):
+        atomic_dir = home / ".atomic-agent"
+        if atomic_dir.is_dir():
+            targets.extend(iter_atomic_agent_targets(atomic_dir))
+        else:
+            print(f"note: {atomic_dir} not found, skipped", file=sys.stderr)
     if only in (None, "tabnine"):
         tabnine_dir = home / ".tabnine"
         if tabnine_dir.is_dir():
@@ -7915,7 +7954,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent"],
         default=None,
         help="Scan only one agent's records.",
     )
