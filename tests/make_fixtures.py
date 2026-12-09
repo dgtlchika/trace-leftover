@@ -1224,6 +1224,21 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Google Cloud CLI (gcloud): ~/.config/gcloud/application_default_credentials.json
+    # gcloud auth application-default login writes the ADC file
+    # in plaintext; an authorized-user ADC holds the OAuth
+    # client_secret (GOCSPX-...) alongside the refresh token.
+    (root / ".config" / "gcloud").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "gcloud" / "application_default_credentials.json").write_text(
+        "{\n"
+        '  "client_id": "fixture.apps.googleusercontent.com",\n'
+        '  "client_secret": "' + DUMMIES["google_oauth_client_secret"] + '",\n'
+        '  "refresh_token": "fixture-refresh-token",\n'
+        '  "type": "authorized_user"\n'
+        "}\n",
+        encoding="utf-8",
+    )
+
     # --- Scaleway CLI (scw): ~/.config/scw/config.yaml
     # The shared Scaleway config file saves the API
     # secret_key in plaintext YAML.
@@ -3393,6 +3408,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config", "generic_assignment"),
     ("default.credential", "tencent_secret_id"),
     ("msal_token_cache.json", "jwt"),
+    ("application_default_credentials.json", "google_oauth_client_secret"),
     ("upctl.yaml", "generic_assignment"),
     ("exoscale.toml", "generic_assignment"),
     ("n8n.log", "bearer_token"),

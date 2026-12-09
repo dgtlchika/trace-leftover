@@ -844,6 +844,18 @@ def main() -> int:
             and len(payload_azure["findings"]) > 0,
         )
 
+        proc_gcloud = run_cli(home, "--json", "--only", "gcloud")
+        payload_gcloud = json.loads(proc_gcloud.stdout)
+        check(
+            "--only gcloud scans only the .config/gcloud credential files",
+            all(
+                Path(f["path"]).name == "application_default_credentials.json"
+                and "gcloud" in Path(f["path"]).parts
+                for f in payload_gcloud["findings"]
+            )
+            and len(payload_gcloud["findings"]) > 0,
+        )
+
         proc_kubeconfig = run_cli(home, "--json", "--only", "kubeconfig")
         payload_kubeconfig = json.loads(proc_kubeconfig.stdout)
         check(

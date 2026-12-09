@@ -4639,6 +4639,46 @@ def iter_azure_targets(home: Path):
                 yield candidate
 
 
+def iter_gcloud_targets(home: Path):
+    """Yield gcloud credential stores under ~/.config/gcloud.
+
+    The Google Cloud CLI keeps its configuration in
+    ~/.config/gcloud on Linux/macOS (overridable via
+    CLOUDSDK_CONFIG; %APPDATA%\\gcloud on Windows), per Google
+    Cloud documentation on gcloud CLI properties / credential
+    storage (verified 2026-12-10). `gcloud auth login` stores
+    refresh tokens in the SQLite credentials.db and cached
+    access tokens in access_tokens.db in that directory, and
+    `gcloud auth application-default login` writes the
+    plaintext application_default_credentials.json there (an
+    authorized-user ADC holds client_id / client_secret /
+    refresh_token; a service-account ADC holds a PEM private
+    key). Per-account legacy credentials sit under
+    legacy_credentials/<account>/ as JSON files. No existing
+    target reached ~/.config/gcloud. The ADC client_secret is
+    caught by the google_oauth_client_secret pattern and a
+    service-account private key by private_key_block. No local
+    gcloud install existed on kohaku-01, so the fixture layout
+    is documentation-based (this VM does hold a real ADC file
+    at the same path).
+    """
+    gcloud_dir = home / ".config" / "gcloud"
+    if gcloud_dir.is_dir():
+        for name in (
+            "application_default_credentials.json",
+            "credentials.db",
+            "access_tokens.db",
+        ):
+            candidate = gcloud_dir / name
+            if candidate.is_file():
+                yield candidate
+        legacy_dir = gcloud_dir / "legacy_credentials"
+        if legacy_dir.is_dir():
+            for f in sorted(legacy_dir.rglob("*.json")):
+                if f.is_file():
+                    yield f
+
+
 def iter_pulumi_targets(home: Path):
     """Yield Pulumi CLI's credentials file under ~/.pulumi.
 
@@ -7706,6 +7746,12 @@ def run(
             targets.extend(azure_files)
         else:
             print("note: azure token cache not found, skipped", file=sys.stderr)
+    if only in (None, "gcloud"):
+        gcloud_files = list(iter_gcloud_targets(home))
+        if gcloud_files:
+            targets.extend(gcloud_files)
+        else:
+            print("note: gcloud credentials not found, skipped", file=sys.stderr)
     if only in (None, "aws"):
         aws_files = list(iter_aws_targets(home))
         if aws_files:
@@ -8700,7 +8746,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud"],
         default=None,
         help="Scan only one agent's records.",
     )
