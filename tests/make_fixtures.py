@@ -1239,6 +1239,14 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- HashiCorp Vault CLI (vault): ~/.vault-token
+    # The default token helper writes the token returned by
+    # `vault login` as raw plaintext into ~/.vault-token.
+    (root / ".vault-token").write_text(
+        DUMMIES["hashicorp_vault_token"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- Oracle Cloud Infrastructure CLI (oci): ~/.oci/oci_api_key.pem
     # oci setup config writes the API signing private key in
     # PEM format next to ~/.oci/config, whose key_file entry
@@ -3431,6 +3439,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("msal_token_cache.json", "jwt"),
     ("application_default_credentials.json", "google_oauth_client_secret"),
     ("oci_api_key.pem", "private_key_block"),
+    (".vault-token", "hashicorp_vault_token"),
     ("upctl.yaml", "generic_assignment"),
     ("exoscale.toml", "generic_assignment"),
     ("n8n.log", "bearer_token"),

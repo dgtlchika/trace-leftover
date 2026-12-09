@@ -868,6 +868,17 @@ def main() -> int:
             and len(payload_oci["findings"]) > 0,
         )
 
+        proc_vault = run_cli(home, "--json", "--only", "vault")
+        payload_vault = json.loads(proc_vault.stdout)
+        check(
+            "--only vault scans only the .vault-token file",
+            all(
+                Path(f["path"]).name == ".vault-token"
+                for f in payload_vault["findings"]
+            )
+            and len(payload_vault["findings"]) > 0,
+        )
+
         proc_kubeconfig = run_cli(home, "--json", "--only", "kubeconfig")
         payload_kubeconfig = json.loads(proc_kubeconfig.stdout)
         check(
