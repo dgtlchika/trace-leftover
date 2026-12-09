@@ -4477,6 +4477,27 @@ def iter_yc_targets(home: Path):
         yield config_file
 
 
+def iter_kubeconfig_targets(home: Path):
+    """Yield the default kubeconfig file holding cluster credentials.
+
+    kubectl reads its default kubeconfig from ~/.kube/config
+    (Kubernetes documentation on organizing cluster access,
+    verified 2026-12-10). A kubeconfig's `users:` entries hold
+    the credentials used to authenticate to clusters in
+    plaintext YAML: a bearer `token:` or a basic-auth
+    `password:` sits directly in the file (alongside
+    client-certificate-data / client-key-data). No existing
+    target reached ~/.kube/config. The token has no prefix of
+    its own, so it is caught by the generic_assignment pattern
+    on the `token:` line. No local install existed on the
+    measured machines, so the fixture layout is
+    documentation-based.
+    """
+    config_file = home / ".kube" / "config"
+    if config_file.is_file():
+        yield config_file
+
+
 def iter_pulumi_targets(home: Path):
     """Yield Pulumi CLI's credentials file under ~/.pulumi.
 
@@ -7508,6 +7529,12 @@ def run(
             targets.extend(yc_files)
         else:
             print("note: yc config not found, skipped", file=sys.stderr)
+    if only in (None, "kubeconfig"):
+        kubeconfig_files = list(iter_kubeconfig_targets(home))
+        if kubeconfig_files:
+            targets.extend(kubeconfig_files)
+        else:
+            print("note: kubeconfig not found, skipped", file=sys.stderr)
     if only in (None, "pulumi"):
         pulumi_files = list(iter_pulumi_targets(home))
         if pulumi_files:
@@ -8496,7 +8523,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig"],
         default=None,
         help="Scan only one agent's records.",
     )

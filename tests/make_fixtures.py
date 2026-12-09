@@ -1179,6 +1179,19 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Kubernetes kubeconfig: ~/.kube/config
+    # kubectl's default kubeconfig; its users: entries keep
+    # bearer tokens / basic-auth passwords in plaintext YAML.
+    (root / ".kube").mkdir(parents=True, exist_ok=True)
+    (root / ".kube" / "config").write_text(
+        "apiVersion: v1\nkind: Config\ncurrent-context: fixture\n"
+        "clusters:\n- name: fixture-cluster\n  cluster:\n"
+        "    server: https://fixture.invalid:6443\n"
+        "users:\n- name: fixture-user\n  user:\n"
+        "    token: " + DUMMIES["generic_assignment"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- Yandex Cloud CLI (yc): ~/.config/yandex-cloud/config.yaml
     # Profiles saved by `yc config set token ...` / `yc init`
     # keep the OAuth token in this plaintext YAML config.
@@ -3309,6 +3322,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("database.sqlite", "openai_api_key"),
     ("database.db", "openai_api_key"),
     ("config", "openai_api_key"),
+    ("config", "generic_assignment"),
     ("n8n.log", "bearer_token"),
     ("flows_cred.json", "openai_api_key"),
     ("opencode.json", "openai_api_key"),

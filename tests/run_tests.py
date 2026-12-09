@@ -772,6 +772,18 @@ def main() -> int:
             and len(payload_aliyun["findings"]) > 0,
         )
 
+        proc_kubeconfig = run_cli(home, "--json", "--only", "kubeconfig")
+        payload_kubeconfig = json.loads(proc_kubeconfig.stdout)
+        check(
+            "--only kubeconfig scans only the .kube/config file",
+            all(
+                Path(f["path"]).name == "config"
+                and ".kube" in Path(f["path"]).parts
+                for f in payload_kubeconfig["findings"]
+            )
+            and len(payload_kubeconfig["findings"]) > 0,
+        )
+
         proc_yc = run_cli(home, "--json", "--only", "yc")
         payload_yc = json.loads(proc_yc.stdout)
         check(
