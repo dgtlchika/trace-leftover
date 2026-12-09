@@ -115,6 +115,7 @@ In other words: "deleted" sessions can leave secrets behind. This tool exists to
 - **OpenStack CLI (openstack)** — scan `~/.config/openstack/clouds.yaml`, the cloud-configuration file the unified OpenStack CLI reads, whose `auth:` sections hold the Keystone password in plaintext. *(Unreleased)*
 - **npm (npm)** — scan `~/.npmrc`, npm's per-user config file, whose registry-scoped `_authToken` lines hold the authentication token in plaintext. *(Unreleased)*
 - **PyPI (pypirc)** — scan `~/.pypirc`, the package-index config file whose `password` field holds the PyPI API token (with `username = __token__`) in plaintext. *(Unreleased)*
+- **RubyGems (rubygems)** — scan `~/.gem/credentials` and `~/.local/share/gem/credentials`, the credentials files whose `:rubygems_api_key:` entry holds the RubyGems.org API key in plaintext YAML. *(Unreleased)*
 - **Pulumi CLI** — scan `~/.pulumi/credentials.json`, the JSON credentials file where `pulumi login` records the backend access token (per Pulumi's own State and Backends documentation). *(Unreleased)*
 - **doctl (DigitalOcean CLI)** — scan `~/.config/doctl/config.yaml`, the YAML config file where `doctl auth init` stores the DigitalOcean API access token in plaintext (per DigitalOcean's own doctl documentation). *(Unreleased)*
 - **Terraform CLI** — scan `~/.terraform.d/credentials.tfrc.json`, the JSON credentials file where `terraform login` saves the HCP Terraform / Terraform Enterprise API token in plaintext (per HashiCorp's own login documentation). *(Unreleased)*

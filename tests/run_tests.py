@@ -912,6 +912,17 @@ def main() -> int:
             and len(payload_pypirc["findings"]) > 0,
         )
 
+        proc_rubygems = run_cli(home, "--json", "--only", "rubygems")
+        payload_rubygems = json.loads(proc_rubygems.stdout)
+        check(
+            "--only rubygems scans only the gem credentials files",
+            all(
+                Path(f["path"]).name == "credentials"
+                for f in payload_rubygems["findings"]
+            )
+            and len(payload_rubygems["findings"]) > 0,
+        )
+
         proc_kubeconfig = run_cli(home, "--json", "--only", "kubeconfig")
         payload_kubeconfig = json.loads(proc_kubeconfig.stdout)
         check(

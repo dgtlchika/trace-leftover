@@ -1274,6 +1274,15 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- RubyGems (rubygems): ~/.gem/credentials
+    # The gem CLI stores the RubyGems.org API key in
+    # plaintext YAML in ~/.gem/credentials (chmod 0600).
+    (root / ".gem").mkdir(parents=True, exist_ok=True)
+    (root / ".gem" / "credentials").write_text(
+        "---\n:rubygems_api_key: " + DUMMIES["rubygems_api_token"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- HashiCorp Vault CLI (vault): ~/.vault-token
     # The default token helper writes the token returned by
     # `vault login` as raw plaintext into ~/.vault-token.
@@ -3476,6 +3485,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("oci_api_key.pem", "private_key_block"),
     (".vault-token", "hashicorp_vault_token"),
     (".pypirc", "pypi_token"),
+    ("credentials", "rubygems_api_token"),
     (".npmrc", "npm_token"),
     ("clouds.yaml", "generic_assignment"),
     ("upctl.yaml", "generic_assignment"),
