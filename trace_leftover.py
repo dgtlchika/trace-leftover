@@ -4815,6 +4815,32 @@ def iter_rubygems_targets(home: Path):
             yield cred_file
 
 
+def iter_nuget_targets(home: Path):
+    """Yield the user-level NuGet config files.
+
+    Microsoft's NuGet documentation (learn.microsoft.com,
+    verified 2026-12-10) places the user-level NuGet.Config
+    at ~/.nuget/NuGet/NuGet.Config for the .NET CLI and at
+    ~/.config/NuGet/NuGet.Config for Mono-based tooling.
+    Its packageSourceCredentials section stores feed
+    passwords under ClearTextPassword in plaintext --
+    encrypted passwords are only supported on Windows, so
+    on Linux and macOS the clear-text form is the portable
+    one, and a NuGet API key (oy2...) used as a feed
+    password sits there in the clear. The nuget_api_key
+    pattern already exists, but no target reached either
+    config file, so a key left there was never scanned.
+    No local NuGet config existed on kohaku-01, so the
+    fixture layout is documentation-based.
+    """
+    for config_file in (
+        home / ".nuget" / "NuGet" / "NuGet.Config",
+        home / ".config" / "NuGet" / "NuGet.Config",
+    ):
+        if config_file.is_file():
+            yield config_file
+
+
 def iter_pulumi_targets(home: Path):
     """Yield Pulumi CLI's credentials file under ~/.pulumi.
 
@@ -7924,6 +7950,12 @@ def run(
             targets.extend(rubygems_files)
         else:
             print("note: ~/.gem/credentials not found, skipped", file=sys.stderr)
+    if only in (None, "nuget"):
+        nuget_files = list(iter_nuget_targets(home))
+        if nuget_files:
+            targets.extend(nuget_files)
+        else:
+            print("note: NuGet.Config not found, skipped", file=sys.stderr)
     if only in (None, "aws"):
         aws_files = list(iter_aws_targets(home))
         if aws_files:
@@ -8918,7 +8950,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget"],
         default=None,
         help="Scan only one agent's records.",
     )

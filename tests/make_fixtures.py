@@ -1283,6 +1283,21 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- NuGet (nuget): ~/.nuget/NuGet/NuGet.Config
+    # Feed credentials sit in packageSourceCredentials as
+    # a ClearTextPassword value in plaintext XML.
+    (root / ".nuget" / "NuGet").mkdir(parents=True, exist_ok=True)
+    (root / ".nuget" / "NuGet" / "NuGet.Config").write_text(
+        "<configuration>\n  <packageSourceCredentials>\n"
+        "    <nuget-org>\n"
+        '      <add key="Username" value="api-key" />\n'
+        '      <add key="ClearTextPassword" value="'
+        + DUMMIES["nuget_api_key"]
+        + '" />\n    </nuget-org>\n'
+        "  </packageSourceCredentials>\n</configuration>\n",
+        encoding="utf-8",
+    )
+
     # --- HashiCorp Vault CLI (vault): ~/.vault-token
     # The default token helper writes the token returned by
     # `vault login` as raw plaintext into ~/.vault-token.
@@ -3486,6 +3501,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".vault-token", "hashicorp_vault_token"),
     (".pypirc", "pypi_token"),
     ("credentials", "rubygems_api_token"),
+    ("NuGet.Config", "nuget_api_key"),
     (".npmrc", "npm_token"),
     ("clouds.yaml", "generic_assignment"),
     ("upctl.yaml", "generic_assignment"),

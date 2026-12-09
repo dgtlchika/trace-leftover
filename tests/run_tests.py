@@ -923,6 +923,17 @@ def main() -> int:
             and len(payload_rubygems["findings"]) > 0,
         )
 
+        proc_nuget = run_cli(home, "--json", "--only", "nuget")
+        payload_nuget = json.loads(proc_nuget.stdout)
+        check(
+            "--only nuget scans only the NuGet config files",
+            all(
+                Path(f["path"]).name == "NuGet.Config"
+                for f in payload_nuget["findings"]
+            )
+            and len(payload_nuget["findings"]) > 0,
+        )
+
         proc_kubeconfig = run_cli(home, "--json", "--only", "kubeconfig")
         payload_kubeconfig = json.loads(proc_kubeconfig.stdout)
         check(
