@@ -820,6 +820,18 @@ def main() -> int:
             and len(payload_upctl["findings"]) > 0,
         )
 
+        proc_tccli = run_cli(home, "--json", "--only", "tccli")
+        payload_tccli = json.loads(proc_tccli.stdout)
+        check(
+            "--only tccli scans only the .tccli/*.credential files",
+            all(
+                Path(f["path"]).name == "default.credential"
+                and ".tccli" in Path(f["path"]).parts
+                for f in payload_tccli["findings"]
+            )
+            and len(payload_tccli["findings"]) > 0,
+        )
+
         proc_kubeconfig = run_cli(home, "--json", "--only", "kubeconfig")
         payload_kubeconfig = json.loads(proc_kubeconfig.stdout)
         check(

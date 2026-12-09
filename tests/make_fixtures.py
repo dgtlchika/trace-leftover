@@ -1201,6 +1201,18 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Tencent Cloud CLI (tccli): ~/.tccli/default.credential
+    # tccli configure saves each profile's secretId/secretKey
+    # pair in plaintext JSON in ~/.tccli/<profile>.credential.
+    (root / ".tccli").mkdir(parents=True, exist_ok=True)
+    (root / ".tccli" / "default.credential").write_text(
+        "{\n"
+        '  "secretId": "' + DUMMIES["tencent_secret_id"] + '",\n'
+        '  "secretKey": "' + DUMMIES["generic_assignment"] + '"\n'
+        "}\n",
+        encoding="utf-8",
+    )
+
     # --- Scaleway CLI (scw): ~/.config/scw/config.yaml
     # The shared Scaleway config file saves the API
     # secret_key in plaintext YAML.
@@ -3368,6 +3380,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("database.db", "openai_api_key"),
     ("config", "openai_api_key"),
     ("config", "generic_assignment"),
+    ("default.credential", "tencent_secret_id"),
     ("upctl.yaml", "generic_assignment"),
     ("exoscale.toml", "generic_assignment"),
     ("n8n.log", "bearer_token"),
