@@ -3648,7 +3648,7 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
             # covered too (measured miss in v0.1.1).
             rb"(?i)(?:[A-Za-z0-9]+[_-])*"
             rb"(?:api[_-]?key|apikey|password|passwd|secret|access[_-]?token"
-            rb"|api[_-]?token|auth[_-]?token|token)(?:[_-](?:key|token))?"
+            rb"|api[_-]?token|auth[_-]?token|token)(?:[_-](?:key|token|access[_-]key))?"
             rb"(?:\\?[\"'])?\s*[:=]\s*(?:\\?[\"'])?([A-Za-z0-9._\-/+]{20,})"
         ),
         1,
@@ -4558,6 +4558,37 @@ def iter_scaleway_targets(home: Path):
     config_file = home / ".config" / "scw" / "config.yaml"
     if config_file.is_file():
         yield config_file
+
+
+def iter_aws_targets(home: Path):
+    """Yield AWS CLI credential stores under ~/.aws.
+
+    The AWS CLI keeps its long-lived credentials in
+    ~/.aws/credentials (an INI file whose profiles hold
+    aws_access_key_id / aws_secret_access_key pairs in
+    plaintext) and its SSO / CLI token caches as JSON files
+    under ~/.aws/sso/cache and ~/.aws/cli/cache (AWS CLI
+    documentation on configuration files and SSO token
+    providers, verified 2026-12-10). No existing target
+    reached these files (only the ~/.aws/amazonq subtree
+    was scanned). The access key ID is caught by the
+    aws_access_key_id pattern; the secret access key is
+    caught by generic_assignment, whose suffix rule now
+    also accepts _access_key after the secret component.
+    No local install existed on the measured machines, so
+    the fixture layout is documentation-based.
+    """
+    aws_dir = home / ".aws"
+    for name in ("credentials", "config"):
+        f = aws_dir / name
+        if f.is_file():
+            yield f
+    for sub in ("sso/cache", "cli/cache"):
+        d = aws_dir / sub
+        if d.is_dir():
+            for f in sorted(d.glob("*.json")):
+                if f.is_file():
+                    yield f
 
 
 def iter_pulumi_targets(home: Path):
@@ -7615,6 +7646,12 @@ def run(
             targets.extend(scaleway_files)
         else:
             print("note: scaleway config not found, skipped", file=sys.stderr)
+    if only in (None, "aws"):
+        aws_files = list(iter_aws_targets(home))
+        if aws_files:
+            targets.extend(aws_files)
+        else:
+            print("note: aws config not found, skipped", file=sys.stderr)
     if only in (None, "pulumi"):
         pulumi_files = list(iter_pulumi_targets(home))
         if pulumi_files:
@@ -8603,7 +8640,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws"],
         default=None,
         help="Scan only one agent's records.",
     )

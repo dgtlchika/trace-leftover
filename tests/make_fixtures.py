@@ -1211,6 +1211,17 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- AWS CLI: ~/.aws/credentials
+    # The AWS CLI stores long-lived aws_access_key_id /
+    # aws_secret_access_key pairs in plaintext INI.
+    (root / ".aws").mkdir(parents=True, exist_ok=True)
+    (root / ".aws" / "credentials").write_text(
+        "[default]\n"
+        "aws_access_key_id = " + DUMMIES["aws_access_key_id"] + "\n"
+        "aws_secret_access_key = " + DUMMIES["generic_assignment"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- Kubernetes kubeconfig: ~/.kube/config
     # kubectl's default kubeconfig; its users: entries keep
     # bearer tokens / basic-auth passwords in plaintext YAML.
@@ -3204,6 +3215,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.yaml", "digitalocean_token"),
     ("credentials.tfrc.json", "openai_api_key"),
     ("credentials", "openai_api_key"),
+    ("credentials", "aws_access_key_id"),
+    ("credentials", "generic_assignment"),
     (".comet.config", "openai_api_key"),
     ("clearml.conf", "openai_api_key"),
     ("clearml.conf", "groq_api_key"),

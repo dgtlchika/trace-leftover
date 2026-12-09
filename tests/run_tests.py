@@ -784,6 +784,18 @@ def main() -> int:
             and len(payload_scaleway["findings"]) > 0,
         )
 
+        proc_aws = run_cli(home, "--json", "--only", "aws")
+        payload_aws = json.loads(proc_aws.stdout)
+        check(
+            "--only aws scans only the .aws credential stores",
+            all(
+                ".aws" in Path(f["path"]).parts
+                and "amazonq" not in Path(f["path"]).parts
+                for f in payload_aws["findings"]
+            )
+            and len(payload_aws["findings"]) > 0,
+        )
+
         proc_exoscale = run_cli(home, "--json", "--only", "exoscale")
         payload_exoscale = json.loads(proc_exoscale.stdout)
         check(
