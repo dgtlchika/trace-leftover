@@ -1179,6 +1179,16 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- UpCloud CLI (upctl): ~/.config/upctl.yaml
+    # upctl reads subaccount username/password (or a token)
+    # from this plaintext YAML config file.
+    (root / ".config").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "upctl.yaml").write_text(
+        "username: fixture-user\n"
+        "password: " + DUMMIES["generic_assignment"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- Kubernetes kubeconfig: ~/.kube/config
     # kubectl's default kubeconfig; its users: entries keep
     # bearer tokens / basic-auth passwords in plaintext YAML.
@@ -3323,6 +3333,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("database.db", "openai_api_key"),
     ("config", "openai_api_key"),
     ("config", "generic_assignment"),
+    ("upctl.yaml", "generic_assignment"),
     ("n8n.log", "bearer_token"),
     ("flows_cred.json", "openai_api_key"),
     ("opencode.json", "openai_api_key"),

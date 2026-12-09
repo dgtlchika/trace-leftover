@@ -772,6 +772,18 @@ def main() -> int:
             and len(payload_aliyun["findings"]) > 0,
         )
 
+        proc_upctl = run_cli(home, "--json", "--only", "upctl")
+        payload_upctl = json.loads(proc_upctl.stdout)
+        check(
+            "--only upctl scans only the .config/upctl.yaml file",
+            all(
+                Path(f["path"]).name == "upctl.yaml"
+                and ".config" in Path(f["path"]).parts
+                for f in payload_upctl["findings"]
+            )
+            and len(payload_upctl["findings"]) > 0,
+        )
+
         proc_kubeconfig = run_cli(home, "--json", "--only", "kubeconfig")
         payload_kubeconfig = json.loads(proc_kubeconfig.stdout)
         check(
