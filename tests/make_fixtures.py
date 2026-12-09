@@ -1213,6 +1213,17 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Azure CLI (az): ~/.azure/msal_token_cache.json
+    # MSAL-based Azure CLI saves its token cache as a plaintext
+    # file on Linux/macOS; cached access tokens are JWTs.
+    (root / ".azure").mkdir(parents=True, exist_ok=True)
+    (root / ".azure" / "msal_token_cache.json").write_text(
+        "{\n"
+        '  "AccessToken": {"credential": "' + DUMMIES["jwt_token"] + '"}\n'
+        "}\n",
+        encoding="utf-8",
+    )
+
     # --- Scaleway CLI (scw): ~/.config/scw/config.yaml
     # The shared Scaleway config file saves the API
     # secret_key in plaintext YAML.
@@ -3381,6 +3392,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config", "openai_api_key"),
     ("config", "generic_assignment"),
     ("default.credential", "tencent_secret_id"),
+    ("msal_token_cache.json", "jwt"),
     ("upctl.yaml", "generic_assignment"),
     ("exoscale.toml", "generic_assignment"),
     ("n8n.log", "bearer_token"),

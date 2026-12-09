@@ -832,6 +832,18 @@ def main() -> int:
             and len(payload_tccli["findings"]) > 0,
         )
 
+        proc_azure = run_cli(home, "--json", "--only", "azure")
+        payload_azure = json.loads(proc_azure.stdout)
+        check(
+            "--only azure scans only the .azure token-cache files",
+            all(
+                Path(f["path"]).name == "msal_token_cache.json"
+                and ".azure" in Path(f["path"]).parts
+                for f in payload_azure["findings"]
+            )
+            and len(payload_azure["findings"]) > 0,
+        )
+
         proc_kubeconfig = run_cli(home, "--json", "--only", "kubeconfig")
         payload_kubeconfig = json.loads(proc_kubeconfig.stdout)
         check(

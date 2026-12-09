@@ -4611,6 +4611,34 @@ def iter_tccli_targets(home: Path):
         yield from sorted(tccli_dir.glob("*.credential"))
 
 
+def iter_azure_targets(home: Path):
+    """Yield Azure CLI (az) token-cache files under ~/.azure.
+
+    Azure CLI keeps its local state in ~/.azure (overridable
+    via AZURE_CONFIG_DIR). Since 2.30.0 it uses MSAL: the MSAL
+    token cache (msal_token_cache.json) and the service
+    principal entries (service_principal_entries.json) are
+    saved as plaintext files on Linux and macOS, per
+    Microsoft Learn's MSAL-based Azure CLI documentation
+    (verified 2026-12-10). Pre-2.30 versions saved ADAL tokens
+    to the legacy accessTokens.json in the same directory.
+    The cached access tokens are JWTs, caught by the existing
+    jwt pattern. No existing target reached ~/.azure. No
+    local install existed on the measured machines, so the
+    fixture layout is documentation-based.
+    """
+    azure_dir = home / ".azure"
+    if azure_dir.is_dir():
+        for name in (
+            "msal_token_cache.json",
+            "service_principal_entries.json",
+            "accessTokens.json",
+        ):
+            candidate = azure_dir / name
+            if candidate.is_file():
+                yield candidate
+
+
 def iter_pulumi_targets(home: Path):
     """Yield Pulumi CLI's credentials file under ~/.pulumi.
 
@@ -7672,6 +7700,12 @@ def run(
             targets.extend(tccli_files)
         else:
             print("note: tccli credentials not found, skipped", file=sys.stderr)
+    if only in (None, "azure"):
+        azure_files = list(iter_azure_targets(home))
+        if azure_files:
+            targets.extend(azure_files)
+        else:
+            print("note: azure token cache not found, skipped", file=sys.stderr)
     if only in (None, "aws"):
         aws_files = list(iter_aws_targets(home))
         if aws_files:
@@ -8666,7 +8700,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure"],
         default=None,
         help="Scan only one agent's records.",
     )
