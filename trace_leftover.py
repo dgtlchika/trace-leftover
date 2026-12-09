@@ -4258,6 +4258,34 @@ def iter_netlify_targets(home: Path):
             yield config_file
 
 
+def iter_wrangler_targets(home: Path):
+    """Yield Wrangler's user auth config files holding OAuth tokens.
+
+    `wrangler login` writes its OAuth credentials (oauth_token /
+    refresh_token fields of the UserAuthConfig record) to a
+    plaintext TOML user auth config file -- typically
+    ~/.config/.wrangler/config/default.toml on Linux/macOS,
+    with the legacy home-dir layout at
+    ~/.wrangler/config/default.toml (cloudflare/workers-sdk
+    packages/workers-auth: config-file/auth.ts defines the
+    oauth_token / refresh_token fields, and its CHANGELOG entry
+    for the 0600-permissions tightening names the
+    ~/.config/.wrangler/config/default.toml location; verified
+    2026-12-09). Newer Wrangler versions may keep the token in
+    an encrypted store instead, but leftover plaintext copies
+    in these files remain a working credential. No existing
+    target reached either location. No local install existed
+    on the measured machines, so the fixture layout is
+    documentation-based.
+    """
+    for config_file in (
+        home / ".config" / ".wrangler" / "config" / "default.toml",
+        home / ".wrangler" / "config" / "default.toml",
+    ):
+        if config_file.is_file():
+            yield config_file
+
+
 def iter_pulumi_targets(home: Path):
     """Yield Pulumi CLI's credentials file under ~/.pulumi.
 
@@ -7229,6 +7257,12 @@ def run(
             targets.extend(netlify_files)
         else:
             print("note: netlify config.json not found, skipped", file=sys.stderr)
+    if only in (None, "wrangler"):
+        wrangler_files = list(iter_wrangler_targets(home))
+        if wrangler_files:
+            targets.extend(wrangler_files)
+        else:
+            print("note: wrangler default.toml not found, skipped", file=sys.stderr)
     if only in (None, "pulumi"):
         pulumi_files = list(iter_pulumi_targets(home))
         if pulumi_files:
@@ -8217,7 +8251,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler"],
         default=None,
         help="Scan only one agent's records.",
     )

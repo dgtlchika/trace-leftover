@@ -694,6 +694,17 @@ def main() -> int:
             and len(payload_netlify["findings"]) > 0,
         )
 
+        proc_wrangler = run_cli(home, "--json", "--only", "wrangler")
+        payload_wrangler = json.loads(proc_wrangler.stdout)
+        check(
+            "--only wrangler scans only the wrangler default.toml files",
+            all(
+                Path(f["path"]).name == "default.toml"
+                for f in payload_wrangler["findings"]
+            )
+            and len(payload_wrangler["findings"]) > 0,
+        )
+
         proc_pulumi = run_cli(home, "--json", "--only", "pulumi")
         payload_pulumi = json.loads(proc_pulumi.stdout)
         check(

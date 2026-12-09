@@ -1109,6 +1109,17 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Wrangler (Cloudflare): ~/.config/.wrangler/config/default.toml
+    # `wrangler login` stores oauth_token / refresh_token in
+    # this plaintext TOML user auth config file, per
+    # cloudflare/workers-sdk (workers-auth).
+    (root / ".config" / ".wrangler" / "config").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / ".wrangler" / "config" / "default.toml").write_text(
+        'oauth_token = "' + DUMMIES["openai_api_key"] + '"\n'
+        'refresh_token = "' + DUMMIES["generic_assignment"] + '"\n',
+        encoding="utf-8",
+    )
+
     # --- Pulumi CLI: ~/.pulumi/credentials.json
     # After `pulumi login`, credentials are recorded in this
     # JSON file (accessTokens map), per Pulumi's own docs.
@@ -3046,6 +3057,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".netrc", "wandb_api_key"),
     ("access-token", "supabase_access_token"),
     ("config.json", "netlify_access_token"),
+    ("default.toml", "openai_api_key"),
     ("credentials.json", "pulumi_access_token"),
     ("config.yaml", "digitalocean_token"),
     ("credentials.tfrc.json", "openai_api_key"),
