@@ -2057,6 +2057,21 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- yaicli: ~/.config/yaicli/config.ini + ~/.yaicli_history
+    # YAICLI keeps the provider API key in plaintext in its INI
+    # config file and the interaction history in a loose
+    # home-root file.
+    yaicli_config_dir = root / ".config" / "yaicli"
+    yaicli_config_dir.mkdir(parents=True)
+    (yaicli_config_dir / "config.ini").write_text(
+        "[core]\nAPI_KEY=" + DUMMIES["openai_api_key"] + "\n",
+        encoding="utf-8",
+    )
+    (root / ".yaicli_history").write_text(
+        "chat: " + DUMMIES["github_token_classic"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- elia: ~/.config/elia + ~/.local/share/elia --------------------
     # Elia keeps config.toml (whose [[models]] entries can carry a
     # plaintext api_key) in the XDG config folder and every

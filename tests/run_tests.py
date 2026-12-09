@@ -605,6 +605,18 @@ def main() -> int:
             and len(payload_lemonpie["findings"]) > 0,
         )
 
+        proc_yaicli = run_cli(home, "--json", "--only", "yaicli")
+        payload_yaicli = json.loads(proc_yaicli.stdout)
+        check(
+            "--only yaicli scans only the YAICLI config and history files",
+            all(
+                "yaicli" in Path(f["path"]).parts
+                or ".yaicli_history" in Path(f["path"]).parts
+                for f in payload_yaicli["findings"]
+            )
+            and len(payload_yaicli["findings"]) > 0,
+        )
+
         proc_elia = run_cli(home, "--json", "--only", "elia")
         payload_elia = json.loads(proc_elia.stdout)
         check(

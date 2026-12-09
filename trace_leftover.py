@@ -6287,6 +6287,34 @@ def iter_lemonpie_targets(config_dir: Path, sessions_dir: Path):
                 yield path
 
 
+def iter_yaicli_targets(home: Path):
+    """Yield YAICLI's config file and its interaction history file.
+
+    YAICLI (the `yaicli` package on PyPI, the `ai` CLI), a
+    terminal AI assistant, stores the provider API key in
+    plaintext in its INI config file
+    ~/.config/yaicli/config.ini (its PyPI README "Configuration"
+    section, verified 2026-12-09, states the first run creates
+    that file and the user edits it to add the API key), and it
+    keeps the history of the user's interactions -- prompts and
+    the commands discussed, up to 500 entries by default -- in
+    ~/.yaicli_history in the home root. Both were outside every
+    existing target: no target reaches the yaicli config folder,
+    and the loose home-root history file is the same blind spot
+    the aicommits target covers for its own home-root file. The
+    saved-chat folder is user-configurable and defaults to a
+    temp directory, so it stays out of scope. No local install
+    existed on the measured machines, so the fixture layout is
+    documentation-based.
+    """
+    config_file = home / ".config" / "yaicli" / "config.ini"
+    if config_file.is_file():
+        yield config_file
+    history_file = home / ".yaicli_history"
+    if history_file.is_file():
+        yield history_file
+
+
 def iter_elia_targets(config_dir: Path, data_dir: Path):
     """Yield files to scan under the Elia config and data folders.
 
@@ -7205,6 +7233,13 @@ def run(
                 targets.extend(iter_lemonpie_targets(lemonpie_config, lemonpie_sessions))
         if not lemonpie_found:
             print(f"note: {home / '.config' / 'lemonpie'} not found, skipped", file=sys.stderr)
+    if only in (None, "yaicli"):
+        yaicli_config = home / ".config" / "yaicli" / "config.ini"
+        yaicli_history = home / ".yaicli_history"
+        if yaicli_config.is_file() or yaicli_history.is_file():
+            targets.extend(iter_yaicli_targets(home))
+        else:
+            print(f"note: {yaicli_config} not found, skipped", file=sys.stderr)
     if only in (None, "elia"):
         elia_config = home / ".config" / "elia"
         elia_data = home / ".local" / "share" / "elia"
@@ -7351,7 +7386,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli"],
         default=None,
         help="Scan only one agent's records.",
     )
