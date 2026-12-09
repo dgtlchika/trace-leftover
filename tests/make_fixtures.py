@@ -2088,6 +2088,24 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- devin: ~/.config/devin + ~/.local/share/devin
+    # Devin CLI keeps its MCP config (whose server env blocks can
+    # carry plaintext secrets) in ~/.config/devin/mcp_config.json
+    # and the persistent plaintext API token from `devin auth
+    # login` in ~/.local/share/devin/credentials.toml.
+    devin_config_dir = root / ".config" / "devin"
+    devin_config_dir.mkdir(parents=True)
+    (devin_config_dir / "mcp_config.json").write_text(
+        json.dumps({"mcpServers": {"fixture": {"env": {"OPENAI_API_KEY": DUMMIES["openai_api_key"]}}}}),
+        encoding="utf-8",
+    )
+    devin_data_dir = root / ".local" / "share" / "devin"
+    devin_data_dir.mkdir(parents=True)
+    (devin_data_dir / "credentials.toml").write_text(
+        'api_token = "' + DUMMIES["github_token_classic"] + '"\n',
+        encoding="utf-8",
+    )
+
     # --- nanocoder: ~/.config/nanocoder + ~/.local/share/nanocoder
     # Nanocoder keeps its plaintext provider apiKey in the
     # agents.config.json of its config folder and its full
@@ -2895,6 +2913,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("elia.sqlite", "github_token_classic"),
     ("khoj.yml", "openai_api_key"),
     ("agents.config.json", "openai_api_key"),
+    ("mcp_config.json", "openai_api_key"),
+    ("credentials.toml", "github_token_classic"),
     ("nanocoder-session-fixture.json", "github_token_classic"),
     ("khoj-conversation-logs-fixture.json", "github_token_classic"),
     (".env", "openai_api_key"),

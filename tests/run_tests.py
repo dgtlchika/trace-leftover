@@ -628,6 +628,17 @@ def main() -> int:
             and len(payload_parllama["findings"]) > 0,
         )
 
+        proc_devin = run_cli(home, "--json", "--only", "devin")
+        payload_devin = json.loads(proc_devin.stdout)
+        check(
+            "--only devin scans only the Devin config and data folders",
+            all(
+                "devin" in Path(f["path"]).parts
+                for f in payload_devin["findings"]
+            )
+            and len(payload_devin["findings"]) > 0,
+        )
+
         proc_nanocoder = run_cli(home, "--json", "--only", "nanocoder")
         payload_nanocoder = json.loads(proc_nanocoder.stdout)
         check(

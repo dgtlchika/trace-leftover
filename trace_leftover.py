@@ -6350,6 +6350,42 @@ def iter_parllama_targets(data_dir: Path):
                 yield path
 
 
+def iter_devin_targets(devin_dir: Path):
+    """Yield record files under one Devin CLI per-user folder.
+
+    Devin CLI (Cognition's terminal coding agent) follows the XDG
+    base-directory layout on both macOS and Linux and keeps its
+    per-user state in two folders (its official documentation,
+    docs.devin.ai "Devin Auth", "Configuration File" and the
+    air-gapped "On-Disk Formats" pages, verified 2026-12-09).
+    The configuration folder -- ~/.config/devin -- holds
+    config.json (user settings) and mcp_config.json, whose MCP
+    server entries can carry plaintext secrets in their env
+    blocks. The data folder -- ~/.local/share/devin -- holds
+    credentials.toml, the persistent plaintext API token written
+    by `devin auth login`, sso_tokens.toml, the SSO token cache,
+    and the session history database cli/sessions.db (the
+    standard build's product subdirectory is `cli`; the
+    air-gapped build uses `cli-federal` beside it), whose rows
+    hold conversation content. On Windows both folders collapse
+    into %APPDATA%\\devin. The bundled SDK CLI keeps the same
+    kinds of state under ~/.devin-sdk, wired separately in run().
+    All of that was outside every existing target.
+    No local install existed on the measured machines, so the
+    fixture layout is documentation-based.
+    """
+    if devin_dir.is_dir():
+        for path in sorted(devin_dir.rglob("*")):
+            if not path.is_file():
+                continue
+            if path.suffix in {
+                ".json", ".jsonl", ".txt", ".md", ".log",
+                ".yaml", ".yml", ".toml", ".ini",
+                ".db", ".sqlite", ".sqlite3",
+            }:
+                yield path
+
+
 def iter_nanocoder_targets(nanocoder_dir: Path):
     """Yield record files under one Nanocoder per-user folder.
 
@@ -7354,6 +7390,24 @@ def run(
             targets.extend(iter_parllama_targets(parllama_dir))
         else:
             print(f"note: {parllama_dir} not found, skipped", file=sys.stderr)
+    if only in (None, "devin"):
+        devin_found = False
+        devin_seen: set[str] = set()
+        for devin_dir in (
+            home / ".config" / "devin",
+            home / ".local" / "share" / "devin",
+            home / ".devin-sdk",
+            home / "AppData" / "Roaming" / "devin",
+        ):
+            if devin_dir.is_dir():
+                devin_key = str(devin_dir.resolve()).casefold()
+                if devin_key in devin_seen:
+                    continue
+                devin_seen.add(devin_key)
+                devin_found = True
+                targets.extend(iter_devin_targets(devin_dir))
+        if not devin_found:
+            print(f"note: {home / '.config' / 'devin'} not found, skipped", file=sys.stderr)
     if only in (None, "nanocoder"):
         nanocoder_found = False
         nanocoder_seen: set[str] = set()
@@ -7532,7 +7586,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin"],
         default=None,
         help="Scan only one agent's records.",
     )
