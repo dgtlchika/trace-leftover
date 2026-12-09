@@ -6180,6 +6180,34 @@ def iter_tenere_targets(tenere_dir: Path):
                 yield path
 
 
+def iter_smartcat_targets(smartcat_dir: Path):
+    """Yield smartcat's credential, prompt and conversation files.
+
+    smartcat (efugier/smartcat), the pipe-friendly CLI that puts an
+    LLM behind `cat`, keeps all of its per-user state in one config
+    folder -- $HOME/.config/smartcat by default, overridable with
+    SMARTCAT_CONFIG_PATH (its own README "Configuration" section and
+    src/config/mod.rs, verified 2026-12-09). Three TOML files live
+    there: .api_configs.toml, the credential store whose per-provider
+    sections carry a plaintext api_key; prompts.toml, the prompt
+    templates; and conversation.toml, the auto-managed record of the
+    latest conversation, which can quote anything piped through the
+    tool. That folder was outside every existing target, so its
+    top-level text records -- including the dotfile credential store,
+    whose .toml suffix is matched explicitly -- are yielded. No local
+    install existed on the measured machines, so the fixture layout
+    is documentation-based.
+    """
+    if smartcat_dir.is_dir():
+        for path in sorted(smartcat_dir.iterdir()):
+            if not path.is_file():
+                continue
+            if path.name == ".api_configs.toml" or path.suffix in {
+                ".toml", ".json", ".jsonl", ".txt", ".md", ".log", ".yaml", ".yml",
+            }:
+                yield path
+
+
 def iter_elia_targets(config_dir: Path, data_dir: Path):
     """Yield files to scan under the Elia config and data folders.
 
@@ -7072,6 +7100,12 @@ def run(
                 targets.extend(iter_tenere_targets(tenere_dir))
         if not tenere_found:
             print(f"note: {home / '.config' / 'tenere'} not found, skipped", file=sys.stderr)
+    if only in (None, "smartcat"):
+        smartcat_dir = home / ".config" / "smartcat"
+        if smartcat_dir.is_dir():
+            targets.extend(iter_smartcat_targets(smartcat_dir))
+        else:
+            print(f"note: {smartcat_dir} not found, skipped", file=sys.stderr)
     if only in (None, "elia"):
         elia_config = home / ".config" / "elia"
         elia_data = home / ".local" / "share" / "elia"
@@ -7218,7 +7252,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat"],
         default=None,
         help="Scan only one agent's records.",
     )

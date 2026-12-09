@@ -572,6 +572,17 @@ def main() -> int:
             and len(payload_tenere["findings"]) > 0,
         )
 
+        proc_smartcat = run_cli(home, "--json", "--only", "smartcat")
+        payload_smartcat = json.loads(proc_smartcat.stdout)
+        check(
+            "--only smartcat scans only the smartcat config folder",
+            all(
+                "smartcat" in Path(f["path"]).parts
+                for f in payload_smartcat["findings"]
+            )
+            and len(payload_smartcat["findings"]) > 0,
+        )
+
         proc_elia = run_cli(home, "--json", "--only", "elia")
         payload_elia = json.loads(proc_elia.stdout)
         check(

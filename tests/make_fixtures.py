@@ -2009,6 +2009,21 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- smartcat: ~/.config/smartcat ---------------------------------
+    # smartcat keeps .api_configs.toml (per-provider plaintext api_key
+    # entries), prompts.toml and conversation.toml (the latest chat)
+    # together in its single config folder.
+    smartcat_dir = root / ".config" / "smartcat"
+    smartcat_dir.mkdir(parents=True)
+    (smartcat_dir / ".api_configs.toml").write_text(
+        'api_key = "' + DUMMIES["openai_api_key"] + '"\n',
+        encoding="utf-8",
+    )
+    (smartcat_dir / "conversation.toml").write_text(
+        "Authorization: Bearer " + DUMMIES["bearer_token"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- elia: ~/.config/elia + ~/.local/share/elia --------------------
     # Elia keeps config.toml (whose [[models]] entries can carry a
     # plaintext api_key) in the XDG config folder and every
@@ -2774,6 +2789,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.toml", "openai_api_key"),
     ("tenere.archive-0", "slack_token"),
     ("tenere.archive-1", "bearer_token"),
+    (".api_configs.toml", "openai_api_key"),
+    ("conversation.toml", "bearer_token"),
     ("elia.sqlite", "github_token_classic"),
     ("chatgptcli-thread-fixture.json", "github_token_classic"),
     ("auth_token", "github_token_classic"),
