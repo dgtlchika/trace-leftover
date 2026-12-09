@@ -2040,6 +2040,23 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- lemonpie: ~/.config/lemonpie + ~/.local/share/lemonpie/sessions
+    # LemonPie keeps its config (with the server URL) in the XDG
+    # config folder and every chat session's history under the
+    # sessions/ folder of the XDG data folder.
+    lemonpie_config_dir = root / ".config" / "lemonpie"
+    lemonpie_config_dir.mkdir(parents=True)
+    (lemonpie_config_dir / "config.json").write_text(
+        json.dumps({"api_key": DUMMIES["openai_api_key"]}) + "\n",
+        encoding="utf-8",
+    )
+    lemonpie_sessions_dir = root / ".local" / "share" / "lemonpie" / "sessions"
+    lemonpie_sessions_dir.mkdir(parents=True)
+    (lemonpie_sessions_dir / "session-fixture.jsonl").write_text(
+        "chat: " + DUMMIES["github_token_classic"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- elia: ~/.config/elia + ~/.local/share/elia --------------------
     # Elia keeps config.toml (whose [[models]] entries can carry a
     # plaintext api_key) in the XDG config folder and every
@@ -2806,6 +2823,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("tenere.archive-0", "slack_token"),
     ("tenere.archive-1", "bearer_token"),
     (".api_configs.toml", "openai_api_key"),
+    ("session-fixture.jsonl", "github_token_classic"),
     ("conversation.toml", "bearer_token"),
     ("elia.sqlite", "github_token_classic"),
     ("chatgptcli-thread-fixture.json", "github_token_classic"),

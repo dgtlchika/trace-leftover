@@ -6246,6 +6246,47 @@ def iter_konsolai_targets(konsolai_dir: Path):
                 yield path
 
 
+def iter_lemonpie_targets(config_dir: Path, sessions_dir: Path):
+    """Yield LemonPie's config records and saved session histories.
+
+    LemonPie (famousastronaut/lemonpie, distributed as the
+    lemonpie-cli package on PyPI), a lightweight terminal client
+    for a local Ollama server, keeps its configuration and its
+    persisted chat sessions in the OS-standard user directories
+    resolved through platformdirs (its PyPI README "Configuration"
+    section, verified 2026-12-09): the config folder is
+    ~/.config/lemonpie on Linux and ~/Library/Application
+    Support/lemonpie on macOS, and the session histories live in a
+    sessions/ folder under ~/.local/share/lemonpie on Linux and
+    under the same Application Support folder on macOS. The config
+    file there holds the server URL -- a URL that can embed
+    credentials for a remote or proxied Ollama endpoint -- and
+    every session file holds the full prompt/response history of a
+    chat, which can quote anything the user discussed, including
+    pasted secrets. Both folders were outside every existing
+    target, so the config folder's top-level text records and the
+    session folder's text records are yielded. No local install
+    existed on the measured machines, so the fixture layout is
+    documentation-based.
+    """
+    if config_dir.is_dir():
+        for path in sorted(config_dir.iterdir()):
+            if not path.is_file():
+                continue
+            if path.suffix in {
+                ".toml", ".json", ".jsonl", ".txt", ".md", ".log", ".yaml", ".yml",
+            }:
+                yield path
+    if sessions_dir.is_dir():
+        for path in sorted(sessions_dir.iterdir()):
+            if not path.is_file():
+                continue
+            if path.suffix in {
+                ".toml", ".json", ".jsonl", ".txt", ".md", ".log", ".yaml", ".yml",
+            }:
+                yield path
+
+
 def iter_elia_targets(config_dir: Path, data_dir: Path):
     """Yield files to scan under the Elia config and data folders.
 
@@ -7150,6 +7191,20 @@ def run(
             targets.extend(iter_konsolai_targets(konsolai_dir))
         else:
             print(f"note: {konsolai_dir} not found, skipped", file=sys.stderr)
+    if only in (None, "lemonpie"):
+        lemonpie_found = False
+        for lemonpie_config, lemonpie_sessions in (
+            (home / ".config" / "lemonpie", home / ".local" / "share" / "lemonpie" / "sessions"),
+            (
+                home / "Library" / "Application Support" / "lemonpie",
+                home / "Library" / "Application Support" / "lemonpie" / "sessions",
+            ),
+        ):
+            if lemonpie_config.is_dir() or lemonpie_sessions.is_dir():
+                lemonpie_found = True
+                targets.extend(iter_lemonpie_targets(lemonpie_config, lemonpie_sessions))
+        if not lemonpie_found:
+            print(f"note: {home / '.config' / 'lemonpie'} not found, skipped", file=sys.stderr)
     if only in (None, "elia"):
         elia_config = home / ".config" / "elia"
         elia_data = home / ".local" / "share" / "elia"
@@ -7296,7 +7351,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie"],
         default=None,
         help="Scan only one agent's records.",
     )

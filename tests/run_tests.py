@@ -594,6 +594,17 @@ def main() -> int:
             and len(payload_konsolai["findings"]) > 0,
         )
 
+        proc_lemonpie = run_cli(home, "--json", "--only", "lemonpie")
+        payload_lemonpie = json.loads(proc_lemonpie.stdout)
+        check(
+            "--only lemonpie scans only the LemonPie config and sessions folders",
+            all(
+                "lemonpie" in Path(f["path"]).parts
+                for f in payload_lemonpie["findings"]
+            )
+            and len(payload_lemonpie["findings"]) > 0,
+        )
+
         proc_elia = run_cli(home, "--json", "--only", "elia")
         payload_elia = json.loads(proc_elia.stdout)
         check(
