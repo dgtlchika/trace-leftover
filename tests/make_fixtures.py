@@ -1239,6 +1239,27 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Oracle Cloud Infrastructure CLI (oci): ~/.oci/oci_api_key.pem
+    # oci setup config writes the API signing private key in
+    # PEM format next to ~/.oci/config, whose key_file entry
+    # points at it.
+    (root / ".oci").mkdir(parents=True, exist_ok=True)
+    (root / ".oci" / "config").write_text(
+        "[DEFAULT]\n"
+        "user=ocid1.user.oc1..fixture\n"
+        "fingerprint=00:11:22:33:44:55:66:77:88:99:aa:bb:cc:dd:ee:ff\n"
+        "key_file=~/.oci/oci_api_key.pem\n"
+        "tenancy=ocid1.tenancy.oc1..fixture\n"
+        "region=us-ashburn-1\n",
+        encoding="utf-8",
+    )
+    (root / ".oci" / "oci_api_key.pem").write_text(
+        DUMMIES["private_key_block"] + "\n"
+        "fixture-key-body\n"
+        "-----END OPENSSH PRIVATE KEY-----\n",
+        encoding="utf-8",
+    )
+
     # --- Scaleway CLI (scw): ~/.config/scw/config.yaml
     # The shared Scaleway config file saves the API
     # secret_key in plaintext YAML.
@@ -3409,6 +3430,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("default.credential", "tencent_secret_id"),
     ("msal_token_cache.json", "jwt"),
     ("application_default_credentials.json", "google_oauth_client_secret"),
+    ("oci_api_key.pem", "private_key_block"),
     ("upctl.yaml", "generic_assignment"),
     ("exoscale.toml", "generic_assignment"),
     ("n8n.log", "bearer_token"),

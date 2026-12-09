@@ -856,6 +856,18 @@ def main() -> int:
             and len(payload_gcloud["findings"]) > 0,
         )
 
+        proc_oci = run_cli(home, "--json", "--only", "oci")
+        payload_oci = json.loads(proc_oci.stdout)
+        check(
+            "--only oci scans only the .oci credential files",
+            all(
+                Path(f["path"]).name == "oci_api_key.pem"
+                and ".oci" in Path(f["path"]).parts
+                for f in payload_oci["findings"]
+            )
+            and len(payload_oci["findings"]) > 0,
+        )
+
         proc_kubeconfig = run_cli(home, "--json", "--only", "kubeconfig")
         payload_kubeconfig = json.loads(proc_kubeconfig.stdout)
         check(
