@@ -1120,6 +1120,15 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Vercel CLI: ~/.local/share/com.vercel.cli/auth.json
+    # The CLI stores its login token in this plaintext JSON
+    # auth file, per vercel/vercel (cli-config paths).
+    (root / ".local" / "share" / "com.vercel.cli").mkdir(parents=True, exist_ok=True)
+    (root / ".local" / "share" / "com.vercel.cli" / "auth.json").write_text(
+        '{\n  "token": "' + DUMMIES["openai_api_key"] + '"\n}\n',
+        encoding="utf-8",
+    )
+
     # --- Pulumi CLI: ~/.pulumi/credentials.json
     # After `pulumi login`, credentials are recorded in this
     # JSON file (accessTokens map), per Pulumi's own docs.
@@ -3058,6 +3067,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("access-token", "supabase_access_token"),
     ("config.json", "netlify_access_token"),
     ("default.toml", "openai_api_key"),
+    ("auth.json", "openai_api_key"),
     ("credentials.json", "pulumi_access_token"),
     ("config.yaml", "digitalocean_token"),
     ("credentials.tfrc.json", "openai_api_key"),

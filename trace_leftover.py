@@ -4286,6 +4286,33 @@ def iter_wrangler_targets(home: Path):
             yield config_file
 
 
+def iter_vercel_targets(home: Path):
+    """Yield Vercel CLI auth files holding the account access token.
+
+    The Vercel CLI stores its login token in a plaintext JSON
+    auth file named auth.json (its AuthConfig record's token
+    field) inside the platform data directory for
+    com.vercel.cli -- ~/.local/share/com.vercel.cli/auth.json
+    on Linux and ~/Library/Application Support/com.vercel.cli/
+    auth.json on macOS, with the legacy layout at ~/.now/
+    auth.json (vercel/vercel packages/cli-config/src/paths.ts:
+    getDataPath() resolves the com.vercel.cli data directory
+    via xdg-app-paths, getGlobalPathConfig() lists ~/.now as
+    the legacy config location, and getAuthConfigFilePath()
+    names the file auth.json; verified 2026-12-09 via gh api).
+    No existing target reached any of these locations. No
+    local install existed on the measured machines, so the
+    fixture layout is documentation-based.
+    """
+    for auth_file in (
+        home / ".local" / "share" / "com.vercel.cli" / "auth.json",
+        home / "Library" / "Application Support" / "com.vercel.cli" / "auth.json",
+        home / ".now" / "auth.json",
+    ):
+        if auth_file.is_file():
+            yield auth_file
+
+
 def iter_pulumi_targets(home: Path):
     """Yield Pulumi CLI's credentials file under ~/.pulumi.
 
@@ -7263,6 +7290,12 @@ def run(
             targets.extend(wrangler_files)
         else:
             print("note: wrangler default.toml not found, skipped", file=sys.stderr)
+    if only in (None, "vercel"):
+        vercel_files = list(iter_vercel_targets(home))
+        if vercel_files:
+            targets.extend(vercel_files)
+        else:
+            print("note: vercel auth.json not found, skipped", file=sys.stderr)
     if only in (None, "pulumi"):
         pulumi_files = list(iter_pulumi_targets(home))
         if pulumi_files:
@@ -8251,7 +8284,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel"],
         default=None,
         help="Scan only one agent's records.",
     )

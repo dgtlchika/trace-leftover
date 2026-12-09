@@ -705,6 +705,17 @@ def main() -> int:
             and len(payload_wrangler["findings"]) > 0,
         )
 
+        proc_vercel = run_cli(home, "--json", "--only", "vercel")
+        payload_vercel = json.loads(proc_vercel.stdout)
+        check(
+            "--only vercel scans only the vercel auth.json files",
+            all(
+                Path(f["path"]).name == "auth.json"
+                for f in payload_vercel["findings"]
+            )
+            and len(payload_vercel["findings"]) > 0,
+        )
+
         proc_pulumi = run_cli(home, "--json", "--only", "pulumi")
         payload_pulumi = json.loads(proc_pulumi.stdout)
         check(
