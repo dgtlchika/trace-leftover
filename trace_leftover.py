@@ -6149,6 +6149,37 @@ def iter_letta_targets(letta_dir: Path):
     yield from _iter_tree(local_backend / "providers")
 
 
+def iter_tenere_targets(tenere_dir: Path):
+    """Yield Tenere's config and chat-history files under one root.
+
+    Tenere (pythops/tenere), the Rust TUI for chatting with LLMs,
+    resolves its per-user folders through the `dirs` crate (its own
+    src/config.rs and src/history.rs, verified 2026-12-09): the
+    configuration is config.toml inside the OS config folder's
+    tenere/ directory -- ~/.config/tenere on Linux,
+    ~/Library/Application Support/tenere on macOS,
+    ~/AppData/Roaming/tenere on Windows -- and its [chatgpt]
+    openai_api_key and [llamacpp] api_key entries can carry
+    plaintext API keys. Every saved chat is written as an
+    extensionless tenere.archive-<index> file inside the OS data
+    folder's tenere/ directory -- ~/.local/share/tenere on Linux,
+    the same Application Support / Roaming folder as the config on
+    macOS / Windows -- and the loader reads back every file in that
+    folder as chat history. Both folders were outside every
+    existing target, so a root's top-level text records and its
+    tenere.archive* files are yielded. No local install existed on
+    the measured machines, so the fixture layout is source-based.
+    """
+    if tenere_dir.is_dir():
+        for path in sorted(tenere_dir.iterdir()):
+            if not path.is_file():
+                continue
+            if path.name.startswith("tenere.archive") or path.suffix in {
+                ".json", ".jsonl", ".txt", ".md", ".log", ".yaml", ".yml", ".toml",
+            }:
+                yield path
+
+
 def iter_elia_targets(config_dir: Path, data_dir: Path):
     """Yield files to scan under the Elia config and data folders.
 
@@ -7023,6 +7054,24 @@ def run(
         letta_config_dir = home / ".config" / "letta"
         if letta_config_dir.is_dir():
             targets.extend(iter_letta_targets(letta_config_dir))
+    if only in (None, "tenere"):
+        tenere_found = False
+        tenere_seen: set[str] = set()
+        for tenere_dir in (
+            home / ".config" / "tenere",
+            home / ".local" / "share" / "tenere",
+            home / "Library" / "Application Support" / "tenere",
+            home / "AppData" / "Roaming" / "tenere",
+        ):
+            if tenere_dir.is_dir():
+                tenere_key = str(tenere_dir.resolve()).casefold()
+                if tenere_key in tenere_seen:
+                    continue
+                tenere_seen.add(tenere_key)
+                tenere_found = True
+                targets.extend(iter_tenere_targets(tenere_dir))
+        if not tenere_found:
+            print(f"note: {home / '.config' / 'tenere'} not found, skipped", file=sys.stderr)
     if only in (None, "elia"):
         elia_config = home / ".config" / "elia"
         elia_data = home / ".local" / "share" / "elia"
@@ -7169,7 +7218,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere"],
         default=None,
         help="Scan only one agent's records.",
     )

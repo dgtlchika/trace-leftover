@@ -1987,6 +1987,28 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- tenere: ~/.config/tenere + ~/.local/share/tenere ------------
+    # Tenere keeps config.toml (whose [chatgpt] openai_api_key can be
+    # a plaintext API key) in the OS config folder and every saved
+    # chat as an extensionless tenere.archive-<index> file in the OS
+    # data folder.
+    tenere_config_dir = root / ".config" / "tenere"
+    tenere_config_dir.mkdir(parents=True)
+    (tenere_config_dir / "config.toml").write_text(
+        'openai_api_key = "' + DUMMIES["openai_api_key"] + '"\n',
+        encoding="utf-8",
+    )
+    tenere_data_dir = root / ".local" / "share" / "tenere"
+    tenere_data_dir.mkdir(parents=True)
+    (tenere_data_dir / "tenere.archive-0").write_text(
+        "chat: " + DUMMIES["slack_token"] + "\n",
+        encoding="utf-8",
+    )
+    (tenere_data_dir / "tenere.archive-1").write_text(
+        "Authorization: Bearer " + DUMMIES["bearer_token"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- elia: ~/.config/elia + ~/.local/share/elia --------------------
     # Elia keeps config.toml (whose [[models]] entries can carry a
     # plaintext api_key) in the XDG config folder and every
@@ -2749,6 +2771,9 @@ EXPECTED: set[tuple[str, str]] = {
     ("letta-transcript-fixture.jsonl", "slack_token"),
     ("letta-messages-fixture.jsonl", "bearer_token"),
     ("letta-provider-auth-fixture.json", "anthropic_api_key"),
+    ("config.toml", "openai_api_key"),
+    ("tenere.archive-0", "slack_token"),
+    ("tenere.archive-1", "bearer_token"),
     ("elia.sqlite", "github_token_classic"),
     ("chatgptcli-thread-fixture.json", "github_token_classic"),
     ("auth_token", "github_token_classic"),

@@ -561,6 +561,17 @@ def main() -> int:
             and len(payload_letta["findings"]) > 0,
         )
 
+        proc_tenere = run_cli(home, "--json", "--only", "tenere")
+        payload_tenere = json.loads(proc_tenere.stdout)
+        check(
+            "--only tenere scans only the Tenere config and data folders",
+            all(
+                "tenere" in Path(f["path"]).parts
+                for f in payload_tenere["findings"]
+            )
+            and len(payload_tenere["findings"]) > 0,
+        )
+
         proc_elia = run_cli(home, "--json", "--only", "elia")
         payload_elia = json.loads(proc_elia.stdout)
         check(
