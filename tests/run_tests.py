@@ -650,6 +650,17 @@ def main() -> int:
             and len(payload_n8n["findings"]) > 0,
         )
 
+        proc_nodered = run_cli(home, "--json", "--only", "nodered")
+        payload_nodered = json.loads(proc_nodered.stdout)
+        check(
+            "--only nodered scans only the Node-RED user directory",
+            all(
+                ".node-red" in Path(f["path"]).parts
+                for f in payload_nodered["findings"]
+            )
+            and len(payload_nodered["findings"]) > 0,
+        )
+
         proc_flowise = run_cli(home, "--json", "--only", "flowise")
         payload_flowise = json.loads(proc_flowise.stdout)
         check(

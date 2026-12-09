@@ -2121,6 +2121,22 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- nodered: ~/.node-red (user directory)
+    nodered_dir = root / ".node-red"
+    nodered_dir.mkdir(parents=True)
+    (nodered_dir / "flows_cred.json").write_text(
+        "credential: " + DUMMIES["openai_api_key"] + "\n",
+        encoding="utf-8",
+    )
+    (nodered_dir / "settings.js").write_text(
+        'credentialSecret: "' + DUMMIES["openai_api_key"] + '"\n',
+        encoding="utf-8",
+    )
+    (nodered_dir / ".config.runtime.json").write_text(
+        "Authorization: Bearer " + DUMMIES["bearer_token"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- flowise: ~/.flowise (server data folder)
     # Flowise's SQLite database holds the saved Credentials
     # (provider API keys) and chat records, and its server logs
@@ -3005,6 +3021,9 @@ EXPECTED: set[tuple[str, str]] = {
     ("database.db", "openai_api_key"),
     ("config", "openai_api_key"),
     ("n8n.log", "bearer_token"),
+    ("flows_cred.json", "openai_api_key"),
+    ("settings.js", "openai_api_key"),
+    (".config.runtime.json", "bearer_token"),
     ("langflow.log", "bearer_token"),
     ("flowise.log", "bearer_token"),
     ("khoj-conversation-logs-fixture.json", "github_token_classic"),
