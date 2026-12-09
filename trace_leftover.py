@@ -6112,6 +6112,42 @@ def iter_textgen_targets(user_data_dir: Path):
     yield from _iter_tree(user_data_dir / "logs")
     yield from _iter_tree(user_data_dir / "settings")
 
+def iter_letta_targets(letta_dir: Path):
+    """Yield files to scan under ~/.letta (Letta / Letta Code).
+
+    Letta (formerly MemGPT) and its current CLI, Letta Code
+    (@letta-ai/letta-code), resolve all per-user state from the home
+    directory plus .letta on every OS, per the Letta Code settings
+    documentation and the letta-code source (settings-manager.ts,
+    verified 2026-12-09). At the top level sit settings.json -- the
+    global settings, whose env block and deprecated refreshToken can
+    carry credentials -- sessions.jsonl (one record per ended CLI
+    session) and, for the retired V1 Python server, letta.db /
+    sqlite.db, the SQLite store of agent state, memories and the
+    full message history. The transcripts/ tree holds the flattened
+    per-agent, per-conversation transcript.jsonl records, and the
+    local backend (lc-local-backend/) holds agents/*.json, the
+    per-conversation messages.jsonl histories and
+    providers/auth.json. All of those were outside every existing
+    target. The agents/ MemFS memory clones are git working copies
+    and the projects/ tree is spilled tool output per working
+    directory, so both stay out of scope. No local install existed
+    on the measured machines, so the fixture layout follows the
+    project's own documentation and source.
+    """
+    if letta_dir.is_dir():
+        db_name = re.compile(r"\.(db|sqlite|sqlite3)(-wal|-shm)?$")
+        for path in sorted(letta_dir.iterdir()):
+            if not path.is_file():
+                continue
+            if db_name.search(path.name) or path.suffix in {".jsonl", ".json", ".txt", ".md", ".log", ".yaml", ".yml", ".toml"}:
+                yield path
+    yield from _iter_tree(letta_dir / "transcripts")
+    local_backend = letta_dir / "lc-local-backend"
+    yield from _iter_tree(local_backend / "agents")
+    yield from _iter_tree(local_backend / "conversations")
+    yield from _iter_tree(local_backend / "providers")
+
 
 def iter_elia_targets(config_dir: Path, data_dir: Path):
     """Yield files to scan under the Elia config and data folders.
@@ -6976,6 +7012,17 @@ def run(
         if not textgen_found:
             textgen_default = home / "text-generation-webui" / "user_data"
             print(f"note: {textgen_default} not found, skipped", file=sys.stderr)
+    if only in (None, "letta"):
+        letta_dir = home / ".letta"
+        if letta_dir.is_dir():
+            targets.extend(iter_letta_targets(letta_dir))
+        else:
+            print(f"note: {letta_dir} not found, skipped", file=sys.stderr)
+        # A legacy settings path lives under ~/.config/letta, outside
+        # ~/.letta; scan its top-level records as part of this target.
+        letta_config_dir = home / ".config" / "letta"
+        if letta_config_dir.is_dir():
+            targets.extend(iter_letta_targets(letta_config_dir))
     if only in (None, "elia"):
         elia_config = home / ".config" / "elia"
         elia_data = home / ".local" / "share" / "elia"
@@ -7122,7 +7169,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta"],
         default=None,
         help="Scan only one agent's records.",
     )

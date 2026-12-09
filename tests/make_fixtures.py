@@ -1956,6 +1956,37 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- letta: ~/.letta ---------------------------------------------
+    # Letta Code keeps settings.json and sessions.jsonl at the top
+    # level of ~/.letta (the V1 server kept letta.db there), the
+    # flattened transcripts under transcripts/ and the local
+    # backend's message histories and provider auth under
+    # lc-local-backend/.
+    letta_dir = root / ".letta"
+    (letta_dir / "transcripts" / "agent-fixture" / "conv-fixture").mkdir(parents=True)
+    (letta_dir / "lc-local-backend" / "conversations" / "conv-fixture").mkdir(parents=True)
+    (letta_dir / "lc-local-backend" / "providers").mkdir(parents=True)
+    (letta_dir / "letta.db").write_text(
+        "history: " + DUMMIES["openai_api_key"] + "\n",
+        encoding="utf-8",
+    )
+    (letta_dir / "sessions.jsonl").write_text(
+        "chat: " + DUMMIES["github_token_classic"] + "\n",
+        encoding="utf-8",
+    )
+    (letta_dir / "transcripts" / "agent-fixture" / "conv-fixture" / "letta-transcript-fixture.jsonl").write_text(
+        'api_key = "' + DUMMIES["slack_token"] + '"\n',
+        encoding="utf-8",
+    )
+    (letta_dir / "lc-local-backend" / "conversations" / "conv-fixture" / "letta-messages-fixture.jsonl").write_text(
+        "Authorization: Bearer " + DUMMIES["bearer_token"] + "\n",
+        encoding="utf-8",
+    )
+    (letta_dir / "lc-local-backend" / "providers" / "letta-provider-auth-fixture.json").write_text(
+        json.dumps({"api_key": DUMMIES["anthropic_api_key"]}),
+        encoding="utf-8",
+    )
+
     # --- elia: ~/.config/elia + ~/.local/share/elia --------------------
     # Elia keeps config.toml (whose [[models]] entries can carry a
     # plaintext api_key) in the XDG config folder and every
@@ -2713,6 +2744,11 @@ EXPECTED: set[tuple[str, str]] = {
     ("textgen-settings-fixture.json", "github_token_classic"),
     ("textgen-chat-fixture.json", "slack_token"),
     ("textgen-instruct-fixture.json", "bearer_token"),
+    ("letta.db", "openai_api_key"),
+    ("sessions.jsonl", "github_token_classic"),
+    ("letta-transcript-fixture.jsonl", "slack_token"),
+    ("letta-messages-fixture.jsonl", "bearer_token"),
+    ("letta-provider-auth-fixture.json", "anthropic_api_key"),
     ("elia.sqlite", "github_token_classic"),
     ("chatgptcli-thread-fixture.json", "github_token_classic"),
     ("auth_token", "github_token_classic"),

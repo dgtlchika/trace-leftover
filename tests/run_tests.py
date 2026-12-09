@@ -550,6 +550,17 @@ def main() -> int:
             and len(payload_textgen["findings"]) > 0,
         )
 
+        proc_letta = run_cli(home, "--json", "--only", "letta")
+        payload_letta = json.loads(proc_letta.stdout)
+        check(
+            "--only letta scans only the ~/.letta folder",
+            all(
+                ".letta" in Path(f["path"]).parts
+                for f in payload_letta["findings"]
+            )
+            and len(payload_letta["findings"]) > 0,
+        )
+
         proc_elia = run_cli(home, "--json", "--only", "elia")
         payload_elia = json.loads(proc_elia.stdout)
         check(
