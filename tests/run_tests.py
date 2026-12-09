@@ -628,6 +628,17 @@ def main() -> int:
             and len(payload_parllama["findings"]) > 0,
         )
 
+        proc_langflow = run_cli(home, "--json", "--only", "langflow")
+        payload_langflow = json.loads(proc_langflow.stdout)
+        check(
+            "--only langflow scans only the Langflow config folder",
+            all(
+                ".langflow" in Path(f["path"]).parts
+                for f in payload_langflow["findings"]
+            )
+            and len(payload_langflow["findings"]) > 0,
+        )
+
         proc_flowise = run_cli(home, "--json", "--only", "flowise")
         payload_flowise = json.loads(proc_flowise.stdout)
         check(

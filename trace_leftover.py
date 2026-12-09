@@ -6350,6 +6350,40 @@ def iter_parllama_targets(data_dir: Path):
                 yield path
 
 
+def iter_langflow_targets(data_dir: Path):
+    """Yield record files under a Langflow config folder.
+
+    Langflow, the open-source visual framework for building LLM
+    agents and workflows, keeps its config directory in
+    ~/.langflow on macOS for the Desktop install (data/database.db
+    there) and uses LANGFLOW_CONFIG_DIR for logs, file storage
+    and secret keys in OSS installs; with
+    LANGFLOW_SAVE_DB_IN_CONFIG_DIR=True the SQLite database
+    (langflow.db / database.db, holding flows, saved variables /
+    provider credentials, users and message / transaction
+    records) is stored in that same config directory (verified
+    against docs.langflow.org memory / storage documentation on
+    2026-12-09). The secret_key file in the config directory
+    decrypts the stored variables, so the database and the key
+    belong together: a leftover copy is a working credential
+    store, yet it sat outside every existing target. No local
+    install existed on the measured machines, so the fixture
+    layout is documentation-based.
+    """
+    if data_dir.is_dir():
+        for path in sorted(data_dir.rglob("*")):
+            if not path.is_file():
+                continue
+            if path.name == "secret_key":
+                yield path
+            elif path.suffix in {
+                ".json", ".jsonl", ".txt", ".md", ".log",
+                ".yaml", ".yml", ".toml", ".key", ".env",
+                ".db", ".sqlite", ".sqlite3",
+            }:
+                yield path
+
+
 def iter_flowise_targets(data_dir: Path):
     """Yield record files under a Flowise data folder.
 
@@ -7515,6 +7549,12 @@ def run(
             targets.extend(iter_parllama_targets(parllama_dir))
         else:
             print(f"note: {parllama_dir} not found, skipped", file=sys.stderr)
+    if only in (None, "langflow"):
+        langflow_dir = home / ".langflow"
+        if langflow_dir.is_dir():
+            targets.extend(iter_langflow_targets(langflow_dir))
+        else:
+            print(f"note: {langflow_dir} not found, skipped", file=sys.stderr)
     if only in (None, "flowise"):
         flowise_dir = home / ".flowise"
         if flowise_dir.is_dir():
@@ -7751,7 +7791,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow"],
         default=None,
         help="Scan only one agent's records.",
     )
