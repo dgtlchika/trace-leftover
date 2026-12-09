@@ -901,6 +901,17 @@ def main() -> int:
             and len(payload_npm["findings"]) > 0,
         )
 
+        proc_pypirc = run_cli(home, "--json", "--only", "pypirc")
+        payload_pypirc = json.loads(proc_pypirc.stdout)
+        check(
+            "--only pypirc scans only the .pypirc file",
+            all(
+                Path(f["path"]).name == ".pypirc"
+                for f in payload_pypirc["findings"]
+            )
+            and len(payload_pypirc["findings"]) > 0,
+        )
+
         proc_kubeconfig = run_cli(home, "--json", "--only", "kubeconfig")
         payload_kubeconfig = json.loads(proc_kubeconfig.stdout)
         check(

@@ -1265,6 +1265,15 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- PyPI (pypirc): ~/.pypirc
+    # The package-index config file; its password field
+    # holds the PyPI API token in plaintext (username is
+    # __token__ for token auth).
+    (root / ".pypirc").write_text(
+        "[pypi]\nusername = __token__\npassword = " + DUMMIES["pypi_token"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- HashiCorp Vault CLI (vault): ~/.vault-token
     # The default token helper writes the token returned by
     # `vault login` as raw plaintext into ~/.vault-token.
@@ -3466,6 +3475,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("application_default_credentials.json", "google_oauth_client_secret"),
     ("oci_api_key.pem", "private_key_block"),
     (".vault-token", "hashicorp_vault_token"),
+    (".pypirc", "pypi_token"),
     (".npmrc", "npm_token"),
     ("clouds.yaml", "generic_assignment"),
     ("upctl.yaml", "generic_assignment"),
