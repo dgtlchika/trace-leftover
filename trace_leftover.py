@@ -6350,6 +6350,49 @@ def iter_parllama_targets(data_dir: Path):
                 yield path
 
 
+def iter_msty_targets(app_dir: Path):
+    """Yield record files under a Msty app data folder.
+
+    Msty, the multi-provider desktop AI chat client, keeps its
+    per-user app data in one folder -- on Linux ~/.config/Msty
+    (macOS: ~/Library/Application Support/Msty, Windows:
+    %APPDATA%\\Msty) -- per its own documentation / DeepWiki
+    mirror of the project docs (workspace structure and
+    troubleshooting pages, verified 2026-12-09). The Default
+    workspace is created inside that app data directory, and a
+    workspace folder holds msty.db (the SQLite store of all chat
+    history, message trees and branches), workspace.config,
+    settings.json and -- only when the user unchecks "Save key
+    securely in keychain" -- api_keys.json, the unencrypted
+    plaintext JSON store of the provider API keys. Workspaces the
+    user creates at custom locations outside the app data folder
+    stay out of scope. The Electron browser-storage and cache
+    trees, the knowledge_stacks/ embedding stores and the bundled
+    msty-local binary / library trees stay out of scope. All of
+    that was outside every existing target. No local install
+    existed on the measured machines, so the fixture layout is
+    documentation-based.
+    """
+    excluded = {
+        "Cache", "Code Cache", "GPUCache", "DawnCache",
+        "Local Storage", "IndexedDB", "Session Storage",
+        "blob_storage", "Service Worker", "CachedData",
+        "knowledge_stacks", "lib", "bin",
+    }
+    if app_dir.is_dir():
+        for path in sorted(app_dir.rglob("*")):
+            if not path.is_file():
+                continue
+            if any(part in excluded for part in path.relative_to(app_dir).parts[:-1]):
+                continue
+            if path.suffix in {
+                ".json", ".jsonl", ".txt", ".md", ".log",
+                ".yaml", ".yml", ".toml", ".config",
+                ".db", ".sqlite", ".sqlite3",
+            }:
+                yield path
+
+
 def iter_devin_targets(devin_dir: Path):
     """Yield record files under one Devin CLI per-user folder.
 
@@ -7390,6 +7433,23 @@ def run(
             targets.extend(iter_parllama_targets(parllama_dir))
         else:
             print(f"note: {parllama_dir} not found, skipped", file=sys.stderr)
+    if only in (None, "msty"):
+        msty_found = False
+        msty_seen: set[str] = set()
+        for msty_dir in (
+            home / ".config" / "Msty",
+            home / "Library" / "Application Support" / "Msty",
+            home / "AppData" / "Roaming" / "Msty",
+        ):
+            if msty_dir.is_dir():
+                msty_key = str(msty_dir.resolve()).casefold()
+                if msty_key in msty_seen:
+                    continue
+                msty_seen.add(msty_key)
+                msty_found = True
+                targets.extend(iter_msty_targets(msty_dir))
+        if not msty_found:
+            print(f"note: {home / '.config' / 'Msty'} not found, skipped", file=sys.stderr)
     if only in (None, "devin"):
         devin_found = False
         devin_seen: set[str] = set()
@@ -7586,7 +7646,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty"],
         default=None,
         help="Scan only one agent's records.",
     )

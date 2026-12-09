@@ -628,6 +628,17 @@ def main() -> int:
             and len(payload_parllama["findings"]) > 0,
         )
 
+        proc_msty = run_cli(home, "--json", "--only", "msty")
+        payload_msty = json.loads(proc_msty.stdout)
+        check(
+            "--only msty scans only the Msty app data folder",
+            all(
+                "Msty" in Path(f["path"]).parts
+                for f in payload_msty["findings"]
+            )
+            and len(payload_msty["findings"]) > 0,
+        )
+
         proc_devin = run_cli(home, "--json", "--only", "devin")
         payload_devin = json.loads(proc_devin.stdout)
         check(

@@ -2088,6 +2088,21 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- msty: ~/.config/Msty (Default workspace in the app data folder)
+    # Msty's Default workspace lives in the app data folder and holds
+    # msty.db (all chat history) and, when keychain storage is
+    # unchecked, api_keys.json with the provider keys in plaintext.
+    msty_dir = root / ".config" / "Msty"
+    msty_dir.mkdir(parents=True)
+    (msty_dir / "api_keys.json").write_text(
+        json.dumps({"openai": DUMMIES["openai_api_key"]}),
+        encoding="utf-8",
+    )
+    (msty_dir / "msty.db").write_text(
+        "chat: " + DUMMIES["github_token_classic"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- devin: ~/.config/devin + ~/.local/share/devin
     # Devin CLI keeps its MCP config (whose server env blocks can
     # carry plaintext secrets) in ~/.config/devin/mcp_config.json
@@ -2916,6 +2931,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("mcp_config.json", "openai_api_key"),
     ("credentials.toml", "github_token_classic"),
     ("nanocoder-session-fixture.json", "github_token_classic"),
+    ("api_keys.json", "openai_api_key"),
+    ("msty.db", "github_token_classic"),
     ("khoj-conversation-logs-fixture.json", "github_token_classic"),
     (".env", "openai_api_key"),
     ("parllama-chat-fixture.json", "github_token_classic"),
