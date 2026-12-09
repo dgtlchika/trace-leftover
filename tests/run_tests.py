@@ -727,6 +727,17 @@ def main() -> int:
             and len(payload_railway["findings"]) > 0,
         )
 
+        proc_flyctl = run_cli(home, "--json", "--only", "flyctl")
+        payload_flyctl = json.loads(proc_flyctl.stdout)
+        check(
+            "--only flyctl scans only the flyctl config.yml files",
+            all(
+                Path(f["path"]).name == "config.yml"
+                for f in payload_flyctl["findings"]
+            )
+            and len(payload_flyctl["findings"]) > 0,
+        )
+
         proc_pulumi = run_cli(home, "--json", "--only", "pulumi")
         payload_pulumi = json.loads(proc_pulumi.stdout)
         check(

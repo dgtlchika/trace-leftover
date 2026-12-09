@@ -1139,6 +1139,16 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Fly.io flyctl: ~/.fly/config.yml
+    # flyctl stores its login access token in this plaintext
+    # YAML config under the access_token key, per
+    # superfly/flyctl (flyctl/flyctl.go, internal/config).
+    (root / ".fly").mkdir(parents=True, exist_ok=True)
+    (root / ".fly" / "config.yml").write_text(
+        'access_token: ' + DUMMIES["flyio_token"] + '\n',
+        encoding="utf-8",
+    )
+
     # --- Pulumi CLI: ~/.pulumi/credentials.json
     # After `pulumi login`, credentials are recorded in this
     # JSON file (accessTokens map), per Pulumi's own docs.
@@ -3063,6 +3073,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("fixture.sqlite-wal", "google_api_key"),
     ("fixture.sqlite-wal", "github_token_fine_grained"),
     ("auth.json", "openai_api_key"),
+    ("config.yml", "flyio_token"),
     ("config.json", "anthropic_api_key"),
     ("auth.json", "generic_assignment"),
     ("auth.json", "slack_token"),
