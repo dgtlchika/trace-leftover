@@ -672,6 +672,17 @@ def main() -> int:
             and len(payload_wandb["findings"]) > 0,
         )
 
+        proc_supabase = run_cli(home, "--json", "--only", "supabase")
+        payload_supabase = json.loads(proc_supabase.stdout)
+        check(
+            "--only supabase scans only the .supabase/access-token file",
+            all(
+                Path(f["path"]).name == "access-token"
+                for f in payload_supabase["findings"]
+            )
+            and len(payload_supabase["findings"]) > 0,
+        )
+
         proc_pulumi = run_cli(home, "--json", "--only", "pulumi")
         payload_pulumi = json.loads(proc_pulumi.stdout)
         check(

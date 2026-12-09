@@ -1080,6 +1080,16 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Supabase CLI: ~/.supabase/access-token
+    # When the OS keyring is unavailable, `supabase login`
+    # writes the personal access token to this plain text
+    # file, per Supabase's own CLI reference.
+    (root / ".supabase").mkdir(parents=True, exist_ok=True)
+    (root / ".supabase" / "access-token").write_text(
+        DUMMIES["supabase_access_token"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- Pulumi CLI: ~/.pulumi/credentials.json
     # After `pulumi login`, credentials are recorded in this
     # JSON file (accessTokens map), per Pulumi's own docs.
@@ -3015,6 +3025,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("continue-session-fixture.json", "generic_assignment"),
     ("continue-devdata-fixture.jsonl", "bearer_token"),
     (".netrc", "wandb_api_key"),
+    ("access-token", "supabase_access_token"),
     ("credentials.json", "pulumi_access_token"),
     ("config.yaml", "digitalocean_token"),
     ("credentials.tfrc.json", "openai_api_key"),
