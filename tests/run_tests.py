@@ -672,6 +672,17 @@ def main() -> int:
             and len(payload_wandb["findings"]) > 0,
         )
 
+        proc_mlflow = run_cli(home, "--json", "--only", "mlflow")
+        payload_mlflow = json.loads(proc_mlflow.stdout)
+        check(
+            "--only mlflow scans only the .mlflow/credentials file",
+            all(
+                Path(f["path"]).name == "credentials"
+                for f in payload_mlflow["findings"]
+            )
+            and len(payload_mlflow["findings"]) > 0,
+        )
+
         proc_comet = run_cli(home, "--json", "--only", "comet")
         payload_comet = json.loads(proc_comet.stdout)
         check(

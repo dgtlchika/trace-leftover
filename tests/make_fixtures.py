@@ -1080,6 +1080,17 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- MLflow: ~/.mlflow/credentials (INI, [mlflow] section)
+    # MLflow reads mlflow_tracking_password from this file;
+    # its own docs state the password is stored unencrypted.
+    (root / ".mlflow").mkdir(parents=True, exist_ok=True)
+    (root / ".mlflow" / "credentials").write_text(
+        "[mlflow]\n"
+        "mlflow_tracking_username = fixture-user\n"
+        "mlflow_tracking_password = " + DUMMIES["openai_api_key"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- Comet ML: ~/.comet.config (home root file)
     # `comet login` saves the API key in plaintext under the
     # [comet] section of ~/.comet.config, a loose home-root
@@ -2957,6 +2968,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("continue-session-fixture.json", "generic_assignment"),
     ("continue-devdata-fixture.jsonl", "bearer_token"),
     (".netrc", "wandb_api_key"),
+    ("credentials", "openai_api_key"),
     (".comet.config", "openai_api_key"),
     ("clearml.conf", "openai_api_key"),
     ("clearml.conf", "groq_api_key"),
