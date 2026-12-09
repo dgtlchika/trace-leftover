@@ -1100,6 +1100,17 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- doctl (DigitalOcean CLI): ~/.config/doctl/config.yaml
+    # `doctl auth init` stores the API access token in
+    # plaintext in this YAML config (access-token entry),
+    # per DigitalOcean's own doctl documentation.
+    (root / ".config" / "doctl").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "doctl" / "config.yaml").write_text(
+        "access-token: " + DUMMIES["digitalocean_token"] + "\n"
+        "output: text\n",
+        encoding="utf-8",
+    )
+
     # --- Terraform CLI: ~/.terraform.d/credentials.tfrc.json
     # `terraform login` saves the API token in plaintext in
     # this JSON file (credentials.<host>.token), per
@@ -3005,6 +3016,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("continue-devdata-fixture.jsonl", "bearer_token"),
     (".netrc", "wandb_api_key"),
     ("credentials.json", "pulumi_access_token"),
+    ("config.yaml", "digitalocean_token"),
     ("credentials.tfrc.json", "openai_api_key"),
     ("credentials", "openai_api_key"),
     (".comet.config", "openai_api_key"),

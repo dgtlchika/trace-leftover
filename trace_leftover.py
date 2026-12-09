@@ -4230,6 +4230,25 @@ def iter_pulumi_targets(home: Path):
         yield cred_file
 
 
+def iter_doctl_targets(home: Path):
+    """Yield doctl's config file under ~/.config/doctl.
+
+    `doctl auth init` stores the DigitalOcean API access token
+    in plaintext in the config file (the top-level
+    `access-token` entry of config.yaml; default location
+    ~/.config/doctl/config.yaml on Linux / XDG, per
+    DigitalOcean's own doctl documentation, verified
+    2026-12-09). The digitalocean_token (dop_v1_) pattern
+    already exists, but no target reached the ~/.config/doctl
+    directory, so the file is yielded directly. No local
+    install existed on the measured machines, so the fixture
+    layout is documentation-based.
+    """
+    config_file = home / ".config" / "doctl" / "config.yaml"
+    if config_file.is_file():
+        yield config_file
+
+
 def iter_terraform_targets(home: Path):
     """Yield Terraform CLI's credentials file under ~/.terraform.d.
 
@@ -7159,6 +7178,12 @@ def run(
             targets.extend(pulumi_files)
         else:
             print("note: ~/.pulumi/credentials.json not found, skipped", file=sys.stderr)
+    if only in (None, "doctl"):
+        doctl_files = list(iter_doctl_targets(home))
+        if doctl_files:
+            targets.extend(doctl_files)
+        else:
+            print("note: ~/.config/doctl/config.yaml not found, skipped", file=sys.stderr)
     if only in (None, "terraform"):
         terraform_files = list(iter_terraform_targets(home))
         if terraform_files:
@@ -8135,7 +8160,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl"],
         default=None,
         help="Scan only one agent's records.",
     )

@@ -683,6 +683,17 @@ def main() -> int:
             and len(payload_pulumi["findings"]) > 0,
         )
 
+        proc_doctl = run_cli(home, "--json", "--only", "doctl")
+        payload_doctl = json.loads(proc_doctl.stdout)
+        check(
+            "--only doctl scans only the .config/doctl/config.yaml file",
+            all(
+                Path(f["path"]).name == "config.yaml"
+                for f in payload_doctl["findings"]
+            )
+            and len(payload_doctl["findings"]) > 0,
+        )
+
         proc_terraform = run_cli(home, "--json", "--only", "terraform")
         payload_terraform = json.loads(proc_terraform.stdout)
         check(
