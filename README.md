@@ -100,6 +100,7 @@ In other words: "deleted" sessions can leave secrets behind. This tool exists to
 - **Hetzner Cloud CLI (hcloud)** — scan the plaintext TOML config file whose contexts store API tokens (`~/.config/hcloud/cli.toml`; per the hcloud configuration reference). *(Unreleased)*
 - **Linode CLI** — scan the plaintext INI config file where `linode-cli configure` saves the API token (`~/.config/linode-cli`; per the linode-cli wiki Configuration page). *(Unreleased)*
 - **Vultr CLI** — scan the plaintext YAML config file where vultr-cli reads its API key (`~/.vultr-cli.yaml`; the `--config` flag default, per the vultr-cli README). *(Unreleased)*
+- **Alibaba Cloud CLI (aliyun)** — scan the plaintext JSON config file where `aliyun configure` saves the AccessKey pair (`~/.aliyun/config.json`; its profiles carry `access_key_secret` in plaintext). *(Unreleased)*
 - **Pulumi CLI** — scan `~/.pulumi/credentials.json`, the JSON credentials file where `pulumi login` records the backend access token (per Pulumi's own State and Backends documentation). *(Unreleased)*
 - **doctl (DigitalOcean CLI)** — scan `~/.config/doctl/config.yaml`, the YAML config file where `doctl auth init` stores the DigitalOcean API access token in plaintext (per DigitalOcean's own doctl documentation). *(Unreleased)*
 - **Terraform CLI** — scan `~/.terraform.d/credentials.tfrc.json`, the JSON credentials file where `terraform login` saves the HCP Terraform / Terraform Enterprise API token in plaintext (per HashiCorp's own login documentation). *(Unreleased)*

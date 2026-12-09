@@ -760,6 +760,18 @@ def main() -> int:
             and len(payload_vultr["findings"]) > 0,
         )
 
+        proc_aliyun = run_cli(home, "--json", "--only", "aliyun")
+        payload_aliyun = json.loads(proc_aliyun.stdout)
+        check(
+            "--only aliyun scans only the aliyun config file",
+            all(
+                Path(f["path"]).name == "config.json"
+                and ".aliyun" in Path(f["path"]).parts
+                for f in payload_aliyun["findings"]
+            )
+            and len(payload_aliyun["findings"]) > 0,
+        )
+
         proc_hcloud = run_cli(home, "--json", "--only", "hcloud")
         payload_hcloud = json.loads(proc_hcloud.stdout)
         check(

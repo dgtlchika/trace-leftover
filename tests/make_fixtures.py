@@ -1167,6 +1167,18 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Alibaba Cloud CLI (aliyun): ~/.aliyun/config.json
+    # `aliyun configure` saves the AccessKey pair into this
+    # plaintext JSON config (profiles carry access_key_secret).
+    (root / ".aliyun").mkdir(parents=True, exist_ok=True)
+    (root / ".aliyun" / "config.json").write_text(
+        '{"current": "default", "profiles": [{"name": "default", '
+        '"mode": "AK", "access_key_id": "fixture-id", '
+        '"access_key_secret": "' + DUMMIES["generic_assignment"] + '", '
+        '"region_id": "cn-hangzhou"}]}\n',
+        encoding="utf-8",
+    )
+
     # --- Hetzner Cloud hcloud CLI: ~/.config/hcloud/cli.toml
     # Contexts in cli.toml always store their API token in
     # plaintext, per the hcloud configuration reference.
