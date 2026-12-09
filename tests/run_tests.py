@@ -617,6 +617,17 @@ def main() -> int:
             and len(payload_yaicli["findings"]) > 0,
         )
 
+        proc_parllama = run_cli(home, "--json", "--only", "parllama")
+        payload_parllama = json.loads(proc_parllama.stdout)
+        check(
+            "--only parllama scans only the PAR LLAMA data directory",
+            all(
+                ".parllama" in Path(f["path"]).parts
+                for f in payload_parllama["findings"]
+            )
+            and len(payload_parllama["findings"]) > 0,
+        )
+
         proc_elia = run_cli(home, "--json", "--only", "elia")
         payload_elia = json.loads(proc_elia.stdout)
         check(

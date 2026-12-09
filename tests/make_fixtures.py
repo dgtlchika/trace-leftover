@@ -2072,6 +2072,22 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- parllama: ~/.parllama (.env + saved chat session JSON)
+    # PAR LLAMA keeps its .env variable file and its saved chat
+    # session JSON files in the data directory, which defaults
+    # to ~/.parllama.
+    parllama_dir = root / ".parllama"
+    parllama_chats_dir = parllama_dir / "chats"
+    parllama_chats_dir.mkdir(parents=True)
+    (parllama_dir / ".env").write_text(
+        "OPENAI_API_KEY=" + DUMMIES["openai_api_key"] + "\n",
+        encoding="utf-8",
+    )
+    (parllama_chats_dir / "parllama-chat-fixture.json").write_text(
+        "chat: " + DUMMIES["github_token_classic"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- elia: ~/.config/elia + ~/.local/share/elia --------------------
     # Elia keeps config.toml (whose [[models]] entries can carry a
     # plaintext api_key) in the XDG config folder and every
@@ -2841,6 +2857,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("session-fixture.jsonl", "github_token_classic"),
     ("conversation.toml", "bearer_token"),
     ("elia.sqlite", "github_token_classic"),
+    (".env", "openai_api_key"),
+    ("parllama-chat-fixture.json", "github_token_classic"),
     ("chatgptcli-thread-fixture.json", "github_token_classic"),
     ("auth_token", "github_token_classic"),
     ("mel-conversation-fixture.json", "slack_token"),
