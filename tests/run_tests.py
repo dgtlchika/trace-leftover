@@ -772,6 +772,18 @@ def main() -> int:
             and len(payload_aliyun["findings"]) > 0,
         )
 
+        proc_scaleway = run_cli(home, "--json", "--only", "scaleway")
+        payload_scaleway = json.loads(proc_scaleway.stdout)
+        check(
+            "--only scaleway scans only the .config/scw/config.yaml file",
+            all(
+                Path(f["path"]).name == "config.yaml"
+                and "scw" in Path(f["path"]).parts
+                for f in payload_scaleway["findings"]
+            )
+            and len(payload_scaleway["findings"]) > 0,
+        )
+
         proc_exoscale = run_cli(home, "--json", "--only", "exoscale")
         payload_exoscale = json.loads(proc_exoscale.stdout)
         check(

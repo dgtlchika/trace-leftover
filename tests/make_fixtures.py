@@ -1201,6 +1201,16 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Scaleway CLI (scw): ~/.config/scw/config.yaml
+    # The shared Scaleway config file saves the API
+    # secret_key in plaintext YAML.
+    (root / ".config" / "scw").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "scw" / "config.yaml").write_text(
+        "access_key: SCWXXXXXXXXXXXXXXXXX\n"
+        "secret_key: " + DUMMIES["generic_assignment"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- Kubernetes kubeconfig: ~/.kube/config
     # kubectl's default kubeconfig; its users: entries keep
     # bearer tokens / basic-auth passwords in plaintext YAML.

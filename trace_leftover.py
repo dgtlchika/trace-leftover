@@ -3640,12 +3640,15 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         "generic_assignment",
         re.compile(
             # Variable name: any prefix segments (e.g. OPENAI_, MY_SERVICE_)
-            # followed by a secret-bearing component. v0.2: bare `token`
+            # followed by a secret-bearing component, optionally
+            # followed by a _key / _token suffix (so `secret_key:`
+            # assignments, e.g. Scaleway config.yaml, are covered).
+            # v0.2: bare `token`
             # included, so *_TOKEN / api_token / auth_token assignments are
             # covered too (measured miss in v0.1.1).
             rb"(?i)(?:[A-Za-z0-9]+[_-])*"
             rb"(?:api[_-]?key|apikey|password|passwd|secret|access[_-]?token"
-            rb"|api[_-]?token|auth[_-]?token|token)"
+            rb"|api[_-]?token|auth[_-]?token|token)(?:[_-](?:key|token))?"
             rb"(?:\\?[\"'])?\s*[:=]\s*(?:\\?[\"'])?([A-Za-z0-9._\-/+]{20,})"
         ),
         1,
@@ -4533,6 +4536,26 @@ def iter_exoscale_targets(home: Path):
     machines, so the fixture layout is documentation-based.
     """
     config_file = home / ".config" / "exoscale" / "exoscale.toml"
+    if config_file.is_file():
+        yield config_file
+
+
+def iter_scaleway_targets(home: Path):
+    """Yield Scaleway CLI's config file under ~/.config/scw.
+
+    The Scaleway configuration file is a config.yaml file
+    shared between the Scaleway CLI (scw) and the other
+    Scaleway developer tools, at $HOME/.config/scw/config.yaml
+    by default (the Scaleway SDK configuration-file
+    documentation, verified 2026-12-10): it holds the
+    access_key / secret_key pair in plaintext, at the top
+    level and under named profiles:. No existing target
+    reached ~/.config/scw/config.yaml. The secret is caught
+    by the generic_assignment pattern on the `secret_key:`
+    line. No local install existed on the measured
+    machines, so the fixture layout is documentation-based.
+    """
+    config_file = home / ".config" / "scw" / "config.yaml"
     if config_file.is_file():
         yield config_file
 
@@ -7586,6 +7609,12 @@ def run(
             targets.extend(exoscale_files)
         else:
             print("note: exoscale config not found, skipped", file=sys.stderr)
+    if only in (None, "scaleway"):
+        scaleway_files = list(iter_scaleway_targets(home))
+        if scaleway_files:
+            targets.extend(scaleway_files)
+        else:
+            print("note: scaleway config not found, skipped", file=sys.stderr)
     if only in (None, "pulumi"):
         pulumi_files = list(iter_pulumi_targets(home))
         if pulumi_files:
@@ -8574,7 +8603,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway"],
         default=None,
         help="Scan only one agent's records.",
     )
