@@ -934,6 +934,18 @@ def main() -> int:
             and len(payload_nuget["findings"]) > 0,
         )
 
+        proc_cargo = run_cli(home, "--json", "--only", "cargo")
+        payload_cargo = json.loads(proc_cargo.stdout)
+        check(
+            "--only cargo scans only the cargo credentials files",
+            all(
+                Path(f["path"]).name in ("credentials.toml", "credentials")
+                and ".cargo" in Path(f["path"]).parts
+                for f in payload_cargo["findings"]
+            )
+            and len(payload_cargo["findings"]) > 0,
+        )
+
         proc_kubeconfig = run_cli(home, "--json", "--only", "kubeconfig")
         payload_kubeconfig = json.loads(proc_kubeconfig.stdout)
         check(
