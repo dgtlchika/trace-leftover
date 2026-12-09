@@ -1239,6 +1239,23 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- OpenStack CLI (openstack): ~/.config/openstack/clouds.yaml
+    # The unified CLI reads cloud definitions from clouds.yaml;
+    # each entry's auth: section holds the Keystone password
+    # in plaintext.
+    (root / ".config" / "openstack").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "openstack" / "clouds.yaml").write_text(
+        "clouds:\n"
+        "  fixture:\n"
+        "    auth:\n"
+        "      auth_url: https://keystone.example.com:5000/v3\n"
+        "      username: fixture\n"
+        "      password: " + DUMMIES["generic_assignment"] + "\n"
+        "      project_name: fixture\n"
+        "    region_name: RegionOne\n",
+        encoding="utf-8",
+    )
+
     # --- HashiCorp Vault CLI (vault): ~/.vault-token
     # The default token helper writes the token returned by
     # `vault login` as raw plaintext into ~/.vault-token.
@@ -3440,6 +3457,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("application_default_credentials.json", "google_oauth_client_secret"),
     ("oci_api_key.pem", "private_key_block"),
     (".vault-token", "hashicorp_vault_token"),
+    ("clouds.yaml", "generic_assignment"),
     ("upctl.yaml", "generic_assignment"),
     ("exoscale.toml", "generic_assignment"),
     ("n8n.log", "bearer_token"),

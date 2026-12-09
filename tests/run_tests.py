@@ -879,6 +879,17 @@ def main() -> int:
             and len(payload_vault["findings"]) > 0,
         )
 
+        proc_openstack = run_cli(home, "--json", "--only", "openstack")
+        payload_openstack = json.loads(proc_openstack.stdout)
+        check(
+            "--only openstack scans only the clouds.yaml file",
+            all(
+                Path(f["path"]).name == "clouds.yaml"
+                for f in payload_openstack["findings"]
+            )
+            and len(payload_openstack["findings"]) > 0,
+        )
+
         proc_kubeconfig = run_cli(home, "--json", "--only", "kubeconfig")
         payload_kubeconfig = json.loads(proc_kubeconfig.stdout)
         check(
