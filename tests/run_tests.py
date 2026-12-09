@@ -738,6 +738,17 @@ def main() -> int:
             and len(payload_flyctl["findings"]) > 0,
         )
 
+        proc_linode = run_cli(home, "--json", "--only", "linode")
+        payload_linode = json.loads(proc_linode.stdout)
+        check(
+            "--only linode scans only the linode-cli config file",
+            all(
+                Path(f["path"]).name == "linode-cli"
+                for f in payload_linode["findings"]
+            )
+            and len(payload_linode["findings"]) > 0,
+        )
+
         proc_hcloud = run_cli(home, "--json", "--only", "hcloud")
         payload_hcloud = json.loads(proc_hcloud.stdout)
         check(

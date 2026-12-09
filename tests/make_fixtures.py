@@ -1149,6 +1149,16 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Linode CLI: ~/.config/linode-cli
+    # The configure flow saves the API token into this plaintext
+    # INI config file, per the linode-cli wiki (Configuration).
+    (root / ".config").mkdir(parents=True, exist_ok=True)
+    (root / ".config/linode-cli").write_text(
+        '[default]\nusername = "fixture"\ntoken = "'
+        + DUMMIES["generic_assignment"] + '"\n',
+        encoding="utf-8",
+    )
+
     # --- Hetzner Cloud hcloud CLI: ~/.config/hcloud/cli.toml
     # Contexts in cli.toml always store their API token in
     # plaintext, per the hcloud configuration reference.
@@ -3113,6 +3123,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("credentials.json", "pulumi_access_token"),
     ("credentials.json", "neon_api_key"),
     ("cli.toml", "generic_assignment"),
+    ("linode-cli", "generic_assignment"),
     ("config.yaml", "digitalocean_token"),
     ("credentials.tfrc.json", "openai_api_key"),
     ("credentials", "openai_api_key"),
