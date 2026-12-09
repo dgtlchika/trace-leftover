@@ -4421,6 +4421,24 @@ def iter_linode_targets(home: Path):
         yield config_file
 
 
+def iter_vultr_targets(home: Path):
+    """Yield the Vultr CLI config file holding the user's API key.
+
+    The Vultr CLI (vultr-cli) reads its API key from a plaintext
+    YAML config file at ~/.vultr-cli.yaml by default (the
+    --config flag default is $HOME/.vultr-cli.yaml; vultr-cli
+    README / pkg.go.dev, verified 2026-12-09). The file's only
+    field is `api-key`, stored in plaintext. No existing target
+    reached ~/.vultr-cli.yaml. The key has no prefix of its own,
+    so it is caught by the generic_assignment pattern on the
+    `api-key:` line. No local install existed on the measured
+    machines, so the fixture layout is documentation-based.
+    """
+    config_file = home / ".vultr-cli.yaml"
+    if config_file.is_file():
+        yield config_file
+
+
 def iter_pulumi_targets(home: Path):
     """Yield Pulumi CLI's credentials file under ~/.pulumi.
 
@@ -7434,6 +7452,12 @@ def run(
             targets.extend(linode_files)
         else:
             print("note: linode-cli config not found, skipped", file=sys.stderr)
+    if only in (None, "vultr"):
+        vultr_files = list(iter_vultr_targets(home))
+        if vultr_files:
+            targets.extend(vultr_files)
+        else:
+            print("note: vultr-cli config not found, skipped", file=sys.stderr)
     if only in (None, "pulumi"):
         pulumi_files = list(iter_pulumi_targets(home))
         if pulumi_files:
@@ -8422,7 +8446,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr"],
         default=None,
         help="Scan only one agent's records.",
     )

@@ -1159,6 +1159,14 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Vultr CLI: ~/.vultr-cli.yaml
+    # The default config file holds only the api-key field in
+    # plaintext, per the vultr-cli README.
+    (root / ".vultr-cli.yaml").write_text(
+        'api-key: "' + DUMMIES["generic_assignment"] + '"\n',
+        encoding="utf-8",
+    )
+
     # --- Hetzner Cloud hcloud CLI: ~/.config/hcloud/cli.toml
     # Contexts in cli.toml always store their API token in
     # plaintext, per the hcloud configuration reference.
@@ -3124,6 +3132,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("credentials.json", "neon_api_key"),
     ("cli.toml", "generic_assignment"),
     ("linode-cli", "generic_assignment"),
+    (".vultr-cli.yaml", "generic_assignment"),
     ("config.yaml", "digitalocean_token"),
     ("credentials.tfrc.json", "openai_api_key"),
     ("credentials", "openai_api_key"),

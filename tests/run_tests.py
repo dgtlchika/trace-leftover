@@ -749,6 +749,17 @@ def main() -> int:
             and len(payload_linode["findings"]) > 0,
         )
 
+        proc_vultr = run_cli(home, "--json", "--only", "vultr")
+        payload_vultr = json.loads(proc_vultr.stdout)
+        check(
+            "--only vultr scans only the vultr-cli config file",
+            all(
+                Path(f["path"]).name == ".vultr-cli.yaml"
+                for f in payload_vultr["findings"]
+            )
+            and len(payload_vultr["findings"]) > 0,
+        )
+
         proc_hcloud = run_cli(home, "--json", "--only", "hcloud")
         payload_hcloud = json.loads(proc_hcloud.stdout)
         check(
