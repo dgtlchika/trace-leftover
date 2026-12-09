@@ -970,6 +970,17 @@ def main() -> int:
             and len(payload_stripe["findings"]) > 0,
         )
 
+        proc_sentry = run_cli(home, "--json", "--only", "sentry-cli")
+        payload_sentry = json.loads(proc_sentry.stdout)
+        check(
+            "--only sentry-cli scans only the Sentry CLI config file",
+            all(
+                Path(f["path"]).name == ".sentryclirc"
+                for f in payload_sentry["findings"]
+            )
+            and len(payload_sentry["findings"]) > 0,
+        )
+
         proc_kubeconfig = run_cli(home, "--json", "--only", "kubeconfig")
         payload_kubeconfig = json.loads(proc_kubeconfig.stdout)
         check(

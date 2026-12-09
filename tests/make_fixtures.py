@@ -1329,6 +1329,15 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Sentry CLI (sentry-cli): ~/.sentryclirc
+    # `sentry-cli login` saves the auth token in plaintext
+    # INI as token under [auth] in ~/.sentryclirc.
+    (root / ".sentryclirc").write_text(
+        "[auth]\n"
+        "token = " + DUMMIES["sentry_auth_token"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- HashiCorp Vault CLI (vault): ~/.vault-token
     # The default token helper writes the token returned by
     # `vault login` as raw plaintext into ~/.vault-token.
@@ -3536,6 +3545,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("credentials.toml", "generic_assignment"),
     ("config.yml", "generic_assignment"),
     ("config.toml", "stripe_secret_key"),
+    (".sentryclirc", "sentry_auth_token"),
     (".npmrc", "npm_token"),
     ("clouds.yaml", "generic_assignment"),
     ("upctl.yaml", "generic_assignment"),
