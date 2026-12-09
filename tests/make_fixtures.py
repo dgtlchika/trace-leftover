@@ -1308,6 +1308,17 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- GitLab CLI (glab): ~/.config/glab-cli/config.yml
+    # Without a keyring (or in CI), glab stores host tokens
+    # in plaintext YAML as token: under hosts.<hostname>.
+    (root / ".config" / "glab-cli").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "glab-cli" / "config.yml").write_text(
+        "hosts:\n"
+        "  gitlab.com:\n"
+        '    token: ' + DUMMIES["generic_assignment"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- HashiCorp Vault CLI (vault): ~/.vault-token
     # The default token helper writes the token returned by
     # `vault login` as raw plaintext into ~/.vault-token.
@@ -3513,6 +3524,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("credentials", "rubygems_api_token"),
     ("NuGet.Config", "nuget_api_key"),
     ("credentials.toml", "generic_assignment"),
+    ("config.yml", "generic_assignment"),
     (".npmrc", "npm_token"),
     ("clouds.yaml", "generic_assignment"),
     ("upctl.yaml", "generic_assignment"),

@@ -946,6 +946,18 @@ def main() -> int:
             and len(payload_cargo["findings"]) > 0,
         )
 
+        proc_glab = run_cli(home, "--json", "--only", "glab")
+        payload_glab = json.loads(proc_glab.stdout)
+        check(
+            "--only glab scans only the glab config file",
+            all(
+                Path(f["path"]).name == "config.yml"
+                and "glab-cli" in Path(f["path"]).parts
+                for f in payload_glab["findings"]
+            )
+            and len(payload_glab["findings"]) > 0,
+        )
+
         proc_kubeconfig = run_cli(home, "--json", "--only", "kubeconfig")
         payload_kubeconfig = json.loads(proc_kubeconfig.stdout)
         check(
