@@ -4194,6 +4194,25 @@ def iter_continue_targets(continue_dir: Path):
     yield from _iter_tree(continue_dir / "dev_data")
 
 
+def iter_wandb_targets(home: Path):
+    """Yield the .netrc file Weights & Biases writes its key into.
+
+    `wandb login` stores the W&B API key in plaintext in
+    ~/.netrc (an entry for the W&B host with the key as the
+    password) -- the wandb/wandb source (wandb/sdk/lib/wbauth/
+    wbnetrc.py, wandb/sdk/wandb_login.py) and the PyPI page both
+    state the key is stored in ~/.netrc, verified 2026-12-09.
+    The wandb_v1_ API-key pattern already exists, but no target
+    reaches the loose home-root .netrc file, so the key sitting
+    there was never scanned. No local install existed on the
+    measured machines, so the fixture layout is
+    documentation-based.
+    """
+    netrc_file = home / ".netrc"
+    if netrc_file.is_file():
+        yield netrc_file
+
+
 def iter_modal_targets(home: Path):
     """Yield Modal's credential file, which lives in the home root.
 
@@ -7035,6 +7054,12 @@ def run(
             targets.extend(aider_files)
         else:
             print("note: no ~/.aider* files found, skipped", file=sys.stderr)
+    if only in (None, "wandb"):
+        wandb_files = list(iter_wandb_targets(home))
+        if wandb_files:
+            targets.extend(wandb_files)
+        else:
+            print("note: ~/.netrc not found, skipped", file=sys.stderr)
     if only in (None, "modal"):
         modal_files = list(iter_modal_targets(home))
         if modal_files:
@@ -7987,7 +8012,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb"],
         default=None,
         help="Scan only one agent's records.",
     )

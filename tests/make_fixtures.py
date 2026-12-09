@@ -1070,6 +1070,16 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Weights & Biases: ~/.netrc (home root file)
+    # `wandb login` stores the API key in plaintext as the
+    # password of the W&B host entry in ~/.netrc, a loose
+    # home-root file no existing target reached.
+    (root / ".netrc").write_text(
+        "machine api.wandb.ai login fixture-user password "
+        + DUMMIES["wandb_api_key"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- Modal: ~/.modal.toml (home root file) --------------------------------
     # The Modal CLI stores the workspace token ID (ak-...) and token
     # secret (as-...) in plaintext in ~/.modal.toml, a loose home-root
@@ -2922,6 +2932,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".env", "openai_api_key"),
     ("continue-session-fixture.json", "generic_assignment"),
     ("continue-devdata-fixture.jsonl", "bearer_token"),
+    (".netrc", "wandb_api_key"),
     (".modal.toml", "modal_token"),
     (".opencommit", "openai_api_key"),
     (".aicommits", "openai_api_key"),

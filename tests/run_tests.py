@@ -661,6 +661,17 @@ def main() -> int:
             and len(payload_atomic["findings"]) > 0,
         )
 
+        proc_wandb = run_cli(home, "--json", "--only", "wandb")
+        payload_wandb = json.loads(proc_wandb.stdout)
+        check(
+            "--only wandb scans only the .netrc file",
+            all(
+                Path(f["path"]).name == ".netrc"
+                for f in payload_wandb["findings"]
+            )
+            and len(payload_wandb["findings"]) > 0,
+        )
+
         proc_kaggle = run_cli(home, "--json", "--only", "kaggle")
         payload_kaggle = json.loads(proc_kaggle.stdout)
         check(
