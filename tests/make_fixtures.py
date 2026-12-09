@@ -1149,6 +1149,16 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Neon CLI: ~/.config/neon/credentials.json (+ legacy neonctl)
+    # `neon login` saves credentials to credentials.json under
+    # ~/.config/neon (legacy: ~/.config/neonctl), per Neon docs.
+    for _neon_dir in (".config/neon", ".config/neonctl"):
+        (root / _neon_dir).mkdir(parents=True, exist_ok=True)
+        (root / _neon_dir / "credentials.json").write_text(
+            '{\n  "access_token": "' + DUMMIES["neon_api_key"] + '"\n}\n',
+            encoding="utf-8",
+        )
+
     # --- Pulumi CLI: ~/.pulumi/credentials.json
     # After `pulumi login`, credentials are recorded in this
     # JSON file (accessTokens map), per Pulumi's own docs.
@@ -3091,6 +3101,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("default.toml", "openai_api_key"),
     ("auth.json", "openai_api_key"),
     ("credentials.json", "pulumi_access_token"),
+    ("credentials.json", "neon_api_key"),
     ("config.yaml", "digitalocean_token"),
     ("credentials.tfrc.json", "openai_api_key"),
     ("credentials", "openai_api_key"),

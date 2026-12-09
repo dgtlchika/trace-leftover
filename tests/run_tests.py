@@ -738,6 +738,17 @@ def main() -> int:
             and len(payload_flyctl["findings"]) > 0,
         )
 
+        proc_neon = run_cli(home, "--json", "--only", "neon")
+        payload_neon = json.loads(proc_neon.stdout)
+        check(
+            "--only neon scans only the neon credentials.json files",
+            all(
+                Path(f["path"]).name == "credentials.json"
+                for f in payload_neon["findings"]
+            )
+            and len(payload_neon["findings"]) > 0,
+        )
+
         proc_pulumi = run_cli(home, "--json", "--only", "pulumi")
         payload_pulumi = json.loads(proc_pulumi.stdout)
         check(
