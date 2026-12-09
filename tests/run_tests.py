@@ -672,6 +672,17 @@ def main() -> int:
             and len(payload_wandb["findings"]) > 0,
         )
 
+        proc_terraform = run_cli(home, "--json", "--only", "terraform")
+        payload_terraform = json.loads(proc_terraform.stdout)
+        check(
+            "--only terraform scans only the credentials.tfrc.json file",
+            all(
+                Path(f["path"]).name == "credentials.tfrc.json"
+                for f in payload_terraform["findings"]
+            )
+            and len(payload_terraform["findings"]) > 0,
+        )
+
         proc_mlflow = run_cli(home, "--json", "--only", "mlflow")
         payload_mlflow = json.loads(proc_mlflow.stdout)
         check(

@@ -1080,6 +1080,22 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Terraform CLI: ~/.terraform.d/credentials.tfrc.json
+    # `terraform login` saves the API token in plaintext in
+    # this JSON file (credentials.<host>.token), per
+    # HashiCorp's own login documentation.
+    (root / ".terraform.d").mkdir(parents=True, exist_ok=True)
+    (root / ".terraform.d" / "credentials.tfrc.json").write_text(
+        '{\n'
+        '  "credentials": {\n'
+        '    "app.terraform.io": {\n'
+        '      "token": "' + DUMMIES["openai_api_key"] + '"\n'
+        '    }\n'
+        '  }\n'
+        '}\n',
+        encoding="utf-8",
+    )
+
     # --- MLflow: ~/.mlflow/credentials (INI, [mlflow] section)
     # MLflow reads mlflow_tracking_password from this file;
     # its own docs state the password is stored unencrypted.
@@ -2968,6 +2984,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("continue-session-fixture.json", "generic_assignment"),
     ("continue-devdata-fixture.jsonl", "bearer_token"),
     (".netrc", "wandb_api_key"),
+    ("credentials.tfrc.json", "openai_api_key"),
     ("credentials", "openai_api_key"),
     (".comet.config", "openai_api_key"),
     ("clearml.conf", "openai_api_key"),
