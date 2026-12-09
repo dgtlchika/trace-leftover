@@ -639,6 +639,17 @@ def main() -> int:
             and len(payload_langflow["findings"]) > 0,
         )
 
+        proc_n8n = run_cli(home, "--json", "--only", "n8n")
+        payload_n8n = json.loads(proc_n8n.stdout)
+        check(
+            "--only n8n scans only the n8n user folder",
+            all(
+                ".n8n" in Path(f["path"]).parts
+                for f in payload_n8n["findings"]
+            )
+            and len(payload_n8n["findings"]) > 0,
+        )
+
         proc_flowise = run_cli(home, "--json", "--only", "flowise")
         payload_flowise = json.loads(proc_flowise.stdout)
         check(

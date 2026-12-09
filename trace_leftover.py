@@ -6384,6 +6384,41 @@ def iter_langflow_targets(data_dir: Path):
                 yield path
 
 
+def iter_n8n_targets(data_dir: Path):
+    """Yield record files under an n8n user folder.
+
+    n8n, the open-source workflow automation platform with
+    native AI / LLM agent nodes, keeps its per-user state in
+    ~/.n8n by default (N8N_USER_FOLDER changes the parent;
+    verified against docs.n8n.io on 2026-12-09). That folder
+    holds database.sqlite -- the SQLite database with the
+    workflows, the saved Credentials (provider API keys and
+    OAuth tokens, stored encrypted), users, variables and
+    execution records -- and a file named config (no extension)
+    whose JSON holds the instance encryptionKey that decrypts
+    those credentials: n8n generates that key on first launch
+    and saves it in the same folder as the database. The
+    database and the key belong together: a leftover copy of
+    this folder is a working credential store, yet it sat
+    outside every existing target. Server logs under logs/
+    are included as well. No local install existed on the
+    measured machines, so the fixture layout is
+    documentation-based.
+    """
+    if data_dir.is_dir():
+        for path in sorted(data_dir.rglob("*")):
+            if not path.is_file():
+                continue
+            if path.name == "config":
+                yield path
+            elif path.suffix in {
+                ".json", ".jsonl", ".txt", ".md", ".log",
+                ".yaml", ".yml", ".toml", ".key", ".env",
+                ".db", ".sqlite", ".sqlite3",
+            }:
+                yield path
+
+
 def iter_flowise_targets(data_dir: Path):
     """Yield record files under a Flowise data folder.
 
@@ -7555,6 +7590,12 @@ def run(
             targets.extend(iter_langflow_targets(langflow_dir))
         else:
             print(f"note: {langflow_dir} not found, skipped", file=sys.stderr)
+    if only in (None, "n8n"):
+        n8n_dir = home / ".n8n"
+        if n8n_dir.is_dir():
+            targets.extend(iter_n8n_targets(n8n_dir))
+        else:
+            print(f"note: {n8n_dir} not found, skipped", file=sys.stderr)
     if only in (None, "flowise"):
         flowise_dir = home / ".flowise"
         if flowise_dir.is_dir():
@@ -7791,7 +7832,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n"],
         default=None,
         help="Scan only one agent's records.",
     )
