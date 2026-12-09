@@ -1338,6 +1338,18 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Composer (composer): ~/.config/composer/auth.json
+    # Global credentials are stored in plaintext JSON in
+    # the Composer home auth.json; github-oauth holds a
+    # GitHub personal access token.
+    composer_dir = root / ".config" / "composer"
+    composer_dir.mkdir(parents=True, exist_ok=True)
+    (composer_dir / "auth.json").write_text(
+        "{\"github-oauth\": {\"github.com\": \""
+        + DUMMIES["github_token_classic"] + "\"}}\n",
+        encoding="utf-8",
+    )
+
     # --- HashiCorp Vault CLI (vault): ~/.vault-token
     # The default token helper writes the token returned by
     # `vault login` as raw plaintext into ~/.vault-token.
@@ -3546,6 +3558,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.yml", "generic_assignment"),
     ("config.toml", "stripe_secret_key"),
     (".sentryclirc", "sentry_auth_token"),
+    ("auth.json", "github_token_classic"),
     (".npmrc", "npm_token"),
     ("clouds.yaml", "generic_assignment"),
     ("upctl.yaml", "generic_assignment"),

@@ -981,6 +981,18 @@ def main() -> int:
             and len(payload_sentry["findings"]) > 0,
         )
 
+        proc_composer = run_cli(home, "--json", "--only", "composer")
+        payload_composer = json.loads(proc_composer.stdout)
+        check(
+            "--only composer scans only the Composer auth file",
+            all(
+                Path(f["path"]).name == "auth.json"
+                and "composer" in Path(f["path"]).parts
+                for f in payload_composer["findings"]
+            )
+            and len(payload_composer["findings"]) > 0,
+        )
+
         proc_kubeconfig = run_cli(home, "--json", "--only", "kubeconfig")
         payload_kubeconfig = json.loads(proc_kubeconfig.stdout)
         check(
