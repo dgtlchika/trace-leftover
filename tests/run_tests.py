@@ -772,6 +772,18 @@ def main() -> int:
             and len(payload_aliyun["findings"]) > 0,
         )
 
+        proc_exoscale = run_cli(home, "--json", "--only", "exoscale")
+        payload_exoscale = json.loads(proc_exoscale.stdout)
+        check(
+            "--only exoscale scans only the .config/exoscale/exoscale.toml file",
+            all(
+                Path(f["path"]).name == "exoscale.toml"
+                and "exoscale" in Path(f["path"]).parts
+                for f in payload_exoscale["findings"]
+            )
+            and len(payload_exoscale["findings"]) > 0,
+        )
+
         proc_upctl = run_cli(home, "--json", "--only", "upctl")
         payload_upctl = json.loads(proc_upctl.stdout)
         check(

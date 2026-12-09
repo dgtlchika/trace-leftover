@@ -1189,6 +1189,18 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Exoscale CLI (exo): ~/.config/exoscale/exoscale.toml
+    # exo saves each account's API secret in plaintext in
+    # this TOML config file.
+    (root / ".config" / "exoscale").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "exoscale" / "exoscale.toml").write_text(
+        "defaultaccount = \"fixture\"\n"
+        "[[accounts]]\n"
+        "name = \"fixture\"\n"
+        "secret = \"" + DUMMIES["generic_assignment"] + "\"\n",
+        encoding="utf-8",
+    )
+
     # --- Kubernetes kubeconfig: ~/.kube/config
     # kubectl's default kubeconfig; its users: entries keep
     # bearer tokens / basic-auth passwords in plaintext YAML.
@@ -3334,6 +3346,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config", "openai_api_key"),
     ("config", "generic_assignment"),
     ("upctl.yaml", "generic_assignment"),
+    ("exoscale.toml", "generic_assignment"),
     ("n8n.log", "bearer_token"),
     ("flows_cred.json", "openai_api_key"),
     ("opencode.json", "openai_api_key"),
