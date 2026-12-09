@@ -2024,6 +2024,22 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- konsolai: ~/.config/konsolai ---------------------------------
+    # Konsolai keeps the extensionless secrets file (plaintext API
+    # keys saved by /set key) and config.yaml in its XDG config
+    # folder; /set default rewrites leave timestamped
+    # config.yaml.bak-* backups with the same content.
+    konsolai_dir = root / ".config" / "konsolai"
+    konsolai_dir.mkdir(parents=True)
+    (konsolai_dir / "secrets").write_text(
+        'api_key = "' + DUMMIES["openai_api_key"] + '"\n',
+        encoding="utf-8",
+    )
+    (konsolai_dir / "config.yaml.bak-20261209-101500").write_text(
+        "Authorization: Bearer " + DUMMIES["bearer_token"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- elia: ~/.config/elia + ~/.local/share/elia --------------------
     # Elia keeps config.toml (whose [[models]] entries can carry a
     # plaintext api_key) in the XDG config folder and every

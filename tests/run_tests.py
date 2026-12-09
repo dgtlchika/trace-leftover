@@ -583,6 +583,17 @@ def main() -> int:
             and len(payload_smartcat["findings"]) > 0,
         )
 
+        proc_konsolai = run_cli(home, "--json", "--only", "konsolai")
+        payload_konsolai = json.loads(proc_konsolai.stdout)
+        check(
+            "--only konsolai scans only the Konsolai config folder",
+            all(
+                "konsolai" in Path(f["path"]).parts
+                for f in payload_konsolai["findings"]
+            )
+            and len(payload_konsolai["findings"]) > 0,
+        )
+
         proc_elia = run_cli(home, "--json", "--only", "elia")
         payload_elia = json.loads(proc_elia.stdout)
         check(

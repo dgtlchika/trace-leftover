@@ -6208,6 +6208,44 @@ def iter_smartcat_targets(smartcat_dir: Path):
                 yield path
 
 
+def iter_konsolai_targets(konsolai_dir: Path):
+    """Yield Konsolai's secrets file, config and config backups.
+
+    Konsolai (SniksaX/Konsolai), the plan-first terminal coding
+    agent, keeps its per-user configuration in the XDG config
+    folder -- $XDG_CONFIG_HOME/konsolai or ~/.config/konsolai
+    (its own README and docs/configuration.md, verified
+    2026-12-09). Two stores there can carry secrets: the
+    extensionless `secrets` file (mode 0600), where `/set key`
+    saves each cloud provider's API key in plaintext -- the key
+    never goes into config.yaml -- and config.yaml itself, whose
+    MCP server entries can hold literal env/header values and
+    whose database.url can hold a password. Every `/set default`
+    rewrite first copies the real config to a timestamped
+    config.yaml.bak-<YYYYmmdd-HHMMSS> backup beside it (only the
+    last five are kept), and those backups carry the same content
+    as the live file. That folder was outside every existing
+    target, so its top-level text records are yielded, with the
+    extensionless secrets file and the timestamped backups --
+    whose final suffix is the timestamp, not a text extension --
+    matched explicitly by name. No local install existed on the
+    measured machines, so the fixture layout is
+    documentation-based.
+    """
+    if konsolai_dir.is_dir():
+        for path in sorted(konsolai_dir.iterdir()):
+            if not path.is_file():
+                continue
+            if (
+                path.name == "secrets"
+                or path.name.startswith("config.yaml.bak-")
+                or path.suffix in {
+                    ".toml", ".json", ".jsonl", ".txt", ".md", ".log", ".yaml", ".yml",
+                }
+            ):
+                yield path
+
+
 def iter_elia_targets(config_dir: Path, data_dir: Path):
     """Yield files to scan under the Elia config and data folders.
 
@@ -7106,6 +7144,12 @@ def run(
             targets.extend(iter_smartcat_targets(smartcat_dir))
         else:
             print(f"note: {smartcat_dir} not found, skipped", file=sys.stderr)
+    if only in (None, "konsolai"):
+        konsolai_dir = home / ".config" / "konsolai"
+        if konsolai_dir.is_dir():
+            targets.extend(iter_konsolai_targets(konsolai_dir))
+        else:
+            print(f"note: {konsolai_dir} not found, skipped", file=sys.stderr)
     if only in (None, "elia"):
         elia_config = home / ".config" / "elia"
         elia_data = home / ".local" / "share" / "elia"
@@ -7252,7 +7296,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai"],
         default=None,
         help="Scan only one agent's records.",
     )
