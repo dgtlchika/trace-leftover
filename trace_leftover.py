@@ -6350,6 +6350,51 @@ def iter_parllama_targets(data_dir: Path):
                 yield path
 
 
+def iter_witsy_targets(app_dir: Path):
+    """Yield record files under a Witsy user data folder.
+
+    Witsy, the BYOK desktop AI assistant and universal MCP client,
+    keeps all persistent data under Electron's userData path -- on
+    Linux ~/.config/Witsy (macOS: ~/Library/Application
+    Support/Witsy, Windows: %APPDATA%\\Witsy) -- per the
+    project's own source documentation (src/main/config.ts, via
+    the DeepWiki mirror of the project docs, verified 2026-12-09).
+    That folder holds settings.json (the primary configuration:
+    per-engine base URLs and model lists, MCP server definitions
+    whose env / headers can carry literal secrets, experts and
+    plugin settings), engines/{engine}.json (per-engine model and
+    voice lists), apiKeys.json (the OS-encrypted API key store;
+    apiKeys-debug.json when DEBUG is set) and cli.json (the
+    bundled CLI's persisted configuration and truncated
+    conversation history). Conversation history is also stored
+    locally in this folder. Current versions extract apiKey fields
+    from settings.json into the encrypted apiKeys.json, but the
+    rest of the configuration -- and any credential-shaped value
+    pasted into chats, MCP env blocks or custom engine fields --
+    stays in plaintext records here, all outside every existing
+    target. The Electron browser-storage and cache trees stay out
+    of scope. No local install existed on the measured machines,
+    so the fixture layout is documentation-based.
+    """
+    excluded = {
+        "Cache", "Code Cache", "GPUCache", "DawnCache",
+        "Local Storage", "IndexedDB", "Session Storage",
+        "blob_storage", "Service Worker", "CachedData",
+    }
+    if app_dir.is_dir():
+        for path in sorted(app_dir.rglob("*")):
+            if not path.is_file():
+                continue
+            if any(part in excluded for part in path.relative_to(app_dir).parts[:-1]):
+                continue
+            if path.suffix in {
+                ".json", ".jsonl", ".txt", ".md", ".log",
+                ".yaml", ".yml", ".toml", ".config",
+                ".db", ".sqlite", ".sqlite3",
+            }:
+                yield path
+
+
 def iter_msty_targets(app_dir: Path):
     """Yield record files under a Msty app data folder.
 
@@ -7433,6 +7478,23 @@ def run(
             targets.extend(iter_parllama_targets(parllama_dir))
         else:
             print(f"note: {parllama_dir} not found, skipped", file=sys.stderr)
+    if only in (None, "witsy"):
+        witsy_found = False
+        witsy_seen: set[str] = set()
+        for witsy_dir in (
+            home / ".config" / "Witsy",
+            home / "Library" / "Application Support" / "Witsy",
+            home / "AppData" / "Roaming" / "Witsy",
+        ):
+            if witsy_dir.is_dir():
+                witsy_key = str(witsy_dir.resolve()).casefold()
+                if witsy_key in witsy_seen:
+                    continue
+                witsy_seen.add(witsy_key)
+                witsy_found = True
+                targets.extend(iter_witsy_targets(witsy_dir))
+        if not witsy_found:
+            print(f"note: {home / '.config' / 'Witsy'} not found, skipped", file=sys.stderr)
     if only in (None, "msty"):
         msty_found = False
         msty_seen: set[str] = set()
@@ -7646,7 +7708,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy"],
         default=None,
         help="Scan only one agent's records.",
     )

@@ -628,6 +628,17 @@ def main() -> int:
             and len(payload_parllama["findings"]) > 0,
         )
 
+        proc_witsy = run_cli(home, "--json", "--only", "witsy")
+        payload_witsy = json.loads(proc_witsy.stdout)
+        check(
+            "--only witsy scans only the Witsy user data folder",
+            all(
+                "Witsy" in Path(f["path"]).parts
+                for f in payload_witsy["findings"]
+            )
+            and len(payload_witsy["findings"]) > 0,
+        )
+
         proc_msty = run_cli(home, "--json", "--only", "msty")
         payload_msty = json.loads(proc_msty.stdout)
         check(

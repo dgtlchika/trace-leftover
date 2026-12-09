@@ -2088,6 +2088,22 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- witsy: ~/.config/Witsy (Electron userData folder)
+    # Witsy's primary config settings.json can carry literal
+    # secrets in MCP server env / header blocks, and the bundled
+    # CLI persists its configuration and truncated conversation
+    # history in cli.json in the same userData folder.
+    witsy_dir = root / ".config" / "Witsy"
+    witsy_dir.mkdir(parents=True)
+    (witsy_dir / "settings.json").write_text(
+        json.dumps({"mcp": {"servers": {"fixture": {"headers": {"Authorization": "Bearer " + DUMMIES["bearer_token"]}}}}}),
+        encoding="utf-8",
+    )
+    (witsy_dir / "cli.json").write_text(
+        "history: " + DUMMIES["github_token_classic"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- msty: ~/.config/Msty (Default workspace in the app data folder)
     # Msty's Default workspace lives in the app data folder and holds
     # msty.db (all chat history) and, when keychain storage is
@@ -2933,6 +2949,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("nanocoder-session-fixture.json", "github_token_classic"),
     ("api_keys.json", "openai_api_key"),
     ("msty.db", "github_token_classic"),
+    ("settings.json", "bearer_token"),
+    ("cli.json", "github_token_classic"),
     ("khoj-conversation-logs-fixture.json", "github_token_classic"),
     (".env", "openai_api_key"),
     ("parllama-chat-fixture.json", "github_token_classic"),
