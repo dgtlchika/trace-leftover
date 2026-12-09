@@ -1080,6 +1080,16 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Comet ML: ~/.comet.config (home root file)
+    # `comet login` saves the API key in plaintext under the
+    # [comet] section of ~/.comet.config, a loose home-root
+    # file no existing target reached.
+    (root / ".comet.config").write_text(
+        "[comet]\n"
+        "api_key=" + DUMMIES["openai_api_key"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- ClearML: ~/clearml.conf (home root file)
     # ClearML keeps its api.credentials access_key / secret_key
     # in plaintext HOCON in ~/clearml.conf, a loose home-root
@@ -2947,6 +2957,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("continue-session-fixture.json", "generic_assignment"),
     ("continue-devdata-fixture.jsonl", "bearer_token"),
     (".netrc", "wandb_api_key"),
+    (".comet.config", "openai_api_key"),
     ("clearml.conf", "openai_api_key"),
     ("clearml.conf", "groq_api_key"),
     (".modal.toml", "modal_token"),

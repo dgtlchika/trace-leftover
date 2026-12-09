@@ -672,6 +672,17 @@ def main() -> int:
             and len(payload_wandb["findings"]) > 0,
         )
 
+        proc_comet = run_cli(home, "--json", "--only", "comet")
+        payload_comet = json.loads(proc_comet.stdout)
+        check(
+            "--only comet scans only the .comet.config file",
+            all(
+                Path(f["path"]).name == ".comet.config"
+                for f in payload_comet["findings"]
+            )
+            and len(payload_comet["findings"]) > 0,
+        )
+
         proc_clearml = run_cli(home, "--json", "--only", "clearml")
         payload_clearml = json.loads(proc_clearml.stdout)
         check(
