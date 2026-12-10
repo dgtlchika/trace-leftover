@@ -1174,6 +1174,17 @@ def main() -> int:
             and len(payload_concourse["findings"]) > 0,
         )
 
+        proc_rancher = run_cli(home, "--json", "--only", "rancher")
+        payload_rancher = json.loads(proc_rancher.stdout)
+        check(
+            "--only rancher scans only the cli2.json file",
+            all(
+                Path(f["path"]).name == "cli2.json"
+                for f in payload_rancher["findings"]
+            )
+            and len(payload_rancher["findings"]) > 0,
+        )
+
         proc_sanity = run_cli(home, "--json", "--only", "sanity")
         payload_sanity = json.loads(proc_sanity.stdout)
         check(

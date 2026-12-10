@@ -63,6 +63,8 @@ DUMMIES: dict[str, str] = {
     "appwrite_api_key": "standard_" + "Ak" * 24,
     "convex_access_token": "Cx" * 24,
     "datadog_api_key": "a1b2c3d4" * 4,
+    "rancher_access_key": "token-" + "ab12" * 3,
+    "rancher_secret_key": "Rk" * 20,
     "gitea_tea_token": "b2c3d4e5" * 5,
     "svn_simple_password": "Sv" * 12,
     "sentry_auth_token": "sntryu_" + "e5" * 32,
@@ -2089,6 +2091,26 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "apikey = " + DUMMIES["datadog_api_key"] + "\n"
         "appkey = " + DUMMIES["datadog_api_key"] + "\n"
         "api_host = https://api.datadoghq.com\n",
+        encoding="utf-8",
+    )
+
+    # --- Rancher CLI (rancher): ~/.rancher/cli2.json
+    # `rancher login` stores each server's API token in
+    # plaintext JSON, split into accessKey / secretKey.
+    rancher_dir = root / ".rancher"
+    rancher_dir.mkdir(parents=True)
+    (rancher_dir / "cli2.json").write_text(
+        "{\n"
+        '  "Servers": {\n'
+        '    "rancher": {\n'
+        '      "url": "https://rancher.example.com",\n'
+        '      "accessKey": "' + DUMMIES["rancher_access_key"] + '",\n'
+        '      "secretKey": "' + DUMMIES["rancher_secret_key"] + '",\n'
+        '      "project": "c-xxxxx:p-xxxxx"\n'
+        "    }\n"
+        "  },\n"
+        '  "CurrentServer": "rancher"\n'
+        "}\n",
         encoding="utf-8",
     )
 
@@ -4403,6 +4425,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("bk.yaml", "buildkite_api_token"),
     ("config.yml", "travis_config_access_token"),
     (".flyrc", "jwt"),
+    ("cli2.json", "rancher_access_key"),
+    ("cli2.json", "rancher_secret_key"),
     (".contentfulrc.json", "contentful_personal_access_token"),
     ("profiles.yml", "generic_assignment"),
     (".databrickscfg", "databricks_token"),
