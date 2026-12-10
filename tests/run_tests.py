@@ -1063,6 +1063,18 @@ def main() -> int:
             and len(payload_jfrog["findings"]) > 0,
         )
 
+        proc_confluent = run_cli(home, "--json", "--only", "confluent")
+        payload_confluent = json.loads(proc_confluent.stdout)
+        check(
+            "--only confluent scans only the confluent config.json file",
+            all(
+                Path(f["path"]).name == "config.json"
+                and ".confluent" in Path(f["path"]).parts
+                for f in payload_confluent["findings"]
+            )
+            and len(payload_confluent["findings"]) > 0,
+        )
+
         proc_balena = run_cli(home, "--json", "--only", "balena")
         payload_balena = json.loads(proc_balena.stdout)
         check(

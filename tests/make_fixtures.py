@@ -1882,6 +1882,37 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Confluent CLI (confluent): ~/.confluent/config.json
+    # `confluent login --save` stores credentials in
+    # ~/.confluent/config.json, and created API keys and
+    # secrets are saved there too; each context's
+    # credentials entry holds the API secret in plaintext
+    # under a `secret` key.
+    confluent_dir = root / ".confluent"
+    confluent_dir.mkdir(parents=True, exist_ok=True)
+    (confluent_dir / "config.json").write_text(
+        json.dumps(
+            {
+                "current_context": "login-fixture",
+                "contexts": {
+                    "login-fixture": {
+                        "credentials": {
+                            "api_keys": {
+                                "FIXTUREKEY": {
+                                    "key": "FIXTUREKEY",
+                                    "secret": DUMMIES["generic_assignment"],
+                                }
+                            }
+                        }
+                    }
+                },
+            },
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
     # --- HashiCorp Vault CLI (vault): ~/.vault-token
     # The default token helper writes the token returned by
     # `vault login` as raw plaintext into ~/.vault-token.
