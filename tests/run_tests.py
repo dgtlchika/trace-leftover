@@ -1141,6 +1141,17 @@ def main() -> int:
             and len(payload_tea["findings"]) > 0,
         )
 
+        proc_buildkite = run_cli(home, "--json", "--only", "buildkite")
+        payload_buildkite = json.loads(proc_buildkite.stdout)
+        check(
+            "--only buildkite scans only the bk.yaml file",
+            all(
+                Path(f["path"]).name == "bk.yaml"
+                for f in payload_buildkite["findings"]
+            )
+            and len(payload_buildkite["findings"]) > 0,
+        )
+
         proc_sanity = run_cli(home, "--json", "--only", "sanity")
         payload_sanity = json.loads(proc_sanity.stdout)
         check(

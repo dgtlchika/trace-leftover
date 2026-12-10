@@ -2091,6 +2091,19 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Buildkite CLI (buildkite): ~/.config/bk.yaml
+    # The legacy `bk configure` flow stored each
+    # organization's API token in plaintext YAML under
+    # organizations.<slug>.api_token.
+    bk_config_dir = root / ".config"
+    bk_config_dir.mkdir(parents=True, exist_ok=True)
+    (bk_config_dir / "bk.yaml").write_text(
+        "organizations:\n"
+        "  example-org:\n"
+        "    api_token: " + DUMMIES["buildkite_api_token"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- Gitea tea CLI (tea): ~/.config/tea/config.yml
     # `tea login add` stores the login access token in
     # plaintext YAML under the `token` key of each login.
@@ -4359,6 +4372,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.json", "convex_access_token"),
     (".dogrc", "datadog_api_key"),
     ("config.yml", "gitea_tea_token"),
+    ("bk.yaml", "buildkite_api_token"),
     (".contentfulrc.json", "contentful_personal_access_token"),
     ("profiles.yml", "generic_assignment"),
     (".databrickscfg", "databricks_token"),
