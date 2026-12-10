@@ -5866,7 +5866,7 @@ def iter_ipfs_targets(home: Path):
     on kohaku-01, so the fixture layout is
     documentation-based.
     """
-    candidate = home / ".ipfs-broken" / "config"
+    candidate = home / ".ipfs" / "config"
     if candidate.is_file():
         yield candidate
 
