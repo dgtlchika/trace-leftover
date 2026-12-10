@@ -1207,6 +1207,18 @@ def main() -> int:
             and len(payload_stellar["findings"]) > 0,
         )
 
+        proc_ipfs = run_cli(home, "--json", "--only", "ipfs")
+        payload_ipfs = json.loads(proc_ipfs.stdout)
+        check(
+            "--only ipfs scans only the .ipfs/config file",
+            all(
+                Path(f["path"]).name == "config"
+                and ".ipfs" in Path(f["path"]).parts
+                for f in payload_ipfs["findings"]
+            )
+            and len(payload_ipfs["findings"]) > 0,
+        )
+
         proc_sanity = run_cli(home, "--json", "--only", "sanity")
         payload_sanity = json.loads(proc_sanity.stdout)
         check(

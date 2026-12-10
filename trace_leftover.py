@@ -3167,6 +3167,22 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Kubo (IPFS) node private keys are base64-encoded
+        # libp2p private keys stored in plaintext JSON in
+        # ~/.ipfs/config under Identity.PrivKey (kubo
+        # config package: DefaultPathRoot "~/.ipfs",
+        # DefaultConfigFile "config", Identity.PrivKey,
+        # verified 2026-12-11). Whoever holds the PrivKey
+        # controls the node's peer identity. The key name
+        # "PrivKey" matches no generic_assignment component
+        # (bare "key" is not one), so this pattern is
+        # anchored on the JSON key itself. The PeerID in
+        # the same object is public and is not matched.
+        "ipfs_privkey",
+        re.compile(rb"\"PrivKey\"\s*:\s*\"([A-Za-z0-9+/]{40,}={0,2})\""),
+        1,
+    ),
+    (
         # Render CLI tokens are "rnd_cli_" plus a long
         # alphanumeric body (Render's official CLI docs show
         # the cli.yaml example value as
@@ -5829,6 +5845,30 @@ def iter_stellar_targets(home: Path):
         for candidate in sorted(identity_dir.glob("*.toml")):
             if candidate.is_file():
                 yield candidate
+
+
+def iter_ipfs_targets(home: Path):
+    """Yield the Kubo (IPFS) node config file (~/.ipfs/config).
+
+    Per the kubo config package (pkg.go.dev/github.com/
+    ipfs/kubo/config, verified 2026-12-11), the default
+    repository root is ~/.ipfs (IPFS_PATH overrides it)
+    and the config file inside it is named "config".
+    Its Identity object holds PeerID (public) and
+    PrivKey: the node's libp2p private key, base64
+    encoded and stored in plaintext JSON. The PrivKey
+    is caught by the new ipfs_privkey pattern anchored
+    on the JSON key; generic_assignment cannot match
+    it because bare "key" is not one of its secret
+    components. No existing target reached this file,
+    so a node private key left in ~/.ipfs/config was
+    never scanned. No local .ipfs directory existed
+    on kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    candidate = home / ".ipfs-broken" / "config"
+    if candidate.is_file():
+        yield candidate
 
 
 def iter_ngrok_targets(home: Path):
@@ -9833,6 +9873,12 @@ def run(
             targets.extend(ngrok_files)
         else:
             print("note: ngrok config not found, skipped", file=sys.stderr)
+    if only in (None, "ipfs"):
+        ipfs_files = list(iter_ipfs_targets(home))
+        if ipfs_files:
+            targets.extend(ipfs_files)
+        else:
+            print("note: ipfs config not found, skipped", file=sys.stderr)
     if only in (None, "doppler"):
         doppler_files = list(iter_doppler_targets(home))
         if doppler_files:
@@ -10977,7 +11023,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion"],
         default=None,
         help="Scan only one agent's records.",
     )
