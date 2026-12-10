@@ -1097,6 +1097,17 @@ def main() -> int:
             and len(payload_dbt["findings"]) > 0,
         )
 
+        proc_appwrite = run_cli(home, "--json", "--only", "appwrite")
+        payload_appwrite = json.loads(proc_appwrite.stdout)
+        check(
+            "--only appwrite scans only the .appwrite/prefs.json file",
+            all(
+                Path(f["path"]).name == "prefs.json"
+                for f in payload_appwrite["findings"]
+            )
+            and len(payload_appwrite["findings"]) > 0,
+        )
+
         proc_sanity = run_cli(home, "--json", "--only", "sanity")
         payload_sanity = json.loads(proc_sanity.stdout)
         check(

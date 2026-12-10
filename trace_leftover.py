@@ -3032,6 +3032,40 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Appwrite CLI login sessions are stored as a cookie
+        # value in the CLI prefs file (~/.appwrite/prefs.json;
+        # Appwrite's own blog post on the Console terminal,
+        # verified 2026-12-11, states the CLI writes its prefs
+        # there, and CVE-2023-50974 records that the login
+        # credentials land in that file in plaintext). The
+        # cookie has no documented fixed prefix or length, so
+        # the pattern is semi-generic: it only fires behind
+        # the exact `cookie` key, and group 1 is the value. A
+        # bare long string elsewhere is intentionally not
+        # matched.
+        "appwrite_session_cookie",
+        re.compile(
+            rb"(?i)cookie[ \t\x22\x27]{0,3}[:=][ \t\x22\x27]{0,3}"
+            rb"([A-Za-z0-9._\-/+=]{20,})(?![A-Za-z0-9._\-/+=])"
+        ),
+        1,
+    ),
+    (
+        # Appwrite server API keys saved by the CLI (via
+        # `appwrite client --key`) into the same prefs file
+        # use the current `standard_` prefix followed by a
+        # long body, so the pattern names that format and
+        # group 1 is the whole key. No pattern above names
+        # this format, so a saved Appwrite API key was only
+        # caught if it happened to sit behind a generic
+        # assignment name.
+        "appwrite_api_key",
+        re.compile(
+            rb"(standard_[A-Za-z0-9._\-/+]{20,})(?![A-Za-z0-9._\-/+])"
+        ),
+        1,
+    ),
+    (
         # Contentful delivery API tokens are exactly 43
         # characters of [a-z0-9\-_=] with no fixed prefix, so
         # -- as the gitleaks contentful-delivery-api-token
@@ -5407,6 +5441,29 @@ def iter_sanity_targets(home: Path):
     kohaku-01, so the fixture layout is documentation-based.
     """
     candidate = home / ".config" / "sanity" / "config.json"
+    if candidate.is_file():
+        yield candidate
+
+
+def iter_appwrite_targets(home: Path):
+    """Yield the Appwrite CLI prefs file (~/.appwrite/prefs.json).
+
+    Per Appwrite's own documentation and blog (verified
+    2026-12-11), the Appwrite CLI stores its global
+    preferences in ~/.appwrite/prefs.json: `appwrite login`
+    writes the session cookie there (CVE-2023-50974 records
+    the login credentials were stored in this file in
+    plaintext), and `appwrite client --key` saves a server
+    API key there. No existing target reached this file, so
+    an Appwrite session cookie or saved API key left in the
+    CLI prefs was never scanned. The cookie is caught by
+    the new appwrite_session_cookie pattern, anchored on
+    the cookie key, and saved API keys by the new
+    appwrite_api_key pattern (standard_ prefix). No local
+    Appwrite prefs existed on kohaku-01, so the fixture
+    layout is documentation-based.
+    """
+    candidate = home / ".appwrite" / "prefs.json"
     if candidate.is_file():
         yield candidate
 
@@ -9323,6 +9380,12 @@ def run(
             targets.extend(dbt_files)
         else:
             print("note: dbt profiles file not found, skipped", file=sys.stderr)
+    if only in (None, "appwrite"):
+        appwrite_files = list(iter_appwrite_targets(home))
+        if appwrite_files:
+            targets.extend(appwrite_files)
+        else:
+            print("note: appwrite prefs file not found, skipped", file=sys.stderr)
     if only in (None, "sanity"):
         sanity_files = list(iter_sanity_targets(home))
         if sanity_files:
@@ -10497,7 +10560,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion"],
         default=None,
         help="Scan only one agent's records.",
     )

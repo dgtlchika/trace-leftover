@@ -58,6 +58,8 @@ DUMMIES: dict[str, str] = {
     "maven_settings_password": "Mv" * 12,
     "civo_api_key": "Cv" * 24,
     "sanity_auth_token": "Sa" * 24,
+    "appwrite_session_cookie": "Aw" * 24,
+    "appwrite_api_key": "standard_" + "Ak" * 24,
     "svn_simple_password": "Sv" * 12,
     "sentry_auth_token": "sntryu_" + "e5" * 32,
     "doppler_token": "dp.st.prd." + "f6" * 21,
@@ -2037,6 +2039,24 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (sanity_dir / "config.json").write_text(
         json.dumps(
             {"authToken": DUMMIES["sanity_auth_token"]},
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+
+    # --- Appwrite CLI (appwrite): ~/.appwrite/prefs.json
+    # `appwrite login` saves the session cookie and
+    # `appwrite client --key` saves a server API key in
+    # plaintext JSON in the global prefs file.
+    appwrite_dir = root / ".appwrite"
+    appwrite_dir.mkdir(parents=True, exist_ok=True)
+    (appwrite_dir / "prefs.json").write_text(
+        json.dumps(
+            {
+                "endpoint": "https://cloud.appwrite.io/v1",
+                "cookie": DUMMIES["appwrite_session_cookie"],
+                "key": DUMMIES["appwrite_api_key"],
+            },
             indent=2,
         ),
         encoding="utf-8",
@@ -4291,6 +4311,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("salesforce.json", "generic_assignment"),
     (".civo.json", "civo_api_key"),
     ("config.json", "sanity_auth_token"),
+    ("prefs.json", "appwrite_session_cookie"),
+    ("prefs.json", "appwrite_api_key"),
     (".contentfulrc.json", "contentful_personal_access_token"),
     ("profiles.yml", "generic_assignment"),
     (".databrickscfg", "databricks_token"),

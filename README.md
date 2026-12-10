@@ -142,6 +142,7 @@ In other words: "deleted" sessions can leave secrets behind. This tool exists to
 - **Confluent CLI (confluent)** — scan `~/.confluent/config.json`, the config file the Confluent CLI stores saved login credentials (`confluent login --save`) and created API keys/secrets in, whose per-context credentials entries hold each API secret in plaintext under a `secret` key. *(Unreleased)*
 - **dbt (dbt)** — scan `~/.dbt/profiles.yml`, the recommended shared profile location where dbt stores data platform connection credentials (including passwords) in plaintext YAML. *(Unreleased)*
 - **Sanity CLI (sanity)** — scan `~/.config/sanity/config.json`, the single config file where the Sanity CLI stores its session / robot token in plaintext JSON under the `authToken` key. *(Unreleased)*
+- **Appwrite CLI (appwrite)** — scan `~/.appwrite/prefs.json`, the global prefs file where the Appwrite CLI stores its login session cookie and any saved server API key in plaintext JSON. *(Unreleased)*
 - **Contentful CLI (contentful)** — scan `~/.contentfulrc.json`, the config file the Contentful CLI writes its management (CMA) token into in plaintext JSON. *(Unreleased)*
 - **Civo CLI (civo)** — scan `~/.civo.json`, the config file the Civo CLI writes API keys into (an `apikeys` name-to-key map in plaintext JSON). *(Unreleased)*
 - **Salesforce CLI (salesforce)** — scan `~/.sfdx/*.json` and `~/.sf/*.json`, the per-username auth files Salesforce CLI writes when an org is authorized, holding the access and refresh tokens in plaintext JSON. *(Unreleased)*
