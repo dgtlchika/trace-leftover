@@ -1005,6 +1005,18 @@ def main() -> int:
             and len(payload_gh["findings"]) > 0,
         )
 
+        proc_hub = run_cli(home, "--json", "--only", "hub-cli")
+        payload_hub = json.loads(proc_hub.stdout)
+        check(
+            "--only hub-cli scans only the hub config file",
+            all(
+                Path(f["path"]).name == "hub"
+                and ".config" in Path(f["path"]).parts
+                for f in payload_hub["findings"]
+            )
+            and len(payload_hub["findings"]) > 0,
+        )
+
         proc_firebase = run_cli(home, "--json", "--only", "firebase")
         payload_firebase = json.loads(proc_firebase.stdout)
         check(

@@ -1764,6 +1764,19 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- hub CLI (hub-cli): ~/.config/hub
+    # Per hub(1), hub saves the exchanged OAuth token in
+    # ~/.config/hub in plaintext YAML.
+    hub_dir = root / ".config"
+    hub_dir.mkdir(parents=True, exist_ok=True)
+    (hub_dir / "hub").write_text(
+        "github.com:\n"
+        "- user: fixture\n"
+        "  oauth_token: " + DUMMIES["github_token_oauth"] + "\n"
+        "  protocol: https\n",
+        encoding="utf-8",
+    )
+
     # --- HashiCorp Vault CLI (vault): ~/.vault-token
     # The default token helper writes the token returned by
     # `vault login` as raw plaintext into ~/.vault-token.
@@ -3989,6 +4002,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".sentryclirc", "sentry_auth_token"),
     ("auth.json", "github_token_classic"),
     ("hosts.yml", "github_token_other"),
+    ("hub", "github_token_other"),
     ("ngrok.yml", "ngrok_authtoken"),
     (".doppler.yaml", "doppler_token"),
     ("access-token", "planetscale_token"),
