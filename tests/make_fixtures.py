@@ -1429,6 +1429,24 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Helm (helm):
+    # ~/.config/helm/registry/config.json. `helm registry
+    # login` stores OCI registry credentials in the auths
+    # map as base64 user:password (Helm CLI docs: the
+    # --registry-config default path).
+    helm_dir = root / ".config" / "helm" / "registry"
+    helm_dir.mkdir(parents=True, exist_ok=True)
+    (helm_dir / "config.json").write_text(
+        "{\n"
+        + '  "auths": {\n'
+        + '    "ghcr.io": {\n'
+        + '      "auth": "' + DUMMIES["docker_registry_auth"] + '"\n'
+        + "    }\n"
+        + "  }\n"
+        + "}\n",
+        encoding="utf-8",
+    )
+
     # --- Podman (podman):
     # ~/.config/containers/auth.json. `podman login`
     # stores registry credentials in the auths map as

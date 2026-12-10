@@ -1050,6 +1050,18 @@ def main() -> int:
             and len(payload_rclone["findings"]) > 0,
         )
 
+        proc_helm = run_cli(home, "--json", "--only", "helm")
+        payload_helm = json.loads(proc_helm.stdout)
+        check(
+            "--only helm scans only the helm registry config.json file",
+            all(
+                Path(f["path"]).name == "config.json"
+                and "helm" in Path(f["path"]).parts
+                for f in payload_helm["findings"]
+            )
+            and len(payload_helm["findings"]) > 0,
+        )
+
         proc_podman = run_cli(home, "--json", "--only", "podman")
         payload_podman = json.loads(proc_podman.stdout)
         check(
