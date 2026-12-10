@@ -61,6 +61,7 @@ DUMMIES: dict[str, str] = {
     "appwrite_session_cookie": "Aw" * 24,
     "appwrite_api_key": "standard_" + "Ak" * 24,
     "convex_access_token": "Cx" * 24,
+    "datadog_api_key": "a1b2c3d4" * 4,
     "svn_simple_password": "Sv" * 12,
     "sentry_auth_token": "sntryu_" + "e5" * 32,
     "doppler_token": "dp.st.prd." + "f6" * 21,
@@ -2075,6 +2076,17 @@ def build_fixture_home(root: Path) -> dict[str, str]:
             },
             indent=2,
         ),
+        encoding="utf-8",
+    )
+
+    # --- Datadog dogshell (datadog): ~/.dogrc
+    # dogshell stores the API key and application key in
+    # plaintext INI in the home directory.
+    (root / ".dogrc").write_text(
+        "[Connection]\n"
+        "apikey = " + DUMMIES["datadog_api_key"] + "\n"
+        "appkey = " + DUMMIES["datadog_api_key"] + "\n"
+        "api_host = https://api.datadoghq.com\n",
         encoding="utf-8",
     )
 
@@ -4330,6 +4342,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("prefs.json", "appwrite_session_cookie"),
     ("prefs.json", "appwrite_api_key"),
     ("config.json", "convex_access_token"),
+    (".dogrc", "datadog_api_key"),
     (".contentfulrc.json", "contentful_personal_access_token"),
     ("profiles.yml", "generic_assignment"),
     (".databrickscfg", "databricks_token"),

@@ -142,6 +142,7 @@ In other words: "deleted" sessions can leave secrets behind. This tool exists to
 - **Confluent CLI (confluent)** — scan `~/.confluent/config.json`, the config file the Confluent CLI stores saved login credentials (`confluent login --save`) and created API keys/secrets in, whose per-context credentials entries hold each API secret in plaintext under a `secret` key. *(Unreleased)*
 - **dbt (dbt)** — scan `~/.dbt/profiles.yml`, the recommended shared profile location where dbt stores data platform connection credentials (including passwords) in plaintext YAML. *(Unreleased)*
 - **Sanity CLI (sanity)** — scan `~/.config/sanity/config.json`, the single config file where the Sanity CLI stores its session / robot token in plaintext JSON under the `authToken` key. *(Unreleased)*
+- **Datadog dogshell (datadog)** — scan `~/.dogrc`, the INI config file where Datadog's dogshell stores its API key and application key in plaintext under `apikey` / `appkey`. *(Unreleased)*
 - **Convex CLI (convex)** — scan `~/.convex/config.json` (and any named-account credential files under `~/.convex/accounts/`), where the Convex CLI stores its login user token in plaintext JSON. *(Unreleased)*
 - **Appwrite CLI (appwrite)** — scan `~/.appwrite/prefs.json`, the global prefs file where the Appwrite CLI stores its login session cookie and any saved server API key in plaintext JSON. *(Unreleased)*
 - **Contentful CLI (contentful)** — scan `~/.contentfulrc.json`, the config file the Contentful CLI writes its management (CMA) token into in plaintext JSON. *(Unreleased)*

@@ -1119,6 +1119,17 @@ def main() -> int:
             and len(payload_convex["findings"]) > 0,
         )
 
+        proc_datadog = run_cli(home, "--json", "--only", "datadog")
+        payload_datadog = json.loads(proc_datadog.stdout)
+        check(
+            "--only datadog scans only the .dogrc file",
+            all(
+                Path(f["path"]).name == ".dogrc"
+                for f in payload_datadog["findings"]
+            )
+            and len(payload_datadog["findings"]) > 0,
+        )
+
         proc_sanity = run_cli(home, "--json", "--only", "sanity")
         payload_sanity = json.loads(proc_sanity.stdout)
         check(
