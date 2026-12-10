@@ -1028,6 +1028,17 @@ def main() -> int:
             and len(payload_databricks["findings"]) > 0,
         )
 
+        proc_influxdb = run_cli(home, "--json", "--only", "influxdb")
+        payload_influxdb = json.loads(proc_influxdb.stdout)
+        check(
+            "--only influxdb scans only the .influxdbv2/configs file",
+            all(
+                Path(f["path"]).name == "configs"
+                for f in payload_influxdb["findings"]
+            )
+            and len(payload_influxdb["findings"]) > 0,
+        )
+
         proc_turso = run_cli(home, "--json", "--only", "turso")
         payload_turso = json.loads(proc_turso.stdout)
         check(

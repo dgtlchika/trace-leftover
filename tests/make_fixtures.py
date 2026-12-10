@@ -1398,6 +1398,21 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- InfluxDB CLI (influxdb):
+    # ~/.influxdbv2/configs. `influx config create`
+    # persists each profile's API token in this file
+    # in plaintext as `token = ...`.
+    influx_dir = root / ".influxdbv2"
+    influx_dir.mkdir(parents=True, exist_ok=True)
+    (influx_dir / "configs").write_text(
+        "[default]\n"
+        + "  url = http://localhost:8086\n"
+        + "  token = " + DUMMIES["generic_assignment"] + "\n"
+        + "  org = fixture-org\n"
+        + "  active = true\n",
+        encoding="utf-8",
+    )
+
     # --- PlanetScale CLI (pscale):
     # ~/.config/planetscale/access-token
     # `pscale auth login` falls back to storing the
@@ -3662,6 +3677,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".doppler.yaml", "doppler_token"),
     ("access-token", "planetscale_token"),
     ("firebase-tools.json", "google_oauth_access_token"),
+    ("configs", "generic_assignment"),
     (".databrickscfg", "databricks_token"),
     ("settings.json", "jwt"),
     (".npmrc", "npm_token"),
