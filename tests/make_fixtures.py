@@ -1350,6 +1350,18 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- ngrok (ngrok): ~/.config/ngrok/ngrok.yml
+    # `ngrok config add-authtoken` writes the authtoken
+    # into the agent config file in plaintext.
+    ngrok_dir = root / ".config" / "ngrok"
+    ngrok_dir.mkdir(parents=True, exist_ok=True)
+    (ngrok_dir / "ngrok.yml").write_text(
+        "version: \"3\"\n"
+        "agent:\n"
+        "    authtoken: " + DUMMIES["ngrok_authtoken"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- GitHub CLI (gh-cli): ~/.config/gh/hosts.yml
     # On machines without an OS keyring, gh falls back to
     # storing the OAuth token in plaintext hosts.yml.
@@ -3573,6 +3585,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".sentryclirc", "sentry_auth_token"),
     ("auth.json", "github_token_classic"),
     ("hosts.yml", "github_token_other"),
+    ("ngrok.yml", "ngrok_authtoken"),
     (".npmrc", "npm_token"),
     ("clouds.yaml", "generic_assignment"),
     ("upctl.yaml", "generic_assignment"),

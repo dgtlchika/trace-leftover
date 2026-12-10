@@ -1005,6 +1005,18 @@ def main() -> int:
             and len(payload_gh["findings"]) > 0,
         )
 
+        proc_ngrok = run_cli(home, "--json", "--only", "ngrok")
+        payload_ngrok = json.loads(proc_ngrok.stdout)
+        check(
+            "--only ngrok scans only the ngrok config file",
+            all(
+                Path(f["path"]).name == "ngrok.yml"
+                and "ngrok" in Path(f["path"]).parts
+                for f in payload_ngrok["findings"]
+            )
+            and len(payload_ngrok["findings"]) > 0,
+        )
+
         proc_kubeconfig = run_cli(home, "--json", "--only", "kubeconfig")
         payload_kubeconfig = json.loads(proc_kubeconfig.stdout)
         check(
