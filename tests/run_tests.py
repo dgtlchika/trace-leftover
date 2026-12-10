@@ -1163,6 +1163,17 @@ def main() -> int:
             and len(payload_travis["findings"]) > 0,
         )
 
+        proc_concourse = run_cli(home, "--json", "--only", "concourse")
+        payload_concourse = json.loads(proc_concourse.stdout)
+        check(
+            "--only concourse scans only the .flyrc file",
+            all(
+                Path(f["path"]).name == ".flyrc"
+                for f in payload_concourse["findings"]
+            )
+            and len(payload_concourse["findings"]) > 0,
+        )
+
         proc_sanity = run_cli(home, "--json", "--only", "sanity")
         payload_sanity = json.loads(proc_sanity.stdout)
         check(

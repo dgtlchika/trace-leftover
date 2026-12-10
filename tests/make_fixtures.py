@@ -2092,6 +2092,21 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Concourse fly CLI (concourse): ~/.flyrc
+    # `fly login` saves each target's Bearer token in
+    # plaintext YAML under targets -> <name> -> token
+    # -> value.
+    (root / ".flyrc").write_text(
+        "targets:\n"
+        "  main:\n"
+        "    api: https://ci.example.com\n"
+        "    team: main\n"
+        "    token:\n"
+        "      type: Bearer\n"
+        "      value: " + DUMMIES["jwt_token"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- Travis CI CLI (travis-ci): ~/.travis/config.yml
     # `travis login` stores each endpoint's access token
     # in plaintext YAML under endpoints -> endpoint URL.
@@ -4387,6 +4402,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.yml", "gitea_tea_token"),
     ("bk.yaml", "buildkite_api_token"),
     ("config.yml", "travis_config_access_token"),
+    (".flyrc", "jwt"),
     (".contentfulrc.json", "contentful_personal_access_token"),
     ("profiles.yml", "generic_assignment"),
     (".databrickscfg", "databricks_token"),
