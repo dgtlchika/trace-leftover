@@ -3690,7 +3690,7 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         # separator and the password carries no prefix, so no
         # existing pattern named the value line.
         "svn_simple_password",
-        re.compile(rb"(?m)^password\nV \d+\n([^\s]{8,})"),
+        re.compile(rb"(?m)^password\r?\nV \d+\r?\n([^\s]{8,})"),
         1,
     ),
     (
