@@ -3694,6 +3694,24 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Snyk CLI's configstore file
+        # (~/.config/configstore/snyk.json) holds the
+        # account API token as the value of its sole
+        # "api" key: {"api": "<uuid>"}. Snyk API tokens
+        # are bare UUIDs and the key carries no "snyk"
+        # identifier, so the existing snyk_api_token
+        # pattern (which requires a snyk identifier
+        # before the assignment separator) cannot fire
+        # on the file's actual content. This pattern is
+        # anchored to the configstore shape instead: an
+        # "api" key whose value is a bare UUID.
+        "snyk_config_api_token",
+        re.compile(
+            rb"\"api\"\s*:\s*\"([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\""
+        ),
+        1,
+    ),
+    (
         "generic_assignment",
         re.compile(
             # Variable name: any prefix segments (e.g. OPENAI_, MY_SERVICE_)
@@ -5014,6 +5032,30 @@ def iter_hub_cli_targets(home: Path):
     layout is documentation-based.
     """
     candidate = home / ".config" / "hub"
+    if candidate.is_file():
+        yield candidate
+
+
+def iter_snyk_targets(home: Path):
+    """Yield the Snyk CLI configstore file (snyk.json).
+
+    After `snyk auth`, the Snyk CLI stores the account
+    API token in plaintext in
+    ~/.config/configstore/snyk.json (under
+    $XDG_CONFIG_HOME/configstore when set, which
+    defaults to the same path), as the value of the
+    file's sole "api" key: {"api": "<uuid>"} (Snyk CLI
+    documentation and setup guides, verified
+    2026-12-10). No existing target reached this file:
+    the firebase target reaches only the sibling
+    firebase-tools.json in the same configstore
+    directory. The token is a bare UUID behind an
+    "api" key, so it is caught by the new
+    snyk_config_api_token pattern. No local snyk.json
+    existed on kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    candidate = home / ".config" / "configstore" / "snyk.json"
     if candidate.is_file():
         yield candidate
 
@@ -8858,6 +8900,12 @@ def run(
             targets.extend(hub_cli_files)
         else:
             print("note: hub config file not found, skipped", file=sys.stderr)
+    if only in (None, "snyk"):
+        snyk_files = list(iter_snyk_targets(home))
+        if snyk_files:
+            targets.extend(snyk_files)
+        else:
+            print("note: snyk configstore file not found, skipped", file=sys.stderr)
     if only in (None, "ngrok"):
         ngrok_files = list(iter_ngrok_targets(home))
         if ngrok_files:
@@ -10008,7 +10056,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion"],
         default=None,
         help="Scan only one agent's records.",
     )

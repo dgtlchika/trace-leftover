@@ -1017,6 +1017,18 @@ def main() -> int:
             and len(payload_hub["findings"]) > 0,
         )
 
+        proc_snyk = run_cli(home, "--json", "--only", "snyk")
+        payload_snyk = json.loads(proc_snyk.stdout)
+        check(
+            "--only snyk scans only the snyk configstore file",
+            all(
+                Path(f["path"]).name == "snyk.json"
+                and "configstore" in Path(f["path"]).parts
+                for f in payload_snyk["findings"]
+            )
+            and len(payload_snyk["findings"]) > 0,
+        )
+
         proc_firebase = run_cli(home, "--json", "--only", "firebase")
         payload_firebase = json.loads(proc_firebase.stdout)
         check(

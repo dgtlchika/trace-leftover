@@ -195,6 +195,7 @@ DUMMIES: dict[str, str] = {
     "sendbird_access_token": "0123456789abcdef" * 2 + "01234567",
     "linode_api_token": "0123456789abcdef" * 4,
     "snyk_api_token": "12345678-1234-1234-1234-" + "123456789abc",
+    "snyk_config_api_token": "f1234567-89ab-4cde-8f01-" + "23456789abcd",
     "codecov_access_token": "87654321-4321-4321-4321-" + "cba987654321",
     "opsgenie_api_key": "11112222-3333-4444-5555-" + "666677778888",
     "toggl_api_token": "abcdef0123456789" * 2,
@@ -1774,6 +1775,18 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "- user: fixture\n"
         "  oauth_token: " + DUMMIES["github_token_oauth"] + "\n"
         "  protocol: https\n",
+        encoding="utf-8",
+    )
+
+    # --- Snyk CLI (snyk): ~/.config/configstore/snyk.json
+    # After `snyk auth`, the CLI stores the API token in
+    # plaintext as the "api" value of this configstore file.
+    snyk_dir = root / ".config" / "configstore"
+    snyk_dir.mkdir(parents=True, exist_ok=True)
+    (snyk_dir / "snyk.json").write_text(
+        "{\n"
+        "  \"api\": \"" + DUMMIES["snyk_config_api_token"] + "\"\n"
+        "}\n",
         encoding="utf-8",
     )
 
@@ -4003,6 +4016,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("auth.json", "github_token_classic"),
     ("hosts.yml", "github_token_other"),
     ("hub", "github_token_other"),
+    ("snyk.json", "snyk_config_api_token"),
     ("ngrok.yml", "ngrok_authtoken"),
     (".doppler.yaml", "doppler_token"),
     ("access-token", "planetscale_token"),
