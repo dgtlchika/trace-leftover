@@ -1061,6 +1061,17 @@ def main() -> int:
             and len(payload_s3cmd["findings"]) > 0,
         )
 
+        proc_mysql = run_cli(home, "--json", "--only", "mysql")
+        payload_mysql = json.loads(proc_mysql.stdout)
+        check(
+            "--only mysql scans only the .my.cnf file",
+            all(
+                Path(f["path"]).name == ".my.cnf"
+                for f in payload_mysql["findings"]
+            )
+            and len(payload_mysql["findings"]) > 0,
+        )
+
         proc_atlascli = run_cli(home, "--json", "--only", "atlascli")
         payload_atlascli = json.loads(proc_atlascli.stdout)
         check(

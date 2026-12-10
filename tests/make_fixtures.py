@@ -1442,6 +1442,17 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- MySQL client (mysql): ~/.my.cnf
+    # MySQL client programs read user-specific options from
+    # ~/.my.cnf; the [client] section can hold the password
+    # in plaintext (MySQL password-security guidelines).
+    (root / ".my.cnf").write_text(
+        "[client]\n"
+        + "user = fixture\n"
+        + "password = " + DUMMIES["generic_assignment"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- MongoDB Atlas CLI (atlascli):
     # ~/.config/atlascli/config.toml. Profiles store the
     # public_api_key / private_api_key pair (MongoDB Atlas
@@ -3833,6 +3844,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("oci_api_key.pem", "private_key_block"),
     (".vault-token", "hashicorp_vault_token"),
     (".pypirc", "pypi_token"),
+    (".my.cnf", "generic_assignment"),
     ("credentials", "rubygems_api_token"),
     ("NuGet.Config", "nuget_api_key"),
     ("credentials.toml", "generic_assignment"),
