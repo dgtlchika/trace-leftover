@@ -1372,6 +1372,21 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Firebase CLI (firebase):
+    # ~/.config/configstore/firebase-tools.json.
+    # `firebase login` persists the Google OAuth
+    # access token in this file in plaintext JSON
+    # under user.tokens.
+    firebase_dir = root / ".config" / "configstore"
+    firebase_dir.mkdir(parents=True, exist_ok=True)
+    (firebase_dir / "firebase-tools.json").write_text(
+        "{\"user\": {\"email\": \"fixture@example.com\", "
+        + "\"tokens\": {\"access_token\": \""
+        + DUMMIES["google_oauth_access_token"] + "\", "
+        + "\"refresh_token\": \"fixture-refresh-token\"}}}\n",
+        encoding="utf-8",
+    )
+
     # --- PlanetScale CLI (pscale):
     # ~/.config/planetscale/access-token
     # `pscale auth login` falls back to storing the
@@ -3635,6 +3650,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("ngrok.yml", "ngrok_authtoken"),
     (".doppler.yaml", "doppler_token"),
     ("access-token", "planetscale_token"),
+    ("firebase-tools.json", "google_oauth_access_token"),
     ("settings.json", "jwt"),
     (".npmrc", "npm_token"),
     ("clouds.yaml", "generic_assignment"),

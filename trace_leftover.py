@@ -4992,6 +4992,30 @@ def iter_turso_targets(home: Path):
             yield candidate
 
 
+def iter_firebase_targets(home: Path):
+    """Yield the Firebase CLI's configstore file (firebase-tools.json).
+
+    The Firebase CLI (firebase-tools) stores its login
+    session via the configstore package in
+    ~/.config/configstore/firebase-tools.json (verified
+    2026-12-10: Firebase CLI documentation and the
+    firebase-talk thread confirm this file holds the
+    session-related configuration). Its `user.tokens`
+    record holds the Google OAuth access token (ya29.
+    shape) and refresh token from `firebase login` in
+    plaintext JSON. The access token is caught by the
+    existing google_oauth_access_token pattern. No
+    existing target reached this file, so a Firebase
+    login session left in the configstore was never
+    scanned. No local firebase-tools config existed on
+    kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    candidate = home / ".config" / "configstore" / "firebase-tools.json"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_pscale_targets(home: Path):
     """Yield the PlanetScale CLI (pscale) access-token file.
 
@@ -8262,6 +8286,12 @@ def run(
             targets.extend(pscale_files)
         else:
             print("note: pscale access-token not found, skipped", file=sys.stderr)
+    if only in (None, "firebase"):
+        firebase_files = list(iter_firebase_targets(home))
+        if firebase_files:
+            targets.extend(firebase_files)
+        else:
+            print("note: firebase-tools configstore not found, skipped", file=sys.stderr)
     if only in (None, "turso"):
         turso_files = list(iter_turso_targets(home))
         if turso_files:
@@ -9262,7 +9292,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "ngrok", "doppler", "pscale", "turso"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "ngrok", "doppler", "pscale", "turso", "firebase"],
         default=None,
         help="Scan only one agent's records.",
     )

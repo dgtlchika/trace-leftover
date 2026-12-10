@@ -1005,6 +1005,18 @@ def main() -> int:
             and len(payload_gh["findings"]) > 0,
         )
 
+        proc_firebase = run_cli(home, "--json", "--only", "firebase")
+        payload_firebase = json.loads(proc_firebase.stdout)
+        check(
+            "--only firebase scans only the firebase-tools.json configstore file",
+            all(
+                Path(f["path"]).name == "firebase-tools.json"
+                and "configstore" in Path(f["path"]).parts
+                for f in payload_firebase["findings"]
+            )
+            and len(payload_firebase["findings"]) > 0,
+        )
+
         proc_turso = run_cli(home, "--json", "--only", "turso")
         payload_turso = json.loads(proc_turso.stdout)
         check(
