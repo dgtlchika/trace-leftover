@@ -54,6 +54,7 @@ DUMMIES: dict[str, str] = {
     "grafana_service_account_token": "glsa_" + "c3" * 20,
     "hashicorp_vault_token": "hvs." + "d4" * 16,
     "pgpass_password": "Qp" * 12,
+    "git_credentials_password": "Gc" * 12,
     "sentry_auth_token": "sntryu_" + "e5" * 32,
     "doppler_token": "dp.st.prd." + "f6" * 21,
     "planetscale_token": "pscale_tkn_" + "a7" * 20,
@@ -1507,6 +1508,22 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (root / ".pgpass").write_text(
         "# hostname:port:database:username:password\n"
         + "db.example.com:5432:appdb:dbuser:" + DUMMIES["pgpass_password"] + "\n",
+        encoding="utf-8",
+    )
+
+    # --- Git credential store (git-credentials):
+    # ~/.git-credentials and ~/.config/git/credentials.
+    # git-credential-store saves passwords unencrypted in
+    # plaintext, one per line as https://user:pass@host
+    # (git-credential-store documentation).
+    (root / ".git-credentials").write_text(
+        "https://fixtureuser:" + DUMMIES["git_credentials_password"] + "@git.example.com\n",
+        encoding="utf-8",
+    )
+    git_creds_dir = root / ".config" / "git"
+    git_creds_dir.mkdir(parents=True, exist_ok=True)
+    (git_creds_dir / "credentials").write_text(
+        "https://fixtureuser:" + DUMMIES["git_credentials_password"] + "@git.example.com\n",
         encoding="utf-8",
     )
 
@@ -3847,6 +3864,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("config", "generic_assignment"),
     ("config", "jwt"),
     (".pgpass", "pgpass_password"),
+    (".git-credentials", "git_credentials_password"),
+    ("credentials", "git_credentials_password"),
     ("profiles.toml", "prefect_api_key"),
     (".s3cfg", "aws_access_key_id"),
     ("config.json", "aws_access_key_id"),

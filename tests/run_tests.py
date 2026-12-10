@@ -1105,6 +1105,17 @@ def main() -> int:
             and len(payload_prefect["findings"]) > 0,
         )
 
+        proc_git_credentials = run_cli(home, "--json", "--only", "git-credentials")
+        payload_git_credentials = json.loads(proc_git_credentials.stdout)
+        check(
+            "--only git-credentials scans only the git credential-store files",
+            all(
+                Path(f["path"]).name in (".git-credentials", "credentials")
+                for f in payload_git_credentials["findings"]
+            )
+            and len(payload_git_credentials["findings"]) > 0,
+        )
+
         proc_pgpass = run_cli(home, "--json", "--only", "pgpass")
         payload_pgpass = json.loads(proc_pgpass.stdout)
         check(

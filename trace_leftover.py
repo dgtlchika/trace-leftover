@@ -3658,6 +3658,16 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Git's credential-store helper (~/.git-credentials) stores
+        # one credential per line as a plaintext URL of the form
+        # https://user:password@host (git-credential-store docs).
+        # There is no assignment separator and the password is the
+        # URL userinfo segment, so no existing pattern named it.
+        "git_credentials_password",
+        re.compile(rb"(?m)^https?://[^:\s/@]+:([^\s/@]{8,})@"),
+        1,
+    ),
+    (
         "generic_assignment",
         re.compile(
             # Variable name: any prefix segments (e.g. OPENAI_, MY_SERVICE_)
@@ -5343,6 +5353,31 @@ def iter_prefect_targets(home: Path):
     candidate = home / ".prefect" / "profiles.toml"
     if candidate.is_file():
         yield candidate
+
+
+def iter_git_credentials_targets(home: Path):
+    """Yield Git's plaintext credential-store files.
+
+    Per Git's official git-credential-store documentation
+    (verified 2026-12-10), the store helper saves passwords
+    unencrypted on disk, protected only by filesystem
+    permissions, in ~/.git-credentials and in
+    $XDG_CONFIG_HOME/git/credentials (normally
+    ~/.config/git/credentials). The file is stored in
+    plaintext, one credential per line as a URL of the form
+    https://user:password@example.com. No existing target
+    reached either file, so Git passwords / access tokens
+    left there were never scanned. The password segment is
+    caught by the new git_credentials_password pattern. No
+    local .git-credentials existed on kohaku-01, so the
+    fixture layout is documentation-based.
+    """
+    for candidate in (
+        home / ".git-credentials",
+        home / ".config" / "git" / "credentials",
+    ):
+        if candidate.is_file():
+            yield candidate
 
 
 def iter_pgpass_targets(home: Path):
@@ -8693,6 +8728,12 @@ def run(
             targets.extend(pgpass_files)
         else:
             print("note: pgpass file not found, skipped", file=sys.stderr)
+    if only in (None, "git-credentials"):
+        git_credentials_files = list(iter_git_credentials_targets(home))
+        if git_credentials_files:
+            targets.extend(git_credentials_files)
+        else:
+            print("note: git credentials file not found, skipped", file=sys.stderr)
     if only in (None, "prefect"):
         prefect_files = list(iter_prefect_targets(home))
         if prefect_files:
@@ -9729,7 +9770,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials"],
         default=None,
         help="Scan only one agent's records.",
     )
