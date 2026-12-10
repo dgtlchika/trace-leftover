@@ -1243,6 +1243,18 @@ def main() -> int:
             and len(payload_hut["findings"]) > 0,
         )
 
+        proc_ecctl = run_cli(home, "--json", "--only", "ecctl")
+        payload_ecctl = json.loads(proc_ecctl.stdout)
+        check(
+            "--only ecctl scans only the ecctl config.json file",
+            all(
+                Path(f["path"]).name == "config.json"
+                and ".ecctl" in Path(f["path"]).parts
+                for f in payload_ecctl["findings"]
+            )
+            and len(payload_ecctl["findings"]) > 0,
+        )
+
         proc_sanity = run_cli(home, "--json", "--only", "sanity")
         payload_sanity = json.loads(proc_sanity.stdout)
         check(
