@@ -1801,6 +1801,15 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- WakaTime CLI (wakatime): ~/.wakatime.cfg
+    # wakatime-cli stores settings, including the account
+    # API key in plaintext under [settings] api_key, here.
+    (root / ".wakatime.cfg").write_text(
+        "[settings]\n"
+        "api_key = " + DUMMIES["wakatime_api_key"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- HashiCorp Vault CLI (vault): ~/.vault-token
     # The default token helper writes the token returned by
     # `vault login` as raw plaintext into ~/.vault-token.
@@ -4027,6 +4036,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("auth.json", "github_token_classic"),
     ("hosts.yml", "github_token_other"),
     ("hub", "github_token_other"),
+    (".wakatime.cfg", "wakatime_api_key"),
     ("cli.yml", "circleci_personal_api_token"),
     ("snyk.json", "snyk_config_api_token"),
     ("ngrok.yml", "ngrok_authtoken"),

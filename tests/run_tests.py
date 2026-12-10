@@ -1041,6 +1041,17 @@ def main() -> int:
             and len(payload_circleci["findings"]) > 0,
         )
 
+        proc_wakatime = run_cli(home, "--json", "--only", "wakatime")
+        payload_wakatime = json.loads(proc_wakatime.stdout)
+        check(
+            "--only wakatime scans only the .wakatime.cfg file",
+            all(
+                Path(f["path"]).name == ".wakatime.cfg"
+                for f in payload_wakatime["findings"]
+            )
+            and len(payload_wakatime["findings"]) > 0,
+        )
+
         proc_firebase = run_cli(home, "--json", "--only", "firebase")
         payload_firebase = json.loads(proc_firebase.stdout)
         check(
