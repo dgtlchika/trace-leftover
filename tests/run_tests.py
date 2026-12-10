@@ -1005,6 +1005,18 @@ def main() -> int:
             and len(payload_gh["findings"]) > 0,
         )
 
+        proc_pscale = run_cli(home, "--json", "--only", "pscale")
+        payload_pscale = json.loads(proc_pscale.stdout)
+        check(
+            "--only pscale scans only the pscale access-token file",
+            all(
+                Path(f["path"]).name == "access-token"
+                and "planetscale" in Path(f["path"]).parts
+                for f in payload_pscale["findings"]
+            )
+            and len(payload_pscale["findings"]) > 0,
+        )
+
         proc_doppler = run_cli(home, "--json", "--only", "doppler")
         payload_doppler = json.loads(proc_doppler.stdout)
         check(

@@ -1350,6 +1350,18 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- PlanetScale CLI (pscale):
+    # ~/.config/planetscale/access-token
+    # `pscale auth login` falls back to storing the
+    # raw access token in this plain file when no
+    # system keyring is available.
+    pscale_dir = root / ".config" / "planetscale"
+    pscale_dir.mkdir(parents=True, exist_ok=True)
+    (pscale_dir / "access-token").write_text(
+        DUMMIES["planetscale_token"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- Doppler (doppler): ~/.doppler/.doppler.yaml
     # `doppler login` / `doppler configure set token`
     # store the token under `scoped:` in the global
@@ -3600,6 +3612,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("hosts.yml", "github_token_other"),
     ("ngrok.yml", "ngrok_authtoken"),
     (".doppler.yaml", "doppler_token"),
+    ("access-token", "planetscale_token"),
     (".npmrc", "npm_token"),
     ("clouds.yaml", "generic_assignment"),
     ("upctl.yaml", "generic_assignment"),
