@@ -1039,6 +1039,17 @@ def main() -> int:
             and len(payload_influxdb["findings"]) > 0,
         )
 
+        proc_rclone = run_cli(home, "--json", "--only", "rclone")
+        payload_rclone = json.loads(proc_rclone.stdout)
+        check(
+            "--only rclone scans only the rclone config file",
+            all(
+                Path(f["path"]).name == "rclone.conf"
+                for f in payload_rclone["findings"]
+            )
+            and len(payload_rclone["findings"]) > 0,
+        )
+
         proc_snowflake = run_cli(home, "--json", "--only", "snowflake")
         payload_snowflake = json.loads(proc_snowflake.stdout)
         check(

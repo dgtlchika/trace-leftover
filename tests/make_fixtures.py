@@ -1413,6 +1413,21 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- rclone (rclone):
+    # ~/.config/rclone/rclone.conf. Every remote's
+    # credentials live in this one INI file: OAuth
+    # token JSON inline, client_secret in plaintext,
+    # passwords only reversibly obscured.
+    rclone_dir = root / ".config" / "rclone"
+    rclone_dir.mkdir(parents=True, exist_ok=True)
+    (rclone_dir / "rclone.conf").write_text(
+        "[fixturedrive]\n"
+        + "type = drive\n"
+        + "client_secret = " + DUMMIES["generic_assignment"] + "\n"
+        + "token = {\"access_token\":\"" + DUMMIES["google_oauth_access_token"] + "\",\"token_type\":\"Bearer\",\"refresh_token\":\"fixture-refresh-token\",\"expiry\":\"2026-01-01T00:00:00Z\"}\n",
+        encoding="utf-8",
+    )
+
     # --- Snowflake (snowflake):
     # ~/.snowflake/connections.toml. Named connections
     # may hold the account password in this file in
@@ -3693,6 +3708,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("firebase-tools.json", "google_oauth_access_token"),
     ("configs", "generic_assignment"),
     ("connections.toml", "generic_assignment"),
+    ("rclone.conf", "generic_assignment"),
+    ("rclone.conf", "google_oauth_access_token"),
     (".databrickscfg", "databricks_token"),
     ("settings.json", "jwt"),
     (".npmrc", "npm_token"),

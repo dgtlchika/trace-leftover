@@ -5089,6 +5089,32 @@ def iter_snowflake_targets(home: Path):
             yield candidate
 
 
+def iter_rclone_targets(home: Path):
+    """Yield the rclone config file.
+
+    Per rclone's official documentation (verified
+    2026-12-10), every remote is defined in the single
+    config file ~/.config/rclone/rclone.conf (on macOS
+    the same ~/.config/rclone path is used). The file
+    holds each remote's credentials in plaintext form:
+    OAuth remotes store their access / refresh token
+    JSON inline as `token = {...}`, backends keep a
+    `client_secret = ...`, and password options are
+    only *obscured* (a reversible obfuscation with a
+    key compiled into rclone, not encryption). No
+    existing target reached this file, so rclone
+    credentials left in a home directory were never
+    scanned. The OAuth access token is caught by the
+    google_oauth_access_token pattern and the
+    client_secret line by generic_assignment. No local
+    rclone config existed on kohaku-01, so the fixture
+    layout is documentation-based.
+    """
+    candidate = home / ".config" / "rclone" / "rclone.conf"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_pscale_targets(home: Path):
     """Yield the PlanetScale CLI (pscale) access-token file.
 
@@ -8377,6 +8403,12 @@ def run(
             targets.extend(snowflake_files)
         else:
             print("note: snowflake configs not found, skipped", file=sys.stderr)
+    if only in (None, "rclone"):
+        rclone_files = list(iter_rclone_targets(home))
+        if rclone_files:
+            targets.extend(rclone_files)
+        else:
+            print("note: rclone config not found, skipped", file=sys.stderr)
     if only in (None, "databricks"):
         databricks_files = list(iter_databricks_targets(home))
         if databricks_files:
@@ -9383,7 +9415,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone"],
         default=None,
         help="Scan only one agent's records.",
     )
