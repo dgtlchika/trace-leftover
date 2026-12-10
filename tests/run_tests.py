@@ -1149,6 +1149,17 @@ def main() -> int:
             and len(payload_poetry["findings"]) > 0,
         )
 
+        proc_boto = run_cli(home, "--json", "--only", "boto")
+        payload_boto = json.loads(proc_boto.stdout)
+        check(
+            "--only boto scans only the boto config file",
+            all(
+                Path(f["path"]).name == ".boto"
+                for f in payload_boto["findings"]
+            )
+            and len(payload_boto["findings"]) > 0,
+        )
+
         proc_pgpass = run_cli(home, "--json", "--only", "pgpass")
         payload_pgpass = json.loads(proc_pgpass.stdout)
         check(
