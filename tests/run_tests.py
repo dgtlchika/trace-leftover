@@ -1063,6 +1063,17 @@ def main() -> int:
             and len(payload_jfrog["findings"]) > 0,
         )
 
+        proc_expo = run_cli(home, "--json", "--only", "expo")
+        payload_expo = json.loads(proc_expo.stdout)
+        check(
+            "--only expo scans only the state.json file",
+            all(
+                Path(f["path"]).name == "state.json"
+                for f in payload_expo["findings"]
+            )
+            and len(payload_expo["findings"]) > 0,
+        )
+
         proc_firebase = run_cli(home, "--json", "--only", "firebase")
         payload_firebase = json.loads(proc_firebase.stdout)
         check(

@@ -1834,6 +1834,27 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Expo / EAS CLI (expo): ~/.expo/state.json
+    # Expo CLI and EAS CLI share ~/.expo for auth sessions;
+    # state.json holds the session secret in plaintext JSON
+    # under auth.sessionSecret.
+    expo_dir = root / ".expo"
+    expo_dir.mkdir(parents=True, exist_ok=True)
+    (expo_dir / "state.json").write_text(
+        json.dumps(
+            {
+                "auth": {
+                    "sessionSecret": DUMMIES["generic_assignment"],
+                    "username": "fixture",
+                    "userId": "fixture-user-id",
+                }
+            },
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
     # --- HashiCorp Vault CLI (vault): ~/.vault-token
     # The default token helper writes the token returned by
     # `vault login` as raw plaintext into ~/.vault-token.
@@ -4062,6 +4083,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("hub", "github_token_other"),
     (".wakatime.cfg", "wakatime_api_key"),
     ("jfrog-cli.conf.v6", "generic_assignment"),
+    ("state.json", "generic_assignment"),
     ("cli.yml", "circleci_personal_api_token"),
     ("snyk.json", "snyk_config_api_token"),
     ("ngrok.yml", "ngrok_authtoken"),
