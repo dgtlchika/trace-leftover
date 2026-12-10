@@ -1160,6 +1160,17 @@ def main() -> int:
             and len(payload_boto["findings"]) > 0,
         )
 
+        proc_mercurial = run_cli(home, "--json", "--only", "mercurial")
+        payload_mercurial = json.loads(proc_mercurial.stdout)
+        check(
+            "--only mercurial scans only the mercurial config files",
+            all(
+                Path(f["path"]).name in ("hgrc", ".hgrc")
+                for f in payload_mercurial["findings"]
+            )
+            and len(payload_mercurial["findings"]) > 0,
+        )
+
         proc_pgpass = run_cli(home, "--json", "--only", "pgpass")
         payload_pgpass = json.loads(proc_pgpass.stdout)
         check(

@@ -1581,6 +1581,28 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Mercurial (mercurial):
+    # ~/.hgrc and ~/.config/hg/hgrc. Mercurial's hgrc(5)
+    # documentation: those are the per-user configuration
+    # files and the [auth] section holds
+    # <name>.password entries in plaintext.
+    (root / ".hgrc").write_text(
+        "[auth]\n"
+        "fixture.prefix = hg.example.com\n"
+        "fixture.username = fixtureuser\n"
+        "fixture.password = " + DUMMIES["generic_assignment"] + "\n",
+        encoding="utf-8",
+    )
+    hg_dir = root / ".config" / "hg"
+    hg_dir.mkdir(parents=True, exist_ok=True)
+    (hg_dir / "hgrc").write_text(
+        "[auth]\n"
+        "fixture.prefix = hg.example.com\n"
+        "fixture.username = fixtureuser\n"
+        "fixture.password = " + DUMMIES["generic_assignment"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- Argo CD CLI (argocd):
     # ~/.config/argocd/config. `argocd login` writes the
     # session JWT in plaintext YAML as the auth-token
@@ -3922,6 +3944,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("settings.xml", "maven_settings_password"),
     ("gradle.properties", "generic_assignment"),
     (".boto", "generic_assignment"),
+    ("hgrc", "generic_assignment"),
     ("auth.toml", "generic_assignment"),
     ("credentials", "git_credentials_password"),
     ("profiles.toml", "prefect_api_key"),
