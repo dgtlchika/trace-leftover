@@ -1029,6 +1029,18 @@ def main() -> int:
             and len(payload_snyk["findings"]) > 0,
         )
 
+        proc_circleci = run_cli(home, "--json", "--only", "circleci")
+        payload_circleci = json.loads(proc_circleci.stdout)
+        check(
+            "--only circleci scans only the circleci cli.yml file",
+            all(
+                Path(f["path"]).name == "cli.yml"
+                and ".circleci" in Path(f["path"]).parts
+                for f in payload_circleci["findings"]
+            )
+            and len(payload_circleci["findings"]) > 0,
+        )
+
         proc_firebase = run_cli(home, "--json", "--only", "firebase")
         payload_firebase = json.loads(proc_firebase.stdout)
         check(

@@ -1790,6 +1790,17 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- CircleCI CLI (circleci): ~/.circleci/cli.yml
+    # The legacy CLI stores settings, including the personal
+    # API token in plaintext under a `token:` key, in this file.
+    circleci_dir = root / ".circleci"
+    circleci_dir.mkdir(parents=True, exist_ok=True)
+    (circleci_dir / "cli.yml").write_text(
+        "host: https://circleci.com\n"
+        "token: " + DUMMIES["circleci_personal_api_token"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- HashiCorp Vault CLI (vault): ~/.vault-token
     # The default token helper writes the token returned by
     # `vault login` as raw plaintext into ~/.vault-token.
@@ -4016,6 +4027,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("auth.json", "github_token_classic"),
     ("hosts.yml", "github_token_other"),
     ("hub", "github_token_other"),
+    ("cli.yml", "circleci_personal_api_token"),
     ("snyk.json", "snyk_config_api_token"),
     ("ngrok.yml", "ngrok_authtoken"),
     (".doppler.yaml", "doppler_token"),
