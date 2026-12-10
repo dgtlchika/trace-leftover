@@ -1063,6 +1063,17 @@ def main() -> int:
             and len(payload_jfrog["findings"]) > 0,
         )
 
+        proc_balena = run_cli(home, "--json", "--only", "balena")
+        payload_balena = json.loads(proc_balena.stdout)
+        check(
+            "--only balena scans only the balena token file",
+            all(
+                Path(f["path"]).name == "token"
+                for f in payload_balena["findings"]
+            )
+            and len(payload_balena["findings"]) > 0,
+        )
+
         proc_aiven = run_cli(home, "--json", "--only", "aiven")
         payload_aiven = json.loads(proc_aiven.stdout)
         check(

@@ -1872,6 +1872,16 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- balena CLI (balena): ~/.balena/token
+    # `balena login` saves the JWT session token in
+    # plaintext to ~/.balena/token (bare token, no key).
+    balena_dir = root / ".balena"
+    balena_dir.mkdir(parents=True, exist_ok=True)
+    (balena_dir / "token").write_text(
+        DUMMIES["jwt_token"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- HashiCorp Vault CLI (vault): ~/.vault-token
     # The default token helper writes the token returned by
     # `vault login` as raw plaintext into ~/.vault-token.
@@ -4102,6 +4112,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("jfrog-cli.conf.v6", "generic_assignment"),
     ("state.json", "generic_assignment"),
     ("aiven-credentials.json", "generic_assignment"),
+    ("token", "jwt"),
     ("cli.yml", "circleci_personal_api_token"),
     ("snyk.json", "snyk_config_api_token"),
     ("ngrok.yml", "ngrok_authtoken"),
