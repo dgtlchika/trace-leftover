@@ -1185,6 +1185,17 @@ def main() -> int:
             and len(payload_rancher["findings"]) > 0,
         )
 
+        proc_render = run_cli(home, "--json", "--only", "render")
+        payload_render = json.loads(proc_render.stdout)
+        check(
+            "--only render scans only the cli.yaml file",
+            all(
+                Path(f["path"]).name == "cli.yaml"
+                for f in payload_render["findings"]
+            )
+            and len(payload_render["findings"]) > 0,
+        )
+
         proc_sanity = run_cli(home, "--json", "--only", "sanity")
         payload_sanity = json.loads(proc_sanity.stdout)
         check(

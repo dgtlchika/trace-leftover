@@ -63,6 +63,7 @@ DUMMIES: dict[str, str] = {
     "appwrite_api_key": "standard_" + "Ak" * 24,
     "convex_access_token": "Cx" * 24,
     "datadog_api_key": "a1b2c3d4" * 4,
+    "render_cli_token": "rnd_cli_" + "aB" * 12,
     "rancher_access_key": "token-" + "ab12" * 3,
     "rancher_secret_key": "Rk" * 20,
     "gitea_tea_token": "b2c3d4e5" * 5,
@@ -2111,6 +2112,19 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "  },\n"
         '  "CurrentServer": "rancher"\n'
         "}\n",
+        encoding="utf-8",
+    )
+
+    # --- Render CLI (render): ~/.render/cli.yaml
+    # `render login` stores the CLI token in plaintext YAML.
+    render_dir = root / ".render"
+    render_dir.mkdir(parents=True)
+    (render_dir / "cli.yaml").write_text(
+        "token: " + DUMMIES["render_cli_token"] + "\n"
+        "workspace:\n"
+        "  id: tea-xxxxxxxxxxxxxxxx\n"
+        "  name: acme-staging\n"
+        "output: interactive\n",
         encoding="utf-8",
     )
 
@@ -4425,6 +4439,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("bk.yaml", "buildkite_api_token"),
     ("config.yml", "travis_config_access_token"),
     (".flyrc", "jwt"),
+    ("cli.yaml", "render_cli_token"),
     ("cli2.json", "rancher_access_key"),
     ("cli2.json", "rancher_secret_key"),
     (".contentfulrc.json", "contentful_personal_access_token"),
