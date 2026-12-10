@@ -1442,6 +1442,22 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- MinIO Client (minio-mc):
+    # ~/.mc/config.json. `mc alias set` saves each alias's
+    # accessKey / secretKey pair in plaintext JSON (MinIO
+    # Client docs: mc stores all configuration in
+    # ~/.mc/config.json by default).
+    mc_dir = root / ".mc"
+    mc_dir.mkdir(parents=True, exist_ok=True)
+    (mc_dir / "config.json").write_text(
+        "{\"version\": \"10\", \"aliases\": {\"local\": {"
+        + "\"url\": \"http://localhost:9000\", "
+        + "\"accessKey\": \"" + DUMMIES["aws_access_key_id"] + "\", "
+        + "\"secretKey\": \"not-a-pattern-dummy\", "
+        + "\"api\": \"S3v4\", \"path\": \"off\"}}}",
+        encoding="utf-8",
+    )
+
     # --- Prefect (prefect):
     # ~/.prefect/profiles.toml. Prefect profiles hold the
     # PREFECT_API_KEY entry in plaintext TOML (Prefect
@@ -3796,6 +3812,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config", "jwt"),
     ("profiles.toml", "prefect_api_key"),
     (".s3cfg", "aws_access_key_id"),
+    ("config.json", "aws_access_key_id"),
     (".s3cfg", "generic_assignment"),
     ("default.credential", "tencent_secret_id"),
     ("msal_token_cache.json", "jwt"),

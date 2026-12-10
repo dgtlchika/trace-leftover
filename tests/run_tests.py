@@ -1061,6 +1061,17 @@ def main() -> int:
             and len(payload_s3cmd["findings"]) > 0,
         )
 
+        proc_minio_mc = run_cli(home, "--json", "--only", "minio-mc")
+        payload_minio_mc = json.loads(proc_minio_mc.stdout)
+        check(
+            "--only minio-mc scans only the mc config file",
+            all(
+                Path(f["path"]).name == "config.json"
+                for f in payload_minio_mc["findings"]
+            )
+            and len(payload_minio_mc["findings"]) > 0,
+        )
+
         proc_prefect = run_cli(home, "--json", "--only", "prefect")
         payload_prefect = json.loads(proc_prefect.stdout)
         check(
