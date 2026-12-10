@@ -1063,6 +1063,17 @@ def main() -> int:
             and len(payload_jfrog["findings"]) > 0,
         )
 
+        proc_aiven = run_cli(home, "--json", "--only", "aiven")
+        payload_aiven = json.loads(proc_aiven.stdout)
+        check(
+            "--only aiven scans only the aiven-credentials.json file",
+            all(
+                Path(f["path"]).name == "aiven-credentials.json"
+                for f in payload_aiven["findings"]
+            )
+            and len(payload_aiven["findings"]) > 0,
+        )
+
         proc_expo = run_cli(home, "--json", "--only", "expo")
         payload_expo = json.loads(proc_expo.stdout)
         check(

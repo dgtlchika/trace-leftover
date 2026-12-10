@@ -1855,6 +1855,23 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Aiven CLI (aiven): ~/.config/aiven/aiven-credentials.json
+    # `avn user login` writes the access token in plaintext
+    # JSON under the auth_token key.
+    aiven_dir = root / ".config" / "aiven"
+    aiven_dir.mkdir(parents=True, exist_ok=True)
+    (aiven_dir / "aiven-credentials.json").write_text(
+        json.dumps(
+            {
+                "auth_token": DUMMIES["generic_assignment"],
+                "user_email": "fixture@example.com",
+            },
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
     # --- HashiCorp Vault CLI (vault): ~/.vault-token
     # The default token helper writes the token returned by
     # `vault login` as raw plaintext into ~/.vault-token.
@@ -4084,6 +4101,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".wakatime.cfg", "wakatime_api_key"),
     ("jfrog-cli.conf.v6", "generic_assignment"),
     ("state.json", "generic_assignment"),
+    ("aiven-credentials.json", "generic_assignment"),
     ("cli.yml", "circleci_personal_api_token"),
     ("snyk.json", "snyk_config_api_token"),
     ("ngrok.yml", "ngrok_authtoken"),
