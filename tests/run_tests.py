@@ -1138,6 +1138,17 @@ def main() -> int:
             and len(payload_gradle["findings"]) > 0,
         )
 
+        proc_poetry = run_cli(home, "--json", "--only", "poetry")
+        payload_poetry = json.loads(proc_poetry.stdout)
+        check(
+            "--only poetry scans only the Poetry auth file",
+            all(
+                Path(f["path"]).name == "auth.toml"
+                for f in payload_poetry["findings"]
+            )
+            and len(payload_poetry["findings"]) > 0,
+        )
+
         proc_pgpass = run_cli(home, "--json", "--only", "pgpass")
         payload_pgpass = json.loads(proc_pgpass.stdout)
         check(

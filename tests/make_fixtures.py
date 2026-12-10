@@ -1554,6 +1554,21 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Poetry (poetry):
+    # ~/.config/pypoetry/auth.toml. Poetry's configuration
+    # docs: the config directory defaults to
+    # ~/.config/pypoetry (XDG), and repository credentials
+    # fall back to plaintext storage in auth.toml when no
+    # keyring is available (or the keyring is disabled).
+    poetry_dir = root / ".config" / "pypoetry"
+    poetry_dir.mkdir(parents=True, exist_ok=True)
+    (poetry_dir / "auth.toml").write_text(
+        "[http-basic.fixture]\n"
+        "username = \"fixture-user\"\n"
+        "password = \"" + DUMMIES["generic_assignment"] + "\"\n",
+        encoding="utf-8",
+    )
+
     # --- Argo CD CLI (argocd):
     # ~/.config/argocd/config. `argocd login` writes the
     # session JWT in plaintext YAML as the auth-token
@@ -3894,6 +3909,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".git-credentials", "git_credentials_password"),
     ("settings.xml", "maven_settings_password"),
     ("gradle.properties", "generic_assignment"),
+    ("auth.toml", "generic_assignment"),
     ("credentials", "git_credentials_password"),
     ("profiles.toml", "prefect_api_key"),
     (".s3cfg", "aws_access_key_id"),
