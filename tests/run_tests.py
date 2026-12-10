@@ -1075,6 +1075,17 @@ def main() -> int:
             and len(payload_fastly["findings"]) > 0,
         )
 
+        proc_civo = run_cli(home, "--json", "--only", "civo")
+        payload_civo = json.loads(proc_civo.stdout)
+        check(
+            "--only civo scans only the .civo.json file",
+            all(
+                Path(f["path"]).name == ".civo.json"
+                for f in payload_civo["findings"]
+            )
+            and len(payload_civo["findings"]) > 0,
+        )
+
         proc_salesforce = run_cli(home, "--json", "--only", "salesforce")
         payload_salesforce = json.loads(proc_salesforce.stdout)
         check(

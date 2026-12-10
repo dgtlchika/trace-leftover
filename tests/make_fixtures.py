@@ -56,6 +56,7 @@ DUMMIES: dict[str, str] = {
     "pgpass_password": "Qp" * 12,
     "git_credentials_password": "Gc" * 12,
     "maven_settings_password": "Mv" * 12,
+    "civo_api_key": "Cv" * 24,
     "svn_simple_password": "Sv" * 12,
     "sentry_auth_token": "sntryu_" + "e5" * 32,
     "doppler_token": "dp.st.prd." + "f6" * 21,
@@ -1975,6 +1976,20 @@ def build_fixture_home(root: Path) -> dict[str, str]:
                 "accessToken": DUMMIES["generic_assignment"],
                 "instanceUrl": "https://fixture.salesforce.com",
             }
+        ),
+        encoding="utf-8",
+    )
+
+    # --- Civo CLI (civo): ~/.civo.json
+    # `civo apikey add` saves API keys in an "apikeys" map
+    # of key-name -> key in plaintext JSON.
+    (root / ".civo.json").write_text(
+        json.dumps(
+            {
+                "apikeys": {"fixture": DUMMIES["civo_api_key"]},
+                "meta": {"current_apikey": "fixture"},
+            },
+            indent=2,
         ),
         encoding="utf-8",
     )
@@ -4226,6 +4241,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.json", "twilio_api_key"),
     ("okta.yaml", "generic_assignment"),
     ("salesforce.json", "generic_assignment"),
+    (".civo.json", "civo_api_key"),
     (".databrickscfg", "databricks_token"),
     ("settings.json", "jwt"),
     (".npmrc", "npm_token"),
