@@ -1219,6 +1219,18 @@ def main() -> int:
             and len(payload_ipfs["findings"]) > 0,
         )
 
+        proc_grafanactl = run_cli(home, "--json", "--only", "grafanactl")
+        payload_grafanactl = json.loads(proc_grafanactl.stdout)
+        check(
+            "--only grafanactl scans only the grafanactl config.yaml file",
+            all(
+                Path(f["path"]).name == "config.yaml"
+                and "grafanactl" in Path(f["path"]).parts
+                for f in payload_grafanactl["findings"]
+            )
+            and len(payload_grafanactl["findings"]) > 0,
+        )
+
         proc_sanity = run_cli(home, "--json", "--only", "sanity")
         payload_sanity = json.loads(proc_sanity.stdout)
         check(

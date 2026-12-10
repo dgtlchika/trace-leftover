@@ -2154,6 +2154,21 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Grafana grafanactl CLI (grafanactl): ~/.config/grafanactl/config.yaml
+    # `grafanactl config set contexts.default.grafana.token ...` writes the
+    # service account token into this YAML file in plaintext.
+    grafanactl_dir = root / ".config" / "grafanactl"
+    grafanactl_dir.mkdir(parents=True, exist_ok=True)
+    (grafanactl_dir / "config.yaml").write_text(
+        "current-context: default\n"
+        "contexts:\n"
+        "  default:\n"
+        "    grafana:\n"
+        "      server: https://grafana.example.com\n"
+        "      token: " + DUMMIES["grafana_service_account_token"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- Concourse fly CLI (concourse): ~/.flyrc
     # `fly login` saves each target's Bearer token in
     # plaintext YAML under targets -> <name> -> token
@@ -4465,6 +4480,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("bk.yaml", "buildkite_api_token"),
     ("config.yml", "travis_config_access_token"),
     (".flyrc", "jwt"),
+    ("config.yaml", "grafana_service_account_token"),
     ("config", "ipfs_privkey"),
     ("alice.toml", "stellar_secret_key"),
     ("cli.yaml", "render_cli_token"),
