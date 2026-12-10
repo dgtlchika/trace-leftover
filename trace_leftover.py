@@ -3066,6 +3066,26 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Convex CLI login tokens are stored as the
+        # accessToken value in the CLI config file
+        # (~/.convex/config.json; Convex's official deploy
+        # key documentation, verified 2026-12-11, states
+        # logging in stores a user token at
+        # ~/.convex/config.json which is used automatically
+        # for all CLI use). The token is an opaque OAuth
+        # access token with no documented fixed prefix or
+        # length, so the pattern is semi-generic: it only
+        # fires behind the exact `accessToken` key, and
+        # group 1 is the value. A bare long string elsewhere
+        # is intentionally not matched.
+        "convex_access_token",
+        re.compile(
+            rb"(?i)accessToken[ \t\x22\x27]{0,3}[:=][ \t\x22\x27]{0,3}"
+            rb"([A-Za-z0-9._\-/+=]{20,})(?![A-Za-z0-9._\-/+=])"
+        ),
+        1,
+    ),
+    (
         # Contentful delivery API tokens are exactly 43
         # characters of [a-z0-9\-_=] with no fixed prefix, so
         # -- as the gitleaks contentful-delivery-api-token
@@ -5466,6 +5486,35 @@ def iter_appwrite_targets(home: Path):
     candidate = home / ".appwrite" / "prefs.json"
     if candidate.is_file():
         yield candidate
+
+
+def iter_convex_targets(home: Path):
+    """Yield the Convex CLI credential files under ~/.convex.
+
+    Per Convex's official documentation (verified
+    2026-12-11), logging in with the Convex CLI stores a
+    user token at ~/.convex/config.json (the accessToken
+    value), which is used automatically for all CLI use
+    and grants permission to push code to and read/write
+    data from any deployment the user can access; named
+    account credentials are stored locally under
+    ~/.convex/accounts/. No existing target reached these
+    files, so a Convex login token left in the CLI config
+    was never scanned. The token is caught by the new
+    convex_access_token pattern, anchored on the
+    accessToken key. No local Convex config existed on
+    kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    base = home / ".convex"
+    candidate = base / "config.json"
+    if candidate.is_file():
+        yield candidate
+    accounts = base / "accounts"
+    if accounts.is_dir():
+        for path in sorted(accounts.rglob("*")):
+            if path.is_file():
+                yield path
 
 
 def iter_ngrok_targets(home: Path):
@@ -9386,6 +9435,12 @@ def run(
             targets.extend(appwrite_files)
         else:
             print("note: appwrite prefs file not found, skipped", file=sys.stderr)
+    if only in (None, "convex"):
+        convex_files = list(iter_convex_targets(home))
+        if convex_files:
+            targets.extend(convex_files)
+        else:
+            print("note: convex config file not found, skipped", file=sys.stderr)
     if only in (None, "sanity"):
         sanity_files = list(iter_sanity_targets(home))
         if sanity_files:
@@ -10560,7 +10615,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion"],
         default=None,
         help="Scan only one agent's records.",
     )

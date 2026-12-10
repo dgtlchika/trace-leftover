@@ -1108,6 +1108,17 @@ def main() -> int:
             and len(payload_appwrite["findings"]) > 0,
         )
 
+        proc_convex = run_cli(home, "--json", "--only", "convex")
+        payload_convex = json.loads(proc_convex.stdout)
+        check(
+            "--only convex scans only the .convex/config.json file",
+            all(
+                Path(f["path"]).name == "config.json"
+                for f in payload_convex["findings"]
+            )
+            and len(payload_convex["findings"]) > 0,
+        )
+
         proc_sanity = run_cli(home, "--json", "--only", "sanity")
         payload_sanity = json.loads(proc_sanity.stdout)
         check(

@@ -60,6 +60,7 @@ DUMMIES: dict[str, str] = {
     "sanity_auth_token": "Sa" * 24,
     "appwrite_session_cookie": "Aw" * 24,
     "appwrite_api_key": "standard_" + "Ak" * 24,
+    "convex_access_token": "Cx" * 24,
     "svn_simple_password": "Sv" * 12,
     "sentry_auth_token": "sntryu_" + "e5" * 32,
     "doppler_token": "dp.st.prd." + "f6" * 21,
@@ -2056,6 +2057,21 @@ def build_fixture_home(root: Path) -> dict[str, str]:
                 "endpoint": "https://cloud.appwrite.io/v1",
                 "cookie": DUMMIES["appwrite_session_cookie"],
                 "key": DUMMIES["appwrite_api_key"],
+            },
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+
+    # --- Convex CLI (convex): ~/.convex/config.json
+    # `convex login` saves the user access token in
+    # plaintext JSON in the global config file.
+    convex_dir = root / ".convex"
+    convex_dir.mkdir(parents=True, exist_ok=True)
+    (convex_dir / "config.json").write_text(
+        json.dumps(
+            {
+                "accessToken": DUMMIES["convex_access_token"],
             },
             indent=2,
         ),
@@ -4313,6 +4329,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.json", "sanity_auth_token"),
     ("prefs.json", "appwrite_session_cookie"),
     ("prefs.json", "appwrite_api_key"),
+    ("config.json", "convex_access_token"),
     (".contentfulrc.json", "contentful_personal_access_token"),
     ("profiles.yml", "generic_assignment"),
     (".databrickscfg", "databricks_token"),
