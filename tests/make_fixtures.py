@@ -1350,6 +1350,28 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Turso CLI (turso):
+    # ~/.config/turso/settings.json (Linux) and
+    # ~/Library/Application Support/turso/settings.json
+    # (macOS). `turso auth login` persists the
+    # platform JWT in this file in plaintext JSON.
+    turso_dir = root / ".config" / "turso"
+    turso_dir.mkdir(parents=True, exist_ok=True)
+    (turso_dir / "settings.json").write_text(
+        "{\"token\": \"" + DUMMIES["jwt_token"] + "\", "
+        + "\"organization\": \"fixture-org\", "
+        + "\"username\": \"fixture-user\"}\n",
+        encoding="utf-8",
+    )
+    turso_mac_dir = (
+        root / "Library" / "Application Support" / "turso"
+    )
+    turso_mac_dir.mkdir(parents=True, exist_ok=True)
+    (turso_mac_dir / "settings.json").write_text(
+        "{\"token\": \"" + DUMMIES["jwt_token"] + "\"}\n",
+        encoding="utf-8",
+    )
+
     # --- PlanetScale CLI (pscale):
     # ~/.config/planetscale/access-token
     # `pscale auth login` falls back to storing the
@@ -3613,6 +3635,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("ngrok.yml", "ngrok_authtoken"),
     (".doppler.yaml", "doppler_token"),
     ("access-token", "planetscale_token"),
+    ("settings.json", "jwt"),
     (".npmrc", "npm_token"),
     ("clouds.yaml", "generic_assignment"),
     ("upctl.yaml", "generic_assignment"),

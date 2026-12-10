@@ -1005,6 +1005,18 @@ def main() -> int:
             and len(payload_gh["findings"]) > 0,
         )
 
+        proc_turso = run_cli(home, "--json", "--only", "turso")
+        payload_turso = json.loads(proc_turso.stdout)
+        check(
+            "--only turso scans only the turso settings.json files",
+            all(
+                Path(f["path"]).name == "settings.json"
+                and "turso" in Path(f["path"]).parts
+                for f in payload_turso["findings"]
+            )
+            and len(payload_turso["findings"]) > 0,
+        )
+
         proc_pscale = run_cli(home, "--json", "--only", "pscale")
         payload_pscale = json.loads(proc_pscale.stdout)
         check(
