@@ -1063,6 +1063,18 @@ def main() -> int:
             and len(payload_jfrog["findings"]) > 0,
         )
 
+        proc_twilio = run_cli(home, "--json", "--only", "twilio")
+        payload_twilio = json.loads(proc_twilio.stdout)
+        check(
+            "--only twilio scans only the twilio-cli config.json file",
+            all(
+                Path(f["path"]).name == "config.json"
+                and ".twilio-cli" in Path(f["path"]).parts
+                for f in payload_twilio["findings"]
+            )
+            and len(payload_twilio["findings"]) > 0,
+        )
+
         proc_confluent = run_cli(home, "--json", "--only", "confluent")
         payload_confluent = json.loads(proc_confluent.stdout)
         check(

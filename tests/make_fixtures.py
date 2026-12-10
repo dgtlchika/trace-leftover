@@ -1913,6 +1913,31 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Twilio CLI (twilio): ~/.twilio-cli/config.json
+    # All Twilio CLI configurations are stored in
+    # ~/.twilio-cli/config.json; `twilio login` generates
+    # an API key and stores it there with the profile.
+    twilio_dir = root / ".twilio-cli"
+    twilio_dir.mkdir(parents=True, exist_ok=True)
+    (twilio_dir / "config.json").write_text(
+        json.dumps(
+            {
+                "profiles": [
+                    {
+                        "id": "fixture",
+                        "accountSid": "ACfixture",
+                        "apiKeySid": DUMMIES["twilio_api_key"],
+                        "apiKeySecret": DUMMIES["generic_assignment"],
+                    }
+                ],
+                "activeProfile": "fixture",
+            },
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
     # --- HashiCorp Vault CLI (vault): ~/.vault-token
     # The default token helper writes the token returned by
     # `vault login` as raw plaintext into ~/.vault-token.
@@ -4157,6 +4182,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.json", "docker_registry_auth"),
     ("auth.json", "docker_registry_auth"),
     ("config.json", "generic_assignment"),
+    ("config.json", "twilio_api_key"),
     (".databrickscfg", "databricks_token"),
     ("settings.json", "jwt"),
     (".npmrc", "npm_token"),
