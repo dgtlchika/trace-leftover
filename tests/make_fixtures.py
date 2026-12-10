@@ -1542,6 +1542,18 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Gradle (gradle):
+    # ~/.gradle/gradle.properties. Gradle's directory docs:
+    # the Gradle User Home (~/.gradle) holds the global
+    # gradle.properties; publishing credentials are commonly
+    # kept there as plain-text properties.
+    gradle_dir = root / ".gradle"
+    gradle_dir.mkdir(parents=True, exist_ok=True)
+    (gradle_dir / "gradle.properties").write_text(
+        "fixture_password=" + DUMMIES["generic_assignment"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- Argo CD CLI (argocd):
     # ~/.config/argocd/config. `argocd login` writes the
     # session JWT in plaintext YAML as the auth-token
@@ -3881,6 +3893,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".pgpass", "pgpass_password"),
     (".git-credentials", "git_credentials_password"),
     ("settings.xml", "maven_settings_password"),
+    ("gradle.properties", "generic_assignment"),
     ("credentials", "git_credentials_password"),
     ("profiles.toml", "prefect_api_key"),
     (".s3cfg", "aws_access_key_id"),

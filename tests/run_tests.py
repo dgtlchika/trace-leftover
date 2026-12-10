@@ -1127,6 +1127,17 @@ def main() -> int:
             and len(payload_maven["findings"]) > 0,
         )
 
+        proc_gradle = run_cli(home, "--json", "--only", "gradle")
+        payload_gradle = json.loads(proc_gradle.stdout)
+        check(
+            "--only gradle scans only the Gradle properties file",
+            all(
+                Path(f["path"]).name == "gradle.properties"
+                for f in payload_gradle["findings"]
+            )
+            and len(payload_gradle["findings"]) > 0,
+        )
+
         proc_pgpass = run_cli(home, "--json", "--only", "pgpass")
         payload_pgpass = json.loads(proc_pgpass.stdout)
         check(
