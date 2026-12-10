@@ -63,6 +63,7 @@ DUMMIES: dict[str, str] = {
     "appwrite_api_key": "standard_" + "Ak" * 24,
     "convex_access_token": "Cx" * 24,
     "datadog_api_key": "a1b2c3d4" * 4,
+    "stellar_secret_key": "S" + "A" * 55,
     "render_cli_token": "rnd_cli_" + "aB" * 12,
     "rancher_access_key": "token-" + "ab12" * 3,
     "rancher_secret_key": "Rk" * 20,
@@ -2125,6 +2126,16 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "  id: tea-xxxxxxxxxxxxxxxx\n"
         "  name: acme-staging\n"
         "output: interactive\n",
+        encoding="utf-8",
+    )
+
+    # --- Stellar CLI (stellar): ~/.config/stellar/identity/alice.toml
+    # Without --secure-store the secret key is plaintext TOML.
+    stellar_dir = root / ".config" / "stellar" / "identity"
+    stellar_dir.mkdir(parents=True)
+    (stellar_dir / "alice.toml").write_text(
+        "secret_key = \"" + DUMMIES["stellar_secret_key"] + "\"\n"
+        "public_key = \"G" + "B" * 55 + "\"\n",
         encoding="utf-8",
     )
 
@@ -4439,6 +4450,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("bk.yaml", "buildkite_api_token"),
     ("config.yml", "travis_config_access_token"),
     (".flyrc", "jwt"),
+    ("alice.toml", "stellar_secret_key"),
     ("cli.yaml", "render_cli_token"),
     ("cli2.json", "rancher_access_key"),
     ("cli2.json", "rancher_secret_key"),

@@ -1196,6 +1196,17 @@ def main() -> int:
             and len(payload_render["findings"]) > 0,
         )
 
+        proc_stellar = run_cli(home, "--json", "--only", "stellar")
+        payload_stellar = json.loads(proc_stellar.stdout)
+        check(
+            "--only stellar scans only the alice.toml file",
+            all(
+                Path(f["path"]).name == "alice.toml"
+                for f in payload_stellar["findings"]
+            )
+            and len(payload_stellar["findings"]) > 0,
+        )
+
         proc_sanity = run_cli(home, "--json", "--only", "sanity")
         payload_sanity = json.loads(proc_sanity.stdout)
         check(

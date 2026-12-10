@@ -3150,6 +3150,23 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Stellar secret keys are StrKeys: "S" plus 55
+        # base32 characters (A-Z, 2-7), 56 characters in
+        # total. The Stellar CLI writes identities in
+        # plaintext TOML to ~/.config/stellar/identity/
+        # <NAME>.toml unless --secure-store is used
+        # (Stellar Developer Docs: CLI quickstart /
+        # architecture pages, verified 2026-12-11), with
+        # the secret key under the `secret_key` key. No
+        # existing pattern names the bare StrKey form, so
+        # a secret key in an identity file only surfaced
+        # behind a named assignment before. The matching
+        # public key starts with "G" and does not match.
+        "stellar_secret_key",
+        re.compile(rb"\bS[A-Z2-7]{55}\b"),
+        0,
+    ),
+    (
         # Render CLI tokens are "rnd_cli_" plus a long
         # alphanumeric body (Render's official CLI docs show
         # the cli.yaml example value as
@@ -5785,6 +5802,33 @@ def iter_render_targets(home: Path):
     candidate = home / ".render" / "cli.yaml"
     if candidate.is_file():
         yield candidate
+
+
+def iter_stellar_targets(home: Path):
+    """Yield Stellar CLI identity files (~/.config/stellar/identity/*.toml).
+
+    Per the Stellar Developer Docs (CLI quickstart and
+    architecture pages, verified 2026-12-11), the Stellar
+    CLI stores each identity as a TOML file under
+    ~/.config/stellar/identity/<NAME>.toml, and without
+    --secure-store the identity (seed phrase or secret
+    key) is written in unencrypted plaintext; the docs
+    state ~/.config/stellar/ should be treated as
+    sensitive storage. The secret key is an StrKey
+    ("S" plus 55 base32 characters), caught by the new
+    stellar_secret_key pattern; the public key in the
+    same file starts with "G" and does not match. No
+    existing target reached these files, so a Stellar
+    secret key left in an identity file was never
+    scanned. No local .config/stellar directory existed
+    on kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    identity_dir = home / ".config" / "stellar" / "identity"
+    if identity_dir.is_dir():
+        for candidate in sorted(identity_dir.glob("*.toml")):
+            if candidate.is_file():
+                yield candidate
 
 
 def iter_ngrok_targets(home: Path):
@@ -9753,6 +9797,12 @@ def run(
             targets.extend(render_files)
         else:
             print("note: render cli.yaml file not found, skipped", file=sys.stderr)
+    if only in (None, "stellar"):
+        stellar_files = list(iter_stellar_targets(home))
+        if stellar_files:
+            targets.extend(stellar_files)
+        else:
+            print("note: stellar identity files not found, skipped", file=sys.stderr)
     if only in (None, "sanity"):
         sanity_files = list(iter_sanity_targets(home))
         if sanity_files:
@@ -10927,7 +10977,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion"],
         default=None,
         help="Scan only one agent's records.",
     )
