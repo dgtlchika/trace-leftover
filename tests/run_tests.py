@@ -1171,6 +1171,17 @@ def main() -> int:
             and len(payload_mercurial["findings"]) > 0,
         )
 
+        proc_subversion = run_cli(home, "--json", "--only", "subversion")
+        payload_subversion = json.loads(proc_subversion.stdout)
+        check(
+            "--only subversion scans only the subversion auth cache files",
+            all(
+                Path(f["path"]).name == "deadbeefcafebabe0123456789abcdef"
+                for f in payload_subversion["findings"]
+            )
+            and len(payload_subversion["findings"]) > 0,
+        )
+
         proc_pgpass = run_cli(home, "--json", "--only", "pgpass")
         payload_pgpass = json.loads(proc_pgpass.stdout)
         check(

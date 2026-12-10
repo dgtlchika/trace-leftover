@@ -56,6 +56,7 @@ DUMMIES: dict[str, str] = {
     "pgpass_password": "Qp" * 12,
     "git_credentials_password": "Gc" * 12,
     "maven_settings_password": "Mv" * 12,
+    "svn_simple_password": "Sv" * 12,
     "sentry_auth_token": "sntryu_" + "e5" * 32,
     "doppler_token": "dp.st.prd." + "f6" * 21,
     "planetscale_token": "pscale_tkn_" + "a7" * 20,
@@ -1600,6 +1601,27 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "fixture.prefix = hg.example.com\n"
         "fixture.username = fixtureuser\n"
         "fixture.password = " + DUMMIES["generic_assignment"] + "\n",
+        encoding="utf-8",
+    )
+
+    # --- Subversion (subversion):
+    # ~/.subversion/auth/svn.simple/<hash>. The Subversion
+    # book (Client Credentials Caching): credentials are
+    # cached under ~/.subversion/auth/, and the simple
+    # provider's files hold the password in plaintext in
+    # hash dump format (key line, V line, value line).
+    svn_dir = root / ".subversion" / "auth" / "svn.simple"
+    svn_dir.mkdir(parents=True, exist_ok=True)
+    (svn_dir / "deadbeefcafebabe0123456789abcdef").write_text(
+        "K 8\n"
+        "username\n"
+        "V 11\n"
+        "fixtureuser\n"
+        "K 8\n"
+        "password\n"
+        "V 24\n"
+        + DUMMIES["svn_simple_password"] + "\n"
+        "END\n",
         encoding="utf-8",
     )
 
@@ -3945,6 +3967,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("gradle.properties", "generic_assignment"),
     (".boto", "generic_assignment"),
     ("hgrc", "generic_assignment"),
+    ("deadbeefcafebabe0123456789abcdef", "svn_simple_password"),
     ("auth.toml", "generic_assignment"),
     ("credentials", "git_credentials_password"),
     ("profiles.toml", "prefect_api_key"),

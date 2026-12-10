@@ -3680,6 +3680,20 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Apache Subversion's simple auth cache
+        # (~/.subversion/auth/svn.simple/<hash>) stores cached
+        # credentials in Subversion's hash dump format: a key
+        # line "password" followed by a "V <len>" line and the
+        # plaintext password itself on the next line (when no
+        # OS keyring store is used; Subversion book, Client
+        # Credentials Caching). There is no assignment
+        # separator and the password carries no prefix, so no
+        # existing pattern named the value line.
+        "svn_simple_password",
+        re.compile(rb"(?m)^password\nV \d+\n([^\s]{8,})"),
+        1,
+    ),
+    (
         "generic_assignment",
         re.compile(
             # Variable name: any prefix segments (e.g. OPENAI_, MY_SERVICE_)
@@ -5507,6 +5521,36 @@ def iter_mercurial_targets(home: Path):
     ):
         if candidate.is_file():
             yield candidate
+
+
+def iter_subversion_targets(home: Path):
+    """Yield the Apache Subversion simple-auth cache files.
+
+    Per the Subversion book's Client Credentials Caching
+    section (verified 2026-12-10), the client caches
+    authentication credentials on disk under
+    ~/.subversion/auth/ on Unix-like systems and
+    %APPDATA%/Subversion/auth/ on Windows. Basic-auth
+    credentials cached by the simple provider live in
+    files under the svn.simple subdirectory; when no OS
+    keyring / encrypted store is used, each file holds the
+    password in plaintext in Subversion's hash dump format
+    (a "password" key line, a "V <len>" line, then the
+    password). No existing target reached the
+    ~/.subversion tree, so a cached Subversion password
+    was never scanned. The password value line is caught
+    by the new svn_simple_password pattern. No local
+    ~/.subversion existed on kohaku-01, so the fixture
+    layout is documentation-based.
+    """
+    for base in (
+        home / ".subversion" / "auth" / "svn.simple",
+        home / "AppData" / "Roaming" / "Subversion" / "auth" / "svn.simple",
+    ):
+        if base.is_dir():
+            for candidate in sorted(base.iterdir()):
+                if candidate.is_file():
+                    yield candidate
 
 
 def iter_pgpass_targets(home: Path):
@@ -8857,6 +8901,12 @@ def run(
             targets.extend(pgpass_files)
         else:
             print("note: pgpass file not found, skipped", file=sys.stderr)
+    if only in (None, "subversion"):
+        subversion_files = list(iter_subversion_targets(home))
+        if subversion_files:
+            targets.extend(subversion_files)
+        else:
+            print("note: subversion auth cache not found, skipped", file=sys.stderr)
     if only in (None, "mercurial"):
         mercurial_files = list(iter_mercurial_targets(home))
         if mercurial_files:
@@ -9929,7 +9979,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion"],
         default=None,
         help="Scan only one agent's records.",
     )
