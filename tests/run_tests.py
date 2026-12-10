@@ -1086,6 +1086,17 @@ def main() -> int:
             and len(payload_civo["findings"]) > 0,
         )
 
+        proc_dbt = run_cli(home, "--json", "--only", "dbt")
+        payload_dbt = json.loads(proc_dbt.stdout)
+        check(
+            "--only dbt scans only the .dbt/profiles.yml file",
+            all(
+                Path(f["path"]).name == "profiles.yml"
+                for f in payload_dbt["findings"]
+            )
+            and len(payload_dbt["findings"]) > 0,
+        )
+
         proc_contentful = run_cli(home, "--json", "--only", "contentful")
         payload_contentful = json.loads(proc_contentful.stdout)
         check(

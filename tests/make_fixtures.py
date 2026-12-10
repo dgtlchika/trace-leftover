@@ -2005,6 +2005,29 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- dbt (dbt): ~/.dbt/profiles.yml
+    # dbt stores data platform connection credentials,
+    # including the password, in plaintext YAML here.
+    dbt_dir = root / ".dbt"
+    dbt_dir.mkdir(parents=True, exist_ok=True)
+    (dbt_dir / "profiles.yml").write_text(
+        chr(10).join(
+            [
+                "fixture_profile:",
+                "  target: dev",
+                "  outputs:",
+                "    dev:",
+                "      type: postgres",
+                "      host: fixture.example.com",
+                "      user: fixture_user",
+                "      password: " + DUMMIES["generic_assignment"],
+                "      dbname: fixture_db",
+                "",
+            ]
+        ),
+        encoding="utf-8",
+    )
+
     # --- HashiCorp Vault CLI (vault): ~/.vault-token
     # The default token helper writes the token returned by
     # `vault login` as raw plaintext into ~/.vault-token.
@@ -4254,6 +4277,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("salesforce.json", "generic_assignment"),
     (".civo.json", "civo_api_key"),
     (".contentfulrc.json", "contentful_personal_access_token"),
+    ("profiles.yml", "generic_assignment"),
     (".databrickscfg", "databricks_token"),
     ("settings.json", "jwt"),
     (".npmrc", "npm_token"),
