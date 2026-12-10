@@ -1063,6 +1063,18 @@ def main() -> int:
             and len(payload_jfrog["findings"]) > 0,
         )
 
+        proc_fastly = run_cli(home, "--json", "--only", "fastly")
+        payload_fastly = json.loads(proc_fastly.stdout)
+        check(
+            "--only fastly scans only the fastly config.toml file",
+            all(
+                Path(f["path"]).name == "config.toml"
+                and "fastly" in Path(f["path"]).parts
+                for f in payload_fastly["findings"]
+            )
+            and len(payload_fastly["findings"]) > 0,
+        )
+
         proc_twilio = run_cli(home, "--json", "--only", "twilio")
         payload_twilio = json.loads(proc_twilio.stdout)
         check(

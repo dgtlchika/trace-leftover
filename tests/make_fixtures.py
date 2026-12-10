@@ -1938,6 +1938,19 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Fastly CLI (fastly): ~/.config/fastly/config.toml
+    # `fastly auth login` stores a default API token in the
+    # CLI config file (~/.config/fastly/config.toml).
+    fastly_dir = root / ".config" / "fastly"
+    fastly_dir.mkdir(parents=True, exist_ok=True)
+    (fastly_dir / "config.toml").write_text(
+        "[profile.user]\n"
+        + 'token = "'
+        + DUMMIES["generic_assignment"]
+        + '"\n',
+        encoding="utf-8",
+    )
+
     # --- HashiCorp Vault CLI (vault): ~/.vault-token
     # The default token helper writes the token returned by
     # `vault login` as raw plaintext into ~/.vault-token.
