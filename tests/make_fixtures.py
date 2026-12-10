@@ -62,6 +62,7 @@ DUMMIES: dict[str, str] = {
     "appwrite_api_key": "standard_" + "Ak" * 24,
     "convex_access_token": "Cx" * 24,
     "datadog_api_key": "a1b2c3d4" * 4,
+    "gitea_tea_token": "b2c3d4e5" * 5,
     "svn_simple_password": "Sv" * 12,
     "sentry_auth_token": "sntryu_" + "e5" * 32,
     "doppler_token": "dp.st.prd." + "f6" * 21,
@@ -2087,6 +2088,20 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "apikey = " + DUMMIES["datadog_api_key"] + "\n"
         "appkey = " + DUMMIES["datadog_api_key"] + "\n"
         "api_host = https://api.datadoghq.com\n",
+        encoding="utf-8",
+    )
+
+    # --- Gitea tea CLI (tea): ~/.config/tea/config.yml
+    # `tea login add` stores the login access token in
+    # plaintext YAML under the `token` key of each login.
+    tea_dir = root / ".config" / "tea"
+    tea_dir.mkdir(parents=True, exist_ok=True)
+    (tea_dir / "config.yml").write_text(
+        "logins:\n"
+        "  - name: example\n"
+        "    url: https://gitea.example.com\n"
+        "    token: " + DUMMIES["gitea_tea_token"] + "\n"
+        "    default: true\n",
         encoding="utf-8",
     )
 
@@ -4343,6 +4358,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("prefs.json", "appwrite_api_key"),
     ("config.json", "convex_access_token"),
     (".dogrc", "datadog_api_key"),
+    ("config.yml", "gitea_tea_token"),
     (".contentfulrc.json", "contentful_personal_access_token"),
     ("profiles.yml", "generic_assignment"),
     (".databrickscfg", "databricks_token"),

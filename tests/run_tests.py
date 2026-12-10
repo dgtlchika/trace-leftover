@@ -1130,6 +1130,17 @@ def main() -> int:
             and len(payload_datadog["findings"]) > 0,
         )
 
+        proc_tea = run_cli(home, "--json", "--only", "tea")
+        payload_tea = json.loads(proc_tea.stdout)
+        check(
+            "--only tea scans only the tea config.yml file",
+            all(
+                Path(f["path"]).name == "config.yml"
+                for f in payload_tea["findings"]
+            )
+            and len(payload_tea["findings"]) > 0,
+        )
+
         proc_sanity = run_cli(home, "--json", "--only", "sanity")
         payload_sanity = json.loads(proc_sanity.stdout)
         check(

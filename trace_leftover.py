@@ -3104,6 +3104,25 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Gitea access tokens in the classic format are
+        # exactly 40 lowercase hexadecimal characters. The
+        # tea CLI (Gitea's official command-line client)
+        # stores the login token in plaintext YAML under
+        # the `token` key of each login in its config file
+        # ~/.config/tea/config.yml (tea config
+        # documentation and the tea config package, verified
+        # 2026-12-11). The pattern is anchored on the exact
+        # `token:` YAML key and requires a 40-hex value, so
+        # a bare 40-hex string elsewhere is intentionally
+        # not matched; group 1 is the value.
+        "gitea_tea_token",
+        re.compile(
+            rb"(?i)\btoken[ \t]{0,3}:[ \t\x22\x27]{0,3}"
+            rb"([0-9a-f]{40})(?![0-9a-f])"
+        ),
+        1,
+    ),
+    (
         # Contentful delivery API tokens are exactly 43
         # characters of [a-z0-9\-_=] with no fixed prefix, so
         # -- as the gitleaks contentful-delivery-api-token
@@ -5553,6 +5572,31 @@ def iter_datadog_targets(home: Path):
     candidate = home / ".dogrc"
     if candidate.is_file():
         yield candidate
+
+
+def iter_tea_targets(home: Path):
+    """Yield the Gitea tea CLI config files.
+
+    Per the tea CLI's config documentation and config
+    package (verified 2026-12-11), `tea login add` stores
+    each login -- instance URL, user and access token --
+    in plaintext YAML in the config file config.yml under
+    the OS config directory: ~/.config/tea/config.yml on
+    Linux and ~/Library/Application Support/tea/config.yml
+    on macOS. The login entries carry the token under a
+    `token` key. No existing target reached either file,
+    so a Gitea token left in a tea config was never
+    scanned. The token is caught by the new
+    gitea_tea_token pattern, anchored on the `token:` key.
+    No local tea config existed on kohaku-01, so the
+    fixture layout is documentation-based.
+    """
+    for candidate in (
+        home / ".config" / "tea" / "config.yml",
+        home / "Library" / "Application Support" / "tea" / "config.yml",
+    ):
+        if candidate.is_file():
+            yield candidate
 
 
 def iter_ngrok_targets(home: Path):
@@ -9485,6 +9529,12 @@ def run(
             targets.extend(datadog_files)
         else:
             print("note: datadog config file not found, skipped", file=sys.stderr)
+    if only in (None, "tea"):
+        tea_files = list(iter_tea_targets(home))
+        if tea_files:
+            targets.extend(tea_files)
+        else:
+            print("note: tea config file not found, skipped", file=sys.stderr)
     if only in (None, "sanity"):
         sanity_files = list(iter_sanity_targets(home))
         if sanity_files:
@@ -10659,7 +10709,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion"],
         default=None,
         help="Scan only one agent's records.",
     )
