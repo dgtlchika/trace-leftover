@@ -1105,6 +1105,17 @@ def main() -> int:
             and len(payload_prefect["findings"]) > 0,
         )
 
+        proc_pgpass = run_cli(home, "--json", "--only", "pgpass")
+        payload_pgpass = json.loads(proc_pgpass.stdout)
+        check(
+            "--only pgpass scans only the .pgpass file",
+            all(
+                Path(f["path"]).name == ".pgpass"
+                for f in payload_pgpass["findings"]
+            )
+            and len(payload_pgpass["findings"]) > 0,
+        )
+
         proc_argocd = run_cli(home, "--json", "--only", "argocd")
         payload_argocd = json.loads(proc_argocd.stdout)
         check(

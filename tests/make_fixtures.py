@@ -53,6 +53,7 @@ DUMMIES: dict[str, str] = {
     "digitalocean_token": "dop_v1_" + "b2" * 32,
     "grafana_service_account_token": "glsa_" + "c3" * 20,
     "hashicorp_vault_token": "hvs." + "d4" * 16,
+    "pgpass_password": "Qp" * 12,
     "sentry_auth_token": "sntryu_" + "e5" * 32,
     "doppler_token": "dp.st.prd." + "f6" * 21,
     "planetscale_token": "pscale_tkn_" + "a7" * 20,
@@ -1495,6 +1496,17 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + "[profiles.fixture]\n"
         + 'PREFECT_API_URL = "https://api.prefect.cloud/api"\n'
         + 'PREFECT_API_KEY = "' + DUMMIES["prefect_api_key"] + '"\n',
+        encoding="utf-8",
+    )
+
+    # --- PostgreSQL pgpass (pgpass):
+    # ~/.pgpass. libpq reads connection passwords from this
+    # plaintext file, one per line as
+    # hostname:port:database:username:password
+    # (PostgreSQL libpq documentation).
+    (root / ".pgpass").write_text(
+        "# hostname:port:database:username:password\n"
+        + "db.example.com:5432:appdb:dbuser:" + DUMMIES["pgpass_password"] + "\n",
         encoding="utf-8",
     )
 
@@ -3834,6 +3846,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config", "openai_api_key"),
     ("config", "generic_assignment"),
     ("config", "jwt"),
+    (".pgpass", "pgpass_password"),
     ("profiles.toml", "prefect_api_key"),
     (".s3cfg", "aws_access_key_id"),
     ("config.json", "aws_access_key_id"),
