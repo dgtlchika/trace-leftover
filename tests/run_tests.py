@@ -1050,6 +1050,18 @@ def main() -> int:
             and len(payload_rclone["findings"]) > 0,
         )
 
+        proc_argocd = run_cli(home, "--json", "--only", "argocd")
+        payload_argocd = json.loads(proc_argocd.stdout)
+        check(
+            "--only argocd scans only the argocd config file",
+            all(
+                Path(f["path"]).name == "config"
+                and "argocd" in Path(f["path"]).parts
+                for f in payload_argocd["findings"]
+            )
+            and len(payload_argocd["findings"]) > 0,
+        )
+
         proc_helm = run_cli(home, "--json", "--only", "helm")
         payload_helm = json.loads(proc_helm.stdout)
         check(

@@ -1429,6 +1429,27 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Argo CD CLI (argocd):
+    # ~/.config/argocd/config. `argocd login` writes the
+    # session JWT in plaintext YAML as the auth-token
+    # field of the server / user entries (Argo CD CLI
+    # docs: the --config default path).
+    argocd_dir = root / ".config" / "argocd"
+    argocd_dir.mkdir(parents=True, exist_ok=True)
+    (argocd_dir / "config").write_text(
+        "contexts:\n"
+        + "- name: fixture\n"
+        + "  server: https://argocd.example.com\n"
+        + "  user: fixture\n"
+        + "current-context: fixture\n"
+        + "servers:\n"
+        + "- server: https://argocd.example.com\n"
+        + "users:\n"
+        + "- auth-token: " + DUMMIES["jwt_token"] + "\n"
+        + "  name: fixture\n",
+        encoding="utf-8",
+    )
+
     # --- Helm (helm):
     # ~/.config/helm/registry/config.json. `helm registry
     # login` stores OCI registry credentials in the auths
@@ -3743,6 +3764,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("database.db", "openai_api_key"),
     ("config", "openai_api_key"),
     ("config", "generic_assignment"),
+    ("config", "jwt"),
     ("default.credential", "tencent_secret_id"),
     ("msal_token_cache.json", "jwt"),
     ("application_default_credentials.json", "google_oauth_client_secret"),
