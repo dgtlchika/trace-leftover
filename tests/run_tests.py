@@ -1086,6 +1086,17 @@ def main() -> int:
             and len(payload_civo["findings"]) > 0,
         )
 
+        proc_contentful = run_cli(home, "--json", "--only", "contentful")
+        payload_contentful = json.loads(proc_contentful.stdout)
+        check(
+            "--only contentful scans only the .contentfulrc.json file",
+            all(
+                Path(f["path"]).name == ".contentfulrc.json"
+                for f in payload_contentful["findings"]
+            )
+            and len(payload_contentful["findings"]) > 0,
+        )
+
         proc_salesforce = run_cli(home, "--json", "--only", "salesforce")
         payload_salesforce = json.loads(proc_salesforce.stdout)
         check(

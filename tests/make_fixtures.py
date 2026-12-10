@@ -1994,6 +1994,17 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Contentful CLI (contentful): ~/.contentfulrc.json
+    # `contentful login` saves the management (CMA) token in
+    # plaintext JSON under the managementToken key.
+    (root / ".contentfulrc.json").write_text(
+        json.dumps(
+            {"managementToken": DUMMIES["contentful_personal_access_token"]},
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+
     # --- HashiCorp Vault CLI (vault): ~/.vault-token
     # The default token helper writes the token returned by
     # `vault login` as raw plaintext into ~/.vault-token.
@@ -4242,6 +4253,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("okta.yaml", "generic_assignment"),
     ("salesforce.json", "generic_assignment"),
     (".civo.json", "civo_api_key"),
+    (".contentfulrc.json", "contentful_personal_access_token"),
     (".databrickscfg", "databricks_token"),
     ("settings.json", "jwt"),
     (".npmrc", "npm_token"),

@@ -140,6 +140,7 @@ In other words: "deleted" sessions can leave secrets behind. This tool exists to
 - **Aiven CLI (aiven)** — scan `~/.config/aiven/aiven-credentials.json`, the plaintext JSON credentials file the Aiven CLI (`avn user login`) writes, whose `auth_token` key holds the login access token. *(Unreleased)*
 - **balena CLI (balena)** — scan `~/.balena/token`, the plaintext token file the balena CLI (`balena login`) writes, which holds the JWT session token on its own. *(Unreleased)*
 - **Confluent CLI (confluent)** — scan `~/.confluent/config.json`, the config file the Confluent CLI stores saved login credentials (`confluent login --save`) and created API keys/secrets in, whose per-context credentials entries hold each API secret in plaintext under a `secret` key. *(Unreleased)*
+- **Contentful CLI (contentful)** — scan `~/.contentfulrc.json`, the config file the Contentful CLI writes its management (CMA) token into in plaintext JSON. *(Unreleased)*
 - **Civo CLI (civo)** — scan `~/.civo.json`, the config file the Civo CLI writes API keys into (an `apikeys` name-to-key map in plaintext JSON). *(Unreleased)*
 - **Salesforce CLI (salesforce)** — scan `~/.sfdx/*.json` and `~/.sf/*.json`, the per-username auth files Salesforce CLI writes when an org is authorized, holding the access and refresh tokens in plaintext JSON. *(Unreleased)*
 - **Okta CLI (okta)** — scan `~/.okta/okta.yaml`, the file Okta's official developer documentation says `okta login` stores the Org URL and API Token in, in plaintext. *(Unreleased)*
