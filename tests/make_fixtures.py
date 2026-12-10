@@ -1387,6 +1387,17 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Databricks CLI (databricks):
+    # ~/.databrickscfg. `databricks configure --token`
+    # persists the personal access token in this file
+    # in plaintext INI under a profile's `token =`.
+    (root / ".databrickscfg").write_text(
+        "[DEFAULT]\n"
+        + "host = https://fixture.cloud.databricks.com\n"
+        + "token = " + DUMMIES["databricks_token"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- PlanetScale CLI (pscale):
     # ~/.config/planetscale/access-token
     # `pscale auth login` falls back to storing the
@@ -3651,6 +3662,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".doppler.yaml", "doppler_token"),
     ("access-token", "planetscale_token"),
     ("firebase-tools.json", "google_oauth_access_token"),
+    (".databrickscfg", "databricks_token"),
     ("settings.json", "jwt"),
     (".npmrc", "npm_token"),
     ("clouds.yaml", "generic_assignment"),

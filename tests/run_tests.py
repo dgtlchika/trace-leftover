@@ -1017,6 +1017,17 @@ def main() -> int:
             and len(payload_firebase["findings"]) > 0,
         )
 
+        proc_databricks = run_cli(home, "--json", "--only", "databricks")
+        payload_databricks = json.loads(proc_databricks.stdout)
+        check(
+            "--only databricks scans only the .databrickscfg file",
+            all(
+                Path(f["path"]).name == ".databrickscfg"
+                for f in payload_databricks["findings"]
+            )
+            and len(payload_databricks["findings"]) > 0,
+        )
+
         proc_turso = run_cli(home, "--json", "--only", "turso")
         payload_turso = json.loads(proc_turso.stdout)
         check(
