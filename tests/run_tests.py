@@ -1152,6 +1152,17 @@ def main() -> int:
             and len(payload_buildkite["findings"]) > 0,
         )
 
+        proc_travis = run_cli(home, "--json", "--only", "travis-ci")
+        payload_travis = json.loads(proc_travis.stdout)
+        check(
+            "--only travis-ci scans only the .travis/config.yml file",
+            all(
+                Path(f["path"]).name == "config.yml"
+                for f in payload_travis["findings"]
+            )
+            and len(payload_travis["findings"]) > 0,
+        )
+
         proc_sanity = run_cli(home, "--json", "--only", "sanity")
         payload_sanity = json.loads(proc_sanity.stdout)
         check(

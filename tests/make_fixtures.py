@@ -56,6 +56,7 @@ DUMMIES: dict[str, str] = {
     "pgpass_password": "Qp" * 12,
     "git_credentials_password": "Gc" * 12,
     "maven_settings_password": "Mv" * 12,
+    "travis_config_access_token": "Tv" * 11,
     "civo_api_key": "Cv" * 24,
     "sanity_auth_token": "Sa" * 24,
     "appwrite_session_cookie": "Aw" * 24,
@@ -2088,6 +2089,18 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "apikey = " + DUMMIES["datadog_api_key"] + "\n"
         "appkey = " + DUMMIES["datadog_api_key"] + "\n"
         "api_host = https://api.datadoghq.com\n",
+        encoding="utf-8",
+    )
+
+    # --- Travis CI CLI (travis-ci): ~/.travis/config.yml
+    # `travis login` stores each endpoint's access token
+    # in plaintext YAML under endpoints -> endpoint URL.
+    travis_dir = root / ".travis"
+    travis_dir.mkdir(parents=True, exist_ok=True)
+    (travis_dir / "config.yml").write_text(
+        "endpoints:\n"
+        "  https://api.travis-ci.com/:\n"
+        "    access_token: " + DUMMIES["travis_config_access_token"] + "\n",
         encoding="utf-8",
     )
 
@@ -4373,6 +4386,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".dogrc", "datadog_api_key"),
     ("config.yml", "gitea_tea_token"),
     ("bk.yaml", "buildkite_api_token"),
+    ("config.yml", "travis_config_access_token"),
     (".contentfulrc.json", "contentful_personal_access_token"),
     ("profiles.yml", "generic_assignment"),
     (".databrickscfg", "databricks_token"),
