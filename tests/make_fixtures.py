@@ -299,6 +299,7 @@ DUMMIES: dict[str, str] = {
     # JWT assembled from its three base64url segments; the header and
     # payload segments start with the base64url encoding of '{"'.
     "jwt_token": "eyJ" + "Q" * 12 + "." + "eyJ" + "R" * 12 + "." + "S" * 24,
+    "docker_registry_auth": "a1B2c3D4" * 5,
     "private_key_block": "-----BEGIN " + "OPENSSH" + " PRIVATE KEY-----",
 }
 
@@ -1425,6 +1426,25 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + "type = drive\n"
         + "client_secret = " + DUMMIES["generic_assignment"] + "\n"
         + "token = {\"access_token\":\"" + DUMMIES["google_oauth_access_token"] + "\",\"token_type\":\"Bearer\",\"refresh_token\":\"fixture-refresh-token\",\"expiry\":\"2026-01-01T00:00:00Z\"}\n",
+        encoding="utf-8",
+    )
+
+    # --- Docker (docker):
+    # ~/.docker/config.json. `docker login` without a
+    # credential store stores registry credentials in
+    # the auths map as base64 user:password, plus a
+    # plaintext identitytoken when one is issued.
+    docker_dir = root / ".docker"
+    docker_dir.mkdir(parents=True, exist_ok=True)
+    (docker_dir / "config.json").write_text(
+        "{\n"
+        + '  "auths": {\n'
+        + '    "https://index.docker.io/v1/": {\n'
+        + '      "auth": "' + DUMMIES["docker_registry_auth"] + '"\n'
+        + "    }\n"
+        + "  },\n"
+        + '  "identitytoken": "' + DUMMIES["generic_assignment"] + '"\n'
+        + "}\n",
         encoding="utf-8",
     )
 
@@ -3710,6 +3730,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("connections.toml", "generic_assignment"),
     ("rclone.conf", "generic_assignment"),
     ("rclone.conf", "google_oauth_access_token"),
+    ("config.json", "docker_registry_auth"),
+    ("config.json", "generic_assignment"),
     (".databrickscfg", "databricks_token"),
     ("settings.json", "jwt"),
     (".npmrc", "npm_token"),

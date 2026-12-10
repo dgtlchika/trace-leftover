@@ -3637,6 +3637,17 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Docker registry credentials in ~/.docker/config.json sit in
+        # an "auths" map as "auth": "<base64 of user:password>".
+        # Base64 is reversible encoding, not encryption, and the field
+        # name "auth" alone is not a secret-bearing component for
+        # generic_assignment, so a stored registry login only surfaced
+        # if the password itself matched some other pattern.
+        "docker_registry_auth",
+        re.compile(rb'"auth"\s*:\s*"([A-Za-z0-9+/=]{20,})"'),
+        1,
+    ),
+    (
         "generic_assignment",
         re.compile(
             # Variable name: any prefix segments (e.g. OPENAI_, MY_SERVICE_)
@@ -5111,6 +5122,29 @@ def iter_rclone_targets(home: Path):
     layout is documentation-based.
     """
     candidate = home / ".config" / "rclone" / "rclone.conf"
+    if candidate.is_file():
+        yield candidate
+
+
+def iter_docker_targets(home: Path):
+    """Yield the Docker client config file.
+
+    Per Docker's official docker login documentation
+    (verified 2026-12-10), when no credential store /
+    helper is configured, `docker login` stores registry
+    credentials in $HOME/.docker/config.json in the
+    `auths` map as base64-encoded `user:password` --
+    encoding, not encryption -- and Docker Desktop /
+    registry identity tokens can also sit there as a
+    plaintext `identitytoken`. No existing target reached
+    this file, so registry credentials left in a home
+    directory were never scanned. The auth value is
+    caught by the docker_registry_auth pattern and an
+    identitytoken value by generic_assignment. No local
+    .docker config existed on kohaku-01, so the fixture
+    layout is documentation-based.
+    """
+    candidate = home / ".docker" / "config.json"
     if candidate.is_file():
         yield candidate
 
@@ -8409,6 +8443,12 @@ def run(
             targets.extend(rclone_files)
         else:
             print("note: rclone config not found, skipped", file=sys.stderr)
+    if only in (None, "docker"):
+        docker_files = list(iter_docker_targets(home))
+        if docker_files:
+            targets.extend(docker_files)
+        else:
+            print("note: docker config not found, skipped", file=sys.stderr)
     if only in (None, "databricks"):
         databricks_files = list(iter_databricks_targets(home))
         if databricks_files:
@@ -9415,7 +9455,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker"],
         default=None,
         help="Scan only one agent's records.",
     )

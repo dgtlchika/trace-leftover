@@ -1050,6 +1050,18 @@ def main() -> int:
             and len(payload_rclone["findings"]) > 0,
         )
 
+        proc_docker = run_cli(home, "--json", "--only", "docker")
+        payload_docker = json.loads(proc_docker.stdout)
+        check(
+            "--only docker scans only the docker config file",
+            all(
+                Path(f["path"]).name == "config.json"
+                and ".docker" in Path(f["path"]).parts
+                for f in payload_docker["findings"]
+            )
+            and len(payload_docker["findings"]) > 0,
+        )
+
         proc_snowflake = run_cli(home, "--json", "--only", "snowflake")
         payload_snowflake = json.loads(proc_snowflake.stdout)
         check(
