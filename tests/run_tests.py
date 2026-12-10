@@ -1116,6 +1116,17 @@ def main() -> int:
             and len(payload_git_credentials["findings"]) > 0,
         )
 
+        proc_maven = run_cli(home, "--json", "--only", "maven")
+        payload_maven = json.loads(proc_maven.stdout)
+        check(
+            "--only maven scans only the Maven settings file",
+            all(
+                Path(f["path"]).name == "settings.xml"
+                for f in payload_maven["findings"]
+            )
+            and len(payload_maven["findings"]) > 0,
+        )
+
         proc_pgpass = run_cli(home, "--json", "--only", "pgpass")
         payload_pgpass = json.loads(proc_pgpass.stdout)
         check(

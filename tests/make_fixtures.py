@@ -55,6 +55,7 @@ DUMMIES: dict[str, str] = {
     "hashicorp_vault_token": "hvs." + "d4" * 16,
     "pgpass_password": "Qp" * 12,
     "git_credentials_password": "Gc" * 12,
+    "maven_settings_password": "Mv" * 12,
     "sentry_auth_token": "sntryu_" + "e5" * 32,
     "doppler_token": "dp.st.prd." + "f6" * 21,
     "planetscale_token": "pscale_tkn_" + "a7" * 20,
@@ -1524,6 +1525,20 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     git_creds_dir.mkdir(parents=True, exist_ok=True)
     (git_creds_dir / "credentials").write_text(
         "https://fixtureuser:" + DUMMIES["git_credentials_password"] + "@git.example.com\n",
+        encoding="utf-8",
+    )
+
+    # --- Apache Maven (maven):
+    # ~/.m2/settings.xml. Maven's settings reference: user
+    # settings live there and <server> password elements are
+    # plain-text in settings.xml.
+    maven_dir = root / ".m2"
+    maven_dir.mkdir(parents=True, exist_ok=True)
+    (maven_dir / "settings.xml").write_text(
+        "<settings><servers><server><id>fixture</id>"
+        + "<username>fixtureuser</username>"
+        + "<password>" + DUMMIES["maven_settings_password"] + "</password>"
+        + "</server></servers></settings>\n",
         encoding="utf-8",
     )
 
@@ -3865,6 +3880,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config", "jwt"),
     (".pgpass", "pgpass_password"),
     (".git-credentials", "git_credentials_password"),
+    ("settings.xml", "maven_settings_password"),
     ("credentials", "git_credentials_password"),
     ("profiles.toml", "prefect_api_key"),
     (".s3cfg", "aws_access_key_id"),
