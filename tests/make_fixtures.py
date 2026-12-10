@@ -1951,6 +1951,19 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Okta CLI (okta): ~/.okta/okta.yaml
+    # Per Okta's official developer documentation, `okta login`
+    # stores the Org URL and API Token in ~/.okta/okta.yaml.
+    okta_dir = root / ".okta"
+    okta_dir.mkdir(parents=True, exist_ok=True)
+    (okta_dir / "okta.yaml").write_text(
+        "okta:\n"
+        "  client:\n"
+        '    orgUrl: "https://fixture.okta.com"\n'
+        f'    token: "{DUMMIES["generic_assignment"]}"\n',
+        encoding="utf-8",
+    )
+
     # --- HashiCorp Vault CLI (vault): ~/.vault-token
     # The default token helper writes the token returned by
     # `vault login` as raw plaintext into ~/.vault-token.
@@ -4196,6 +4209,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("auth.json", "docker_registry_auth"),
     ("config.json", "generic_assignment"),
     ("config.json", "twilio_api_key"),
+    ("okta.yaml", "generic_assignment"),
     (".databrickscfg", "databricks_token"),
     ("settings.json", "jwt"),
     (".npmrc", "npm_token"),

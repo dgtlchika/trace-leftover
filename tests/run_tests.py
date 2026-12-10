@@ -1075,6 +1075,17 @@ def main() -> int:
             and len(payload_fastly["findings"]) > 0,
         )
 
+        proc_okta = run_cli(home, "--json", "--only", "okta")
+        payload_okta = json.loads(proc_okta.stdout)
+        check(
+            "--only okta scans only the okta.yaml file",
+            all(
+                Path(f["path"]).name == "okta.yaml"
+                for f in payload_okta["findings"]
+            )
+            and len(payload_okta["findings"]) > 0,
+        )
+
         proc_twilio = run_cli(home, "--json", "--only", "twilio")
         payload_twilio = json.loads(proc_twilio.stdout)
         check(
