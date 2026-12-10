@@ -1052,6 +1052,17 @@ def main() -> int:
             and len(payload_wakatime["findings"]) > 0,
         )
 
+        proc_jfrog = run_cli(home, "--json", "--only", "jfrog")
+        payload_jfrog = json.loads(proc_jfrog.stdout)
+        check(
+            "--only jfrog scans only the jfrog-cli.conf.v6 file",
+            all(
+                Path(f["path"]).name == "jfrog-cli.conf.v6"
+                for f in payload_jfrog["findings"]
+            )
+            and len(payload_jfrog["findings"]) > 0,
+        )
+
         proc_firebase = run_cli(home, "--json", "--only", "firebase")
         payload_firebase = json.loads(proc_firebase.stdout)
         check(

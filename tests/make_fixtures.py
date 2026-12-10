@@ -1810,6 +1810,30 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- JFrog CLI (jfrog): ~/.jfrog/jfrog-cli.conf.v6
+    # jf stores server entries, including the access token
+    # in plaintext under accessToken, in this JSON file.
+    jfrog_dir = root / ".jfrog"
+    jfrog_dir.mkdir(parents=True, exist_ok=True)
+    (jfrog_dir / "jfrog-cli.conf.v6").write_text(
+        json.dumps(
+            {
+                "version": "6",
+                "servers": [
+                    {
+                        "serverId": "fixture",
+                        "url": "https://fixture.example.com",
+                        "accessToken": DUMMIES["generic_assignment"],
+                        "isDefault": True,
+                    }
+                ],
+            },
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
     # --- HashiCorp Vault CLI (vault): ~/.vault-token
     # The default token helper writes the token returned by
     # `vault login` as raw plaintext into ~/.vault-token.
@@ -4037,6 +4061,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("hosts.yml", "github_token_other"),
     ("hub", "github_token_other"),
     (".wakatime.cfg", "wakatime_api_key"),
+    ("jfrog-cli.conf.v6", "generic_assignment"),
     ("cli.yml", "circleci_personal_api_token"),
     ("snyk.json", "snyk_config_api_token"),
     ("ngrok.yml", "ngrok_authtoken"),
