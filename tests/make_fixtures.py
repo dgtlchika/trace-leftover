@@ -1964,6 +1964,21 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Salesforce CLI (salesforce): ~/.sfdx/<username>.json
+    # Authorizing an org stores one JSON file per username
+    # under ~/.sfdx holding accessToken / refreshToken.
+    sfdx_dir = root / ".sfdx"
+    sfdx_dir.mkdir(parents=True, exist_ok=True)
+    (sfdx_dir / "salesforce.json").write_text(
+        json.dumps(
+            {
+                "accessToken": DUMMIES["generic_assignment"],
+                "instanceUrl": "https://fixture.salesforce.com",
+            }
+        ),
+        encoding="utf-8",
+    )
+
     # --- HashiCorp Vault CLI (vault): ~/.vault-token
     # The default token helper writes the token returned by
     # `vault login` as raw plaintext into ~/.vault-token.
@@ -4210,6 +4225,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.json", "generic_assignment"),
     ("config.json", "twilio_api_key"),
     ("okta.yaml", "generic_assignment"),
+    ("salesforce.json", "generic_assignment"),
     (".databrickscfg", "databricks_token"),
     ("settings.json", "jwt"),
     (".npmrc", "npm_token"),

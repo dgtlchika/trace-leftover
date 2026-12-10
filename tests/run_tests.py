@@ -1075,6 +1075,17 @@ def main() -> int:
             and len(payload_fastly["findings"]) > 0,
         )
 
+        proc_salesforce = run_cli(home, "--json", "--only", "salesforce")
+        payload_salesforce = json.loads(proc_salesforce.stdout)
+        check(
+            "--only salesforce scans only the salesforce.json file",
+            all(
+                Path(f["path"]).name == "salesforce.json"
+                for f in payload_salesforce["findings"]
+            )
+            and len(payload_salesforce["findings"]) > 0,
+        )
+
         proc_okta = run_cli(home, "--json", "--only", "okta")
         payload_okta = json.loads(proc_okta.stdout)
         check(
