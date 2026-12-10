@@ -5230,6 +5230,28 @@ def iter_argocd_targets(home: Path):
             yield candidate
 
 
+def iter_prefect_targets(home: Path):
+    """Yield the Prefect CLI profiles file under the home directory.
+
+    Per Prefect's official settings documentation (verified
+    2026-12-10), profiles are stored in a TOML file at
+    ~/.prefect/profiles.toml by default (the PREFECT_HOME /
+    profiles_path defaults), and a profile's PREFECT_API_KEY
+    entry holds the Prefect Cloud API key in plaintext.
+    No existing target reached this file (the prefect_api_key
+    pattern only fired on keys pasted into agent transcripts),
+    so a Prefect API key left in the CLI profiles file was
+    never scanned. The key is caught by the existing
+    prefect_api_key pattern (the PREFECT_API_KEY line also
+    matches generic_assignment). No local Prefect config
+    existed on kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    candidate = home / ".prefect" / "profiles.toml"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_pscale_targets(home: Path):
     """Yield the PlanetScale CLI (pscale) access-token file.
 
@@ -8548,6 +8570,12 @@ def run(
             targets.extend(argocd_files)
         else:
             print("note: argocd config not found, skipped", file=sys.stderr)
+    if only in (None, "prefect"):
+        prefect_files = list(iter_prefect_targets(home))
+        if prefect_files:
+            targets.extend(prefect_files)
+        else:
+            print("note: prefect profiles not found, skipped", file=sys.stderr)
     if only in (None, "databricks"):
         databricks_files = list(iter_databricks_targets(home))
         if databricks_files:
@@ -9554,7 +9582,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "prefect"],
         default=None,
         help="Scan only one agent's records.",
     )

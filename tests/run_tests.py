@@ -1050,6 +1050,17 @@ def main() -> int:
             and len(payload_rclone["findings"]) > 0,
         )
 
+        proc_prefect = run_cli(home, "--json", "--only", "prefect")
+        payload_prefect = json.loads(proc_prefect.stdout)
+        check(
+            "--only prefect scans only the prefect profiles file",
+            all(
+                Path(f["path"]).name == "profiles.toml"
+                for f in payload_prefect["findings"]
+            )
+            and len(payload_prefect["findings"]) > 0,
+        )
+
         proc_argocd = run_cli(home, "--json", "--only", "argocd")
         payload_argocd = json.loads(proc_argocd.stdout)
         check(

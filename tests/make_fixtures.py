@@ -1429,6 +1429,22 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Prefect (prefect):
+    # ~/.prefect/profiles.toml. Prefect profiles hold the
+    # PREFECT_API_KEY entry in plaintext TOML (Prefect
+    # settings docs: profiles live at ~/.prefect/profiles.toml
+    # by default).
+    prefect_dir = root / ".prefect"
+    prefect_dir.mkdir(parents=True, exist_ok=True)
+    (prefect_dir / "profiles.toml").write_text(
+        'active = "fixture"\n'
+        + "\n"
+        + "[profiles.fixture]\n"
+        + 'PREFECT_API_URL = "https://api.prefect.cloud/api"\n'
+        + 'PREFECT_API_KEY = "' + DUMMIES["prefect_api_key"] + '"\n',
+        encoding="utf-8",
+    )
+
     # --- Argo CD CLI (argocd):
     # ~/.config/argocd/config. `argocd login` writes the
     # session JWT in plaintext YAML as the auth-token
@@ -3765,6 +3781,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config", "openai_api_key"),
     ("config", "generic_assignment"),
     ("config", "jwt"),
+    ("profiles.toml", "prefect_api_key"),
     ("default.credential", "tencent_secret_id"),
     ("msal_token_cache.json", "jwt"),
     ("application_default_credentials.json", "google_oauth_client_secret"),
