@@ -57,6 +57,7 @@ DUMMIES: dict[str, str] = {
     "git_credentials_password": "Gc" * 12,
     "maven_settings_password": "Mv" * 12,
     "civo_api_key": "Cv" * 24,
+    "sanity_auth_token": "Sa" * 24,
     "svn_simple_password": "Sv" * 12,
     "sentry_auth_token": "sntryu_" + "e5" * 32,
     "doppler_token": "dp.st.prd." + "f6" * 21,
@@ -2024,6 +2025,19 @@ def build_fixture_home(root: Path) -> dict[str, str]:
                 "      dbname: fixture_db",
                 "",
             ]
+        ),
+        encoding="utf-8",
+    )
+
+    # --- Sanity CLI (sanity): ~/.config/sanity/config.json
+    # `sanity login` saves the session token in plaintext
+    # JSON under the authToken key.
+    sanity_dir = root / ".config" / "sanity"
+    sanity_dir.mkdir(parents=True, exist_ok=True)
+    (sanity_dir / "config.json").write_text(
+        json.dumps(
+            {"authToken": DUMMIES["sanity_auth_token"]},
+            indent=2,
         ),
         encoding="utf-8",
     )
@@ -4276,6 +4290,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("okta.yaml", "generic_assignment"),
     ("salesforce.json", "generic_assignment"),
     (".civo.json", "civo_api_key"),
+    ("config.json", "sanity_auth_token"),
     (".contentfulrc.json", "contentful_personal_access_token"),
     ("profiles.yml", "generic_assignment"),
     (".databrickscfg", "databricks_token"),

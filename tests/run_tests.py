@@ -1097,6 +1097,17 @@ def main() -> int:
             and len(payload_dbt["findings"]) > 0,
         )
 
+        proc_sanity = run_cli(home, "--json", "--only", "sanity")
+        payload_sanity = json.loads(proc_sanity.stdout)
+        check(
+            "--only sanity scans only the .config/sanity/config.json file",
+            all(
+                Path(f["path"]).name == "config.json"
+                for f in payload_sanity["findings"]
+            )
+            and len(payload_sanity["findings"]) > 0,
+        )
+
         proc_contentful = run_cli(home, "--json", "--only", "contentful")
         payload_contentful = json.loads(proc_contentful.stdout)
         check(
