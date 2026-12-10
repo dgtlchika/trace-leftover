@@ -52,6 +52,7 @@ DUMMIES: dict[str, str] = {
     "shopify_access_token": "shpat_" + "a1" * 16,
     "digitalocean_token": "dop_v1_" + "b2" * 32,
     "grafana_service_account_token": "glsa_" + "c3" * 20,
+    "sourcehut_access_token": "a1b2c3d4" * 6,
     "hashicorp_vault_token": "hvs." + "d4" * 16,
     "pgpass_password": "Qp" * 12,
     "git_credentials_password": "Gc" * 12,
@@ -2166,6 +2167,18 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "    grafana:\n"
         "      server: https://grafana.example.com\n"
         "      token: " + DUMMIES["grafana_service_account_token"] + "\n",
+        encoding="utf-8",
+    )
+
+    # --- SourceHut hut CLI (hut): ~/.config/hut/config
+    # The scfg config stores the OAuth2 access token in
+    # plaintext as `access-token "<token>"` in an instance block.
+    hut_dir = root / ".config" / "hut"
+    hut_dir.mkdir(parents=True, exist_ok=True)
+    (hut_dir / "config").write_text(
+        "instance \"sr.ht\" {\n"
+        "  access-token \"" + DUMMIES["sourcehut_access_token"] + "\"\n"
+        "}\n",
         encoding="utf-8",
     )
 
@@ -4480,6 +4493,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("bk.yaml", "buildkite_api_token"),
     ("config.yml", "travis_config_access_token"),
     (".flyrc", "jwt"),
+    ("config", "sourcehut_access_token"),
     ("config.yaml", "grafana_service_account_token"),
     ("config", "ipfs_privkey"),
     ("alice.toml", "stellar_secret_key"),

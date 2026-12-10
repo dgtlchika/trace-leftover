@@ -1231,6 +1231,18 @@ def main() -> int:
             and len(payload_grafanactl["findings"]) > 0,
         )
 
+        proc_hut = run_cli(home, "--json", "--only", "hut")
+        payload_hut = json.loads(proc_hut.stdout)
+        check(
+            "--only hut scans only the hut config file",
+            all(
+                Path(f["path"]).name == "config"
+                and "hut" in Path(f["path"]).parts
+                for f in payload_hut["findings"]
+            )
+            and len(payload_hut["findings"]) > 0,
+        )
+
         proc_sanity = run_cli(home, "--json", "--only", "sanity")
         payload_sanity = json.loads(proc_sanity.stdout)
         check(
