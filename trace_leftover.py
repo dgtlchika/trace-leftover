@@ -4913,6 +4913,31 @@ def iter_sentry_cli_targets(home: Path):
         yield config_file
 
 
+def iter_gh_cli_targets(home: Path):
+    """Yield the GitHub CLI (gh) hosts file (hosts.yml).
+
+    gh keeps its configuration in ~/.config/gh on Linux
+    and macOS (GH_CONFIG_DIR can override the directory;
+    on Windows the root is %APPDATA%\\GitHub CLI). Per
+    the gh manual (cli.github.com/manual/gh_auth_login),
+    gh prefers the OS keyring, but when no keyring is
+    available -- the common case on headless servers and
+    in containers -- it falls back to storing the OAuth
+    token in plaintext as the `oauth_token:` value under
+    each host in ~/.config/gh/hosts.yml. That token is a
+    GitHub OAuth access token (gho_ prefix), caught by
+    the existing github_token_other pattern. No existing
+    target reached this file, so a plaintext gh token
+    left on a headless machine was never scanned.
+    kohaku-01 itself uses this plaintext fallback (its
+    hosts.yml holds a live token), so the layout is
+    measured, not only documentation-based.
+    """
+    candidate = home / ".config" / "gh" / "hosts.yml"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_composer_targets(home: Path):
     """Yield the Composer global auth files (auth.json).
 
@@ -8112,6 +8137,12 @@ def run(
             targets.extend(composer_files)
         else:
             print("note: composer config not found, skipped", file=sys.stderr)
+    if only in (None, "gh-cli"):
+        gh_cli_files = list(iter_gh_cli_targets(home))
+        if gh_cli_files:
+            targets.extend(gh_cli_files)
+        else:
+            print("note: gh hosts.yml not found, skipped", file=sys.stderr)
     if only in (None, "aws"):
         aws_files = list(iter_aws_targets(home))
         if aws_files:
@@ -9106,7 +9137,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli"],
         default=None,
         help="Scan only one agent's records.",
     )

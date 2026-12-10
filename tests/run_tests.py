@@ -993,6 +993,18 @@ def main() -> int:
             and len(payload_composer["findings"]) > 0,
         )
 
+        proc_gh = run_cli(home, "--json", "--only", "gh-cli")
+        payload_gh = json.loads(proc_gh.stdout)
+        check(
+            "--only gh-cli scans only the gh hosts file",
+            all(
+                Path(f["path"]).name == "hosts.yml"
+                and "gh" in Path(f["path"]).parts
+                for f in payload_gh["findings"]
+            )
+            and len(payload_gh["findings"]) > 0,
+        )
+
         proc_kubeconfig = run_cli(home, "--json", "--only", "kubeconfig")
         payload_kubeconfig = json.loads(proc_kubeconfig.stdout)
         check(

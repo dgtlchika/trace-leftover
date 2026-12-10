@@ -1350,6 +1350,19 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- GitHub CLI (gh-cli): ~/.config/gh/hosts.yml
+    # On machines without an OS keyring, gh falls back to
+    # storing the OAuth token in plaintext hosts.yml.
+    gh_dir = root / ".config" / "gh"
+    gh_dir.mkdir(parents=True, exist_ok=True)
+    (gh_dir / "hosts.yml").write_text(
+        "github.com:\n"
+        "    user: fixture\n"
+        "    oauth_token: " + DUMMIES["github_token_oauth"] + "\n"
+        "    git_protocol: https\n",
+        encoding="utf-8",
+    )
+
     # --- HashiCorp Vault CLI (vault): ~/.vault-token
     # The default token helper writes the token returned by
     # `vault login` as raw plaintext into ~/.vault-token.
@@ -3559,6 +3572,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.toml", "stripe_secret_key"),
     (".sentryclirc", "sentry_auth_token"),
     ("auth.json", "github_token_classic"),
+    ("hosts.yml", "github_token_other"),
     (".npmrc", "npm_token"),
     ("clouds.yaml", "generic_assignment"),
     ("upctl.yaml", "generic_assignment"),
