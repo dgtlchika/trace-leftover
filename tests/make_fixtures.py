@@ -1442,6 +1442,19 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- MongoDB Atlas CLI (atlascli):
+    # ~/.config/atlascli/config.toml. Profiles store the
+    # public_api_key / private_api_key pair (MongoDB Atlas
+    # CLI docs: config.toml lives under
+    # $XDG_CONFIG_HOME/atlascli, default ~/.config/atlascli).
+    atlas_dir = root / ".config" / "atlascli"
+    atlas_dir.mkdir(parents=True, exist_ok=True)
+    (atlas_dir / "config.toml").write_text(
+        "[default]\n"
+        + "private_api_key = \"" + DUMMIES["generic_assignment"] + "\"\n",
+        encoding="utf-8",
+    )
+
     # --- MinIO Client (minio-mc):
     # ~/.mc/config.json. `mc alias set` saves each alias's
     # accessKey / secretKey pair in plaintext JSON (MinIO

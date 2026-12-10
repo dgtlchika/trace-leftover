@@ -1061,6 +1061,17 @@ def main() -> int:
             and len(payload_s3cmd["findings"]) > 0,
         )
 
+        proc_atlascli = run_cli(home, "--json", "--only", "atlascli")
+        payload_atlascli = json.loads(proc_atlascli.stdout)
+        check(
+            "--only atlascli scans only the atlas cli config file",
+            all(
+                Path(f["path"]).name == "config.toml"
+                for f in payload_atlascli["findings"]
+            )
+            and len(payload_atlascli["findings"]) > 0,
+        )
+
         proc_minio_mc = run_cli(home, "--json", "--only", "minio-mc")
         payload_minio_mc = json.loads(proc_minio_mc.stdout)
         check(
