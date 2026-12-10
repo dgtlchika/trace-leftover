@@ -1005,6 +1005,18 @@ def main() -> int:
             and len(payload_gh["findings"]) > 0,
         )
 
+        proc_doppler = run_cli(home, "--json", "--only", "doppler")
+        payload_doppler = json.loads(proc_doppler.stdout)
+        check(
+            "--only doppler scans only the doppler config file",
+            all(
+                Path(f["path"]).name == ".doppler.yaml"
+                and ".doppler" in Path(f["path"]).parts
+                for f in payload_doppler["findings"]
+            )
+            and len(payload_doppler["findings"]) > 0,
+        )
+
         proc_ngrok = run_cli(home, "--json", "--only", "ngrok")
         payload_ngrok = json.loads(proc_ngrok.stdout)
         check(

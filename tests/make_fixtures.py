@@ -1350,6 +1350,19 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Doppler (doppler): ~/.doppler/.doppler.yaml
+    # `doppler login` / `doppler configure set token`
+    # store the token under `scoped:` in the global
+    # CLI config file (keyring fallback = plaintext).
+    doppler_dir = root / ".doppler"
+    doppler_dir.mkdir(parents=True, exist_ok=True)
+    (doppler_dir / ".doppler.yaml").write_text(
+        "scoped:\n"
+        "  /:\n"
+        "    token: " + DUMMIES["doppler_token"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- ngrok (ngrok): ~/.config/ngrok/ngrok.yml
     # `ngrok config add-authtoken` writes the authtoken
     # into the agent config file in plaintext.
@@ -3586,6 +3599,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("auth.json", "github_token_classic"),
     ("hosts.yml", "github_token_other"),
     ("ngrok.yml", "ngrok_authtoken"),
+    (".doppler.yaml", "doppler_token"),
     (".npmrc", "npm_token"),
     ("clouds.yaml", "generic_assignment"),
     ("upctl.yaml", "generic_assignment"),
