@@ -1050,6 +1050,18 @@ def main() -> int:
             and len(payload_rclone["findings"]) > 0,
         )
 
+        proc_podman = run_cli(home, "--json", "--only", "podman")
+        payload_podman = json.loads(proc_podman.stdout)
+        check(
+            "--only podman scans only the containers auth.json file",
+            all(
+                Path(f["path"]).name == "auth.json"
+                and "containers" in Path(f["path"]).parts
+                for f in payload_podman["findings"]
+            )
+            and len(payload_podman["findings"]) > 0,
+        )
+
         proc_docker = run_cli(home, "--json", "--only", "docker")
         payload_docker = json.loads(proc_docker.stdout)
         check(

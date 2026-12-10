@@ -5149,6 +5149,34 @@ def iter_docker_targets(home: Path):
         yield candidate
 
 
+def iter_podman_targets(home: Path):
+    """Yield the Podman / containers auth file under the home directory.
+
+    Per the containers-auth.json(5) manual (verified
+    2026-12-10), `podman login` (also buildah / skopeo)
+    manages registry credentials in an auth.json file:
+    the primary read/write file is the ephemeral
+    ${XDG_RUNTIME_DIR}/containers/auth.json, but the
+    persistent search path also includes
+    ${XDG_CONFIG_HOME}/containers/auth.json (usually
+    ~/.config/containers/auth.json), which survives
+    reboots and is the default primary file on
+    Windows/macOS. Each entry stores credentials as a
+    base64-encoded `user:password` string in the
+    `auth` field of the `auths` map -- encoding, not
+    encryption. No existing target reached this file
+    (the docker target covers only ~/.docker/config.json),
+    so Podman registry credentials left in a home
+    directory were never scanned. The auth value is
+    caught by the existing docker_registry_auth pattern.
+    No local containers auth file existed on kohaku-01,
+    so the fixture layout is documentation-based.
+    """
+    candidate = home / ".config" / "containers" / "auth.json"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_pscale_targets(home: Path):
     """Yield the PlanetScale CLI (pscale) access-token file.
 
@@ -8449,6 +8477,12 @@ def run(
             targets.extend(docker_files)
         else:
             print("note: docker config not found, skipped", file=sys.stderr)
+    if only in (None, "podman"):
+        podman_files = list(iter_podman_targets(home))
+        if podman_files:
+            targets.extend(podman_files)
+        else:
+            print("note: podman auth file not found, skipped", file=sys.stderr)
     if only in (None, "databricks"):
         databricks_files = list(iter_databricks_targets(home))
         if databricks_files:
@@ -9455,7 +9489,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman"],
         default=None,
         help="Scan only one agent's records.",
     )

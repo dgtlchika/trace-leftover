@@ -1429,6 +1429,23 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Podman (podman):
+    # ~/.config/containers/auth.json. `podman login`
+    # stores registry credentials in the auths map as
+    # base64 user:password (containers-auth.json(5)).
+    podman_dir = root / ".config" / "containers"
+    podman_dir.mkdir(parents=True, exist_ok=True)
+    (podman_dir / "auth.json").write_text(
+        "{\n"
+        + '  "auths": {\n'
+        + '    "quay.io": {\n'
+        + '      "auth": "' + DUMMIES["docker_registry_auth"] + '"\n'
+        + "    }\n"
+        + "  }\n"
+        + "}\n",
+        encoding="utf-8",
+    )
+
     # --- Docker (docker):
     # ~/.docker/config.json. `docker login` without a
     # credential store stores registry credentials in
@@ -3731,6 +3748,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("rclone.conf", "generic_assignment"),
     ("rclone.conf", "google_oauth_access_token"),
     ("config.json", "docker_registry_auth"),
+    ("auth.json", "docker_registry_auth"),
     ("config.json", "generic_assignment"),
     (".databrickscfg", "databricks_token"),
     ("settings.json", "jwt"),
