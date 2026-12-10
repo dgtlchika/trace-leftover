@@ -1039,6 +1039,17 @@ def main() -> int:
             and len(payload_influxdb["findings"]) > 0,
         )
 
+        proc_snowflake = run_cli(home, "--json", "--only", "snowflake")
+        payload_snowflake = json.loads(proc_snowflake.stdout)
+        check(
+            "--only snowflake scans only the .snowflake config files",
+            all(
+                Path(f["path"]).name in ("connections.toml", "config.toml")
+                for f in payload_snowflake["findings"]
+            )
+            and len(payload_snowflake["findings"]) > 0,
+        )
+
         proc_turso = run_cli(home, "--json", "--only", "turso")
         payload_turso = json.loads(proc_turso.stdout)
         check(

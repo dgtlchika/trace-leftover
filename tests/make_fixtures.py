@@ -1413,6 +1413,20 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Snowflake (snowflake):
+    # ~/.snowflake/connections.toml. Named connections
+    # may hold the account password in this file in
+    # plaintext as `password = ...`.
+    snowflake_dir = root / ".snowflake"
+    snowflake_dir.mkdir(parents=True, exist_ok=True)
+    (snowflake_dir / "connections.toml").write_text(
+        "[myconnection]\n"
+        + "account = \"fixture-account\"\n"
+        + "user = \"fixture-user\"\n"
+        + "password = " + DUMMIES["generic_assignment"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- PlanetScale CLI (pscale):
     # ~/.config/planetscale/access-token
     # `pscale auth login` falls back to storing the
@@ -3678,6 +3692,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("access-token", "planetscale_token"),
     ("firebase-tools.json", "google_oauth_access_token"),
     ("configs", "generic_assignment"),
+    ("connections.toml", "generic_assignment"),
     (".databrickscfg", "databricks_token"),
     ("settings.json", "jwt"),
     (".npmrc", "npm_token"),
