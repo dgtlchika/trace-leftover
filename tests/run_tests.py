@@ -1050,6 +1050,17 @@ def main() -> int:
             and len(payload_rclone["findings"]) > 0,
         )
 
+        proc_s3cmd = run_cli(home, "--json", "--only", "s3cmd")
+        payload_s3cmd = json.loads(proc_s3cmd.stdout)
+        check(
+            "--only s3cmd scans only the s3cmd config file",
+            all(
+                Path(f["path"]).name == ".s3cfg"
+                for f in payload_s3cmd["findings"]
+            )
+            and len(payload_s3cmd["findings"]) > 0,
+        )
+
         proc_prefect = run_cli(home, "--json", "--only", "prefect")
         payload_prefect = json.loads(proc_prefect.stdout)
         check(

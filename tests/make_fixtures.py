@@ -1429,6 +1429,19 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- s3cmd (s3cmd):
+    # ~/.s3cfg. `s3cmd --configure` saves the S3 access key
+    # pair in plaintext INI as access_key / secret_key
+    # entries (s3cmd docs: the default configuration file
+    # is ~/.s3cfg).
+    (root / ".s3cfg").write_text(
+        "[default]\n"
+        + "access_key = " + DUMMIES["aws_access_key_id"] + "\n"
+        + "secret_key = " + DUMMIES["generic_assignment"] + "\n"
+        + "host_base = https://s3.amazonaws.com\n",
+        encoding="utf-8",
+    )
+
     # --- Prefect (prefect):
     # ~/.prefect/profiles.toml. Prefect profiles hold the
     # PREFECT_API_KEY entry in plaintext TOML (Prefect
@@ -3782,6 +3795,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("config", "generic_assignment"),
     ("config", "jwt"),
     ("profiles.toml", "prefect_api_key"),
+    (".s3cfg", "aws_access_key_id"),
+    (".s3cfg", "generic_assignment"),
     ("default.credential", "tencent_secret_id"),
     ("msal_token_cache.json", "jwt"),
     ("application_default_credentials.json", "google_oauth_client_secret"),
