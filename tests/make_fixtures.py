@@ -28,6 +28,7 @@ DUMMIES: dict[str, str] = {
     "generic_password": "J" * 24,
     "msmtp_password": "Ms" * 12,
     "fetchmail_password": "Fm" * 12,
+    "mutt_password": "Mu" * 12,
     "generic_prefixed_token": "K" * 24,
     "generic_api_token": "L" * 24,
     "generic_bare_token": "M" * 24,
@@ -2342,6 +2343,16 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (root / ".fetchmailrc").write_text(
         "poll pop.example.com proto pop3\n"
         "    user 'fixtureuser' there with password '" + DUMMIES["fetchmail_password"] + "' is fixtureuser here\n",
+        encoding="utf-8",
+    )
+
+    # --- Mutt (mutt): ~/.muttrc
+    # Per the Mutt manual, the muttrc holds the IMAP
+    # account password in cleartext as `set imap_pass`.
+    (root / ".muttrc").write_text(
+        "set imap_user = 'fixtureuser@example.com'\n"
+        "set imap_pass = '" + DUMMIES["mutt_password"] + "'\n"
+        "set smtp_pass = $imap_pass\n",
         encoding="utf-8",
     )
 
@@ -4870,6 +4881,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".wgetrc", "generic_assignment"),
     (".msmtprc", "msmtp_password"),
     (".fetchmailrc", "fetchmail_password"),
+    (".muttrc", "mutt_password"),
     ("config.json", "jwt"),
     (".ovh.conf", "ovh_application_secret"),
     ("credentials.yml", "infracost_api_key"),

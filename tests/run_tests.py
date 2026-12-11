@@ -1509,6 +1509,17 @@ def main() -> int:
             and len(payload_fetchmail["findings"]) > 0,
         )
 
+        proc_mutt = run_cli(home, "--json", "--only", "mutt")
+        payload_mutt = json.loads(proc_mutt.stdout)
+        check(
+            "--only mutt scans only the muttrc files",
+            all(
+                Path(f["path"]).name == ".muttrc"
+                for f in payload_mutt["findings"]
+            )
+            and len(payload_mutt["findings"]) > 0,
+        )
+
         proc_sanity = run_cli(home, "--json", "--only", "sanity")
         payload_sanity = json.loads(proc_sanity.stdout)
         check(
