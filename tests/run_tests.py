@@ -1647,6 +1647,18 @@ def main() -> int:
             and len(payload_quassel["findings"]) > 0,
         )
 
+        proc_profanity = run_cli(home, "--json", "--only", "profanity")
+        payload_profanity = json.loads(proc_profanity.stdout)
+        check(
+            "--only profanity scans only the profanity accounts files",
+            all(
+                Path(f["path"]).name == "accounts"
+                and "profanity" in Path(f["path"]).parts
+                for f in payload_profanity["findings"]
+            )
+            and len(payload_profanity["findings"]) > 0,
+        )
+
         proc_mcabber = run_cli(home, "--json", "--only", "mcabber")
         payload_mcabber = json.loads(proc_mcabber.stdout)
         check(

@@ -40,6 +40,7 @@ DUMMIES: dict[str, str] = {
     "filezilla_password": "Fz" * 12,
     "lftp_password": "Lf" * 12,
     "mcabber_password": "Mc" * 12,
+    "profanity_password": "Pr" * 12,
     "quassel_password": "Qu" * 12,
     "generic_prefixed_token": "K" * 24,
     "generic_api_token": "L" * 24,
@@ -2554,6 +2555,19 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "1\\HostName=core.example.com\n"
         "1\\Password=" + DUMMIES["quassel_password"] + "\n"
         "1\\User=fixture\n",
+        encoding="utf-8",
+    )
+
+    # --- profanity (profanity): ~/.local/share/profanity/accounts
+    # Per the profanity-account(1) man page, a set
+    # account password is stored in plaintext in the
+    # GKeyFile-style accounts file.
+    profanity_dir = root / ".local" / "share" / "profanity"
+    profanity_dir.mkdir(parents=True, exist_ok=True)
+    (profanity_dir / "accounts").write_text(
+        "[fixture]\n"
+        "jid=fixture@example.com\n"
+        "password=" + DUMMIES["profanity_password"] + "\n",
         encoding="utf-8",
     )
 
@@ -5107,6 +5121,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("sitemanager.xml", "filezilla_password"),
     ("bookmarks", "lftp_password"),
     ("mcabberrc", "mcabber_password"),
+    ("accounts", "profanity_password"),
     ("quasselclient.conf", "quassel_password"),
     ("config.json", "jwt"),
     (".ovh.conf", "ovh_application_secret"),
