@@ -1498,6 +1498,17 @@ def main() -> int:
             and len(payload_msmtp["findings"]) > 0,
         )
 
+        proc_fetchmail = run_cli(home, "--json", "--only", "fetchmail")
+        payload_fetchmail = json.loads(proc_fetchmail.stdout)
+        check(
+            "--only fetchmail scans only the .fetchmailrc file",
+            all(
+                Path(f["path"]).name == ".fetchmailrc"
+                for f in payload_fetchmail["findings"]
+            )
+            and len(payload_fetchmail["findings"]) > 0,
+        )
+
         proc_sanity = run_cli(home, "--json", "--only", "sanity")
         payload_sanity = json.loads(proc_sanity.stdout)
         check(

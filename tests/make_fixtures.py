@@ -27,6 +27,7 @@ DUMMIES: dict[str, str] = {
     "generic_assignment": "I" * 24,
     "generic_password": "J" * 24,
     "msmtp_password": "Ms" * 12,
+    "fetchmail_password": "Fm" * 12,
     "generic_prefixed_token": "K" * 24,
     "generic_api_token": "L" * 24,
     "generic_bare_token": "M" * 24,
@@ -2330,6 +2331,17 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "auth on\n"
         "user fixtureuser\n"
         "password " + DUMMIES["msmtp_password"] + "\n",
+        encoding="utf-8",
+    )
+
+    # --- fetchmail (fetchmail): ~/.fetchmailrc
+    # Per the fetchmail documentation, the per-user
+    # configuration file holds the mail-server password
+    # in cleartext as a user option
+    # (`with password '...'`).
+    (root / ".fetchmailrc").write_text(
+        "poll pop.example.com proto pop3\n"
+        "    user 'fixtureuser' there with password '" + DUMMIES["fetchmail_password"] + "' is fixtureuser here\n",
         encoding="utf-8",
     )
 
@@ -4857,6 +4869,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("keys.txt", "age_secret_key"),
     (".wgetrc", "generic_assignment"),
     (".msmtprc", "msmtp_password"),
+    (".fetchmailrc", "fetchmail_password"),
     ("config.json", "jwt"),
     (".ovh.conf", "ovh_application_secret"),
     ("credentials.yml", "infracost_api_key"),
