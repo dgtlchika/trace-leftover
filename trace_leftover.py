@@ -4311,7 +4311,7 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         # shape (see iter_gftp_targets).
         "gftp_password",
         re.compile(
-            rb"(?m)^password=([^\s\r\n]{8,})$"
+            rb"(?m)^password=([^\s\r\n]{8,})\r?$"
         ),
         1,
     ),
