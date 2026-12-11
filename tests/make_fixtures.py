@@ -2269,6 +2269,16 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- IBM Cloud CLI (ibmcloud): ~/.bluemix/config.json
+    # ibmcloud login caches the IAM access token (a JWT) and
+    # refresh token in the core config file per the CLI SDK.
+    ibmcloud_dir = root / ".bluemix"
+    ibmcloud_dir.mkdir(parents=True, exist_ok=True)
+    (ibmcloud_dir / "config.json").write_text(
+        "{\"IAMToken\": \"" + DUMMIES["jwt_token"] + "\"}\n",
+        encoding="utf-8",
+    )
+
     # --- Concourse fly CLI (concourse): ~/.flyrc
     # `fly login` saves each target's Bearer token in
     # plaintext YAML under targets -> <name> -> token
@@ -4584,6 +4594,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.json", "elastic_cloud_api_key"),
     ("temporal.yaml", "temporal_api_key"),
     ("secrets.yaml", "pinecone_api_key"),
+    ("config.json", "jwt"),
     (".ovh.conf", "ovh_application_secret"),
     ("credentials.yml", "infracost_api_key"),
     (".lacework.toml", "lacework_api_secret"),

@@ -1311,6 +1311,17 @@ def main() -> int:
             and len(payload_pinecone["findings"]) > 0,
         )
 
+        proc_ibmcloud = run_cli(home, "--json", "--only", "ibmcloud")
+        payload_ibmcloud = json.loads(proc_ibmcloud.stdout)
+        check(
+            "--only ibmcloud scans only the .bluemix/config.json file",
+            all(
+                Path(f["path"]).name == "config.json"
+                for f in payload_ibmcloud["findings"]
+            )
+            and len(payload_ibmcloud["findings"]) > 0,
+        )
+
         proc_sanity = run_cli(home, "--json", "--only", "sanity")
         payload_sanity = json.loads(proc_sanity.stdout)
         check(
