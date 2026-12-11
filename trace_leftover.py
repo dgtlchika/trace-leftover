@@ -4256,6 +4256,25 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Mcabber account passwords are the value of the
+        # `set password = ...` line in mcabberrc: the
+        # mcabber(1) man page (verified 2026-12-12) lists
+        # ~/.mcabber/mcabberrc as the default configuration
+        # file, and the sample mcabberrc sets the Jabber
+        # password in plaintext with `set password = ...`
+        # (the sample itself notes password_eval exists to
+        # avoid writing plain passwords into config files).
+        # The `set ` prefix distinguishes this shape from
+        # other `password = ...` assignments, so a
+        # dedicated pattern is anchored on it (see
+        # iter_mcabber_targets).
+        "mcabber_password",
+        re.compile(
+            rb"(?m)^set\s+password\s*=\s*\"?([A-Za-z0-9._\-/+]{8,})\"?\s*$"
+        ),
+        1,
+    ),
+    (
         # lftp bookmark passwords are the userinfo segment
         # of the bookmark URL: the lftp man page (verified
         # 2026-12-12) states bmk:save-passwords saves
@@ -7086,6 +7105,30 @@ def iter_hexchat_targets(home: Path):
     for candidate in (
         home / ".config" / "hexchat" / "servlist.conf",
         home / ".xchat2" / "servlist_.conf",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
+def iter_mcabber_targets(home: Path):
+    """Yield the mcabber configuration files.
+
+    Per the mcabber(1) man page (verified 2026-12-12),
+    mcabber reads its configuration from
+    ~/.mcabber/mcabberrc by default, with
+    ~/.config/mcabber/mcabberrc as an XDG alternate and
+    ~/.mcabberrc as a fallback, and the sample mcabberrc
+    stores the Jabber account password in plaintext as
+    `set password = ...`. No existing target reached
+    any of these files. The stored passwords are caught
+    by the mcabber_password pattern. No local mcabber
+    configuration existed on kohaku-01, so the fixture
+    layout is documentation-based.
+    """
+    for candidate in (
+        home / ".mcabber" / "mcabberrc",
+        home / ".config" / "mcabber" / "mcabberrc",
+        home / ".mcabberrc",
     ):
         if candidate.is_file():
             yield candidate
@@ -11455,6 +11498,12 @@ def run(
             targets.extend(lftp_files)
         else:
             print("note: lftp bookmarks not found, skipped", file=sys.stderr)
+    if only in (None, "mcabber"):
+        mcabber_files = list(iter_mcabber_targets(home))
+        if mcabber_files:
+            targets.extend(mcabber_files)
+        else:
+            print("note: mcabber config not found, skipped", file=sys.stderr)
     if only in (None, "mercurial"):
         mercurial_files = list(iter_mercurial_targets(home))
         if mercurial_files:
@@ -12527,7 +12576,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber"],
         default=None,
         help="Scan only one agent's records.",
     )

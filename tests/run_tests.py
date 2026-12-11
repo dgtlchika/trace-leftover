@@ -1635,6 +1635,18 @@ def main() -> int:
             and len(payload_lftp["findings"]) > 0,
         )
 
+        proc_mcabber = run_cli(home, "--json", "--only", "mcabber")
+        payload_mcabber = json.loads(proc_mcabber.stdout)
+        check(
+            "--only mcabber scans only the mcabber config files",
+            all(
+                Path(f["path"]).name == "mcabberrc"
+                and ".mcabber" in Path(f["path"]).parts
+                for f in payload_mcabber["findings"]
+            )
+            and len(payload_mcabber["findings"]) > 0,
+        )
+
         proc_sanity = run_cli(home, "--json", "--only", "sanity")
         payload_sanity = json.loads(proc_sanity.stdout)
         check(

@@ -39,6 +39,7 @@ DUMMIES: dict[str, str] = {
     "hexchat_password": "Hx" * 12,
     "filezilla_password": "Fz" * 12,
     "lftp_password": "Lf" * 12,
+    "mcabber_password": "Mc" * 12,
     "generic_prefixed_token": "K" * 24,
     "generic_api_token": "L" * 24,
     "generic_bare_token": "M" * 24,
@@ -2536,6 +2537,19 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "fixturesite ftp://fixtureuser:"
         + DUMMIES["lftp_password"]
         + "@ftp.example.com/pub\n",
+        encoding="utf-8",
+    )
+
+    # --- mcabber (mcabber): ~/.mcabber/mcabberrc
+    # Per the mcabber(1) man page and the sample
+    # mcabberrc, the default configuration file holds
+    # the Jabber password in plaintext as
+    # `set password = ...`.
+    mcabber_dir = root / ".mcabber"
+    mcabber_dir.mkdir(parents=True, exist_ok=True)
+    (mcabber_dir / "mcabberrc").write_text(
+        "set jid = fixture@example.com\n"
+        "set password = " + DUMMIES["mcabber_password"] + "\n",
         encoding="utf-8",
     )
 
@@ -5075,6 +5089,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("servlist.conf", "hexchat_password"),
     ("sitemanager.xml", "filezilla_password"),
     ("bookmarks", "lftp_password"),
+    ("mcabberrc", "mcabber_password"),
     ("config.json", "jwt"),
     (".ovh.conf", "ovh_application_secret"),
     ("credentials.yml", "infracost_api_key"),
