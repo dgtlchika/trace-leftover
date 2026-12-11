@@ -2391,6 +2391,23 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Slack CLI (slack-cli): ~/.slack/credentials.json
+    # `slack auth login` saves the authorization data there;
+    # the workspace token is a Slack configuration token
+    # (xoxe.xoxp- form) in plaintext JSON.
+    sl_dir = root / ".slack"
+    sl_dir.mkdir(parents=True, exist_ok=True)
+    (sl_dir / "credentials.json").write_text(
+        "{\n"
+        '  "fixture.slack.com": {\n'
+        '    "token": "' + DUMMIES["slack_configuration_access_token"] + '",\n'
+        '    "team_id": "T0123456789",\n'
+        '    "user_id": "U0123456789"\n'
+        "  }\n"
+        "}\n",
+        encoding="utf-8",
+    )
+
     # --- Concourse fly CLI (concourse): ~/.flyrc
     # `fly login` saves each target's Bearer token in
     # plaintext YAML under targets -> <name> -> token
@@ -4726,6 +4743,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.json", "pachyderm_session_token"),
     ("newrelic-cli.json", "new_relic_user_api_key"),
     ("config.toml", "gitlab_runner_token"),
+    ("credentials.json", "slack_configuration_access_token"),
     ("config.json", "jwt"),
     (".ovh.conf", "ovh_application_secret"),
     ("credentials.yml", "infracost_api_key"),

@@ -1399,6 +1399,17 @@ def main() -> int:
             and len(payload_gitlab_runner["findings"]) > 0,
         )
 
+        proc_slack_cli = run_cli(home, "--json", "--only", "slack-cli")
+        payload_slack_cli = json.loads(proc_slack_cli.stdout)
+        check(
+            "--only slack-cli scans only the .slack/credentials.json file",
+            all(
+                Path(f["path"]).name == "credentials.json"
+                for f in payload_slack_cli["findings"]
+            )
+            and len(payload_slack_cli["findings"]) > 0,
+        )
+
         proc_sanity = run_cli(home, "--json", "--only", "sanity")
         payload_sanity = json.loads(proc_sanity.stdout)
         check(
