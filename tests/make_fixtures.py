@@ -2290,6 +2290,20 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Transifex CLI (transifex): ~/.transifexrc
+    # Per the Transifex CLI docs, token auth stores the API
+    # token in ~/.transifexrc under the `token` key (the legacy
+    # form stores the same token as `password` for user `api`).
+    (root / ".transifexrc").write_text(
+        "[https://www.transifex.com]\n"
+        "rest_hostname = https://rest.api.transifex.com\n"
+        "hostname = https://www.transifex.com\n"
+        "username = api\n"
+        "token = " + DUMMIES["generic_assignment"] + "\n"
+        "password = " + DUMMIES["generic_assignment"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- Concourse fly CLI (concourse): ~/.flyrc
     # `fly login` saves each target's Bearer token in
     # plaintext YAML under targets -> <name> -> token
@@ -4606,6 +4620,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("temporal.yaml", "temporal_api_key"),
     ("secrets.yaml", "pinecone_api_key"),
     (".b2_account_info", "b2_application_key"),
+    (".transifexrc", "generic_assignment"),
     ("config.json", "jwt"),
     (".ovh.conf", "ovh_application_secret"),
     ("credentials.yml", "infracost_api_key"),

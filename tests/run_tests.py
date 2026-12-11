@@ -1333,6 +1333,17 @@ def main() -> int:
             and len(payload_b2["findings"]) > 0,
         )
 
+        proc_transifex = run_cli(home, "--json", "--only", "transifex")
+        payload_transifex = json.loads(proc_transifex.stdout)
+        check(
+            "--only transifex scans only the .transifexrc file",
+            all(
+                Path(f["path"]).name == ".transifexrc"
+                for f in payload_transifex["findings"]
+            )
+            and len(payload_transifex["findings"]) > 0,
+        )
+
         proc_sanity = run_cli(home, "--json", "--only", "sanity")
         payload_sanity = json.loads(proc_sanity.stdout)
         check(
