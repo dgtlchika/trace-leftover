@@ -1610,6 +1610,19 @@ def main() -> int:
             and len(payload_hexchat["findings"]) > 0,
         )
 
+        proc_filezilla = run_cli(home, "--json", "--only", "filezilla")
+        payload_filezilla = json.loads(proc_filezilla.stdout)
+        check(
+            "--only filezilla scans only the filezilla site files",
+            all(
+                Path(f["path"]).name
+                in ("sitemanager.xml", "recentservers.xml")
+                and "filezilla" in Path(f["path"]).parts
+                for f in payload_filezilla["findings"]
+            )
+            and len(payload_filezilla["findings"]) > 0,
+        )
+
         proc_sanity = run_cli(home, "--json", "--only", "sanity")
         payload_sanity = json.loads(proc_sanity.stdout)
         check(

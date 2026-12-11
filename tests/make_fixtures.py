@@ -37,6 +37,7 @@ DUMMIES: dict[str, str] = {
     "weechat_password": "Wc" * 12,
     "irssi_password": "Ir" * 12,
     "hexchat_password": "Hx" * 12,
+    "filezilla_password": "Fz" * 12,
     "generic_prefixed_token": "K" * 24,
     "generic_api_token": "L" * 24,
     "generic_bare_token": "M" * 24,
@@ -2494,6 +2495,32 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "F=13\n"
         "D=0\n"
         "S=irc.libera.chat/+6697\n",
+        encoding="utf-8",
+    )
+
+    # --- filezilla (filezilla): ~/.config/filezilla/sitemanager.xml
+    # Per the FileZilla saved-site format, sitemanager.xml
+    # holds each saved site's password as the body of a
+    # <Pass> element, base64-encoded by default.
+    filezilla_dir = root / ".config" / "filezilla"
+    filezilla_dir.mkdir(parents=True, exist_ok=True)
+    (filezilla_dir / "sitemanager.xml").write_text(
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        "<FileZilla3>\n"
+        "  <Servers>\n"
+        "    <Server>\n"
+        "      <Host>ftp.example.com</Host>\n"
+        "      <Port>21</Port>\n"
+        "      <Protocol>0</Protocol>\n"
+        "      <User>fixtureuser</User>\n"
+        '      <Pass encoding="base64">'
+        + DUMMIES["filezilla_password"]
+        + "</Pass>\n"
+        "      <Logontype>1</Logontype>\n"
+        "      <Name>Fixture Site</Name>\n"
+        "    </Server>\n"
+        "  </Servers>\n"
+        "</FileZilla3>\n",
         encoding="utf-8",
     )
 
@@ -5031,6 +5058,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("irc.conf", "weechat_password"),
     ("config", "irssi_password"),
     ("servlist.conf", "hexchat_password"),
+    ("sitemanager.xml", "filezilla_password"),
     ("config.json", "jwt"),
     (".ovh.conf", "ovh_application_secret"),
     ("credentials.yml", "infracost_api_key"),

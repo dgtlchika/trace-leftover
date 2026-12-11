@@ -4256,6 +4256,25 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # FileZilla site passwords are the body of a
+        # `<Pass>` element in the Site Manager /
+        # recent-servers XML files (see
+        # iter_filezilla_targets). By default (no
+        # master password) the value is only
+        # base64-encoded, and older versions stored it
+        # in plaintext; either way it is a bare
+        # base64-alphabet string with no assignment
+        # shape, so generic_assignment cannot fire on
+        # it. A dedicated pattern is anchored on the
+        # `<Pass>` element itself, admitting the
+        # documented `encoding="base64"` attribute.
+        "filezilla_password",
+        re.compile(
+            rb"<Pass(?:\s[^>]*)?>([A-Za-z0-9+/=]{8,})</Pass>"
+        ),
+        1,
+    ),
+    (
         # HexChat network passwords have no prefix or
         # format of their own: the network list file
         # ~/.config/hexchat/servlist.conf stores each
@@ -7046,6 +7065,35 @@ def iter_hexchat_targets(home: Path):
     for candidate in (
         home / ".config" / "hexchat" / "servlist.conf",
         home / ".xchat2" / "servlist_.conf",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
+def iter_filezilla_targets(home: Path):
+    """Yield the FileZilla site / recent-server files.
+
+    Per the FileZilla documentation and the saved-site
+    file format (verified 2026-12-12), FileZilla keeps
+    its settings under ~/.config/filezilla on Linux
+    and macOS (older versions used ~/.filezilla), and
+    saved Site Manager entries live in sitemanager.xml
+    while Quickconnect history lives in
+    recentservers.xml. Each entry's password is the
+    body of a `<Pass>` element, stored only
+    base64-encoded by default (plaintext in older
+    versions) unless the user enabled the optional
+    master password. No existing target reached any of
+    these files. The stored passwords are caught by
+    the filezilla_password pattern. No local FileZilla
+    configuration existed on kohaku-01, so the fixture
+    layout is documentation-based.
+    """
+    for candidate in (
+        home / ".config" / "filezilla" / "sitemanager.xml",
+        home / ".config" / "filezilla" / "recentservers.xml",
+        home / ".filezilla" / "sitemanager.xml",
+        home / ".filezilla" / "recentservers.xml",
     ):
         if candidate.is_file():
             yield candidate
@@ -11351,6 +11399,12 @@ def run(
             targets.extend(hexchat_files)
         else:
             print("note: hexchat servlist not found, skipped", file=sys.stderr)
+    if only in (None, "filezilla"):
+        filezilla_files = list(iter_filezilla_targets(home))
+        if filezilla_files:
+            targets.extend(filezilla_files)
+        else:
+            print("note: filezilla site files not found, skipped", file=sys.stderr)
     if only in (None, "mercurial"):
         mercurial_files = list(iter_mercurial_targets(home))
         if mercurial_files:
@@ -12423,7 +12477,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "pidgin", "weechat", "irssi", "hexchat"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "pidgin", "weechat", "irssi", "hexchat", "filezilla"],
         default=None,
         help="Scan only one agent's records.",
     )
