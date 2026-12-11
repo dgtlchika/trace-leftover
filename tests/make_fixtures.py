@@ -2304,6 +2304,20 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- sbt (sbt): ~/.sbt/.credentials
+    # Per the sbt Reference Manual, the credentials file is a
+    # properties file with realm / host / user / password keys,
+    # conventionally at ~/.sbt/.credentials.
+    sbt_dir = root / ".sbt"
+    sbt_dir.mkdir(parents=True, exist_ok=True)
+    (sbt_dir / ".credentials").write_text(
+        "realm=Sonatype Nexus Repository Manager\n"
+        "host=my.artifact.repo.net\n"
+        "user=admin\n"
+        "password=" + DUMMIES["generic_assignment"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- Concourse fly CLI (concourse): ~/.flyrc
     # `fly login` saves each target's Bearer token in
     # plaintext YAML under targets -> <name> -> token
@@ -4621,6 +4635,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("secrets.yaml", "pinecone_api_key"),
     (".b2_account_info", "b2_application_key"),
     (".transifexrc", "generic_assignment"),
+    (".credentials", "generic_assignment"),
     ("config.json", "jwt"),
     (".ovh.conf", "ovh_application_secret"),
     ("credentials.yml", "infracost_api_key"),

@@ -1344,6 +1344,17 @@ def main() -> int:
             and len(payload_transifex["findings"]) > 0,
         )
 
+        proc_sbt = run_cli(home, "--json", "--only", "sbt")
+        payload_sbt = json.loads(proc_sbt.stdout)
+        check(
+            "--only sbt scans only the .sbt/.credentials file",
+            all(
+                Path(f["path"]).name == ".credentials"
+                for f in payload_sbt["findings"]
+            )
+            and len(payload_sbt["findings"]) > 0,
+        )
+
         proc_sanity = run_cli(home, "--json", "--only", "sanity")
         payload_sanity = json.loads(proc_sanity.stdout)
         check(
