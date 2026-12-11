@@ -48,6 +48,7 @@ DUMMIES: dict[str, str] = {
     "deluge_password": "Dl" * 12,
     "sabnzbd_api_key": "5ab" + "cd" * 14 + "e",
     "nzbget_password": "Nz" * 12,
+    "sonarr_api_key": "a1" * 16,
     "gftp_password": "gftp-dummy-pass-1234",
     "ncftp_password": "Tm" * 12,
     "quassel_password": "Qu" * 12,
@@ -2614,6 +2615,16 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (root / ".config" / "aria2").mkdir(parents=True, exist_ok=True)
     (root / ".config" / "aria2" / "aria2.conf").write_text(
         "http-proxy-passwd=" + DUMMIES["generic_assignment"] + "\n",
+        encoding="utf-8",
+    )
+
+    # --- sonarr (sonarr): ~/.config/Sonarr/config.xml
+    # Per the guides verified 2026-12-12, the Linux
+    # config file is ~/.config/Sonarr/config.xml and
+    # the API key is stored in an <ApiKey> element.
+    (root / ".config" / "Sonarr").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "Sonarr" / "config.xml").write_text(
+        "<Config>\n<ApiKey>" + DUMMIES["sonarr_api_key"] + "</ApiKey>\n</Config>\n",
         encoding="utf-8",
     )
 
@@ -5277,6 +5288,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("auth", "deluge_password"),
     ("sabnzbd.ini", "sabnzbd_api_key"),
     (".nzbget", "nzbget_password"),
+    ("config.xml", "sonarr_api_key"),
     ("aria2.conf", "generic_assignment"),
     ("bookmarks", "gftp_password"),
     ("bookmarks", "ncftp_password"),

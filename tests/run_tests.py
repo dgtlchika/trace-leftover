@@ -1682,6 +1682,17 @@ def main() -> int:
             and len(payload_aria2["findings"]) > 0,
         )
 
+        proc_sonarr = run_cli(home, "--json", "--only", "sonarr")
+        payload_sonarr = json.loads(proc_sonarr.stdout)
+        check(
+            "--only sonarr scans only the sonarr config file",
+            all(
+                Path(f["path"]).name == "config.xml"
+                for f in payload_sonarr["findings"]
+            )
+            and len(payload_sonarr["findings"]) > 0,
+        )
+
         proc_nzbget = run_cli(home, "--json", "--only", "nzbget")
         payload_nzbget = json.loads(proc_nzbget.stdout)
         check(
