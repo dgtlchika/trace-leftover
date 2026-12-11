@@ -35,6 +35,7 @@ DUMMIES: dict[str, str] = {
     "getmail_password": "Gm" * 12,
     "pidgin_password": "Pg" * 12,
     "weechat_password": "Wc" * 12,
+    "irssi_password": "Ir" * 12,
     "generic_prefixed_token": "K" * 24,
     "generic_api_token": "L" * 24,
     "generic_bare_token": "M" * 24,
@@ -2453,6 +2454,24 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "libera.addresses = \"irc.libera.chat/6697\"\n"
         "libera.password = \"" + DUMMIES["weechat_password"] + "\"\n"
         "libera.sasl_username = \"fixtureuser\"\n",
+        encoding="utf-8",
+    )
+
+    # --- irssi (irssi): ~/.irssi/config
+    # Per the Irssi documentation / configuration
+    # examples, the servers list in ~/.irssi/config
+    # holds server passwords in plaintext as
+    # password = "..."; entries.
+    irssi_dir = root / ".irssi"
+    irssi_dir.mkdir(parents=True, exist_ok=True)
+    (irssi_dir / "config").write_text(
+        "servers = (\n"
+        "  {\n"
+        "    address = \"irc.libera.chat\";\n"
+        "    chatnet = \"libera\";\n"
+        "    password = \"" + DUMMIES["irssi_password"] + "\";\n"
+        "  }\n"
+        ");\n",
         encoding="utf-8",
     )
 
@@ -4988,6 +5007,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("getmailrc", "generic_assignment"),
     ("accounts.xml", "pidgin_password"),
     ("irc.conf", "weechat_password"),
+    ("config", "irssi_password"),
     ("config.json", "jwt"),
     (".ovh.conf", "ovh_application_secret"),
     ("credentials.yml", "infracost_api_key"),

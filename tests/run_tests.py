@@ -1586,6 +1586,18 @@ def main() -> int:
             and len(payload_weechat["findings"]) > 0,
         )
 
+        proc_irssi = run_cli(home, "--json", "--only", "irssi")
+        payload_irssi = json.loads(proc_irssi.stdout)
+        check(
+            "--only irssi scans only the .irssi/config file",
+            all(
+                Path(f["path"]).name == "config"
+                and ".irssi" in Path(f["path"]).parts
+                for f in payload_irssi["findings"]
+            )
+            and len(payload_irssi["findings"]) > 0,
+        )
+
         proc_sanity = run_cli(home, "--json", "--only", "sanity")
         payload_sanity = json.loads(proc_sanity.stdout)
         check(
