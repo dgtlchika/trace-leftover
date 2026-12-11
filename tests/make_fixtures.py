@@ -2259,6 +2259,16 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Pinecone CLI (pinecone): ~/.config/pinecone/secrets.yaml
+    # The Pinecone CLI stores API keys in secrets.yaml under
+    # ~/.config/pinecone/ per the CLI authentication docs.
+    pinecone_dir = root / ".config" / "pinecone"
+    pinecone_dir.mkdir(parents=True, exist_ok=True)
+    (pinecone_dir / "secrets.yaml").write_text(
+        "api_key: " + DUMMIES["pinecone_api_key"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- Concourse fly CLI (concourse): ~/.flyrc
     # `fly login` saves each target's Bearer token in
     # plaintext YAML under targets -> <name> -> token
@@ -4573,6 +4583,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config", "sourcehut_access_token"),
     ("config.json", "elastic_cloud_api_key"),
     ("temporal.yaml", "temporal_api_key"),
+    ("secrets.yaml", "pinecone_api_key"),
     (".ovh.conf", "ovh_application_secret"),
     ("credentials.yml", "infracost_api_key"),
     (".lacework.toml", "lacework_api_secret"),

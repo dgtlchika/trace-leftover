@@ -1300,6 +1300,17 @@ def main() -> int:
             and len(payload_temporal["findings"]) > 0,
         )
 
+        proc_pinecone = run_cli(home, "--json", "--only", "pinecone")
+        payload_pinecone = json.loads(proc_pinecone.stdout)
+        check(
+            "--only pinecone scans only the secrets.yaml file",
+            all(
+                Path(f["path"]).name == "secrets.yaml"
+                for f in payload_pinecone["findings"]
+            )
+            and len(payload_pinecone["findings"]) > 0,
+        )
+
         proc_sanity = run_cli(home, "--json", "--only", "sanity")
         payload_sanity = json.loads(proc_sanity.stdout)
         check(
