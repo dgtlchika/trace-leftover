@@ -1671,6 +1671,18 @@ def main() -> int:
             and len(payload_gftp["findings"]) > 0,
         )
 
+        proc_znc = run_cli(home, "--json", "--only", "znc")
+        payload_znc = json.loads(proc_znc.stdout)
+        check(
+            "--only znc scans only the znc config file",
+            all(
+                Path(f["path"]).name == "znc.conf"
+                and ".znc" in Path(f["path"]).parts
+                for f in payload_znc["findings"]
+            )
+            and len(payload_znc["findings"]) > 0,
+        )
+
         proc_psi = run_cli(home, "--json", "--only", "psi")
         payload_psi = json.loads(proc_psi.stdout)
         check(

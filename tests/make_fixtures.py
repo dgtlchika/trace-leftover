@@ -42,6 +42,7 @@ DUMMIES: dict[str, str] = {
     "mcabber_password": "Mc" * 12,
     "profanity_password": "Pr" * 12,
     "psi_password": "0123456789abcdef" * 3,
+    "znc_password_hash": "0123456789abcdef" * 4,
     "gftp_password": "gftp-dummy-pass-1234",
     "ncftp_password": "Tm" * 12,
     "quassel_password": "Qu" * 12,
@@ -2588,6 +2589,24 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "username=testuser\n"
         "password=" + DUMMIES["gftp_password"] + "\n"
         "account=\n",
+        encoding="utf-8",
+    )
+
+    # --- znc (znc): ~/.znc/configs/znc.conf
+    # Per the znc(1) man page FILES section and the ZNC
+    # configuration documentation, each user carries a
+    # <Pass password> block with Method/Hash/Salt lines.
+    znc_dir = root / ".znc" / "configs"
+    znc_dir.mkdir(parents=True, exist_ok=True)
+    (znc_dir / "znc.conf").write_text(
+        "Version = 1.9.0\n"
+        "<User fixture>\n"
+        "    <Pass password>\n"
+        "        Method = sha256\n"
+        "        Hash = " + DUMMIES["znc_password_hash"] + "\n"
+        "        Salt = FixtureSalt0123456\n"
+        "    </Pass>\n"
+        "</User>\n",
         encoding="utf-8",
     )
 
@@ -5171,6 +5190,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("mcabberrc", "mcabber_password"),
     ("accounts", "profanity_password"),
     ("accounts.xml", "psi_password"),
+    ("znc.conf", "znc_password_hash"),
     ("bookmarks", "gftp_password"),
     ("bookmarks", "ncftp_password"),
     ("quasselclient.conf", "quassel_password"),
