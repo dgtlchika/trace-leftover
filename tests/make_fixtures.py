@@ -54,6 +54,7 @@ DUMMIES: dict[str, str] = {
     "grafana_service_account_token": "glsa_" + "c3" * 20,
     "sourcehut_access_token": "a1b2c3d4" * 6,
     "elastic_cloud_api_key": "Ec" * 24,
+    "ovh_application_secret": "Ov" * 24,
     "infracost_api_key": "ico-" + "a1b2c3d4" * 4,
     "lacework_api_secret": "_" + "a1b2c3d4e5" * 4,
     "hashicorp_vault_token": "hvs." + "d4" * 16,
@@ -2224,6 +2225,20 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + 'api_key = "EXAMPLE_KEY"\n'
         + 'api_secret = "' + DUMMIES["lacework_api_secret"] + '"\n'
         + "version = 2\n",
+        encoding="utf-8",
+    )
+
+    # --- OVHcloud client config (ovh): ~/.ovh.conf
+    # The official OVHcloud wrappers read application_secret /
+    # consumer_key in plaintext INI from ~/.ovh.conf.
+    (root / ".ovh.conf").write_text(
+        "[default]\n"
+        "endpoint=ovh-eu\n"
+        "\n"
+        "[ovh-eu]\n"
+        "application_key=dummy_app_key_0001\n"
+        "application_secret=" + DUMMIES["ovh_application_secret"] + "\n"
+        "consumer_key=dummy_consumer_key_0001\n",
         encoding="utf-8",
     )
 
@@ -4540,6 +4555,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".flyrc", "jwt"),
     ("config", "sourcehut_access_token"),
     ("config.json", "elastic_cloud_api_key"),
+    (".ovh.conf", "ovh_application_secret"),
     ("credentials.yml", "infracost_api_key"),
     (".lacework.toml", "lacework_api_secret"),
     ("config.yaml", "grafana_service_account_token"),

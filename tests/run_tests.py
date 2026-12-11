@@ -1278,6 +1278,17 @@ def main() -> int:
             and len(payload_lacework["findings"]) > 0,
         )
 
+        proc_ovh = run_cli(home, "--json", "--only", "ovh")
+        payload_ovh = json.loads(proc_ovh.stdout)
+        check(
+            "--only ovh scans only the .ovh.conf file",
+            all(
+                Path(f["path"]).name == ".ovh.conf"
+                for f in payload_ovh["findings"]
+            )
+            and len(payload_ovh["findings"]) > 0,
+        )
+
         proc_sanity = run_cli(home, "--json", "--only", "sanity")
         payload_sanity = json.loads(proc_sanity.stdout)
         check(
