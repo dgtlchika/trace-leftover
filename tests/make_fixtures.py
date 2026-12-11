@@ -2513,6 +2513,18 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Terraform CLI config file: ~/.terraformrc
+    # HashiCorp's CLI Configuration docs state Terraform
+    # expects API tokens in `credentials` blocks in CLI
+    # configuration files; ~/.terraformrc is the
+    # home-directory location on non-Windows systems.
+    (root / ".terraformrc").write_text(
+        'credentials "app.terraform.io" {\n'
+        '  token = "' + DUMMIES["hashicorp_tf_api_token"] + '"\n'
+        '}\n',
+        encoding="utf-8",
+    )
+
     # --- MLflow: ~/.mlflow/credentials (INI, [mlflow] section)
     # MLflow reads mlflow_tracking_password from this file;
     # its own docs state the password is stored unencrypted.
@@ -4414,6 +4426,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".vultr-cli.yaml", "generic_assignment"),
     ("config.yaml", "digitalocean_token"),
     ("credentials.tfrc.json", "openai_api_key"),
+    (".terraformrc", "hashicorp_tf_api_token"),
     ("credentials", "openai_api_key"),
     ("credentials", "aws_access_key_id"),
     ("credentials", "generic_assignment"),

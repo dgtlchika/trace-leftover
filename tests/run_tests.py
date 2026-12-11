@@ -1822,9 +1822,10 @@ def main() -> int:
         proc_terraform = run_cli(home, "--json", "--only", "terraform")
         payload_terraform = json.loads(proc_terraform.stdout)
         check(
-            "--only terraform scans only the credentials.tfrc.json file",
+            "--only terraform scans only the credentials.tfrc.json and .terraformrc files",
             all(
-                Path(f["path"]).name == "credentials.tfrc.json"
+                Path(f["path"]).name
+                in ("credentials.tfrc.json", ".terraformrc")
                 for f in payload_terraform["findings"]
             )
             and len(payload_terraform["findings"]) > 0,

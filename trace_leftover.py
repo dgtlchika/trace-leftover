@@ -6969,7 +6969,14 @@ def iter_doctl_targets(home: Path):
     DigitalOcean's own doctl documentation, verified
     2026-12-09). The digitalocean_token (dop_v1_) pattern
     already exists, but no target reached the ~/.config/doctl
-    directory, so the file is yielded directly. No local
+    directory, so the file is yielded directly. The CLI
+    configuration file ~/.terraformrc is a second documented
+    store: HashiCorp's CLI Configuration documentation
+    (developer.hashicorp.com/terraform/cli/config/config-file,
+    verified 2026-12-11) states Terraform expects API tokens
+    in `credentials` blocks in CLI configuration files, with
+    ~/.terraformrc the home-directory location on non-Windows
+    systems, so that file is yielded as well. No local
     install existed on the measured machines, so the fixture
     layout is documentation-based.
     """
@@ -6995,6 +7002,9 @@ def iter_terraform_targets(home: Path):
     cred_file = home / ".terraform.d" / "credentials.tfrc.json"
     if cred_file.is_file():
         yield cred_file
+    rc_file = home / ".terraformrc"
+    if rc_file.is_file():
+        yield rc_file
 
 
 def iter_mlflow_targets(home: Path):
