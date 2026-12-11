@@ -1432,6 +1432,17 @@ def main() -> int:
             and len(payload_xata["findings"]) > 0,
         )
 
+        proc_hubspot = run_cli(home, "--json", "--only", "hubspot")
+        payload_hubspot = json.loads(proc_hubspot.stdout)
+        check(
+            "--only hubspot scans only the .hscli/config.yml file",
+            all(
+                Path(f["path"]).name == "config.yml"
+                for f in payload_hubspot["findings"]
+            )
+            and len(payload_hubspot["findings"]) > 0,
+        )
+
         proc_sanity = run_cli(home, "--json", "--only", "sanity")
         payload_sanity = json.loads(proc_sanity.stdout)
         check(

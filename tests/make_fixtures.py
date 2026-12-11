@@ -146,6 +146,7 @@ DUMMIES: dict[str, str] = {
     "tencent_secret_id": "AKID" + "b2" * 16,
     "heroku_api_key_v2": "HRKU-AA" + "a1" * 29,
     "xata_api_key": "xau_" + "b2" * 16,
+    "hubspot_personal_access_key": "hUb5-" + "a1b2c3d4" * 5,
     "readme_api_key": "rdme_" + "c3" * 20,
     "frameio_api_token": "fio-u-" + "d4" * 32,
     "cerebras_api_key": "csk-" + "a1" * 24,
@@ -2429,6 +2430,20 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         '    "apiKey": "' + DUMMIES["xata_api_key"] + '"\n'
         "  }\n"
         "}\n",
+        encoding="utf-8",
+    )
+
+    # --- HubSpot CLI (hubspot): ~/.hscli/config.yml
+    # `hs account auth` saves the personal access key there
+    # in plaintext under personalAccessKey.
+    hscli_dir = root / ".hscli"
+    hscli_dir.mkdir(parents=True, exist_ok=True)
+    (hscli_dir / "config.yml").write_text(
+        "accounts:\n"
+        "  - name: DEV\n"
+        "    portalId: 1234567\n"
+        "    authType: personalaccesskey\n"
+        '    personalAccessKey: ' + DUMMIES["hubspot_personal_access_key"] + "\n",
         encoding="utf-8",
     )
 
@@ -4770,6 +4785,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("credentials.json", "slack_configuration_access_token"),
     ("config.yml", "launchdarkly_access_token"),
     ("credentials", "xata_api_key"),
+    ("config.yml", "hubspot_personal_access_key"),
     ("config.json", "jwt"),
     (".ovh.conf", "ovh_application_secret"),
     ("credentials.yml", "infracost_api_key"),
