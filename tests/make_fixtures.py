@@ -26,6 +26,7 @@ DUMMIES: dict[str, str] = {
     "bearer_token": "H" * 40,
     "generic_assignment": "I" * 24,
     "generic_password": "J" * 24,
+    "msmtp_password": "Ms" * 12,
     "generic_prefixed_token": "K" * 24,
     "generic_api_token": "L" * 24,
     "generic_bare_token": "M" * 24,
@@ -2316,6 +2317,19 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (root / ".wgetrc").write_text(
         "http_user = fixtureuser\n"
         "http_passwd = " + DUMMIES["generic_assignment"] + "\n",
+        encoding="utf-8",
+    )
+
+    # --- msmtp (msmtp): ~/.msmtprc
+    # Per the msmtp manual, the user configuration file
+    # holds a `password` command with the SMTP password
+    # in cleartext (whitespace-separated, no '=' or ':').
+    (root / ".msmtprc").write_text(
+        "account fixture\n"
+        "host smtp.example.com\n"
+        "auth on\n"
+        "user fixtureuser\n"
+        "password " + DUMMIES["msmtp_password"] + "\n",
         encoding="utf-8",
     )
 
@@ -4842,6 +4856,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.xml", "clickhouse_password"),
     ("keys.txt", "age_secret_key"),
     (".wgetrc", "generic_assignment"),
+    (".msmtprc", "msmtp_password"),
     ("config.json", "jwt"),
     (".ovh.conf", "ovh_application_secret"),
     ("credentials.yml", "infracost_api_key"),

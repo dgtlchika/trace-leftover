@@ -1487,6 +1487,17 @@ def main() -> int:
             and len(payload_wgetrc["findings"]) > 0,
         )
 
+        proc_msmtp = run_cli(home, "--json", "--only", "msmtp")
+        payload_msmtp = json.loads(proc_msmtp.stdout)
+        check(
+            "--only msmtp scans only the .msmtprc file",
+            all(
+                Path(f["path"]).name == ".msmtprc"
+                for f in payload_msmtp["findings"]
+            )
+            and len(payload_msmtp["findings"]) > 0,
+        )
+
         proc_sanity = run_cli(home, "--json", "--only", "sanity")
         payload_sanity = json.loads(proc_sanity.stdout)
         check(
