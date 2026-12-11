@@ -45,6 +45,7 @@ DUMMIES: dict[str, str] = {
     "znc_password_hash": "0123456789abcdef" * 4,
     "sitecopy_password": "Sc" * 12,
     "davfs2_password": "Dv" * 12,
+    "deluge_password": "Dl" * 12,
     "gftp_password": "gftp-dummy-pass-1234",
     "ncftp_password": "Tm" * 12,
     "quassel_password": "Qu" * 12,
@@ -2611,6 +2612,16 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (root / ".config" / "aria2").mkdir(parents=True, exist_ok=True)
     (root / ".config" / "aria2" / "aria2.conf").write_text(
         "http-proxy-passwd=" + DUMMIES["generic_assignment"] + "\n",
+        encoding="utf-8",
+    )
+
+    # --- deluge (deluge): ~/.config/deluge/auth
+    # Per Deluge's official UserGuide/Authentication
+    # page, each auth line is a
+    # username:password:level tuple in plaintext.
+    (root / ".config" / "deluge").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "deluge" / "auth").write_text(
+        "localclient:" + DUMMIES["deluge_password"] + ":10\n",
         encoding="utf-8",
     )
 
@@ -5242,6 +5253,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("znc.conf", "znc_password_hash"),
     (".sitecopyrc", "sitecopy_password"),
     ("secrets", "davfs2_password"),
+    ("auth", "deluge_password"),
     ("aria2.conf", "generic_assignment"),
     ("bookmarks", "gftp_password"),
     ("bookmarks", "ncftp_password"),

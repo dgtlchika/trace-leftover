@@ -1682,6 +1682,17 @@ def main() -> int:
             and len(payload_aria2["findings"]) > 0,
         )
 
+        proc_deluge = run_cli(home, "--json", "--only", "deluge")
+        payload_deluge = json.loads(proc_deluge.stdout)
+        check(
+            "--only deluge scans only the deluge auth file",
+            all(
+                Path(f["path"]).name == "auth"
+                for f in payload_deluge["findings"]
+            )
+            and len(payload_deluge["findings"]) > 0,
+        )
+
         proc_davfs2 = run_cli(home, "--json", "--only", "davfs2")
         payload_davfs2 = json.loads(proc_davfs2.stdout)
         check(
