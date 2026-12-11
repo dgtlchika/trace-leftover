@@ -1377,6 +1377,17 @@ def main() -> int:
             and len(payload_pachyderm["findings"]) > 0,
         )
 
+        proc_newrelic = run_cli(home, "--json", "--only", "newrelic")
+        payload_newrelic = json.loads(proc_newrelic.stdout)
+        check(
+            "--only newrelic scans only the .newrelic/newrelic-cli.json file",
+            all(
+                Path(f["path"]).name == "newrelic-cli.json"
+                for f in payload_newrelic["findings"]
+            )
+            and len(payload_newrelic["findings"]) > 0,
+        )
+
         proc_sanity = run_cli(home, "--json", "--only", "sanity")
         payload_sanity = json.loads(proc_sanity.stdout)
         check(

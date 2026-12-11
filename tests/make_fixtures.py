@@ -326,6 +326,7 @@ DUMMIES: dict[str, str] = {
     "jwt_token": "eyJ" + "Q" * 12 + "." + "eyJ" + "R" * 12 + "." + "S" * 24,
     "cloudfoundry_refresh_token": "cF9refresh" * 4,
     "pachyderm_session_token": "pAch9session" * 3,
+    "newrelic_api_key": "NRAK-" + "nR9dummykey" * 3,
     "docker_registry_auth": "a1B2c3D4" * 5,
     "private_key_block": "-----BEGIN " + "OPENSSH" + " PRIVATE KEY-----",
 }
@@ -2349,6 +2350,25 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         '        "pachd_address": "grpc://localhost:30650",\n'
         '        "session_token": "' + DUMMIES["pachyderm_session_token"] + '"\n'
         "      }\n"
+        "    }\n"
+        "  }\n"
+        "}\n",
+        encoding="utf-8",
+    )
+
+    # --- New Relic CLI (newrelic): ~/.newrelic/newrelic-cli.json
+    # `newrelic profiles add` stores each profile's user API
+    # key in plaintext under the profile's "apiKey" field.
+    nr_dir = root / ".newrelic"
+    nr_dir.mkdir(parents=True, exist_ok=True)
+    (nr_dir / "newrelic-cli.json").write_text(
+        "{\n"
+        '  "defaultProfile": "default",\n'
+        '  "profiles": {\n'
+        '    "default": {\n'
+        '      "apiKey": "' + DUMMIES["newrelic_api_key"] + '",\n'
+        '      "region": "us",\n'
+        '      "accountId": "1234567"\n'
         "    }\n"
         "  }\n"
         "}\n",
@@ -4688,6 +4708,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".credentials", "generic_assignment"),
     ("config.json", "cloudfoundry_refresh_token"),
     ("config.json", "pachyderm_session_token"),
+    ("newrelic-cli.json", "new_relic_user_api_key"),
     ("config.json", "jwt"),
     (".ovh.conf", "ovh_application_secret"),
     ("credentials.yml", "infracost_api_key"),
