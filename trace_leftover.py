@@ -4277,6 +4277,26 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # NcFTP bookmark passwords are the fourth
+        # comma-separated field of a line in the
+        # bookmarks file: the ncftp(1) man page (verified
+        # 2026-12-12) states that with `save-passwords`
+        # set to yes, passwords are saved in
+        # $HOME/.ncftp/bookmarks, are not in clear text
+        # but are trivial to decode, and NcFTP's
+        # bookmark.c writes each line as bookmark name,
+        # host, user, then the password field (base64
+        # via ToBase64) before account and directory.
+        # A dedicated pattern is anchored on that
+        # fourth-field position in that file shape (see
+        # iter_ncftp_targets).
+        "ncftp_password",
+        re.compile(
+            rb"(?m)^[^,\r\n]+,[^,\r\n]+,[^,\r\n]+,([A-Za-z0-9+/]{16,}={0,2})(?:,|$)"
+        ),
+        1,
+    ),
+    (
         # Psi account passwords are the body of the
         # `<password>` element in accounts.xml: Psi's
         # encodePassword() (src/common.cpp, algorithm
@@ -7190,6 +7210,32 @@ def iter_quassel_targets(home: Path):
     for candidate in (
         home / ".config" / "quassel-irc.org" / "quasselclient.conf",
         home / ".config" / "quasselirc.org" / "quasselclient.conf",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
+def iter_ncftp_targets(home: Path):
+    """Yield the NcFTP bookmarks files.
+
+    Per the ncftp(1) man page (verified 2026-12-12),
+    NcFTP stores bookmark data in $HOME/.ncftp/bookmarks,
+    and with the `save-passwords` variable set to yes it
+    saves passwords along with the bookmarks; the man
+    page notes the passwords are not in clear text but
+    are trivial to decode. NcFTP's bookmark.c writes
+    each bookmark as one comma-separated line (bookmark
+    name, host, user, password, account, directory,
+    ...) with the password field base64-encoded via
+    ToBase64. No existing target reached that file (the
+    lftp target reads the lftp bookmarks files only).
+    The stored passwords are caught by the
+    ncftp_password pattern. No local NcFTP configuration
+    existed on kohaku-01, so the fixture layout is
+    documentation/source-based.
+    """
+    for candidate in (
+        home / ".ncftp" / "bookmarks",
     ):
         if candidate.is_file():
             yield candidate
@@ -11644,6 +11690,12 @@ def run(
             targets.extend(quassel_files)
         else:
             print("note: quassel client config not found, skipped", file=sys.stderr)
+    if only in (None, "ncftp"):
+        ncftp_files = list(iter_ncftp_targets(home))
+        if ncftp_files:
+            targets.extend(ncftp_files)
+        else:
+            print("note: ncftp bookmarks file not found, skipped", file=sys.stderr)
     if only in (None, "psi"):
         psi_files = list(iter_psi_targets(home))
         if psi_files:
@@ -12734,7 +12786,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp"],
         default=None,
         help="Scan only one agent's records.",
     )

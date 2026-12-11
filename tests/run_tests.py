@@ -1647,6 +1647,18 @@ def main() -> int:
             and len(payload_quassel["findings"]) > 0,
         )
 
+        proc_ncftp = run_cli(home, "--json", "--only", "ncftp")
+        payload_ncftp = json.loads(proc_ncftp.stdout)
+        check(
+            "--only ncftp scans only the ncftp bookmarks files",
+            all(
+                Path(f["path"]).name == "bookmarks"
+                and ".ncftp" in Path(f["path"]).parts
+                for f in payload_ncftp["findings"]
+            )
+            and len(payload_ncftp["findings"]) > 0,
+        )
+
         proc_psi = run_cli(home, "--json", "--only", "psi")
         payload_psi = json.loads(proc_psi.stdout)
         check(

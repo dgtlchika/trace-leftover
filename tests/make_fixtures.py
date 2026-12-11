@@ -42,6 +42,7 @@ DUMMIES: dict[str, str] = {
     "mcabber_password": "Mc" * 12,
     "profanity_password": "Pr" * 12,
     "psi_password": "0123456789abcdef" * 3,
+    "ncftp_password": "Tm" * 12,
     "quassel_password": "Qu" * 12,
     "generic_prefixed_token": "K" * 24,
     "generic_api_token": "L" * 24,
@@ -2556,6 +2557,19 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "1\\HostName=core.example.com\n"
         "1\\Password=" + DUMMIES["quassel_password"] + "\n"
         "1\\User=fixture\n",
+        encoding="utf-8",
+    )
+
+    # --- ncftp (ncftp): ~/.ncftp/bookmarks
+    # Per NcFTP's bookmark.c, each bookmark is one
+    # comma-separated line: name, host, user, password
+    # (base64), account, directory, ...
+    ncftp_dir = root / ".ncftp"
+    ncftp_dir.mkdir(parents=True, exist_ok=True)
+    (ncftp_dir / "bookmarks").write_text(
+        "testbm,ftp.example.invalid,testuser,"
+        + DUMMIES["ncftp_password"]
+        + ",,/pub,I,21,0,0,0,0,1\n",
         encoding="utf-8",
     )
 
@@ -5139,6 +5153,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("mcabberrc", "mcabber_password"),
     ("accounts", "profanity_password"),
     ("accounts.xml", "psi_password"),
+    ("bookmarks", "ncftp_password"),
     ("quasselclient.conf", "quassel_password"),
     ("config.json", "jwt"),
     (".ovh.conf", "ovh_application_secret"),
