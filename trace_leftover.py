@@ -7353,6 +7353,35 @@ def iter_gftp_targets(home: Path):
             yield candidate
 
 
+def iter_aria2_targets(home: Path):
+    """Yield the aria2 configuration files.
+
+    aria2 reads its configuration file from the legacy
+    path ~/.aria2/aria2.conf when present, otherwise
+    from $XDG_CONFIG_HOME/aria2/aria2.conf (usually
+    ~/.config/aria2/aria2.conf), per the FILES section
+    of the aria2 manual (aria2c(1), verified
+    2026-12-12). The file is one NAME=VALUE option per
+    line, and the manual warns that confidential
+    information such as user/password might be included
+    in it and recommends chmod 600: options such as
+    rpc-secret (the JSON-RPC token) and
+    http-proxy-passwd hold credentials in plain text.
+    No existing target reached either file. The stored
+    values are caught by the existing
+    generic_assignment pattern on the secret / passwd
+    assignments. No local aria2 configuration existed
+    on kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    for candidate in (
+        home / ".aria2" / "aria2.conf",
+        home / ".config" / "aria2" / "aria2.conf",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_davfs2_targets(home: Path):
     """Yield the davfs2 secrets file.
 
@@ -11886,6 +11915,12 @@ def run(
             targets.extend(gftp_files)
         else:
             print("note: gftp bookmarks file not found, skipped", file=sys.stderr)
+    if only in (None, "aria2"):
+        aria2_files = list(iter_aria2_targets(home))
+        if aria2_files:
+            targets.extend(aria2_files)
+        else:
+            print("note: aria2 config file not found, skipped", file=sys.stderr)
     if only in (None, "davfs2"):
         davfs2_files = list(iter_davfs2_targets(home))
         if davfs2_files:
@@ -12994,7 +13029,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "znc", "sitecopy", "davfs2"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "znc", "sitecopy", "davfs2", "aria2"],
         default=None,
         help="Scan only one agent's records.",
     )

@@ -1671,6 +1671,17 @@ def main() -> int:
             and len(payload_gftp["findings"]) > 0,
         )
 
+        proc_aria2 = run_cli(home, "--json", "--only", "aria2")
+        payload_aria2 = json.loads(proc_aria2.stdout)
+        check(
+            "--only aria2 scans only the aria2 config files",
+            all(
+                Path(f["path"]).name == "aria2.conf"
+                for f in payload_aria2["findings"]
+            )
+            and len(payload_aria2["findings"]) > 0,
+        )
+
         proc_davfs2 = run_cli(home, "--json", "--only", "davfs2")
         payload_davfs2 = json.loads(proc_davfs2.stdout)
         check(

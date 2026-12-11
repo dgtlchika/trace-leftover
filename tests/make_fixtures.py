@@ -2594,6 +2594,26 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- aria2 (aria2): ~/.aria2/aria2.conf and
+    # ~/.config/aria2/aria2.conf
+    # Per the aria2 manual (aria2c(1) FILES section),
+    # aria2 checks the legacy ~/.aria2/aria2.conf first
+    # and otherwise parses $XDG_CONFIG_HOME/aria2/
+    # aria2.conf; the manual warns the file may hold
+    # confidential user/password information and
+    # recommends chmod 600. rpc-secret and
+    # http-proxy-passwd are plain-text credentials.
+    (root / ".aria2").mkdir(parents=True, exist_ok=True)
+    (root / ".aria2" / "aria2.conf").write_text(
+        "rpc-secret=" + DUMMIES["generic_assignment"] + "\n",
+        encoding="utf-8",
+    )
+    (root / ".config" / "aria2").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "aria2" / "aria2.conf").write_text(
+        "http-proxy-passwd=" + DUMMIES["generic_assignment"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- davfs2 (davfs2): ~/.davfs2/secrets
     # Per davfs2.conf(5) and the ArchWiki davfs2 page,
     # each secrets line is URL, username and password
@@ -5222,6 +5242,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("znc.conf", "znc_password_hash"),
     (".sitecopyrc", "sitecopy_password"),
     ("secrets", "davfs2_password"),
+    ("aria2.conf", "generic_assignment"),
     ("bookmarks", "gftp_password"),
     ("bookmarks", "ncftp_password"),
     ("quasselclient.conf", "quassel_password"),
