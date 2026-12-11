@@ -1635,6 +1635,18 @@ def main() -> int:
             and len(payload_lftp["findings"]) > 0,
         )
 
+        proc_quassel = run_cli(home, "--json", "--only", "quassel")
+        payload_quassel = json.loads(proc_quassel.stdout)
+        check(
+            "--only quassel scans only the quassel client config files",
+            all(
+                Path(f["path"]).name == "quasselclient.conf"
+                and "quassel-irc.org" in Path(f["path"]).parts
+                for f in payload_quassel["findings"]
+            )
+            and len(payload_quassel["findings"]) > 0,
+        )
+
         proc_mcabber = run_cli(home, "--json", "--only", "mcabber")
         payload_mcabber = json.loads(proc_mcabber.stdout)
         check(

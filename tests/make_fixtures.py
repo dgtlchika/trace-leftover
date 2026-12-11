@@ -40,6 +40,7 @@ DUMMIES: dict[str, str] = {
     "filezilla_password": "Fz" * 12,
     "lftp_password": "Lf" * 12,
     "mcabber_password": "Mc" * 12,
+    "quassel_password": "Qu" * 12,
     "generic_prefixed_token": "K" * 24,
     "generic_api_token": "L" * 24,
     "generic_bare_token": "M" * 24,
@@ -2537,6 +2538,22 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "fixturesite ftp://fixtureuser:"
         + DUMMIES["lftp_password"]
         + "@ftp.example.com/pub\n",
+        encoding="utf-8",
+    )
+
+    # --- quassel (quassel): ~/.config/quassel-irc.org/quasselclient.conf
+    # Per Quassel bugs #1448 / #1505, the client
+    # configuration file holds the core account
+    # password in plain text as a numbered
+    # `N\\Password=...` line under [CoreAccounts].
+    quassel_dir = root / ".config" / "quassel-irc.org"
+    quassel_dir.mkdir(parents=True, exist_ok=True)
+    (quassel_dir / "quasselclient.conf").write_text(
+        "[CoreAccounts]\n"
+        "1\\AccountId=1\n"
+        "1\\HostName=core.example.com\n"
+        "1\\Password=" + DUMMIES["quassel_password"] + "\n"
+        "1\\User=fixture\n",
         encoding="utf-8",
     )
 
@@ -5090,6 +5107,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("sitemanager.xml", "filezilla_password"),
     ("bookmarks", "lftp_password"),
     ("mcabberrc", "mcabber_password"),
+    ("quasselclient.conf", "quassel_password"),
     ("config.json", "jwt"),
     (".ovh.conf", "ovh_application_secret"),
     ("credentials.yml", "infracost_api_key"),
