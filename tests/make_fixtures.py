@@ -41,6 +41,7 @@ DUMMIES: dict[str, str] = {
     "lftp_password": "Lf" * 12,
     "mcabber_password": "Mc" * 12,
     "profanity_password": "Pr" * 12,
+    "psi_password": "0123456789abcdef" * 3,
     "quassel_password": "Qu" * 12,
     "generic_prefixed_token": "K" * 24,
     "generic_api_token": "L" * 24,
@@ -2555,6 +2556,21 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "1\\HostName=core.example.com\n"
         "1\\Password=" + DUMMIES["quassel_password"] + "\n"
         "1\\User=fixture\n",
+        encoding="utf-8",
+    )
+
+    # --- psi (psi): ~/.config/psi/profiles/default/accounts.xml
+    # Per Psi's encodePassword(), the <password> element
+    # holds each password character XORed with a key
+    # character and printed as a 4-digit hex number.
+    psi_dir = root / ".config" / "psi" / "profiles" / "default"
+    psi_dir.mkdir(parents=True, exist_ok=True)
+    (psi_dir / "accounts.xml").write_text(
+        "<accounts>\n"
+        "<account>\n"
+        "<password>" + DUMMIES["psi_password"] + "</password>\n"
+        "</account>\n"
+        "</accounts>\n",
         encoding="utf-8",
     )
 
@@ -5122,6 +5138,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("bookmarks", "lftp_password"),
     ("mcabberrc", "mcabber_password"),
     ("accounts", "profanity_password"),
+    ("accounts.xml", "psi_password"),
     ("quasselclient.conf", "quassel_password"),
     ("config.json", "jwt"),
     (".ovh.conf", "ovh_application_secret"),

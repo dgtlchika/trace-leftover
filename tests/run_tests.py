@@ -1647,6 +1647,18 @@ def main() -> int:
             and len(payload_quassel["findings"]) > 0,
         )
 
+        proc_psi = run_cli(home, "--json", "--only", "psi")
+        payload_psi = json.loads(proc_psi.stdout)
+        check(
+            "--only psi scans only the psi accounts files",
+            all(
+                Path(f["path"]).name == "accounts.xml"
+                and "psi" in Path(f["path"]).parts
+                for f in payload_psi["findings"]
+            )
+            and len(payload_psi["findings"]) > 0,
+        )
+
         proc_profanity = run_cli(home, "--json", "--only", "profanity")
         payload_profanity = json.loads(proc_profanity.stdout)
         check(
