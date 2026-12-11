@@ -1255,6 +1255,18 @@ def main() -> int:
             and len(payload_ecctl["findings"]) > 0,
         )
 
+        proc_infracost = run_cli(home, "--json", "--only", "infracost")
+        payload_infracost = json.loads(proc_infracost.stdout)
+        check(
+            "--only infracost scans only the infracost credentials.yml file",
+            all(
+                Path(f["path"]).name == "credentials.yml"
+                and "infracost" in Path(f["path"]).parts
+                for f in payload_infracost["findings"]
+            )
+            and len(payload_infracost["findings"]) > 0,
+        )
+
         proc_sanity = run_cli(home, "--json", "--only", "sanity")
         payload_sanity = json.loads(proc_sanity.stdout)
         check(
