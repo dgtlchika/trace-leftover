@@ -1465,6 +1465,17 @@ def main() -> int:
             and len(payload_clickhouse["findings"]) > 0,
         )
 
+        proc_sops = run_cli(home, "--json", "--only", "sops")
+        payload_sops = json.loads(proc_sops.stdout)
+        check(
+            "--only sops scans only the sops age keys.txt file",
+            all(
+                Path(f["path"]).name == "keys.txt"
+                for f in payload_sops["findings"]
+            )
+            and len(payload_sops["findings"]) > 0,
+        )
+
         proc_sanity = run_cli(home, "--json", "--only", "sanity")
         payload_sanity = json.loads(proc_sanity.stdout)
         check(

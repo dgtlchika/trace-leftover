@@ -2476,6 +2476,19 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- SOPS age keys (sops): ~/.config/sops/age/keys.txt
+    # Per the SOPS age docs, the default keys.txt holds each
+    # age private key in plaintext as an AGE-SECRET-KEY-1 line,
+    # with the public key only in a comment line (not matched).
+    sops_dir = root / ".config" / "sops" / "age"
+    sops_dir.mkdir(parents=True, exist_ok=True)
+    (sops_dir / "keys.txt").write_text(
+        "# created: 2026-01-01T00:00:00Z\n"
+        "# public key: age1qqqqqqqqqq\n"
+        + DUMMIES["age_secret_key"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- Concourse fly CLI (concourse): ~/.flyrc
     # `fly login` saves each target's Bearer token in
     # plaintext YAML under targets -> <name> -> token
@@ -4817,6 +4830,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.yml", "hubspot_personal_access_key"),
     ("cqlshrc", "generic_assignment"),
     ("config.xml", "clickhouse_password"),
+    ("keys.txt", "age_secret_key"),
     ("config.json", "jwt"),
     (".ovh.conf", "ovh_application_secret"),
     ("credentials.yml", "infracost_api_key"),
