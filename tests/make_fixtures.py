@@ -29,6 +29,7 @@ DUMMIES: dict[str, str] = {
     "msmtp_password": "Ms" * 12,
     "fetchmail_password": "Fm" * 12,
     "mutt_password": "Mu" * 12,
+    "offlineimap_password": "Oi" * 12,
     "generic_prefixed_token": "K" * 24,
     "generic_api_token": "L" * 24,
     "generic_bare_token": "M" * 24,
@@ -2353,6 +2354,20 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "set imap_user = 'fixtureuser@example.com'\n"
         "set imap_pass = '" + DUMMIES["mutt_password"] + "'\n"
         "set smtp_pass = $imap_pass\n",
+        encoding="utf-8",
+    )
+
+    # --- OfflineIMAP (offlineimap): ~/.offlineimaprc
+    # Per the OfflineIMAP documentation, the
+    # .offlineimaprc holds the IMAP account password in
+    # cleartext as `remotepass` in a Repository section.
+    # The remotepasseval line must not fire.
+    (root / ".offlineimaprc").write_text(
+        "[Repository Remote]\n"
+        "type = IMAP\n"
+        "remoteuser = fixtureuser@example.com\n"
+        "remotepass = " + DUMMIES["offlineimap_password"] + "\n"
+        "remotepasseval = get_pass()\n",
         encoding="utf-8",
     )
 
@@ -4882,6 +4897,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".msmtprc", "msmtp_password"),
     (".fetchmailrc", "fetchmail_password"),
     (".muttrc", "mutt_password"),
+    (".offlineimaprc", "offlineimap_password"),
     ("config.json", "jwt"),
     (".ovh.conf", "ovh_application_secret"),
     ("credentials.yml", "infracost_api_key"),

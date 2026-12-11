@@ -1520,6 +1520,17 @@ def main() -> int:
             and len(payload_mutt["findings"]) > 0,
         )
 
+        proc_offlineimap = run_cli(home, "--json", "--only", "offlineimap")
+        payload_offlineimap = json.loads(proc_offlineimap.stdout)
+        check(
+            "--only offlineimap scans only the .offlineimaprc file",
+            all(
+                Path(f["path"]).name == ".offlineimaprc"
+                for f in payload_offlineimap["findings"]
+            )
+            and len(payload_offlineimap["findings"]) > 0,
+        )
+
         proc_sanity = run_cli(home, "--json", "--only", "sanity")
         payload_sanity = json.loads(proc_sanity.stdout)
         check(
