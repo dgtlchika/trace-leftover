@@ -1476,6 +1476,17 @@ def main() -> int:
             and len(payload_sops["findings"]) > 0,
         )
 
+        proc_wgetrc = run_cli(home, "--json", "--only", "wgetrc")
+        payload_wgetrc = json.loads(proc_wgetrc.stdout)
+        check(
+            "--only wgetrc scans only the .wgetrc file",
+            all(
+                Path(f["path"]).name == ".wgetrc"
+                for f in payload_wgetrc["findings"]
+            )
+            and len(payload_wgetrc["findings"]) > 0,
+        )
+
         proc_sanity = run_cli(home, "--json", "--only", "sanity")
         payload_sanity = json.loads(proc_sanity.stdout)
         check(

@@ -2309,6 +2309,16 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- GNU Wget startup file (wgetrc): ~/.wgetrc
+    # Per the GNU Wget manual, the user startup file holds
+    # http_passwd / passwd / proxy_passwd commands with
+    # plaintext passwords.
+    (root / ".wgetrc").write_text(
+        "http_user = fixtureuser\n"
+        "http_passwd = " + DUMMIES["generic_assignment"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- sbt (sbt): ~/.sbt/.credentials
     # Per the sbt Reference Manual, the credentials file is a
     # properties file with realm / host / user / password keys,
@@ -4831,6 +4841,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("cqlshrc", "generic_assignment"),
     ("config.xml", "clickhouse_password"),
     ("keys.txt", "age_secret_key"),
+    (".wgetrc", "generic_assignment"),
     ("config.json", "jwt"),
     (".ovh.conf", "ovh_application_secret"),
     ("credentials.yml", "infracost_api_key"),
