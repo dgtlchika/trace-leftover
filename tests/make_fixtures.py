@@ -38,6 +38,7 @@ DUMMIES: dict[str, str] = {
     "irssi_password": "Ir" * 12,
     "hexchat_password": "Hx" * 12,
     "filezilla_password": "Fz" * 12,
+    "lftp_password": "Lf" * 12,
     "generic_prefixed_token": "K" * 24,
     "generic_api_token": "L" * 24,
     "generic_bare_token": "M" * 24,
@@ -2521,6 +2522,20 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "    </Server>\n"
         "  </Servers>\n"
         "</FileZilla3>\n",
+        encoding="utf-8",
+    )
+
+    # --- lftp (lftp): ~/.local/share/lftp/bookmarks
+    # Per the lftp man page, with bmk:save-passwords the
+    # bookmarks file holds each bookmark as
+    # `<name> <scheme>://<user>:<password>@<host>/...`
+    # with the password in plain text.
+    lftp_dir = root / ".local" / "share" / "lftp"
+    lftp_dir.mkdir(parents=True, exist_ok=True)
+    (lftp_dir / "bookmarks").write_text(
+        "fixturesite ftp://fixtureuser:"
+        + DUMMIES["lftp_password"]
+        + "@ftp.example.com/pub\n",
         encoding="utf-8",
     )
 
@@ -5059,6 +5074,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config", "irssi_password"),
     ("servlist.conf", "hexchat_password"),
     ("sitemanager.xml", "filezilla_password"),
+    ("bookmarks", "lftp_password"),
     ("config.json", "jwt"),
     (".ovh.conf", "ovh_application_secret"),
     ("credentials.yml", "infracost_api_key"),

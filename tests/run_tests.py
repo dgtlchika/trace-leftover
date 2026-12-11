@@ -1623,6 +1623,18 @@ def main() -> int:
             and len(payload_filezilla["findings"]) > 0,
         )
 
+        proc_lftp = run_cli(home, "--json", "--only", "lftp")
+        payload_lftp = json.loads(proc_lftp.stdout)
+        check(
+            "--only lftp scans only the lftp bookmarks files",
+            all(
+                Path(f["path"]).name == "bookmarks"
+                and "lftp" in Path(f["path"]).parts
+                for f in payload_lftp["findings"]
+            )
+            and len(payload_lftp["findings"]) > 0,
+        )
+
         proc_sanity = run_cli(home, "--json", "--only", "sanity")
         payload_sanity = json.loads(proc_sanity.stdout)
         check(
