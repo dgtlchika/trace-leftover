@@ -1682,6 +1682,17 @@ def main() -> int:
             and len(payload_aria2["findings"]) > 0,
         )
 
+        proc_sabnzbd = run_cli(home, "--json", "--only", "sabnzbd")
+        payload_sabnzbd = json.loads(proc_sabnzbd.stdout)
+        check(
+            "--only sabnzbd scans only the sabnzbd config file",
+            all(
+                Path(f["path"]).name == "sabnzbd.ini"
+                for f in payload_sabnzbd["findings"]
+            )
+            and len(payload_sabnzbd["findings"]) > 0,
+        )
+
         proc_deluge = run_cli(home, "--json", "--only", "deluge")
         payload_deluge = json.loads(proc_deluge.stdout)
         check(

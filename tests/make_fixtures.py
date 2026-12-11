@@ -46,6 +46,7 @@ DUMMIES: dict[str, str] = {
     "sitecopy_password": "Sc" * 12,
     "davfs2_password": "Dv" * 12,
     "deluge_password": "Dl" * 12,
+    "sabnzbd_api_key": "5ab" + "cd" * 14 + "e",
     "gftp_password": "gftp-dummy-pass-1234",
     "ncftp_password": "Tm" * 12,
     "quassel_password": "Qu" * 12,
@@ -2612,6 +2613,16 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (root / ".config" / "aria2").mkdir(parents=True, exist_ok=True)
     (root / ".config" / "aria2" / "aria2.conf").write_text(
         "http-proxy-passwd=" + DUMMIES["generic_assignment"] + "\n",
+        encoding="utf-8",
+    )
+
+    # --- sabnzbd (sabnzbd): ~/.sabnzbd/sabnzbd.ini
+    # Per SABnzbd's official wiki, the API key is
+    # stored in sabnzbd.ini under [misc] as
+    # `api_key =`, in plain text.
+    (root / ".sabnzbd").mkdir(parents=True, exist_ok=True)
+    (root / ".sabnzbd" / "sabnzbd.ini").write_text(
+        "[misc]\napi_key = " + DUMMIES["sabnzbd_api_key"] + "\n",
         encoding="utf-8",
     )
 
@@ -5254,6 +5265,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".sitecopyrc", "sitecopy_password"),
     ("secrets", "davfs2_password"),
     ("auth", "deluge_password"),
+    ("sabnzbd.ini", "sabnzbd_api_key"),
     ("aria2.conf", "generic_assignment"),
     ("bookmarks", "gftp_password"),
     ("bookmarks", "ncftp_password"),
