@@ -1659,6 +1659,18 @@ def main() -> int:
             and len(payload_ncftp["findings"]) > 0,
         )
 
+        proc_gftp = run_cli(home, "--json", "--only", "gftp")
+        payload_gftp = json.loads(proc_gftp.stdout)
+        check(
+            "--only gftp scans only the gftp bookmarks files",
+            all(
+                Path(f["path"]).name == "bookmarks"
+                and ".gftp" in Path(f["path"]).parts
+                for f in payload_gftp["findings"]
+            )
+            and len(payload_gftp["findings"]) > 0,
+        )
+
         proc_psi = run_cli(home, "--json", "--only", "psi")
         payload_psi = json.loads(proc_psi.stdout)
         check(

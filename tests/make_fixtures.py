@@ -42,6 +42,7 @@ DUMMIES: dict[str, str] = {
     "mcabber_password": "Mc" * 12,
     "profanity_password": "Pr" * 12,
     "psi_password": "0123456789abcdef" * 3,
+    "gftp_password": "gftp-dummy-pass-1234",
     "ncftp_password": "Tm" * 12,
     "quassel_password": "Qu" * 12,
     "generic_prefixed_token": "K" * 24,
@@ -2570,6 +2571,23 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "testbm,ftp.example.invalid,testuser,"
         + DUMMIES["ncftp_password"]
         + ",,/pub,I,21,0,0,0,0,1\n",
+        encoding="utf-8",
+    )
+
+    # --- gftp (gftp): ~/.gftp/bookmarks
+    # Per the gFTP Users Guide, each bookmark is an
+    # INI-like section with hostname/username/password
+    # lines; the password is stored as a password= line.
+    gftp_dir = root / ".gftp"
+    gftp_dir.mkdir(parents=True, exist_ok=True)
+    (gftp_dir / "bookmarks").write_text(
+        "[General Sites/testsite]\n"
+        "hostname=ftp.example.invalid\n"
+        "port=21\n"
+        "protocol=FTP\n"
+        "username=testuser\n"
+        "password=" + DUMMIES["gftp_password"] + "\n"
+        "account=\n",
         encoding="utf-8",
     )
 
@@ -5153,6 +5171,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("mcabberrc", "mcabber_password"),
     ("accounts", "profanity_password"),
     ("accounts.xml", "psi_password"),
+    ("bookmarks", "gftp_password"),
     ("bookmarks", "ncftp_password"),
     ("quasselclient.conf", "quassel_password"),
     ("config.json", "jwt"),
