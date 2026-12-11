@@ -1289,6 +1289,17 @@ def main() -> int:
             and len(payload_ovh["findings"]) > 0,
         )
 
+        proc_temporal = run_cli(home, "--json", "--only", "temporal")
+        payload_temporal = json.loads(proc_temporal.stdout)
+        check(
+            "--only temporal scans only the temporal.yaml file",
+            all(
+                Path(f["path"]).name == "temporal.yaml"
+                for f in payload_temporal["findings"]
+            )
+            and len(payload_temporal["findings"]) > 0,
+        )
+
         proc_sanity = run_cli(home, "--json", "--only", "sanity")
         payload_sanity = json.loads(proc_sanity.stdout)
         check(

@@ -54,6 +54,7 @@ DUMMIES: dict[str, str] = {
     "grafana_service_account_token": "glsa_" + "c3" * 20,
     "sourcehut_access_token": "a1b2c3d4" * 6,
     "elastic_cloud_api_key": "Ec" * 24,
+    "temporal_api_key": "Tp" * 24,
     "ovh_application_secret": "Ov" * 24,
     "infracost_api_key": "ico-" + "a1b2c3d4" * 4,
     "lacework_api_secret": "_" + "a1b2c3d4e5" * 4,
@@ -2239,6 +2240,22 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "application_key=dummy_app_key_0001\n"
         "application_secret=" + DUMMIES["ovh_application_secret"] + "\n"
         "consumer_key=dummy_consumer_key_0001\n",
+        encoding="utf-8",
+    )
+
+    # --- Temporal CLI (temporal): ~/.config/temporalio/temporal.yaml
+    # `temporal env set --key api-key` stores a Temporal Cloud
+    # API key in plaintext YAML in the CLI env file.
+    temporal_dir = root / ".config" / "temporalio"
+    temporal_dir.mkdir(parents=True, exist_ok=True)
+    (temporal_dir / "temporal.yaml").write_text(
+        "env:\n"
+        "  default:\n"
+        "    address: localhost:7233\n"
+        "    namespace: default\n"
+        "  cloud:\n"
+        "    address: mynamespace.tmprl.cloud:7233\n"
+        "    api-key: " + DUMMIES["temporal_api_key"] + "\n",
         encoding="utf-8",
     )
 
@@ -4555,6 +4572,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".flyrc", "jwt"),
     ("config", "sourcehut_access_token"),
     ("config.json", "elastic_cloud_api_key"),
+    ("temporal.yaml", "temporal_api_key"),
     (".ovh.conf", "ovh_application_secret"),
     ("credentials.yml", "infracost_api_key"),
     (".lacework.toml", "lacework_api_secret"),
