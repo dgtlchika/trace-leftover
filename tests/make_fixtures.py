@@ -54,6 +54,7 @@ DUMMIES: dict[str, str] = {
     "grafana_service_account_token": "glsa_" + "c3" * 20,
     "sourcehut_access_token": "a1b2c3d4" * 6,
     "elastic_cloud_api_key": "Ec" * 24,
+    "b2_application_key": "B2" * 20,
     "temporal_api_key": "Tp" * 24,
     "ovh_application_secret": "Ov" * 24,
     "infracost_api_key": "ico-" + "a1b2c3d4" * 4,
@@ -2276,6 +2277,16 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     ibmcloud_dir.mkdir(parents=True, exist_ok=True)
     (ibmcloud_dir / "config.json").write_text(
         "{\"IAMToken\": \"" + DUMMIES["jwt_token"] + "\"}\n",
+        encoding="utf-8",
+    )
+
+    # --- Backblaze B2 CLI (b2): ~/.b2_account_info
+    # b2 account authorize caches the application key in the
+    # account-info SQLite file per the B2 CLI docs; the fixture
+    # plants the stored JSON shape as plain text (the scanner
+    # reads raw bytes, as it does for other SQLite stores).
+    (root / ".b2_account_info").write_text(
+        "{\"applicationKey\": \"" + DUMMIES["b2_application_key"] + "\"}\n",
         encoding="utf-8",
     )
 
@@ -4594,6 +4605,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.json", "elastic_cloud_api_key"),
     ("temporal.yaml", "temporal_api_key"),
     ("secrets.yaml", "pinecone_api_key"),
+    (".b2_account_info", "b2_application_key"),
     ("config.json", "jwt"),
     (".ovh.conf", "ovh_application_secret"),
     ("credentials.yml", "infracost_api_key"),

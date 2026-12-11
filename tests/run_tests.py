@@ -1322,6 +1322,17 @@ def main() -> int:
             and len(payload_ibmcloud["findings"]) > 0,
         )
 
+        proc_b2 = run_cli(home, "--json", "--only", "b2")
+        payload_b2 = json.loads(proc_b2.stdout)
+        check(
+            "--only b2 scans only the .b2_account_info file",
+            all(
+                Path(f["path"]).name == ".b2_account_info"
+                for f in payload_b2["findings"]
+            )
+            and len(payload_b2["findings"]) > 0,
+        )
+
         proc_sanity = run_cli(home, "--json", "--only", "sanity")
         payload_sanity = json.loads(proc_sanity.stdout)
         check(
