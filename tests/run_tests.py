@@ -1410,6 +1410,17 @@ def main() -> int:
             and len(payload_slack_cli["findings"]) > 0,
         )
 
+        proc_ldcli = run_cli(home, "--json", "--only", "ldcli")
+        payload_ldcli = json.loads(proc_ldcli.stdout)
+        check(
+            "--only ldcli scans only the ldcli/config.yml file",
+            all(
+                Path(f["path"]).name == "config.yml"
+                for f in payload_ldcli["findings"]
+            )
+            and len(payload_ldcli["findings"]) > 0,
+        )
+
         proc_sanity = run_cli(home, "--json", "--only", "sanity")
         payload_sanity = json.loads(proc_sanity.stdout)
         check(

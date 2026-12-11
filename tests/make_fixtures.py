@@ -2408,6 +2408,17 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- LaunchDarkly CLI (ldcli): ~/.config/ldcli/config.yml
+    # `ldcli config --set access-token ...` saves the account
+    # access token there in plaintext YAML.
+    ld_dir = root / ".config" / "ldcli"
+    ld_dir.mkdir(parents=True, exist_ok=True)
+    (ld_dir / "config.yml").write_text(
+        "access-token: " + DUMMIES["launchdarkly_access_token"] + "\n"
+        "base-uri: https://app.launchdarkly.com\n",
+        encoding="utf-8",
+    )
+
     # --- Concourse fly CLI (concourse): ~/.flyrc
     # `fly login` saves each target's Bearer token in
     # plaintext YAML under targets -> <name> -> token
@@ -4744,6 +4755,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("newrelic-cli.json", "new_relic_user_api_key"),
     ("config.toml", "gitlab_runner_token"),
     ("credentials.json", "slack_configuration_access_token"),
+    ("config.yml", "launchdarkly_access_token"),
     ("config.json", "jwt"),
     (".ovh.conf", "ovh_application_secret"),
     ("credentials.yml", "infracost_api_key"),
