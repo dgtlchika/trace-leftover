@@ -1454,6 +1454,17 @@ def main() -> int:
             and len(payload_cassandra["findings"]) > 0,
         )
 
+        proc_clickhouse = run_cli(home, "--json", "--only", "clickhouse")
+        payload_clickhouse = json.loads(proc_clickhouse.stdout)
+        check(
+            "--only clickhouse scans only the clickhouse-client config.xml file",
+            all(
+                Path(f["path"]).name == "config.xml"
+                for f in payload_clickhouse["findings"]
+            )
+            and len(payload_clickhouse["findings"]) > 0,
+        )
+
         proc_sanity = run_cli(home, "--json", "--only", "sanity")
         payload_sanity = json.loads(proc_sanity.stdout)
         check(

@@ -2462,6 +2462,20 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- ClickHouse client (clickhouse): ~/.clickhouse-client/config.xml
+    # Per the official ClickHouse client docs, the XML config
+    # holds the login password in plaintext in a <password>
+    # element.
+    clickhouse_dir = root / ".clickhouse-client"
+    clickhouse_dir.mkdir(parents=True, exist_ok=True)
+    (clickhouse_dir / "config.xml").write_text(
+        "<config>\n"
+        "    <user>default</user>\n"
+        "    <password>" + DUMMIES["generic_assignment"] + "</password>\n"
+        "</config>\n",
+        encoding="utf-8",
+    )
+
     # --- Concourse fly CLI (concourse): ~/.flyrc
     # `fly login` saves each target's Bearer token in
     # plaintext YAML under targets -> <name> -> token
@@ -4802,6 +4816,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("credentials", "xata_api_key"),
     ("config.yml", "hubspot_personal_access_key"),
     ("cqlshrc", "generic_assignment"),
+    ("config.xml", "clickhouse_password"),
     ("config.json", "jwt"),
     (".ovh.conf", "ovh_application_secret"),
     ("credentials.yml", "infracost_api_key"),
