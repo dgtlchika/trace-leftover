@@ -327,6 +327,7 @@ DUMMIES: dict[str, str] = {
     "cloudfoundry_refresh_token": "cF9refresh" * 4,
     "pachyderm_session_token": "pAch9session" * 3,
     "newrelic_api_key": "NRAK-" + "nR9dummykey" * 3,
+    "gitlab_runner_token": "glrt-" + "gL9dummyToken" * 2,
     "docker_registry_auth": "a1B2c3D4" * 5,
     "private_key_block": "-----BEGIN " + "OPENSSH" + " PRIVATE KEY-----",
 }
@@ -2372,6 +2373,21 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "    }\n"
         "  }\n"
         "}\n",
+        encoding="utf-8",
+    )
+
+    # --- GitLab Runner (gitlab-runner): ~/.gitlab-runner/config.toml
+    # Registration writes each runner's authentication token
+    # (glrt- prefix) in plaintext under [[runners]] token.
+    gr_dir = root / ".gitlab-runner"
+    gr_dir.mkdir(parents=True, exist_ok=True)
+    (gr_dir / "config.toml").write_text(
+        "concurrent = 1\n"
+        "[[runners]]\n"
+        '  name = "fixture-runner"\n'
+        '  url = "https://gitlab.example.com"\n'
+        '  token = "' + DUMMIES["gitlab_runner_token"] + '"\n'
+        '  executor = "shell"\n',
         encoding="utf-8",
     )
 
@@ -4709,6 +4725,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.json", "cloudfoundry_refresh_token"),
     ("config.json", "pachyderm_session_token"),
     ("newrelic-cli.json", "new_relic_user_api_key"),
+    ("config.toml", "gitlab_runner_token"),
     ("config.json", "jwt"),
     (".ovh.conf", "ovh_application_secret"),
     ("credentials.yml", "infracost_api_key"),

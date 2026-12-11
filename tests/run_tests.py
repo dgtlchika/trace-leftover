@@ -1388,6 +1388,17 @@ def main() -> int:
             and len(payload_newrelic["findings"]) > 0,
         )
 
+        proc_gitlab_runner = run_cli(home, "--json", "--only", "gitlab-runner")
+        payload_gitlab_runner = json.loads(proc_gitlab_runner.stdout)
+        check(
+            "--only gitlab-runner scans only the .gitlab-runner/config.toml file",
+            all(
+                Path(f["path"]).name == "config.toml"
+                for f in payload_gitlab_runner["findings"]
+            )
+            and len(payload_gitlab_runner["findings"]) > 0,
+        )
+
         proc_sanity = run_cli(home, "--json", "--only", "sanity")
         payload_sanity = json.loads(proc_sanity.stdout)
         check(
