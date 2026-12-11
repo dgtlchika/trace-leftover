@@ -4316,6 +4316,27 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # NZBGet passwords are the `ControlPassword=`,
+        # `RestrictedPassword=` and `ServerN.Password=`
+        # values in the NZBGet configuration file:
+        # NZBGet's sample configuration file (verified
+        # 2026-12-12) states that on POSIX the file is
+        # put at ~/.nzbget (or /etc/nzbget.conf), that
+        # Server1.Password is the password used for
+        # news-server authentication, and that
+        # ControlPassword is the password the NZBGet
+        # server and remote clients (including the web
+        # interface) use -- all in plain text. A
+        # dedicated pattern is anchored on those line
+        # shapes so the finding is labelled precisely
+        # (see iter_nzbget_targets).
+        "nzbget_password",
+        re.compile(
+            rb"(?m)^(?:ControlPassword|RestrictedPassword|Server\d+\.Password)\s*=\s*(\S+)\r?$"
+        ),
+        1,
+    ),
+    (
         # SABnzbd API keys are the `api_key =` (and
         # `nzb_key =`) values in the [misc] section of
         # sabnzbd.ini: SABnzbd's official wiki (verified
@@ -7421,6 +7442,35 @@ def iter_aria2_targets(home: Path):
     for candidate in (
         home / ".aria2" / "aria2.conf",
         home / ".config" / "aria2" / "aria2.conf",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
+def iter_nzbget_targets(home: Path):
+    """Yield the NZBGet configuration file.
+
+    NZBGet keeps all of its settings in one
+    configuration file, which on POSIX is put at
+    ~/.nzbget (NZBGet's sample configuration file,
+    verified 2026-12-12, lists ~/.nzbget and
+    /etc/nzbget.conf as the POSIX locations, and
+    documents ServerN.Password as the news-server
+    authentication password and ControlPassword as
+    the password for the server / remote clients /
+    web interface, all in plain text). The
+    per-user copies ~/.nzbget, ~/nzbget.conf and
+    ~/.config/nzbget/nzbget.conf are scanned. No
+    existing target reached these files. The stored
+    passwords are caught by the nzbget_password
+    pattern. No local NZBGet configuration existed
+    on kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    for candidate in (
+        home / ".nzbget",
+        home / "nzbget.conf",
+        home / ".config" / "nzbget" / "nzbget.conf",
     ):
         if candidate.is_file():
             yield candidate
@@ -12012,6 +12062,12 @@ def run(
             targets.extend(aria2_files)
         else:
             print("note: aria2 config file not found, skipped", file=sys.stderr)
+    if only in (None, "nzbget"):
+        nzbget_files = list(iter_nzbget_targets(home))
+        if nzbget_files:
+            targets.extend(nzbget_files)
+        else:
+            print("note: nzbget config file not found, skipped", file=sys.stderr)
     if only in (None, "sabnzbd"):
         sabnzbd_files = list(iter_sabnzbd_targets(home))
         if sabnzbd_files:
@@ -13132,7 +13188,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget"],
         default=None,
         help="Scan only one agent's records.",
     )

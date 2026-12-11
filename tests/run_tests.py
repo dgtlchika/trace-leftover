@@ -1682,6 +1682,17 @@ def main() -> int:
             and len(payload_aria2["findings"]) > 0,
         )
 
+        proc_nzbget = run_cli(home, "--json", "--only", "nzbget")
+        payload_nzbget = json.loads(proc_nzbget.stdout)
+        check(
+            "--only nzbget scans only the nzbget config file",
+            all(
+                Path(f["path"]).name == ".nzbget"
+                for f in payload_nzbget["findings"]
+            )
+            and len(payload_nzbget["findings"]) > 0,
+        )
+
         proc_sabnzbd = run_cli(home, "--json", "--only", "sabnzbd")
         payload_sabnzbd = json.loads(proc_sabnzbd.stdout)
         check(

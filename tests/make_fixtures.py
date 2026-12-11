@@ -47,6 +47,7 @@ DUMMIES: dict[str, str] = {
     "davfs2_password": "Dv" * 12,
     "deluge_password": "Dl" * 12,
     "sabnzbd_api_key": "5ab" + "cd" * 14 + "e",
+    "nzbget_password": "Nz" * 12,
     "gftp_password": "gftp-dummy-pass-1234",
     "ncftp_password": "Tm" * 12,
     "quassel_password": "Qu" * 12,
@@ -2613,6 +2614,15 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (root / ".config" / "aria2").mkdir(parents=True, exist_ok=True)
     (root / ".config" / "aria2" / "aria2.conf").write_text(
         "http-proxy-passwd=" + DUMMIES["generic_assignment"] + "\n",
+        encoding="utf-8",
+    )
+
+    # --- nzbget (nzbget): ~/.nzbget
+    # Per NZBGet's sample configuration file, the
+    # POSIX config file is put at ~/.nzbget and
+    # ControlPassword is stored in plain text.
+    (root / ".nzbget").write_text(
+        "ControlPassword=" + DUMMIES["nzbget_password"] + "\n",
         encoding="utf-8",
     )
 
@@ -5266,6 +5276,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("secrets", "davfs2_password"),
     ("auth", "deluge_password"),
     ("sabnzbd.ini", "sabnzbd_api_key"),
+    (".nzbget", "nzbget_password"),
     ("aria2.conf", "generic_assignment"),
     ("bookmarks", "gftp_password"),
     ("bookmarks", "ncftp_password"),
