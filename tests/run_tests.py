@@ -1355,6 +1355,17 @@ def main() -> int:
             and len(payload_sbt["findings"]) > 0,
         )
 
+        proc_cloudfoundry = run_cli(home, "--json", "--only", "cloudfoundry")
+        payload_cloudfoundry = json.loads(proc_cloudfoundry.stdout)
+        check(
+            "--only cloudfoundry scans only the .cf/config.json file",
+            all(
+                Path(f["path"]).name == "config.json"
+                for f in payload_cloudfoundry["findings"]
+            )
+            and len(payload_cloudfoundry["findings"]) > 0,
+        )
+
         proc_sanity = run_cli(home, "--json", "--only", "sanity")
         payload_sanity = json.loads(proc_sanity.stdout)
         check(

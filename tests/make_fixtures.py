@@ -324,6 +324,7 @@ DUMMIES: dict[str, str] = {
     # JWT assembled from its three base64url segments; the header and
     # payload segments start with the base64url encoding of '{"'.
     "jwt_token": "eyJ" + "Q" * 12 + "." + "eyJ" + "R" * 12 + "." + "S" * 24,
+    "cloudfoundry_refresh_token": "cF9refresh" * 4,
     "docker_registry_auth": "a1B2c3D4" * 5,
     "private_key_block": "-----BEGIN " + "OPENSSH" + " PRIVATE KEY-----",
 }
@@ -2315,6 +2316,21 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "host=my.artifact.repo.net\n"
         "user=admin\n"
         "password=" + DUMMIES["generic_assignment"] + "\n",
+        encoding="utf-8",
+    )
+
+    # --- Cloud Foundry cf CLI (cloudfoundry): ~/.cf/config.json
+    # After `cf login`, the CLI saves config.json with the
+    # JWT access token (AccessToken, "bearer ...") and the
+    # opaque refresh token (RefreshToken) in plaintext.
+    cf_dir = root / ".cf"
+    cf_dir.mkdir(parents=True, exist_ok=True)
+    (cf_dir / "config.json").write_text(
+        "{\n"
+        '  "AccessToken": "bearer ' + DUMMIES["jwt_token"] + '",\n'
+        '  "RefreshToken": "' + DUMMIES["cloudfoundry_refresh_token"] + '",\n'
+        '  "Target": "https://api.cf.example.com"\n'
+        "}\n",
         encoding="utf-8",
     )
 
@@ -4649,6 +4665,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".b2_account_info", "b2_application_key"),
     (".transifexrc", "generic_assignment"),
     (".credentials", "generic_assignment"),
+    ("config.json", "cloudfoundry_refresh_token"),
     ("config.json", "jwt"),
     (".ovh.conf", "ovh_application_secret"),
     ("credentials.yml", "infracost_api_key"),
