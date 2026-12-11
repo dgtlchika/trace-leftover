@@ -1575,6 +1575,17 @@ def main() -> int:
             and len(payload_pidgin["findings"]) > 0,
         )
 
+        proc_weechat = run_cli(home, "--json", "--only", "weechat")
+        payload_weechat = json.loads(proc_weechat.stdout)
+        check(
+            "--only weechat scans only the irc.conf file",
+            all(
+                Path(f["path"]).name == "irc.conf"
+                for f in payload_weechat["findings"]
+            )
+            and len(payload_weechat["findings"]) > 0,
+        )
+
         proc_sanity = run_cli(home, "--json", "--only", "sanity")
         payload_sanity = json.loads(proc_sanity.stdout)
         check(
