@@ -1421,6 +1421,17 @@ def main() -> int:
             and len(payload_ldcli["findings"]) > 0,
         )
 
+        proc_xata = run_cli(home, "--json", "--only", "xata")
+        payload_xata = json.loads(proc_xata.stdout)
+        check(
+            "--only xata scans only the xata/credentials file",
+            all(
+                Path(f["path"]).name == "credentials"
+                for f in payload_xata["findings"]
+            )
+            and len(payload_xata["findings"]) > 0,
+        )
+
         proc_sanity = run_cli(home, "--json", "--only", "sanity")
         payload_sanity = json.loads(proc_sanity.stdout)
         check(

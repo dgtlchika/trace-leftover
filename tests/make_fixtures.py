@@ -2419,6 +2419,19 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Xata CLI (xata): ~/.config/xata/credentials
+    # `xata auth login` saves the API key there in plaintext.
+    xata_dir = root / ".config" / "xata"
+    xata_dir.mkdir(parents=True, exist_ok=True)
+    (xata_dir / "credentials").write_text(
+        "{\n"
+        '  "default": {\n'
+        '    "apiKey": "' + DUMMIES["xata_api_key"] + '"\n'
+        "  }\n"
+        "}\n",
+        encoding="utf-8",
+    )
+
     # --- Concourse fly CLI (concourse): ~/.flyrc
     # `fly login` saves each target's Bearer token in
     # plaintext YAML under targets -> <name> -> token
@@ -4756,6 +4769,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.toml", "gitlab_runner_token"),
     ("credentials.json", "slack_configuration_access_token"),
     ("config.yml", "launchdarkly_access_token"),
+    ("credentials", "xata_api_key"),
     ("config.json", "jwt"),
     (".ovh.conf", "ovh_application_secret"),
     ("credentials.yml", "infracost_api_key"),
