@@ -36,6 +36,7 @@ DUMMIES: dict[str, str] = {
     "pidgin_password": "Pg" * 12,
     "weechat_password": "Wc" * 12,
     "irssi_password": "Ir" * 12,
+    "hexchat_password": "Hx" * 12,
     "generic_prefixed_token": "K" * 24,
     "generic_api_token": "L" * 24,
     "generic_bare_token": "M" * 24,
@@ -2472,6 +2473,27 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "    password = \"" + DUMMIES["irssi_password"] + "\";\n"
         "  }\n"
         ");\n",
+        encoding="utf-8",
+    )
+
+    # --- hexchat (hexchat): ~/.config/hexchat/servlist.conf
+    # Per the HexChat documentation and the servlist.c
+    # save format, servlist.conf holds each network's
+    # password in plaintext as a P= line.
+    hexchat_dir = root / ".config" / "hexchat"
+    hexchat_dir.mkdir(parents=True, exist_ok=True)
+    (hexchat_dir / "servlist.conf").write_text(
+        "v=2.16.2\n"
+        "\n"
+        "N=Libera Chat\n"
+        "I=fixtureuser\n"
+        "U=fixtureuser\n"
+        "R=Fixture User\n"
+        "P=" + DUMMIES["hexchat_password"] + "\n"
+        "L=4\n"
+        "F=13\n"
+        "D=0\n"
+        "S=irc.libera.chat/+6697\n",
         encoding="utf-8",
     )
 
@@ -5008,6 +5030,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("accounts.xml", "pidgin_password"),
     ("irc.conf", "weechat_password"),
     ("config", "irssi_password"),
+    ("servlist.conf", "hexchat_password"),
     ("config.json", "jwt"),
     (".ovh.conf", "ovh_application_secret"),
     ("credentials.yml", "infracost_api_key"),

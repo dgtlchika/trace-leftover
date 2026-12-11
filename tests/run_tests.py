@@ -1598,6 +1598,18 @@ def main() -> int:
             and len(payload_irssi["findings"]) > 0,
         )
 
+        proc_hexchat = run_cli(home, "--json", "--only", "hexchat")
+        payload_hexchat = json.loads(proc_hexchat.stdout)
+        check(
+            "--only hexchat scans only the hexchat servlist.conf file",
+            all(
+                Path(f["path"]).name == "servlist.conf"
+                and "hexchat" in Path(f["path"]).parts
+                for f in payload_hexchat["findings"]
+            )
+            and len(payload_hexchat["findings"]) > 0,
+        )
+
         proc_sanity = run_cli(home, "--json", "--only", "sanity")
         payload_sanity = json.loads(proc_sanity.stdout)
         check(
