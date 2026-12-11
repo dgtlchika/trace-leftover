@@ -43,6 +43,7 @@ DUMMIES: dict[str, str] = {
     "profanity_password": "Pr" * 12,
     "psi_password": "0123456789abcdef" * 3,
     "znc_password_hash": "0123456789abcdef" * 4,
+    "sitecopy_password": "Sc" * 12,
     "gftp_password": "gftp-dummy-pass-1234",
     "ncftp_password": "Tm" * 12,
     "quassel_password": "Qu" * 12,
@@ -2589,6 +2590,21 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "username=testuser\n"
         "password=" + DUMMIES["gftp_password"] + "\n"
         "account=\n",
+        encoding="utf-8",
+    )
+
+    # --- sitecopy (sitecopy): ~/.sitecopyrc
+    # Per the sitecopy(1) man page CONFIGURATION
+    # section, each site definition carries indented
+    # server/username/password lines, the password in
+    # plain text.
+    (root / ".sitecopyrc").write_text(
+        "site fixture\n"
+        "  server ftp.example.invalid\n"
+        "  username fixture-user\n"
+        "  password " + DUMMIES["sitecopy_password"] + "\n"
+        "  local /home/fixture/site/\n"
+        "  remote /var/www/fixture/\n",
         encoding="utf-8",
     )
 
@@ -5191,6 +5207,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("accounts", "profanity_password"),
     ("accounts.xml", "psi_password"),
     ("znc.conf", "znc_password_hash"),
+    (".sitecopyrc", "sitecopy_password"),
     ("bookmarks", "gftp_password"),
     ("bookmarks", "ncftp_password"),
     ("quasselclient.conf", "quassel_password"),

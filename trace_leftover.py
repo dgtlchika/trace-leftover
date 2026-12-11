@@ -4316,6 +4316,30 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # sitecopy site passwords are the value of the
+        # indented `password ...` line inside a site
+        # definition in the sitecopy rcfile: the
+        # sitecopy(1) man page (verified 2026-12-12)
+        # states the rcfile defaults to ~/.sitecopyrc
+        # (mode 600, because it holds credentials) and
+        # its CONFIGURATION section shows each site
+        # definition carrying an indented
+        # `password password` line in plain text (the
+        # man page's --debug keyword list even names
+        # `cleartext` as "Display passwords in plain
+        # text"). The value is separated from the
+        # keyword by whitespace only, with no `=` or
+        # quote, so generic_assignment cannot fire on
+        # it; a dedicated pattern is anchored on the
+        # line-initial `password` keyword in that file
+        # shape (see iter_sitecopy_targets).
+        "sitecopy_password",
+        re.compile(
+            rb"(?m)^[ \t]*password[ \t]+([A-Za-z0-9._\-/+]{8,})\r?$"
+        ),
+        1,
+    ),
+    (
         # ZNC user password hashes are the `Hash = ...`
         # line inside the `<Pass password>` block of
         # znc.conf: the znc(1) man page (verified
@@ -7301,6 +7325,31 @@ def iter_gftp_targets(home: Path):
     for candidate in (
         home / ".gftp" / "bookmarks",
         home / ".config" / "gftp" / "bookmarks",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
+def iter_sitecopy_targets(home: Path):
+    """Yield the sitecopy run control file.
+
+    sitecopy reads its run control file (rcfile)
+    from ~/.sitecopyrc by default (the sitecopy(1)
+    man page, verified 2026-12-12, instructs
+    creating it with mode 600 because it holds
+    credentials; -r can point elsewhere, which is
+    out of scope for a home scan). Each site
+    definition in the rcfile carries an indented
+    `password ...` line holding the FTP / SFTP /
+    WebDAV password for that site in plain text.
+    No existing target reached this file. The
+    stored passwords are caught by the
+    sitecopy_password pattern. No local sitecopy
+    configuration existed on kohaku-01, so the
+    fixture layout is documentation-based.
+    """
+    for candidate in (
+        home / ".sitecopyrc",
     ):
         if candidate.is_file():
             yield candidate
@@ -11790,6 +11839,12 @@ def run(
             targets.extend(gftp_files)
         else:
             print("note: gftp bookmarks file not found, skipped", file=sys.stderr)
+    if only in (None, "sitecopy"):
+        sitecopy_files = list(iter_sitecopy_targets(home))
+        if sitecopy_files:
+            targets.extend(sitecopy_files)
+        else:
+            print("note: sitecopy rcfile not found, skipped", file=sys.stderr)
     if only in (None, "znc"):
         znc_files = list(iter_znc_targets(home))
         if znc_files:
@@ -12886,7 +12941,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "znc"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "znc", "sitecopy"],
         default=None,
         help="Scan only one agent's records.",
     )

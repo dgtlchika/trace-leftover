@@ -1671,6 +1671,17 @@ def main() -> int:
             and len(payload_gftp["findings"]) > 0,
         )
 
+        proc_sitecopy = run_cli(home, "--json", "--only", "sitecopy")
+        payload_sitecopy = json.loads(proc_sitecopy.stdout)
+        check(
+            "--only sitecopy scans only the sitecopy rcfile",
+            all(
+                Path(f["path"]).name == ".sitecopyrc"
+                for f in payload_sitecopy["findings"]
+            )
+            and len(payload_sitecopy["findings"]) > 0,
+        )
+
         proc_znc = run_cli(home, "--json", "--only", "znc")
         payload_znc = json.loads(proc_znc.stdout)
         check(
