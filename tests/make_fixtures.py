@@ -2447,6 +2447,21 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Cassandra cqlsh (cassandra): ~/.cassandra/cqlshrc
+    # Per the DataStax cqlshrc docs, the INI config holds the
+    # login password in plaintext under [authentication].
+    cassandra_dir = root / ".cassandra"
+    cassandra_dir.mkdir(parents=True, exist_ok=True)
+    (cassandra_dir / "cqlshrc").write_text(
+        "[connection]\n"
+        "hostname = 127.0.0.1\n"
+        "port = 9042\n"
+        "[authentication]\n"
+        "username = cassandra\n"
+        "password = " + DUMMIES["generic_assignment"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- Concourse fly CLI (concourse): ~/.flyrc
     # `fly login` saves each target's Bearer token in
     # plaintext YAML under targets -> <name> -> token
@@ -4786,6 +4801,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.yml", "launchdarkly_access_token"),
     ("credentials", "xata_api_key"),
     ("config.yml", "hubspot_personal_access_key"),
+    ("cqlshrc", "generic_assignment"),
     ("config.json", "jwt"),
     (".ovh.conf", "ovh_application_secret"),
     ("credentials.yml", "infracost_api_key"),

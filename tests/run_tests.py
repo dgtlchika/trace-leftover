@@ -1443,6 +1443,17 @@ def main() -> int:
             and len(payload_hubspot["findings"]) > 0,
         )
 
+        proc_cassandra = run_cli(home, "--json", "--only", "cassandra")
+        payload_cassandra = json.loads(proc_cassandra.stdout)
+        check(
+            "--only cassandra scans only the .cassandra/cqlshrc file",
+            all(
+                Path(f["path"]).name == "cqlshrc"
+                for f in payload_cassandra["findings"]
+            )
+            and len(payload_cassandra["findings"]) > 0,
+        )
+
         proc_sanity = run_cli(home, "--json", "--only", "sanity")
         payload_sanity = json.loads(proc_sanity.stdout)
         check(
