@@ -1267,6 +1267,17 @@ def main() -> int:
             and len(payload_infracost["findings"]) > 0,
         )
 
+        proc_lacework = run_cli(home, "--json", "--only", "lacework")
+        payload_lacework = json.loads(proc_lacework.stdout)
+        check(
+            "--only lacework scans only the .lacework.toml file",
+            all(
+                Path(f["path"]).name == ".lacework.toml"
+                for f in payload_lacework["findings"]
+            )
+            and len(payload_lacework["findings"]) > 0,
+        )
+
         proc_sanity = run_cli(home, "--json", "--only", "sanity")
         payload_sanity = json.loads(proc_sanity.stdout)
         check(

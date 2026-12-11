@@ -55,6 +55,7 @@ DUMMIES: dict[str, str] = {
     "sourcehut_access_token": "a1b2c3d4" * 6,
     "elastic_cloud_api_key": "Ec" * 24,
     "infracost_api_key": "ico-" + "a1b2c3d4" * 4,
+    "lacework_api_secret": "_" + "a1b2c3d4e5" * 4,
     "hashicorp_vault_token": "hvs." + "d4" * 16,
     "pgpass_password": "Qp" * 12,
     "git_credentials_password": "Gc" * 12,
@@ -2211,6 +2212,18 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         'version: "0.1"\n'
         + "api_key: " + DUMMIES["infracost_api_key"] + "\n"
         + "pricing_api_endpoint: https://pricing.api.infracost.io\n",
+        encoding="utf-8",
+    )
+
+    # --- Lacework CLI (lacework): ~/.lacework.toml
+    # `lacework configure` saves each profile's api_key /
+    # api_secret in plaintext TOML in this file.
+    (root / ".lacework.toml").write_text(
+        "[default]\n"
+        + 'account = "example"\n'
+        + 'api_key = "EXAMPLE_KEY"\n'
+        + 'api_secret = "' + DUMMIES["lacework_api_secret"] + '"\n'
+        + "version = 2\n",
         encoding="utf-8",
     )
 
@@ -4528,6 +4541,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config", "sourcehut_access_token"),
     ("config.json", "elastic_cloud_api_key"),
     ("credentials.yml", "infracost_api_key"),
+    (".lacework.toml", "lacework_api_secret"),
     ("config.yaml", "grafana_service_account_token"),
     ("config", "ipfs_privkey"),
     ("alice.toml", "stellar_secret_key"),
