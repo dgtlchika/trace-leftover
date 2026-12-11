@@ -1553,6 +1553,17 @@ def main() -> int:
             and len(payload_mpop["findings"]) > 0,
         )
 
+        proc_getmail = run_cli(home, "--json", "--only", "getmail")
+        payload_getmail = json.loads(proc_getmail.stdout)
+        check(
+            "--only getmail scans only the getmailrc file",
+            all(
+                Path(f["path"]).name == "getmailrc"
+                for f in payload_getmail["findings"]
+            )
+            and len(payload_getmail["findings"]) > 0,
+        )
+
         proc_sanity = run_cli(home, "--json", "--only", "sanity")
         payload_sanity = json.loads(proc_sanity.stdout)
         check(

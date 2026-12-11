@@ -32,6 +32,7 @@ DUMMIES: dict[str, str] = {
     "offlineimap_password": "Oi" * 12,
     "mbsync_password": "Mb" * 12,
     "mpop_password": "Mp" * 12,
+    "getmail_password": "Gm" * 12,
     "generic_prefixed_token": "K" * 24,
     "generic_api_token": "L" * 24,
     "generic_bare_token": "M" * 24,
@@ -2398,6 +2399,24 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "user fixtureuser@example.com\n"
         "password " + DUMMIES["mpop_password"] + "\n"
         "passwordeval \"pass mail/fixture\"\n",
+        encoding="utf-8",
+    )
+
+    # --- getmail (getmail): ~/.getmail/getmailrc
+    # Per the getmail configuration documentation, the
+    # getmailrc [retriever] section holds the mail
+    # account password in cleartext as `password = ...`.
+    getmail_dir = root / ".getmail"
+    getmail_dir.mkdir(parents=True, exist_ok=True)
+    (getmail_dir / "getmailrc").write_text(
+        "[retriever]\n"
+        "type = SimpleIMAPSSLRetriever\n"
+        "server = imap.example.com\n"
+        "username = fixtureuser@example.com\n"
+        "password = " + DUMMIES["getmail_password"] + "\n"
+        "[destination]\n"
+        "type = Maildir\n"
+        "path = ~/Maildir/\n",
         encoding="utf-8",
     )
 
@@ -4930,6 +4949,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".offlineimaprc", "offlineimap_password"),
     (".mbsyncrc", "mbsync_password"),
     (".mpoprc", "mpop_password"),
+    ("getmailrc", "generic_assignment"),
     ("config.json", "jwt"),
     (".ovh.conf", "ovh_application_secret"),
     ("credentials.yml", "infracost_api_key"),
