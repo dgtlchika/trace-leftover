@@ -3984,6 +3984,26 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # mpop passwords have no prefix or format of their
+        # own: the mpop manual (marlam.de, verified
+        # 2026-12-11) documents the `password` command of
+        # the user configuration file as setting the POP3
+        # authentication password, and warns to use
+        # passwordeval or a key ring instead to avoid
+        # storing cleartext passwords in the configuration
+        # file. The mpop config shape separates the command
+        # and its value with whitespace only (no ':' or
+        # '='), so generic_assignment cannot fire on it;
+        # this pattern is anchored on that line shape (the
+        # `passwordeval` command does not match: it
+        # continues with letters, not whitespace).
+        "mpop_password",
+        re.compile(
+            rb"(?m)^[ \t]*password[ \t]+([A-Za-z0-9._\-/+]{8,})[ \t]*\r?$"
+        ),
+        1,
+    ),
+    (
         # fetchmail passwords have no prefix or format of
         # their own: the fetchmail documentation (Red Hat
         # Deployment Guide fetchmail chapter, verified
@@ -6804,6 +6824,31 @@ def iter_msmtp_targets(home: Path):
     for candidate in (
         home / ".msmtprc",
         home / ".config" / "msmtp" / "config",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
+def iter_mpop_targets(home: Path):
+    """Yield the mpop user configuration files.
+
+    Per the mpop manual's Configuration file chapter
+    (marlam.de, verified 2026-12-11), the default
+    configuration file is ~/.mpoprc or
+    $XDG_CONFIG_HOME/mpop/config (default
+    ~/.config/mpop/config), and the `password` command in
+    that file stores the POP3 authentication password in
+    cleartext (the manual advises passwordeval or a key
+    ring instead). No existing target reached either
+    file. The stored password is caught by the new
+    mpop_password pattern anchored on the
+    whitespace-separated `password` command line. No
+    local mpop config existed on kohaku-01, so the
+    fixture layout is documentation-based.
+    """
+    for candidate in (
+        home / ".mpoprc",
+        home / ".config" / "mpop" / "config",
     ):
         if candidate.is_file():
             yield candidate
@@ -11073,6 +11118,12 @@ def run(
             targets.extend(mbsync_files)
         else:
             print("note: mbsync config not found, skipped", file=sys.stderr)
+    if only in (None, "mpop"):
+        mpop_files = list(iter_mpop_targets(home))
+        if mpop_files:
+            targets.extend(mpop_files)
+        else:
+            print("note: mpop config not found, skipped", file=sys.stderr)
     if only in (None, "mercurial"):
         mercurial_files = list(iter_mercurial_targets(home))
         if mercurial_files:
@@ -12145,7 +12196,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop"],
         default=None,
         help="Scan only one agent's records.",
     )

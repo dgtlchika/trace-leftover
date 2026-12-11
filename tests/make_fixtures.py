@@ -31,6 +31,7 @@ DUMMIES: dict[str, str] = {
     "mutt_password": "Mu" * 12,
     "offlineimap_password": "Oi" * 12,
     "mbsync_password": "Mb" * 12,
+    "mpop_password": "Mp" * 12,
     "generic_prefixed_token": "K" * 24,
     "generic_api_token": "L" * 24,
     "generic_bare_token": "M" * 24,
@@ -2383,6 +2384,20 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "User fixtureuser@example.com\n"
         "Pass " + DUMMIES["mbsync_password"] + "\n"
         "PassCmd \"pass mail/fixture\"\n",
+        encoding="utf-8",
+    )
+
+    # --- mpop (mpop): ~/.mpoprc
+    # Per the mpop manual, the .mpoprc holds the POP3
+    # account password in cleartext as the argument of
+    # the `password` command. The passwordeval line must
+    # not fire.
+    (root / ".mpoprc").write_text(
+        "account fixture\n"
+        "host pop.example.com\n"
+        "user fixtureuser@example.com\n"
+        "password " + DUMMIES["mpop_password"] + "\n"
+        "passwordeval \"pass mail/fixture\"\n",
         encoding="utf-8",
     )
 
@@ -4914,6 +4929,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".muttrc", "mutt_password"),
     (".offlineimaprc", "offlineimap_password"),
     (".mbsyncrc", "mbsync_password"),
+    (".mpoprc", "mpop_password"),
     ("config.json", "jwt"),
     (".ovh.conf", "ovh_application_secret"),
     ("credentials.yml", "infracost_api_key"),

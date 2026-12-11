@@ -1542,6 +1542,17 @@ def main() -> int:
             and len(payload_mbsync["findings"]) > 0,
         )
 
+        proc_mpop = run_cli(home, "--json", "--only", "mpop")
+        payload_mpop = json.loads(proc_mpop.stdout)
+        check(
+            "--only mpop scans only the .mpoprc file",
+            all(
+                Path(f["path"]).name == ".mpoprc"
+                for f in payload_mpop["findings"]
+            )
+            and len(payload_mpop["findings"]) > 0,
+        )
+
         proc_sanity = run_cli(home, "--json", "--only", "sanity")
         payload_sanity = json.loads(proc_sanity.stdout)
         check(
