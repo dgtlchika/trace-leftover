@@ -325,6 +325,7 @@ DUMMIES: dict[str, str] = {
     # payload segments start with the base64url encoding of '{"'.
     "jwt_token": "eyJ" + "Q" * 12 + "." + "eyJ" + "R" * 12 + "." + "S" * 24,
     "cloudfoundry_refresh_token": "cF9refresh" * 4,
+    "pachyderm_session_token": "pAch9session" * 3,
     "docker_registry_auth": "a1B2c3D4" * 5,
     "private_key_block": "-----BEGIN " + "OPENSSH" + " PRIVATE KEY-----",
 }
@@ -2330,6 +2331,26 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         '  "AccessToken": "bearer ' + DUMMIES["jwt_token"] + '",\n'
         '  "RefreshToken": "' + DUMMIES["cloudfoundry_refresh_token"] + '",\n'
         '  "Target": "https://api.cf.example.com"\n'
+        "}\n",
+        encoding="utf-8",
+    )
+
+    # --- Pachyderm pachctl (pachyderm): ~/.pachyderm/config.json
+    # pachctl stores its config as JSON; each context's
+    # session_token is the secret session token in plaintext.
+    pach_dir = root / ".pachyderm"
+    pach_dir.mkdir(parents=True, exist_ok=True)
+    (pach_dir / "config.json").write_text(
+        "{\n"
+        '  "v2": {\n'
+        '    "active_context": "default",\n'
+        '    "contexts": {\n'
+        '      "default": {\n'
+        '        "pachd_address": "grpc://localhost:30650",\n'
+        '        "session_token": "' + DUMMIES["pachyderm_session_token"] + '"\n'
+        "      }\n"
+        "    }\n"
+        "  }\n"
         "}\n",
         encoding="utf-8",
     )
@@ -4666,6 +4687,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".transifexrc", "generic_assignment"),
     (".credentials", "generic_assignment"),
     ("config.json", "cloudfoundry_refresh_token"),
+    ("config.json", "pachyderm_session_token"),
     ("config.json", "jwt"),
     (".ovh.conf", "ovh_application_secret"),
     ("credentials.yml", "infracost_api_key"),

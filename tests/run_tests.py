@@ -1366,6 +1366,17 @@ def main() -> int:
             and len(payload_cloudfoundry["findings"]) > 0,
         )
 
+        proc_pachyderm = run_cli(home, "--json", "--only", "pachyderm")
+        payload_pachyderm = json.loads(proc_pachyderm.stdout)
+        check(
+            "--only pachyderm scans only the .pachyderm/config.json file",
+            all(
+                Path(f["path"]).name == "config.json"
+                for f in payload_pachyderm["findings"]
+            )
+            and len(payload_pachyderm["findings"]) > 0,
+        )
+
         proc_sanity = run_cli(home, "--json", "--only", "sanity")
         payload_sanity = json.loads(proc_sanity.stdout)
         check(
