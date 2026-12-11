@@ -1531,6 +1531,17 @@ def main() -> int:
             and len(payload_offlineimap["findings"]) > 0,
         )
 
+        proc_mbsync = run_cli(home, "--json", "--only", "mbsync")
+        payload_mbsync = json.loads(proc_mbsync.stdout)
+        check(
+            "--only mbsync scans only the .mbsyncrc file",
+            all(
+                Path(f["path"]).name == ".mbsyncrc"
+                for f in payload_mbsync["findings"]
+            )
+            and len(payload_mbsync["findings"]) > 0,
+        )
+
         proc_sanity = run_cli(home, "--json", "--only", "sanity")
         payload_sanity = json.loads(proc_sanity.stdout)
         check(

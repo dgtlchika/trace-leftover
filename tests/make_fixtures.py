@@ -30,6 +30,7 @@ DUMMIES: dict[str, str] = {
     "fetchmail_password": "Fm" * 12,
     "mutt_password": "Mu" * 12,
     "offlineimap_password": "Oi" * 12,
+    "mbsync_password": "Mb" * 12,
     "generic_prefixed_token": "K" * 24,
     "generic_api_token": "L" * 24,
     "generic_bare_token": "M" * 24,
@@ -2368,6 +2369,20 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "remoteuser = fixtureuser@example.com\n"
         "remotepass = " + DUMMIES["offlineimap_password"] + "\n"
         "remotepasseval = get_pass()\n",
+        encoding="utf-8",
+    )
+
+    # --- isync/mbsync (mbsync): ~/.mbsyncrc
+    # Per the isync documentation, the .mbsyncrc holds
+    # the IMAP account password in cleartext as `Pass`
+    # in an IMAPAccount section. The PassCmd line must
+    # not fire.
+    (root / ".mbsyncrc").write_text(
+        "IMAPAccount fixture\n"
+        "Host imap.example.com\n"
+        "User fixtureuser@example.com\n"
+        "Pass " + DUMMIES["mbsync_password"] + "\n"
+        "PassCmd \"pass mail/fixture\"\n",
         encoding="utf-8",
     )
 
@@ -4898,6 +4913,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".fetchmailrc", "fetchmail_password"),
     (".muttrc", "mutt_password"),
     (".offlineimaprc", "offlineimap_password"),
+    (".mbsyncrc", "mbsync_password"),
     ("config.json", "jwt"),
     (".ovh.conf", "ovh_application_secret"),
     ("credentials.yml", "infracost_api_key"),
