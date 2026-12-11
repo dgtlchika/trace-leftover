@@ -33,6 +33,7 @@ DUMMIES: dict[str, str] = {
     "mbsync_password": "Mb" * 12,
     "mpop_password": "Mp" * 12,
     "getmail_password": "Gm" * 12,
+    "pidgin_password": "Pg" * 12,
     "generic_prefixed_token": "K" * 24,
     "generic_api_token": "L" * 24,
     "generic_bare_token": "M" * 24,
@@ -2417,6 +2418,26 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "[destination]\n"
         "type = Maildir\n"
         "path = ~/Maildir/\n",
+        encoding="utf-8",
+    )
+
+    # --- pidgin (pidgin): ~/.purple/accounts.xml
+    # Per the Pidgin developers' PlainTextPasswords page,
+    # libpurple stores remembered account passwords
+    # unencrypted in accounts.xml as the body of a
+    # <password> element.
+    pidgin_dir = root / ".purple"
+    pidgin_dir.mkdir(parents=True, exist_ok=True)
+    (pidgin_dir / "accounts.xml").write_text(
+        "<?xml version='1.0' encoding='UTF-8' ?>\n"
+        "<accounts version='1.0'>\n"
+        "  <account>\n"
+        "    <protocol>prpl-jabber</protocol>\n"
+        "    <name>fixtureuser@example.com</name>\n"
+        "    <password>" + DUMMIES["pidgin_password"] + "</password>\n"
+        "    <alias>fixture</alias>\n"
+        "  </account>\n"
+        "</accounts>\n",
         encoding="utf-8",
     )
 
@@ -4950,6 +4971,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".mbsyncrc", "mbsync_password"),
     (".mpoprc", "mpop_password"),
     ("getmailrc", "generic_assignment"),
+    ("accounts.xml", "pidgin_password"),
     ("config.json", "jwt"),
     (".ovh.conf", "ovh_application_secret"),
     ("credentials.yml", "infracost_api_key"),

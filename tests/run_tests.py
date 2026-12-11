@@ -1564,6 +1564,17 @@ def main() -> int:
             and len(payload_getmail["findings"]) > 0,
         )
 
+        proc_pidgin = run_cli(home, "--json", "--only", "pidgin")
+        payload_pidgin = json.loads(proc_pidgin.stdout)
+        check(
+            "--only pidgin scans only the accounts.xml file",
+            all(
+                Path(f["path"]).name == "accounts.xml"
+                for f in payload_pidgin["findings"]
+            )
+            and len(payload_pidgin["findings"]) > 0,
+        )
+
         proc_sanity = run_cli(home, "--json", "--only", "sanity")
         payload_sanity = json.loads(proc_sanity.stdout)
         check(
