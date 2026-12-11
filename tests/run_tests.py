@@ -1671,6 +1671,17 @@ def main() -> int:
             and len(payload_gftp["findings"]) > 0,
         )
 
+        proc_davfs2 = run_cli(home, "--json", "--only", "davfs2")
+        payload_davfs2 = json.loads(proc_davfs2.stdout)
+        check(
+            "--only davfs2 scans only the davfs2 secrets file",
+            all(
+                Path(f["path"]).name == "secrets"
+                for f in payload_davfs2["findings"]
+            )
+            and len(payload_davfs2["findings"]) > 0,
+        )
+
         proc_sitecopy = run_cli(home, "--json", "--only", "sitecopy")
         payload_sitecopy = json.loads(proc_sitecopy.stdout)
         check(

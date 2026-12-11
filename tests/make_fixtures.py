@@ -44,6 +44,7 @@ DUMMIES: dict[str, str] = {
     "psi_password": "0123456789abcdef" * 3,
     "znc_password_hash": "0123456789abcdef" * 4,
     "sitecopy_password": "Sc" * 12,
+    "davfs2_password": "Dv" * 12,
     "gftp_password": "gftp-dummy-pass-1234",
     "ncftp_password": "Tm" * 12,
     "quassel_password": "Qu" * 12,
@@ -2590,6 +2591,18 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "username=testuser\n"
         "password=" + DUMMIES["gftp_password"] + "\n"
         "account=\n",
+        encoding="utf-8",
+    )
+
+    # --- davfs2 (davfs2): ~/.davfs2/secrets
+    # Per davfs2.conf(5) and the ArchWiki davfs2 page,
+    # each secrets line is URL, username and password
+    # separated by whitespace, the password in plain
+    # text, in a mode-600 file.
+    (root / ".davfs2").mkdir(parents=True, exist_ok=True)
+    (root / ".davfs2" / "secrets").write_text(
+        "https://webdav.example.invalid/path fixture-user "
+        + DUMMIES["davfs2_password"] + "\n",
         encoding="utf-8",
     )
 
@@ -5208,6 +5221,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("accounts.xml", "psi_password"),
     ("znc.conf", "znc_password_hash"),
     (".sitecopyrc", "sitecopy_password"),
+    ("secrets", "davfs2_password"),
     ("bookmarks", "gftp_password"),
     ("bookmarks", "ncftp_password"),
     ("quasselclient.conf", "quassel_password"),
