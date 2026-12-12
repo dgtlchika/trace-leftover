@@ -60,6 +60,7 @@ DUMMIES: dict[str, str] = {
     "lazylibrarian_api_key": "d0" * 16,
     "headphones_api_key": "d1" * 16,
     "sickchill_api_key": "d2" * 16,
+    "couchpotato_api_key": "d3" * 16,
     "transmission_rpc_password": "{" + "a1" * 20 + "TrSalt99",
     "qbittorrent_password_hash": "A" * 22 + "==" + ":" + "B" * 86 + "==",
     "syncthing_api_key": "sY7k" * 8,
@@ -2726,6 +2727,17 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (root / ".config" / "Whisparr").mkdir(parents=True, exist_ok=True)
     (root / ".config" / "Whisparr" / "config.xml").write_text(
         "<Config>\n<ApiKey>" + DUMMIES["whisparr_api_key"] + "</ApiKey>\n</Config>\n",
+        encoding="utf-8",
+    )
+
+    # --- couchpotato (couchpotato): ~/.couchpotato/settings.conf
+    # Per the docs verified 2026-12-12, the settings
+    # file is settings.conf in the per-user data
+    # directory and the API key is stored on an
+    # `api_key =` line under the [core] section.
+    (root / ".couchpotato").mkdir(parents=True, exist_ok=True)
+    (root / ".couchpotato" / "settings.conf").write_text(
+        "[core]\napi_key = " + DUMMIES["couchpotato_api_key"] + "\n",
         encoding="utf-8",
     )
 
@@ -5465,6 +5477,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.xml", "prowlarr_api_key"),
     ("config.xml", "readarr_api_key"),
     ("config.xml", "whisparr_api_key"),
+    ("settings.conf", "couchpotato_api_key"),
     ("config.ini", "sickchill_api_key"),
     ("config.ini", "headphones_api_key"),
     ("config.ini", "lazylibrarian_api_key"),

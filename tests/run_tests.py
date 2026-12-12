@@ -1781,6 +1781,17 @@ def main() -> int:
             and len(payload_whisparr["findings"]) > 0,
         )
 
+        proc_couchpotato = run_cli(home, "--json", "--only", "couchpotato")
+        payload_couchpotato = json.loads(proc_couchpotato.stdout)
+        check(
+            "--only couchpotato scans only the couchpotato settings file",
+            all(
+                Path(f["path"]).name == "settings.conf"
+                for f in payload_couchpotato["findings"]
+            )
+            and len(payload_couchpotato["findings"]) > 0,
+        )
+
         proc_sickchill = run_cli(home, "--json", "--only", "sickchill")
         payload_sickchill = json.loads(proc_sickchill.stdout)
         check(
