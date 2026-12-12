@@ -64,6 +64,7 @@ DUMMIES: dict[str, str] = {
     "medusa_api_key": "d4" * 16,
     "plex_token": "PlexDummyToken123456",
     "navidrome_lastfm_secret": "e5" * 16,
+    "autobrr_session_secret": "AutobrrDummySessionSecret1234",
     "nzbhydra_api_key": "NzbHydraDummyKey1234567890",
     "transmission_rpc_password": "{" + "a1" * 20 + "TrSalt99",
     "qbittorrent_password_hash": "A" * 22 + "==" + ":" + "B" * 86 + "==",
@@ -2742,6 +2743,17 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (root / ".couchpotato").mkdir(parents=True, exist_ok=True)
     (root / ".couchpotato" / "settings.conf").write_text(
         "[core]\napi_key = " + DUMMIES["couchpotato_api_key"] + "\n",
+        encoding="utf-8",
+    )
+
+    # --- autobrr (autobrr): ~/.config/autobrr/config.toml
+    # Per the docs verified 2026-12-12, the per-user
+    # config file is ~/.config/autobrr/config.toml
+    # and the generated session secret is stored as
+    # the sessionSecret value in plain text.
+    (root / ".config" / "autobrr").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "autobrr" / "config.toml").write_text(
+        'sessionSecret = "' + DUMMIES["autobrr_session_secret"] + '"\n',
         encoding="utf-8",
     )
 
@@ -5526,6 +5538,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.xml", "readarr_api_key"),
     ("config.xml", "whisparr_api_key"),
     ("settings.conf", "couchpotato_api_key"),
+    ("config.toml", "autobrr_session_secret"),
     ("nzbhydra.yml", "nzbhydra_api_key"),
     ("navidrome.toml", "navidrome_lastfm_secret"),
     ("Preferences.xml", "plex_token"),

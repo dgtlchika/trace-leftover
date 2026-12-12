@@ -1792,6 +1792,17 @@ def main() -> int:
             and len(payload_couchpotato["findings"]) > 0,
         )
 
+        proc_autobrr = run_cli(home, "--json", "--only", "autobrr")
+        payload_autobrr = json.loads(proc_autobrr.stdout)
+        check(
+            "--only autobrr scans only the autobrr config file",
+            all(
+                Path(f["path"]).name == "config.toml"
+                for f in payload_autobrr["findings"]
+            )
+            and len(payload_autobrr["findings"]) > 0,
+        )
+
         proc_nzbhydra = run_cli(home, "--json", "--only", "nzbhydra")
         payload_nzbhydra = json.loads(proc_nzbhydra.stdout)
         check(
