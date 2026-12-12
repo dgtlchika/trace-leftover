@@ -4225,7 +4225,7 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         # it to the poezio config path.
         "poezio_password",
         re.compile(
-            rb"(?m)^password[ \t]*=[ \t]*([A-Za-z0-9][A-Za-z0-9._\-!@#%^*+/]{7,})[ \t]*$"
+            rb"(?m)^password[ \t]*=[ \t]*([A-Za-z0-9][A-Za-z0-9._\-!@#%^*+/]{7,})[ \t]*\r?$"
         ),
         1,
     ),
