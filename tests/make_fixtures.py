@@ -51,6 +51,7 @@ DUMMIES: dict[str, str] = {
     "sonarr_api_key": "a1" * 16,
     "tautulli_api_key": "b2" * 16,
     "bazarr_api_key": "c3" * 16,
+    "radarr_api_key": "d4" * 16,
     "transmission_rpc_password": "{" + "a1" * 20 + "TrSalt99",
     "qbittorrent_password_hash": "A" * 22 + "==" + ":" + "B" * 86 + "==",
     "syncthing_api_key": "sY7k" * 8,
@@ -2687,6 +2688,16 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (root / ".config" / "Tautulli").mkdir(parents=True, exist_ok=True)
     (root / ".config" / "Tautulli" / "config.ini").write_text(
         "[General]\napi_key = " + DUMMIES["tautulli_api_key"] + "\n",
+        encoding="utf-8",
+    )
+
+    # --- radarr (radarr): ~/.config/Radarr/config.xml
+    # Per the guides verified 2026-12-12, the Linux
+    # config file is ~/.config/Radarr/config.xml and
+    # the API key is stored in an <ApiKey> element.
+    (root / ".config" / "Radarr").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "Radarr" / "config.xml").write_text(
+        "<Config>\n<ApiKey>" + DUMMIES["radarr_api_key"] + "</ApiKey>\n</Config>\n",
         encoding="utf-8",
     )
 
@@ -5361,6 +5372,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("sabnzbd.ini", "sabnzbd_api_key"),
     (".nzbget", "nzbget_password"),
     ("config.xml", "sonarr_api_key"),
+    ("config.xml", "radarr_api_key"),
     ("config.ini", "tautulli_api_key"),
     ("config.yaml", "bazarr_api_key"),
     ("config.xml", "syncthing_api_key"),

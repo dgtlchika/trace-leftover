@@ -1748,6 +1748,17 @@ def main() -> int:
             and len(payload_tautulli["findings"]) > 0,
         )
 
+        proc_radarr = run_cli(home, "--json", "--only", "radarr")
+        payload_radarr = json.loads(proc_radarr.stdout)
+        check(
+            "--only radarr scans only the radarr config file",
+            all(
+                Path(f["path"]).name == "config.xml"
+                for f in payload_radarr["findings"]
+            )
+            and len(payload_radarr["findings"]) > 0,
+        )
+
         proc_sonarr = run_cli(home, "--json", "--only", "sonarr")
         payload_sonarr = json.loads(proc_sonarr.stdout)
         check(
