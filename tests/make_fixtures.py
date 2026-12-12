@@ -54,6 +54,7 @@ DUMMIES: dict[str, str] = {
     "kavita_token_key": "d5" * 32,
     "jellyseerr_api_key": "a9" * 16,
     "listenarr_api_key": "f7" * 16,
+    "himalaya_raw_password": "Hm" * 16,
     "radarr_api_key": "d4" * 16,
     "lidarr_api_key": "e5" * 16,
     "prowlarr_api_key": "f6" * 16,
@@ -2781,6 +2782,17 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (root / ".config" / "Kavita" / "config").mkdir(parents=True, exist_ok=True)
     (root / ".config" / "Kavita" / "config" / "appsettings.json").write_text(
         '{\n  "TokenKey": "' + DUMMIES["kavita_token_key"] + '",\n  "Port": 5000\n}\n',
+        encoding="utf-8",
+    )
+
+    # --- himalaya (himalaya): ~/.config/himalaya/config.toml
+    (root / ".config" / "himalaya").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "himalaya" / "config.toml").write_text(
+        '[accounts.personal.auth]\n'
+        'passwd.raw = "' + DUMMIES["himalaya_raw_password"] + '"\n'
+        'passwd.cmd = "secret-tool lookup"\n'
+        '# passwd.raw = "commented-out-not-a-secret"\n'
+        'note = "passwd.raw = \\"embedded-not-a-secret\\""\n',
         encoding="utf-8",
     )
 
@@ -5627,6 +5639,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.json", "listenarr_api_key"),
     ("settings.json", "jellyseerr_api_key"),
     ("appsettings.json", "kavita_token_key"),
+    ("config.toml", "himalaya_passwd"),
     ("application.yml", "generic_assignment"),
     ("glances.conf", "generic_assignment"),
     ("notifiarr.conf", "notifiarr_api_key"),
