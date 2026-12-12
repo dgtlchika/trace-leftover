@@ -48,6 +48,7 @@ DUMMIES: dict[str, str] = {
     "ncmpcpp_mpd_password": "Nc" * 20,
     "pianobar_password": "Pi" * 20,
     "vdirsyncer_password": "Vd" * 20,
+    "poezio_password": "Pz" * 20,
     "fdm_password": "Fd" * 20,
     "sublime_music_plaintext_secret": "Su" * 20,
     "mopidy_password": "Mo" * 20,
@@ -2587,6 +2588,18 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         '[storage remote]\ntype = "caldav"\nurl = "https://example.com/dav/"\n'
         'username = "dummy"\npassword = "'
         + DUMMIES["vdirsyncer_password"] + '"\n',
+        encoding="utf-8",
+    )
+    # --- poezio (poezio): ~/.config/poezio/poezio.cfg
+    # Per the poezio(1) man page, the default config
+    # location is ~/.config/poezio/poezio.cfg and the
+    # shipped default config carries the password in
+    # plain text as a bare assignment.
+    poezio_dir = root / ".config" / "poezio"
+    poezio_dir.mkdir(parents=True, exist_ok=True)
+    (poezio_dir / "poezio.cfg").write_text(
+        '[Poezio]\njid = dummy@example.com\npassword = '
+        + DUMMIES["poezio_password"] + '\n',
         encoding="utf-8",
     )
     # --- fdm (fdm): ~/.fdm.conf
@@ -6009,6 +6022,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config", "ncmpcpp_mpd_password"),
     ("config", "pianobar_password"),
     ("config", "vdirsyncer_password"),
+    ("poezio.cfg", "poezio_password"),
     (".fdm.conf", "fdm_password"),
     (".fdm.conf", "fetchmail_password"),
     ("config.json", "sublime_music_plaintext_secret"),

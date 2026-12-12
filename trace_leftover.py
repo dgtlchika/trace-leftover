@@ -4208,6 +4208,28 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # poezio passwords have no format prefix
+        # of their own: the poezio(1) man page
+        # (verified 2026-12-13) names
+        # ~/.config/poezio/poezio.cfg as the default
+        # configuration file, and the shipped
+        # default_config.cfg carries the XMPP account
+        # password in plain text as a bare
+        # password = <value> line (the file itself
+        # notes the password is only asked at startup
+        # when this is left empty, and eval_password
+        # exists as the alternative). This pattern is
+        # anchored on the bare password assignment at
+        # line start (the eval_password line does not
+        # match); the scan_bytes path guard restricts
+        # it to the poezio config path.
+        "poezio_password",
+        re.compile(
+            rb"(?m)^password[ \t]*=[ \t]*([A-Za-z0-9][A-Za-z0-9._\-!@#%^*+/]{7,})[ \t]*$"
+        ),
+        1,
+    ),
+    (
         # fdm passwords have no format prefix of their
         # own: the fdm(1) manual page (verified
         # 2026-12-13) names ~/.fdm.conf as the default
@@ -5844,6 +5866,8 @@ def scan_bytes(
             ".vdirsyncer/config",
             ".config/vdirsyncer/config",
         ):
+            continue
+        if name == "poezio_password" and path != ".config/poezio/poezio.cfg":
             continue
         if name == "fdm_password" and path != ".fdm.conf":
             continue
@@ -8536,6 +8560,29 @@ def iter_vdirsyncer_targets(home: Path):
     ):
         if candidate.is_file():
             yield candidate
+
+
+def iter_poezio_targets(home: Path):
+    """Yield the per-user poezio configuration file.
+
+    Per the poezio(1) man page (verified 2026-12-13),
+    the default configuration file is
+    ~/.config/poezio/poezio.cfg, and the shipped
+    default_config.cfg carries the XMPP account
+    password in plain text as a bare
+    password = <value> line (leaving it empty means
+    the password is asked at each startup, and
+    eval_password exists as the alternative). No
+    existing target reached that file. The stored
+    password is caught by the poezio_password
+    pattern anchored on the bare password assignment
+    at line start and guarded to this path. No local
+    poezio config existed on kohaku-01, so the
+    fixture layout is documentation-based.
+    """
+    candidate = home / ".config" / "poezio" / "poezio.cfg"
+    if candidate.is_file():
+        yield candidate
 
 
 def iter_fdm_targets(home: Path):
@@ -14683,6 +14730,12 @@ def run(
             targets.extend(vdirsyncer_files)
         else:
             print("note: vdirsyncer config not found, skipped", file=sys.stderr)
+    if only in (None, "poezio"):
+        poezio_files = list(iter_poezio_targets(home))
+        if poezio_files:
+            targets.extend(poezio_files)
+        else:
+            print("note: poezio config not found, skipped", file=sys.stderr)
     if only in (None, "fdm"):
         fdm_files = list(iter_fdm_targets(home))
         if fdm_files:
@@ -16200,6 +16253,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("ncmpcpp")
     only_argument.choices.append("pianobar")
     only_argument.choices.append("vdirsyncer")
+    only_argument.choices.append("poezio")
     only_argument.choices.append("fdm")
     only_argument.choices.append("sublime-music")
     only_argument.choices.append("mopidy")

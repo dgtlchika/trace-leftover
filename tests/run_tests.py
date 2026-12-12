@@ -804,6 +804,41 @@ b'password = "' + DUMMIES["vdirsyncer_password"].encode() + b'"\n', ".codex/reco
               broken.returncode == 0 and not after)
 
 
+def test_poezio() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".config" / "poezio"
+        cfgdir.mkdir(parents=True)
+        cfg = cfgdir / "poezio.cfg"
+        cfg.write_text(
+            '[Poezio]\njid = dummy@example.com\npassword = '
+            + DUMMIES["poezio_password"] + '\n',
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "poezio", "--json")
+        if result.returncode not in (0, 1):
+            check("--only poezio accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "poezio_password"]
+        check("poezio detects the plaintext password", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == "poezio.cfg" for f in matches))
+        check("poezio values are masked", DUMMIES["poezio_password"] not in result.stdout)
+        check("poezio pattern does not affect other targets",
+              "poezio_password" not in trace_leftover.scan_bytes(
+b'password = ' + DUMMIES["poezio_password"].encode() + b'\n', ".codex/records.jsonl"))
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        cfg.rename(cfgdir / "poezio.cfg.broken")
+        broken = run_cli(home, "--only", "poezio", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking poezio path removes the expected pairs",
+              ("poezio.cfg", "poezio_password") in (before - after))
+        check("breaking poezio path makes --only poezio empty",
+              broken.returncode == 0 and not after)
+
+
 def test_fdm() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -1272,6 +1307,7 @@ def main() -> int:
     test_ncmpcpp()
     test_pianobar()
     test_vdirsyncer()
+    test_poezio()
     test_fdm()
     test_sublime_music()
     test_mpd()
