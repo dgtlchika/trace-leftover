@@ -5559,6 +5559,7 @@ CLASH_PASSWORD = re.compile(
     rb"""(?:^[ \t]*(?:-[ \t]+)?|[{,][ \t]*)(?:password|"password"|'password')[ \t]*:[ \t]*"""
     rb"""(?:"((?:\\.|[^"\\\r\n])+)"|'((?:''|[^'\r\n])+)'|([^ \t\r\n#'"\[\]{},][^\r\n,}\]]*?))"""
     rb"""(?=[ \t]+#|[ \t]*(?:[,}\]]|$))"""
+    rb"""|"(?:\\.|[^"\\\r\n])*"|'(?:''|[^'\r\n])*'|(?<!\S)\#.*"""
 )
 
 
@@ -5570,6 +5571,11 @@ def iter_clash_proxy_passwords(data: bytes):
         if not in_proxies:
             if re.match(rb"^proxies:[ \t]*(?:#.*)?$", line):
                 in_proxies = True
+            elif re.match(rb"^proxies:[ \t]*\[", line):
+                in_proxies = in_entry = True
+                for match in CLASH_PASSWORD.finditer(line):
+                    if match.lastindex:
+                        yield match, match.lastindex
             continue
         stripped = line.lstrip(b" \t")
         if not stripped or stripped.startswith(b"#"):
@@ -5580,7 +5586,8 @@ def iter_clash_proxy_passwords(data: bytes):
             in_entry = True
         if in_entry:
             for match in CLASH_PASSWORD.finditer(line):
-                yield match, next(i for i in (1, 2, 3) if match.group(i) is not None)
+                if match.lastindex:
+                    yield match, match.lastindex
 
 
 def mask(value: bytes) -> str:

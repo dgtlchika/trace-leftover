@@ -292,6 +292,7 @@ def test_clash() -> None:
             '    password: "punct!@#$%" # comment\n'
             "  - name: hash\n"
             "    password: hash#value # comment\n"
+            '  - {name: "ok, password: decoy", type: ss} # , password: decoy\n'
             "  # password: commented\n"
             "proxy-groups:\n"
             "  - name: unrelated\n"
@@ -315,6 +316,10 @@ def test_clash() -> None:
         check("clash pattern is path guarded",
               "clash_proxy_password" not in trace_leftover.scan_bytes(
                   content.encode(), ".config/other/config.yaml"))
+        check("clash finds passwords in a one-line proxy list",
+              [m.group(group) for m, group in trace_leftover.iter_clash_proxy_passwords(
+                  b"proxies: [{name: inline, password: 'one line'}]\n")]
+              == [b"one line"])
         config.rename(config.with_name("config.yaml.broken"))
         broken = run_cli(home, "--only", "clash", "--json")
         check("breaking clash candidate path makes --only clash empty",
