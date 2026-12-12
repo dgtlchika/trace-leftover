@@ -597,6 +597,45 @@ def test_sentinelhub() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_mopidy() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".config" / "mopidy"
+        cfgdir.mkdir(parents=True)
+        cfg = cfgdir / "mopidy.conf"
+        cfg.write_text(
+            "[spotify]\n"
+            "enabled = true\n"
+            "username = fixtureuser\n"
+            "password = " + DUMMIES["mopidy_password"] + "\n"
+            "bitrate = 320\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "mopidy", "--json")
+        if result.returncode not in (0, 1):
+            check("--only mopidy accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "mopidy_password"]
+        check("mopidy detects the password value", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == "mopidy.conf" for f in matches))
+        check("mopidy values are masked", DUMMIES["mopidy_password"] not in result.stdout)
+        check("mopidy pattern does not affect other targets",
+              "mopidy_password" not in trace_leftover.scan_bytes(
+                  b"password = " + DUMMIES["mopidy_password"].encode() + b"\n", ".codex/records.jsonl"))
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        cfg.rename(cfgdir / "mopidy.conf.broken")
+        broken = run_cli(home, "--only", "mopidy", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking mopidy path removes the expected pairs",
+              (before - after) == {("mopidy.conf", "mopidy_password"),
+                                   ("mopidy.conf", "generic_assignment")})
+        check("breaking mopidy path makes --only mopidy empty",
+              broken.returncode == 0 and not after)
+
+
 def test_spotifyd() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -911,6 +950,7 @@ def main() -> int:
     test_toot()
     test_cloudflared()
     test_sentinelhub()
+    test_mopidy()
     test_spotifyd()
     test_legendary()
     test_bitcoin()

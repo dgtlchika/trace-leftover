@@ -4127,6 +4127,27 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Mopidy extension credentials have no format prefix
+        # of their own: the Mopidy configuration
+        # documentation and the Mopidy-Spotify extension
+        # documentation (verified 2026-12-13) show the
+        # per-user config file ~/.config/mopidy/mopidy.conf
+        # holds extension sections such as [spotify] with
+        # `password = PASS` and `client_secret = ...` in
+        # cleartext. This pattern is anchored on the bare
+        # `password` assignment line shape; the scan_bytes
+        # path guard restricts it to the mopidy.conf path
+        # only. The line is also caught by
+        # generic_assignment once the file is scanned; the
+        # dedicated pattern keeps the target explicitly
+        # identified.
+        "mopidy_password",
+        re.compile(
+            rb"(?im)^[ \t]*password[ \t]*=[ \t]*\"?([A-Za-z0-9][A-Za-z0-9._\-!@#%^*+]{7,})\"?[ \t]*\r?$"
+        ),
+        1,
+    ),
+    (
         # Spotify account passwords have no format prefix of
         # their own: the spotifyd README / configuration
         # documentation (verified 2026-12-13) shows the
@@ -5653,6 +5674,8 @@ def scan_bytes(
             if len(parts) < 5 or not in_sessions_tree or parts[-1] != "session.json":
                 continue
         if name == "sentinelhub_client_secret" and path != ".config/sentinelhub/config.toml":
+            continue
+        if name == "mopidy_password" and path != ".config/mopidy/mopidy.conf":
             continue
         if name == "spotifyd_password" and path != ".config/spotifyd/spotifyd.conf":
             continue
@@ -8223,6 +8246,29 @@ def iter_sentinelhub_targets(home: Path):
     documentation-based.
     """
     candidate = home / ".config" / "sentinelhub" / "config.toml"
+    if candidate.is_file():
+        yield candidate
+
+
+def iter_mopidy_targets(home: Path):
+    """Yield the per-user Mopidy configuration file.
+
+    Per the Mopidy configuration documentation and the
+    Mopidy-Spotify extension documentation (verified
+    2026-12-13), a user-level Mopidy install reads
+    ~/.config/mopidy/mopidy.conf, whose extension
+    sections (for example [spotify], [scrobbler] and
+    [mpd]) hold account passwords in cleartext on
+    `password` lines, alongside values such as the
+    Spotify `client_secret`. No existing target reached
+    this file. The stored password is caught by the
+    mopidy_password pattern anchored on the bare
+    `password` assignment line and guarded to this
+    exact path. No local mopidy.conf existed on
+    kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    candidate = home / ".config" / "mopidy" / "mopidy.conf"
     if candidate.is_file():
         yield candidate
 
@@ -14267,6 +14313,12 @@ def run(
             targets.extend(sentinelhub_files)
         else:
             print("note: sentinelhub config not found, skipped", file=sys.stderr)
+    if only in (None, "mopidy"):
+        mopidy_files = list(iter_mopidy_targets(home))
+        if mopidy_files:
+            targets.extend(mopidy_files)
+        else:
+            print("note: mopidy config not found, skipped", file=sys.stderr)
     if only in (None, "spotifyd"):
         spotifyd_files = list(iter_spotifyd_targets(home))
         if spotifyd_files:
@@ -15760,6 +15812,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("pip")
     only_argument.choices.append("cloudflared")
     only_argument.choices.append("sentinelhub")
+    only_argument.choices.append("mopidy")
     only_argument.choices.append("spotifyd")
     parser.add_argument(
         "--json",

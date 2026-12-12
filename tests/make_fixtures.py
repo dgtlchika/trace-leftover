@@ -42,6 +42,7 @@ DUMMIES: dict[str, str] = {
     "httpie_session_authorization": "Basic " + "QWx" * 12,
     "cloudflared_tunnel_secret": "Q2" * 21 + "Q=",
     "sentinelhub_client_secret": "Sh" * 20,
+    "mopidy_password": "Mo" * 20,
     "spotifyd_password": "Sp" * 20,
     "authinfo_password": "@Ai" * 8,
     "mutt_password": "Mu" * 12,
@@ -2519,6 +2520,19 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "[default-profile]\n"
         'sh_client_id = "fixture-client-id"\n'
         'sh_client_secret = "' + DUMMIES["sentinelhub_client_secret"] + '"\n',
+        encoding="utf-8",
+    )
+    # --- mopidy (mopidy): ~/.config/mopidy/mopidy.conf
+    # Per the Mopidy configuration documentation, the
+    # per-user config file holds extension credentials
+    # such as the [spotify] password in cleartext.
+    (root / ".config" / "mopidy").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "mopidy" / "mopidy.conf").write_text(
+        "[spotify]\n"
+        "enabled = true\n"
+        "username = fixtureuser\n"
+        "password = " + DUMMIES["mopidy_password"] + "\n"
+        "bitrate = 320\n",
         encoding="utf-8",
     )
     # --- spotifyd (spotifyd): ~/.config/spotifyd/spotifyd.conf
@@ -5897,6 +5911,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("session.json", "httpie_session_authorization"),
     ("fixture-tunnel.json", "cloudflared_tunnel_secret"),
     ("config.toml", "sentinelhub_client_secret"),
+    ("mopidy.conf", "mopidy_password"),
     ("spotifyd.conf", "spotifyd_password"),
     (".authinfo", "authinfo_password"),
     (".muttrc", "mutt_password"),
