@@ -54,6 +54,7 @@ DUMMIES: dict[str, str] = {
     "kavita_token_key": "d5" * 32,
     "jellyseerr_api_key": "a9" * 16,
     "overseerr_api_key": "b8" * 16,
+    "gallerydl_password": "g7Hk9mP2" * 4,
     "listenarr_api_key": "f7" * 16,
     "radarr_api_key": "d4" * 16,
     "lidarr_api_key": "e5" * 16,
@@ -2770,6 +2771,16 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (root / ".config" / "Jellyseerr").mkdir(parents=True, exist_ok=True)
     (root / ".config" / "Jellyseerr" / "settings.json").write_text(
         '{\n  "main": {\n    "apiKey": "' + DUMMIES["jellyseerr_api_key"] + '"\n  }\n}\n',
+        encoding="utf-8",
+    )
+
+    # --- gallerydl (gallerydl): ~/.config/gallery-dl/config.json
+    # Per the gallery-dl.conf man page verified
+    # 2026-12-12, the per-user config holds
+    # extractor username/password pairs.
+    (root / ".config" / "gallery-dl").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "gallery-dl" / "config.json").write_text(
+        '{\n  "extractor": {\n    "pixiv": {\n      "username": "fixture-user",\n      "password": "' + DUMMIES["gallerydl_password"] + '"\n    }\n  }\n}\n',
         encoding="utf-8",
     )
 
@@ -5637,6 +5648,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("settings.conf", "couchpotato_api_key"),
     ("config.json", "listenarr_api_key"),
     ("settings.json", "jellyseerr_api_key"),
+    ("config.json", "gallerydl_password"),
     ("settings.json", "overseerr_api_key"),
     ("appsettings.json", "kavita_token_key"),
     ("application.yml", "generic_assignment"),

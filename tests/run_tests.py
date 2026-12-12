@@ -1814,6 +1814,17 @@ def main() -> int:
             and len(payload_jellyseerr["findings"]) > 0,
         )
 
+        proc_gallerydl = run_cli(home, "--json", "--only", "gallerydl")
+        payload_gallerydl = json.loads(proc_gallerydl.stdout)
+        check(
+            "--only gallerydl scans only the gallery-dl config file",
+            all(
+                Path(f["path"]).name == "config.json"
+                for f in payload_gallerydl["findings"]
+            )
+            and len(payload_gallerydl["findings"]) > 0,
+        )
+
         proc_overseerr = run_cli(home, "--json", "--only", "overseerr")
         payload_overseerr = json.loads(proc_overseerr.stdout)
         check(
