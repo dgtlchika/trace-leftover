@@ -1693,6 +1693,17 @@ def main() -> int:
             and len(payload_qbittorrent["findings"]) > 0,
         )
 
+        proc_transmission = run_cli(home, "--json", "--only", "transmission")
+        payload_transmission = json.loads(proc_transmission.stdout)
+        check(
+            "--only transmission scans only the transmission config file",
+            all(
+                Path(f["path"]).name == "settings.json"
+                for f in payload_transmission["findings"]
+            )
+            and len(payload_transmission["findings"]) > 0,
+        )
+
         proc_jackett = run_cli(home, "--json", "--only", "jackett")
         payload_jackett = json.loads(proc_jackett.stdout)
         check(

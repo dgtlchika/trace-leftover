@@ -49,6 +49,7 @@ DUMMIES: dict[str, str] = {
     "sabnzbd_api_key": "5ab" + "cd" * 14 + "e",
     "nzbget_password": "Nz" * 12,
     "sonarr_api_key": "a1" * 16,
+    "transmission_rpc_password": "{" + "a1" * 20 + "TrSalt99",
     "qbittorrent_password_hash": "A" * 22 + "==" + ":" + "B" * 86 + "==",
     "syncthing_api_key": "sY7k" * 8,
     "gftp_password": "gftp-dummy-pass-1234",
@@ -2629,6 +2630,18 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (root / ".config" / "qBittorrent").mkdir(parents=True, exist_ok=True)
     (root / ".config" / "qBittorrent" / "qBittorrent.conf").write_text(
         "[Preferences]\nWebUI\\Password_PBKDF2=\"@ByteArray(" + DUMMIES["qbittorrent_password_hash"] + ")\"\n",
+        encoding="utf-8",
+    )
+
+    # --- transmission (transmission): ~/.config/transmission/settings.json
+    # Per the guides verified 2026-12-12, the
+    # configuration file is settings.json and the
+    # RPC password is the "rpc-password" value,
+    # stored after a restart as a salted hash in
+    # {...} form.
+    (root / ".config" / "transmission").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "transmission" / "settings.json").write_text(
+        "{\n\"rpc-password\": \"" + DUMMIES["transmission_rpc_password"] + "\"\n}\n",
         encoding="utf-8",
     )
 
@@ -5326,6 +5339,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.xml", "sonarr_api_key"),
     ("config.xml", "syncthing_api_key"),
     ("ServerConfig.json", "generic_assignment"),
+    ("settings.json", "transmission_rpc_password"),
     ("qBittorrent.conf", "qbittorrent_password_hash"),
     ("aria2.conf", "generic_assignment"),
     ("bookmarks", "gftp_password"),
