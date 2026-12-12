@@ -56,6 +56,7 @@ DUMMIES: dict[str, str] = {
     "tautulli_api_key": "b2" * 16,
     "bazarr_api_key": "c3" * 16,
     "kavita_token_key": "d5" * 32,
+    "bitcoin_rpcpassword": "Bt" * 12,
     "borgmatic_passphrase": "Borg" + "Dummy" * 3,
     "obs_stream_key": "obs" + "-abcd" * 4,
     "jellyseerr_api_key": "a9" * 16,
@@ -2863,6 +2864,14 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (root / ".config" / "Kavita" / "config").mkdir(parents=True, exist_ok=True)
     (root / ".config" / "Kavita" / "config" / "appsettings.json").write_text(
         '{\n  "TokenKey": "' + DUMMIES["kavita_token_key"] + '",\n  "Port": 5000\n}\n',
+        encoding="utf-8",
+    )
+
+    # --- bitcoin: ~/.bitcoin/bitcoin.conf
+    (root / ".bitcoin").mkdir(parents=True, exist_ok=True)
+    (root / ".bitcoin" / "bitcoin.conf").write_text(
+        "rpcuser=example\nrpcpassword=" + DUMMIES["bitcoin_rpcpassword"] + "\n"
+        "rpcauth=example:salt$hash\n",
         encoding="utf-8",
     )
 
@@ -5760,6 +5769,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config", "newsboat_password"),
     ("settings.json", "overseerr_api_key"),
     ("appsettings.json", "kavita_token_key"),
+    ("bitcoin.conf", "bitcoin_rpcpassword"),
     ("config.yaml", "borgmatic_passphrase"),
     ("service.json", "obs_stream_key"),
     ("config.json", "signal_db_key"),

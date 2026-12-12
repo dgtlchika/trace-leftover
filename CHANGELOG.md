@@ -9,6 +9,8 @@ version tag is cut.
 
 ### Added
 
+- New scan target: Bitcoin Core (`bitcoin`). Scan `~/.bitcoin/bitcoin.conf` for plaintext `rpcpassword` values; hashed `rpcauth` entries are out of scope.
+
 - New scan target: borgmatic (`borgmatic`). Scan the current `~/.config/borgmatic/config.yaml` and legacy `~/.config/borgmatic.d/config.yaml` for plaintext `encryption_passphrase` values, reported under the `borgmatic_passphrase` pattern.
 
 - New scan target: OBS Studio (obsstudio). Scan each profile's `service.json` under the Linux and macOS configuration roots for plaintext stream keys, with masked output.

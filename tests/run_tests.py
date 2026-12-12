@@ -144,6 +144,44 @@ def test_pattern_summary() -> None:
               empty.returncode == 0 and "Findings by pattern:" not in empty.stdout)
 
 
+def test_bitcoin() -> None:
+    regex = next(regex for name, regex, _ in trace_leftover.PATTERNS
+                 if name == "bitcoin_rpcpassword")
+    data = (
+        b"#rpcpassword=ignored\n"
+        b"rpcauth=user:salt$hash\n"
+        b"other_rpcpassword=ignored\n"
+        b"rpcpassword= \t\n"
+        b"  rpcpassword = first=secret  \r\n"
+        b"rpcpassword=x\n"
+        b"rpcpassword=last-secret"
+    )
+    check("bitcoin pattern captures only nonempty RPC password values",
+          [m.group(1) for m in regex.finditer(data)] == [b"first=secret", b"x", b"last-secret"])
+
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        config = home / ".bitcoin" / "bitcoin.conf"
+        config.parent.mkdir()
+        secret = DUMMIES["bitcoin_rpcpassword"]
+        config.write_text("rpcpassword=" + secret + "\n", encoding="utf-8")
+        for options in (("--json",), ("--json", "--only", "bitcoin")):
+            proc = run_cli(home, *options)
+            findings = json.loads(proc.stdout)["findings"]
+            bitcoin_findings = [f for f in findings if f["pattern"] == "bitcoin_rpcpassword"]
+            check("bitcoin scan finds and masks the RPC password " + str(options),
+                  proc.returncode == 1 and len(bitcoin_findings) == 1
+                  and all(Path(f["path"]).parts[-2:] == (".bitcoin", "bitcoin.conf")
+                          for f in findings)
+                  and bitcoin_findings[0]["samples"] == [trace_leftover.mask(secret.encode())]
+                  and secret not in proc.stdout)
+        config.rename(config.with_name("bitcoin.conf.bak"))
+        for options in (("--json",), ("--json", "--only", "bitcoin")):
+            proc = run_cli(home, *options)
+            check("bitcoin scan ignores a mutated candidate path " + str(options),
+                  proc.returncode == 0 and json.loads(proc.stdout)["findings"] == [])
+
+
 def test_borgmatic() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp) / "home"
@@ -315,6 +353,7 @@ def test_netrc() -> None:
 def main() -> int:
     test_baseline()
     test_pattern_summary()
+    test_bitcoin()
     test_borgmatic()
     test_obsstudio()
     test_authinfo_pattern()
@@ -2060,6 +2099,19 @@ def main() -> int:
                 for f in payload_kavita["findings"]
             )
             and len(payload_kavita["findings"]) > 0,
+        )
+
+        proc_bitcoin = run_cli(home, "--json", "--only", "bitcoin")
+        payload_bitcoin = json.loads(proc_bitcoin.stdout)
+        check(
+            "--only bitcoin scans only the bitcoin config file",
+            proc_bitcoin.returncode == 1
+            and len(payload_bitcoin["findings"]) > 0
+            and all(
+                Path(f["path"]).parts[-2:] == (".bitcoin", "bitcoin.conf")
+                for f in payload_bitcoin["findings"]
+            )
+            and any(f["pattern"] == "bitcoin_rpcpassword" for f in payload_bitcoin["findings"]),
         )
 
         proc_signal = run_cli(home, "--json", "--only", "signal")
