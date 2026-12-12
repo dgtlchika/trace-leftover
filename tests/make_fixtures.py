@@ -28,6 +28,8 @@ DUMMIES: dict[str, str] = {
     "generic_password": "J" * 24,
     "msmtp_password": "Ms" * 12,
     "fetchmail_password": "Fm" * 12,
+    "mailrc_password": "Mr" * 12,
+    "mailrc_machine_password": "Mm" * 12,
     "mutt_password": "Mu" * 12,
     "offlineimap_password": "Oi" * 12,
     "mbsync_password": "Mb" * 12,
@@ -2390,6 +2392,14 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (root / ".fetchmailrc").write_text(
         "poll pop.example.com proto pop3\n"
         "    user 'fixtureuser' there with password '" + DUMMIES["fetchmail_password"] + "' is fixtureuser here\n",
+        encoding="utf-8",
+    )
+
+    (root / ".mailrc").write_text(
+        "account fixture {\n"
+        "  set smtp-auth-password" + "=\"" + DUMMIES["mailrc_password"] + "\"\n"
+        "}\n"
+        "machine mail.example.com login fixture password " + DUMMIES["mailrc_machine_password"] + "\n",
         encoding="utf-8",
     )
 
@@ -5597,6 +5607,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".wgetrc", "generic_assignment"),
     (".msmtprc", "msmtp_password"),
     (".fetchmailrc", "fetchmail_password"),
+    (".mailrc", "mailrc_password"),
     (".muttrc", "mutt_password"),
     (".offlineimaprc", "offlineimap_password"),
     (".mbsyncrc", "mbsync_password"),

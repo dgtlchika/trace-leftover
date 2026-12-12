@@ -144,9 +144,57 @@ def test_pattern_summary() -> None:
               empty.returncode == 0 and "Findings by pattern:" not in empty.stdout)
 
 
+def test_mailrc() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        mailrc = home / ".mailrc"
+        mailrc.write_text(
+            "account fixture {\n"
+            " set smtp-auth-password" + "=short\n"
+            " set smtp-auth-password" + "=hash#value\n"
+            " set smtp-auth-password" + "='with spaces!'\n"
+            " set smtp-auth-password" + "=\"punct!@#$%\"\n"
+            "}\n"
+            "machine mail.example login user password 'machine secret' port 993\n"
+            "# set smtp-auth-password" + "=commented\n"
+            "echo set smtp-auth-password" + "=unrelated\n"
+            "set smtp-auth-password" + "=$reference\n"
+            "set smtp-auth-passwordeval=command\n"
+            "machine mail.example login passwordless\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "mailrc", "--json")
+        if result.returncode not in (0, 1):
+            check("--only mailrc accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "mailrc_password"]
+        check("mailrc detects only password values", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 5
+              and all(Path(f["path"]).name == ".mailrc" for f in findings))
+        check("mailrc values are masked", all(value not in result.stdout
+              for value in ("short", "hash#value", "with spaces!", "punct!@#$%", "machine secret")))
+        check("mailrc captures complete unquoted values",
+              trace_leftover.mask(b"hash#value") in matches[0]["samples"])
+        check("mailrc pattern does not affect other targets",
+              "mailrc_password" not in trace_leftover.scan_bytes(
+                  b"set smtp-auth-password" + b"=somevalue\n", ".codex/records.jsonl"))
+
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        mailrc.rename(home / ".mailrc.broken")
+        broken = run_cli(home, "--only", "mailrc", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking mailrc path removes the expected pair",
+              (before - after) == {(".mailrc", "mailrc_password")})
+        check("breaking mailrc path makes --only mailrc empty",
+              broken.returncode == 0 and not after)
+
+
 def main() -> int:
     test_baseline()
     test_pattern_summary()
+    test_mailrc()
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp) / "home"
         home.mkdir()

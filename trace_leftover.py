@@ -4024,6 +4024,18 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        "mailrc_password",
+        re.compile(
+            rb"(?im)^[ \t]*(?:set[ \t]+smtp-auth-password[ \t]*=[ \t]*"
+            rb"|machine[ \t]+[^ \t\r\n#]+[ \t]+"
+            rb"(?:(?:[^ \t\r\n#'\"]+|'[^'\r\n]*'|\"[^\"\r\n]*\")[ \t]+)*?"
+            rb"password[ \t]+)"
+            rb"(?P<mailrc_quote>['\"])?(?![$`'\"#])([^\r\n]+?)"
+            rb"(?(mailrc_quote)(?P=mailrc_quote))(?=[ \t\r\n]|$)"
+        ),
+        2,
+    ),
+    (
         # Mutt account passwords have no prefix or format of
         # their own: the Mutt manual (configuration variables
         # chapter, verified 2026-12-11) documents imap_pass as
@@ -5265,6 +5277,8 @@ def scan_bytes(
     """Return {pattern_name: {"count": int, "samples": [masked, ...]}}."""
     found: dict[str, dict] = {}
     for name, regex, group in PATTERNS:
+        if name == "mailrc_password" and path != ".mailrc":
+            continue
         samples: list[str] = []
         seen: set[str] = set()
         count = 0
@@ -7716,6 +7730,13 @@ def iter_fetchmail_targets(home: Path):
     documentation-based.
     """
     candidate = home / ".fetchmailrc"
+    if candidate.is_file():
+        yield candidate
+
+
+def iter_mailrc_targets(home: Path):
+    """Yield the per-user mailrc configuration file."""
+    candidate = home / ".mailrc"
     if candidate.is_file():
         yield candidate
 
@@ -13468,6 +13489,12 @@ def run(
             targets.extend(fetchmail_files)
         else:
             print("note: fetchmail config not found, skipped", file=sys.stderr)
+    if only in (None, "mailrc"):
+        mailrc_files = list(iter_mailrc_targets(home))
+        if mailrc_files:
+            targets.extend(mailrc_files)
+        else:
+            print("note: mailrc config not found, skipped", file=sys.stderr)
     if only in (None, "mutt"):
         mutt_files = list(iter_mutt_targets(home))
         if mutt_files:
@@ -14850,12 +14877,13 @@ def main(argv: list[str] | None = None) -> int:
         default=Path.home(),
         help="Home directory to scan (default: current user's home).",
     )
-    parser.add_argument(
+    only_arg = parser.add_argument(
         "--only",
         choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr", "readarr", "mylar3", "whisparr", "lazylibrarian", "headphones", "sickchill", "couchpotato", "medusa", "plex", "navidrome", "nzbhydra", "autobrr", "notifiarr", "glances", "komga", "listenarr", "jellyseerr", "kavita"],
         default=None,
         help="Scan only one agent's records.",
     )
+    only_arg.choices.append("mailrc")
     parser.add_argument(
         "--json",
         action="store_true",
