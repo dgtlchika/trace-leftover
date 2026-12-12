@@ -20,6 +20,7 @@ In other words: "deleted" sessions can leave secrets behind. This tool exists to
 ## Scope
 
 - **toot (toot)** — scan `~/.config/toot/config.json` for plaintext Mastodon account `access_token` values. *(Unreleased)*
+- **cloudflared (cloudflared)** — scan top-level `~/.cloudflared/*.json` tunnel credential files for plaintext `TunnelSecret` values. *(Unreleased)*
 - **Legendary (legendary)** — scan `~/.config/legendary/user.json` for plaintext OAuth `access_token` and `refresh_token` values. *(Unreleased)*
 - **Codex CLI** — scan `~/.codex` session records, SQLite databases and top-level records (including `auth.json`, the plaintext credential store), plus the `log/` and `shell_snapshots/` stores.
 - **Claude Code** — scan `~/.claude` session records the same way, including the `sessions/`, `shell-snapshots/`, `backups/`, `session-env/`, `state/` and `telemetry/` stores, plus the main config `~/.claude.json` in the home root (user-scope and per-project `mcpServers`, whose `env` blocks commonly hold plaintext API keys) and top-level timestamped backups and stale temp copies of JSON records (e.g. `settings.json.bak-<timestamp>` and `.credentials.json.tmp.<hash>`, which carry the same `env` / credential content as the live file), plus the MCP server logs under `~/.cache/claude-cli-nodejs` (per-project `mcp-logs-<server>` JSONL records of live-session MCP traffic, outside `~/.claude`).
@@ -154,6 +155,7 @@ In other words: "deleted" sessions can leave secrets behind. This tool exists to
 - **mailrc (mailrc)** — scan `~/.mailrc` for plaintext `smtp-auth-password` assignments and passwords in `machine` entries. *(Unreleased)*
 - **Copernicus CDS API (cdsapi)** — scan `~/.cdsapirc`, the cdsapi client configuration file whose `key:` line holds the personal access token (legacy form `<UID>:<API key>`) in cleartext (per the Copernicus CDS API setup documentation). *(Unreleased)*
 - **ECMWF Web API (ecmwfapi)** — scan `~/.ecmwfapirc`, the JSON configuration file whose `"key"` field holds the ECMWF Web API access key in cleartext (per the ECMWF Web API documentation). *(Unreleased)*
+- **Sentinel Hub (sentinelhub)** — scan `~/.config/sentinelhub/config.toml`, the TOML configuration file whose profile sections hold the `sh_client_secret` OAuth client secret in cleartext (per the sentinelhub-py configuration documentation). *(Unreleased)*
 - **authinfo (authinfo)** — scan `~/.authinfo` for plaintext passwords in Emacs/Gnus `machine` entries. Encrypted `~/.authinfo.gpg` is not scanned. *(Unreleased)*
 - **Mutt (mutt)** — scan `~/.muttrc`, `~/.mutt/muttrc` and `~/.config/mutt/muttrc`, the configuration files whose `imap_pass` / `pop_pass` / `smtp_pass` variables hold the account passwords in cleartext (per the Mutt manual's configuration variables chapter). *(Unreleased)*
 - **NeoMutt (neomutt)** — scan `~/.config/neomutt/neomuttrc` and the legacy `~/.neomuttrc`; quoted literal values of `imap_pass`, `pop_pass` and `smtp_pass` are detected, while shell-variable and command substitutions are excluded. *(Unreleased)*

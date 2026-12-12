@@ -4047,6 +4047,11 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         2,
     ),
     (
+        "cloudflared_tunnel_secret",
+        re.compile(rb'"TunnelSecret"\s*:\s*"([^"\\\r\n]+)"'),
+        1,
+    ),
+    (
         # ECMWF Web API keys have no format prefix of their
         # own: the ECMWF Web API documentation (ECMWF
         # Confluence "Install ECMWF API Key" / public datasets
@@ -4062,6 +4067,22 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         "ecmwfapi_key",
         re.compile(
             rb"(?im)^[ \t]*\"key\"[ \t]*:[ \t]*\"([A-Za-z0-9][A-Za-z0-9._\-]{15,})\"[ \t]*,?[ \t]*\r?$"
+        ),
+        1,
+    ),
+    (
+        # Sentinel Hub OAuth client secrets have no format
+        # prefix of their own: the sentinelhub-py
+        # configuration documentation (verified 2026-12-12)
+        # states the client reads ~/.config/sentinelhub/
+        # config.toml, whose profile sections hold
+        # sh_client_id / sh_client_secret in cleartext.
+        # This pattern is anchored on the sh_client_secret
+        # TOML line shape; the scan_bytes path guard
+        # restricts it to that exact config path only.
+        "sentinelhub_client_secret",
+        re.compile(
+            rb"(?im)^[ \t]*sh_client_secret[ \t]*=[ \t]*\"([A-Za-z0-9][A-Za-z0-9._\-]{15,})\"[ \t]*\r?$"
         ),
         1,
     ),
@@ -5552,11 +5573,17 @@ def scan_bytes(
             continue
         if name == "legendary_token" and path != ".config/legendary/user.json":
             continue
+        if name == "cloudflared_tunnel_secret":
+            parts = Path(path).parts
+            if len(parts) != 2 or parts[0] != ".cloudflared" or not parts[1].endswith(".json"):
+                continue
         if name == "mailrc_password" and path != ".mailrc":
             continue
         if name == "cdsapi_key" and path != ".cdsapirc":
             continue
         if name == "ecmwfapi_key" and path != ".ecmwfapirc":
+            continue
+        if name == "sentinelhub_client_secret" and path != ".config/sentinelhub/config.toml":
             continue
         if name == "authinfo_password" and path != ".authinfo":
             continue
@@ -8072,6 +8099,30 @@ def iter_ecmwfapi_targets(home: Path):
     so the fixture layout is documentation-based.
     """
     candidate = home / ".ecmwfapirc"
+    if candidate.is_file():
+        yield candidate
+
+
+def iter_cloudflared_targets(home: Path):
+    """Yield top-level cloudflared tunnel credential JSON files."""
+    for candidate in (home / ".cloudflared").glob("*.json"):
+        if candidate.is_file():
+            yield candidate
+def iter_sentinelhub_targets(home: Path):
+    """Yield the per-user Sentinel Hub configuration file.
+
+    Per the sentinelhub-py configuration documentation
+    (verified 2026-12-12), the client reads its OAuth
+    credentials from ~/.config/sentinelhub/config.toml,
+    whose profile sections hold sh_client_secret in
+    cleartext. No existing target reached this file. The
+    stored secret is caught by the sentinelhub_client_secret
+    pattern anchored on the sh_client_secret TOML line and
+    guarded to this exact path. No local config.toml existed
+    on kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    candidate = home / ".config" / "sentinelhub" / "config.toml"
     if candidate.is_file():
         yield candidate
 
@@ -14057,6 +14108,18 @@ def run(
             targets.extend(ecmwfapi_files)
         else:
             print("note: ecmwfapi config not found, skipped", file=sys.stderr)
+    if only in (None, "cloudflared"):
+        cloudflared_files = list(iter_cloudflared_targets(home))
+        if cloudflared_files:
+            targets.extend(cloudflared_files)
+        else:
+            print("note: cloudflared credentials not found, skipped", file=sys.stderr)
+    if only in (None, "sentinelhub"):
+        sentinelhub_files = list(iter_sentinelhub_targets(home))
+        if sentinelhub_files:
+            targets.extend(sentinelhub_files)
+        else:
+            print("note: sentinelhub config not found, skipped", file=sys.stderr)
     if only in (None, "authinfo"):
         authinfo_files = list(iter_authinfo_targets(home))
         if authinfo_files:
@@ -15538,6 +15601,8 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("mailrc")
     only_argument.choices.append("cdsapi")
     only_argument.choices.append("ecmwfapi")
+    only_argument.choices.append("cloudflared")
+    only_argument.choices.append("sentinelhub")
     parser.add_argument(
         "--json",
         action="store_true",

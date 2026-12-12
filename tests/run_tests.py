@@ -306,6 +306,81 @@ def test_toot() -> None:
         failed = {name for name, passed in probes().items() if not passed}
         check("breaking toot candidate path fails exactly both discovery checks",
               failed == {"default", "selector"}, f"failed={failed}")
+def test_cloudflared() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        directory = home / ".cloudflared"
+        directory.mkdir()
+        secret = DUMMIES["cloudflared_tunnel_secret"]
+        data = json.dumps({"AccountTag": "fixture", "TunnelSecret": secret,
+                           "TunnelID": "fixture"}).encode()
+        (directory / "first.json").write_bytes(data)
+        (directory / "second.json").write_bytes(
+            ('{\n  "TunnelSecret" : "' + secret + '"\n}').encode())
+        (directory / "ignored.txt").write_bytes(data)
+        nested = directory / "nested"
+        nested.mkdir()
+        (nested / "ignored.json").write_bytes(data)
+        (directory / "directory.json").mkdir()
+
+        result = run_cli(home, "--only", "cloudflared", "--json")
+        if result.returncode not in (0, 1):
+            check("--only cloudflared accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "cloudflared_tunnel_secret"]
+        check("cloudflared scans only top-level JSON files", result.returncode == 1
+              and {Path(f["path"]).relative_to(home).as_posix() for f in matches} == {
+                  ".cloudflared/first.json", ".cloudflared/second.json"}
+              and all(f["count"] == 1 for f in matches)
+              and all(Path(f["path"]).name in {"first.json", "second.json"} for f in findings))
+        check("cloudflared masks the entire padded secret",
+              secret not in result.stdout and all(
+                  f["samples"] == [trace_leftover.mask(secret.encode())] for f in matches))
+        check("cloudflared pattern is guarded to top-level JSON files",
+              all("cloudflared_tunnel_secret" not in trace_leftover.scan_bytes(data, path)
+                  for path in (".codex/first.json", ".cloudflared/first.txt",
+                               ".cloudflared/nested/first.json", "other/.cloudflared/first.json")))
+        check("cloudflared ignores empty and non-string secrets",
+              all("cloudflared_tunnel_secret" not in trace_leftover.scan_bytes(
+                  value, ".cloudflared/first.json")
+                  for value in (b'{"TunnelSecret": ""}', b'{"TunnelSecret": null}')))
+def test_sentinelhub() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".config" / "sentinelhub"
+        cfgdir.mkdir(parents=True)
+        cfg = cfgdir / "config.toml"
+        cfg.write_text(
+            "[default-profile]\n"
+            'sh_client_id = "fixture-client-id"\n'
+            'sh_client_secret = "' + DUMMIES["sentinelhub_client_secret"] + '"\n',
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "sentinelhub", "--json")
+        if result.returncode not in (0, 1):
+            check("--only sentinelhub accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "sentinelhub_client_secret"]
+        check("sentinelhub detects the secret value", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == "config.toml" for f in matches))
+        check("sentinelhub values are masked", DUMMIES["sentinelhub_client_secret"] not in result.stdout)
+        check("sentinelhub pattern does not affect other targets",
+              "sentinelhub_client_secret" not in trace_leftover.scan_bytes(
+                  b'sh_client_secret = "' + DUMMIES["sentinelhub_client_secret"].encode() + b'"\n', ".codex/records.jsonl"))
+
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        cfg.rename(cfgdir / "config.toml.broken")
+        broken = run_cli(home, "--only", "sentinelhub", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking sentinelhub path removes the expected pair",
+              (before - after) == {("config.toml", "sentinelhub_client_secret"),
+                                    ("config.toml", "generic_assignment")})
+        check("breaking sentinelhub path makes --only sentinelhub empty",
+              broken.returncode == 0 and not after)
 
 
 def test_legendary() -> None:
@@ -578,6 +653,8 @@ def main() -> int:
     test_cdsapi()
     test_ecmwfapi()
     test_toot()
+    test_cloudflared()
+    test_sentinelhub()
     test_legendary()
     test_bitcoin()
     test_borgmatic()
@@ -597,6 +674,22 @@ def main() -> int:
         got = {(Path(f["path"]).name, f["pattern"]) for f in payload["findings"]}
         missing = EXPECTED - got
         check("all expected (file, pattern) pairs found", not missing, f"missing={missing}")
+        candidate = home / ".cloudflared" / "fixture-tunnel.json"
+        moved = home / ".cloudflared" / "fixture-tunnel.json.broken"
+        try:
+            candidate.rename(moved)
+            mutated_only = run_cli(home, "--json", "--only", "cloudflared")
+            mutated_scan = run_cli(home, "--json")
+            mutated_got = {(Path(f["path"]).name, f["pattern"])
+                           for f in json.loads(mutated_scan.stdout)["findings"]}
+        finally:
+            moved.rename(candidate)
+        cloudflared_pair = ("fixture-tunnel.json", "cloudflared_tunnel_secret")
+        check("breaking cloudflared candidate path fails only its pair and selector checks",
+              EXPECTED - mutated_got == {cloudflared_pair}
+              and cloudflared_pair in got
+              and mutated_only.returncode == 0
+              and json.loads(mutated_only.stdout)["findings"] == [])
         check(
             "clean file produces no findings",
             all(Path(f["path"]).name != "rollout-clean.jsonl" for f in payload["findings"]),
