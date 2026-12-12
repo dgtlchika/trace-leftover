@@ -50,6 +50,7 @@ DUMMIES: dict[str, str] = {
     "nzbget_password": "Nz" * 12,
     "sonarr_api_key": "a1" * 16,
     "tautulli_api_key": "b2" * 16,
+    "bazarr_api_key": "c3" * 16,
     "transmission_rpc_password": "{" + "a1" * 20 + "TrSalt99",
     "qbittorrent_password_hash": "A" * 22 + "==" + ":" + "B" * 86 + "==",
     "syncthing_api_key": "sY7k" * 8,
@@ -2664,6 +2665,17 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (root / ".config" / "syncthing").mkdir(parents=True, exist_ok=True)
     (root / ".config" / "syncthing" / "config.xml").write_text(
         "<configuration>\n<gui>\n<apikey>" + DUMMIES["syncthing_api_key"] + "</apikey>\n</gui>\n</configuration>\n",
+        encoding="utf-8",
+    )
+
+    # --- bazarr (bazarr): ~/.config/Bazarr/config/config.yaml
+    # Per the docs verified 2026-12-12, the per-user
+    # config file is ~/.config/Bazarr/config/config.yaml
+    # and the API key is stored on an apikey: line
+    # under the auth section.
+    (root / ".config" / "Bazarr" / "config").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "Bazarr" / "config" / "config.yaml").write_text(
+        "auth:\n  apikey: " + DUMMIES["bazarr_api_key"] + "\n",
         encoding="utf-8",
     )
 
@@ -5350,6 +5362,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".nzbget", "nzbget_password"),
     ("config.xml", "sonarr_api_key"),
     ("config.ini", "tautulli_api_key"),
+    ("config.yaml", "bazarr_api_key"),
     ("config.xml", "syncthing_api_key"),
     ("ServerConfig.json", "generic_assignment"),
     ("settings.json", "transmission_rpc_password"),

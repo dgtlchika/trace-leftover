@@ -1726,6 +1726,17 @@ def main() -> int:
             and len(payload_syncthing["findings"]) > 0,
         )
 
+        proc_bazarr = run_cli(home, "--json", "--only", "bazarr")
+        payload_bazarr = json.loads(proc_bazarr.stdout)
+        check(
+            "--only bazarr scans only the bazarr config file",
+            all(
+                Path(f["path"]).name == "config.yaml"
+                for f in payload_bazarr["findings"]
+            )
+            and len(payload_bazarr["findings"]) > 0,
+        )
+
         proc_tautulli = run_cli(home, "--json", "--only", "tautulli")
         payload_tautulli = json.loads(proc_tautulli.stdout)
         check(
