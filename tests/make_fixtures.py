@@ -48,6 +48,7 @@ DUMMIES: dict[str, str] = {
     "ncmpcpp_mpd_password": "Nc" * 20,
     "pianobar_password": "Pi" * 20,
     "vdirsyncer_password": "Vd" * 20,
+    "taskd_credentials_key": "Tk9x-" * 8,
     "poezio_password": "Pz" * 20,
     "fdm_password": "Fd" * 20,
     "sublime_music_plaintext_secret": "Su" * 20,
@@ -2588,6 +2589,14 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         '[storage remote]\ntype = "caldav"\nurl = "https://example.com/dav/"\n'
         'username = "dummy"\npassword = "'
         + DUMMIES["vdirsyncer_password"] + '"\n',
+        encoding="utf-8",
+    )
+    # --- taskwarrior (taskwarrior): ~/.taskrc
+    # Per taskrc(5), Taskwarrior reads $HOME/.taskrc and
+    # taskd.credentials holds org/user/key in plain text.
+    (root / ".taskrc").write_text(
+        'taskd.credentials=dummyorg/dummyuser/'
+        + DUMMIES["taskd_credentials_key"] + '\n',
         encoding="utf-8",
     )
     # --- poezio (poezio): ~/.config/poezio/poezio.cfg
@@ -6022,6 +6031,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config", "ncmpcpp_mpd_password"),
     ("config", "pianobar_password"),
     ("config", "vdirsyncer_password"),
+    (".taskrc", "taskd_credentials_key"),
     ("poezio.cfg", "poezio_password"),
     (".fdm.conf", "fdm_password"),
     (".fdm.conf", "fetchmail_password"),

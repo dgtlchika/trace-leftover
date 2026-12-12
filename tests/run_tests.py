@@ -804,6 +804,39 @@ b'password = "' + DUMMIES["vdirsyncer_password"].encode() + b'"\n', ".codex/reco
               broken.returncode == 0 and not after)
 
 
+def test_taskwarrior() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfg = home / ".taskrc"
+        cfg.write_text(
+            'taskd.credentials=dummyorg/dummyuser/'
+            + DUMMIES["taskd_credentials_key"] + '\n',
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "taskwarrior", "--json")
+        if result.returncode not in (0, 1):
+            check("--only taskwarrior accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "taskd_credentials_key"]
+        check("taskwarrior detects the taskd credential key", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == ".taskrc" for f in matches))
+        check("taskwarrior values are masked", DUMMIES["taskd_credentials_key"] not in result.stdout)
+        check("taskwarrior pattern does not affect other targets",
+              "taskd_credentials_key" not in trace_leftover.scan_bytes(
+b'taskd.credentials=dummyorg/dummyuser/' + DUMMIES["taskd_credentials_key"].encode() + b'\n', ".codex/records.jsonl"))
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        cfg.rename(home / ".taskrc.broken")
+        broken = run_cli(home, "--only", "taskwarrior", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking taskwarrior path removes the expected pairs",
+              (".taskrc", "taskd_credentials_key") in (before - after))
+        check("breaking taskwarrior path makes --only taskwarrior empty",
+              broken.returncode == 0 and not after)
+
+
 def test_poezio() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -1307,6 +1340,7 @@ def main() -> int:
     test_ncmpcpp()
     test_pianobar()
     test_vdirsyncer()
+    test_taskwarrior()
     test_poezio()
     test_fdm()
     test_sublime_music()

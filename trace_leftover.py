@@ -4208,6 +4208,26 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # taskd credential keys have no format prefix
+        # of their own: the taskrc(5) man page
+        # (verified 2026-12-13) names $HOME/.taskrc as
+        # the Taskwarrior configuration file and
+        # documents taskd.credentials as
+        # <organization>/<user>/<key>, "User
+        # identification for the Taskserver, which
+        # includes a private key" (the task-sync(5)
+        # examples show the key is a UUID). This
+        # pattern is anchored on the taskd.credentials
+        # assignment at line start and captures only
+        # the third (key) segment; the scan_bytes path
+        # guard restricts it to the .taskrc path.
+        "taskd_credentials_key",
+        re.compile(
+            rb"(?m)^taskd\.credentials[ \t]*=[ \t]*[^/\s]+/[^/\s]+/([A-Za-z0-9][A-Za-z0-9\-]{7,})[ \t]*\r?$"
+        ),
+        1,
+    ),
+    (
         # poezio passwords have no format prefix
         # of their own: the poezio(1) man page
         # (verified 2026-12-13) names
@@ -5866,6 +5886,8 @@ def scan_bytes(
             ".vdirsyncer/config",
             ".config/vdirsyncer/config",
         ):
+            continue
+        if name == "taskd_credentials_key" and path != ".taskrc":
             continue
         if name == "poezio_password" and path != ".config/poezio/poezio.cfg":
             continue
@@ -8560,6 +8582,27 @@ def iter_vdirsyncer_targets(home: Path):
     ):
         if candidate.is_file():
             yield candidate
+
+
+def iter_taskwarrior_targets(home: Path):
+    """Yield the per-user Taskwarrior configuration file.
+
+    Per the taskrc(5) man page (verified 2026-12-13),
+    Taskwarrior obtains its configuration from
+    $HOME/.taskrc, and the taskd.credentials setting
+    holds <organization>/<user>/<key> for the
+    Taskserver, where the key segment is a private
+    key (shown as a UUID in the task-sync(5)
+    examples). No existing target reached that file.
+    The stored key is caught by the
+    taskd_credentials_key pattern anchored on the
+    taskd.credentials assignment and guarded to this
+    path. No local .taskrc existed on kohaku-01, so
+    the fixture layout is documentation-based.
+    """
+    candidate = home / ".taskrc"
+    if candidate.is_file():
+        yield candidate
 
 
 def iter_poezio_targets(home: Path):
@@ -14730,6 +14773,12 @@ def run(
             targets.extend(vdirsyncer_files)
         else:
             print("note: vdirsyncer config not found, skipped", file=sys.stderr)
+    if only in (None, "taskwarrior"):
+        taskwarrior_files = list(iter_taskwarrior_targets(home))
+        if taskwarrior_files:
+            targets.extend(taskwarrior_files)
+        else:
+            print("note: taskwarrior config not found, skipped", file=sys.stderr)
     if only in (None, "poezio"):
         poezio_files = list(iter_poezio_targets(home))
         if poezio_files:
@@ -16253,6 +16302,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("ncmpcpp")
     only_argument.choices.append("pianobar")
     only_argument.choices.append("vdirsyncer")
+    only_argument.choices.append("taskwarrior")
     only_argument.choices.append("poezio")
     only_argument.choices.append("fdm")
     only_argument.choices.append("sublime-music")
