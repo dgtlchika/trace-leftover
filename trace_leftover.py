@@ -4626,6 +4626,14 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        "toot_access_token",
+        re.compile(
+            rb'(?:^|[{,])[ \t\r\n]*"access_token"[ \t\r\n]*:'
+            rb'[ \t\r\n]*"((?:[^"\\\r\n]|\\[^\r\n])+)"[ \t\r\n]*(?=[,}]|$)'
+        ),
+        1,
+    ),
+    (
         "legendary_token",
         re.compile(
             rb'(?:^|[{,])[ \t\r\n]*"(?:access_token|refresh_token)"[ \t\r\n]*:'
@@ -5561,6 +5569,8 @@ def scan_bytes(
                     (len(parts) == 6 and parts[:4] == (".config", "obs-studio", "basic", "profiles")
                      or len(parts) == 7 and parts[:5] == ("Library", "Application Support", "obs-studio", "basic", "profiles"))):
                 continue
+        if name == "toot_access_token" and path != ".config/toot/config.json":
+            continue
         if name == "legendary_token" and path != ".config/legendary/user.json":
             continue
         if name == "cloudflared_tunnel_secret":
@@ -9005,6 +9015,13 @@ def iter_akamai_targets(home: Path):
     the dedicated akamai_edgerc_secret pattern.
     '''
     candidate = home / ".edgerc"
+    if candidate.is_file():
+        yield candidate
+
+
+def iter_toot_targets(home: Path):
+    """Yield toot's per-user configuration file, if present."""
+    candidate = home / ".config" / "toot" / "config.json"
     if candidate.is_file():
         yield candidate
 
@@ -14307,6 +14324,12 @@ def run(
             targets.extend(akamai_files)
         else:
             print("note: akamai config file not found, skipped", file=sys.stderr)
+    if only in (None, "toot"):
+        toot_files = list(iter_toot_targets(home))
+        if toot_files:
+            targets.extend(toot_files)
+        else:
+            print("note: toot config file not found, skipped", file=sys.stderr)
     if only in (None, "legendary"):
         legendary_files = list(iter_legendary_targets(home))
         if legendary_files:
@@ -15570,6 +15593,7 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Scan only one agent's records.",
     )
+    only_argument.choices.append("toot")
     only_argument.choices.append("legendary")
     only_argument.choices.append("obsstudio")
     only_argument.choices.append("neomutt")
