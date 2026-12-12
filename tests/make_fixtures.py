@@ -64,6 +64,7 @@ DUMMIES: dict[str, str] = {
     "medusa_api_key": "d4" * 16,
     "plex_token": "PlexDummyToken123456",
     "navidrome_lastfm_secret": "e5" * 16,
+    "nzbhydra_api_key": "NzbHydraDummyKey1234567890",
     "transmission_rpc_password": "{" + "a1" * 20 + "TrSalt99",
     "qbittorrent_password_hash": "A" * 22 + "==" + ":" + "B" * 86 + "==",
     "syncthing_api_key": "sY7k" * 8,
@@ -2741,6 +2742,17 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (root / ".couchpotato").mkdir(parents=True, exist_ok=True)
     (root / ".couchpotato" / "settings.conf").write_text(
         "[core]\napi_key = " + DUMMIES["couchpotato_api_key"] + "\n",
+        encoding="utf-8",
+    )
+
+    # --- nzbhydra (nzbhydra): ~/.config/NZBHydra2/nzbhydra.yml
+    # Per the docs verified 2026-12-12, the per-user
+    # config file is ~/.config/NZBHydra2/nzbhydra.yml
+    # and the instance API key is stored as the
+    # apiKey value under the main: section.
+    (root / ".config" / "NZBHydra2").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "NZBHydra2" / "nzbhydra.yml").write_text(
+        "main:\n  apiKey: " + DUMMIES["nzbhydra_api_key"] + "\n",
         encoding="utf-8",
     )
 
@@ -5514,6 +5526,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.xml", "readarr_api_key"),
     ("config.xml", "whisparr_api_key"),
     ("settings.conf", "couchpotato_api_key"),
+    ("nzbhydra.yml", "nzbhydra_api_key"),
     ("navidrome.toml", "navidrome_lastfm_secret"),
     ("Preferences.xml", "plex_token"),
     ("config.ini", "medusa_api_key"),

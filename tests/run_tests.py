@@ -1792,6 +1792,17 @@ def main() -> int:
             and len(payload_couchpotato["findings"]) > 0,
         )
 
+        proc_nzbhydra = run_cli(home, "--json", "--only", "nzbhydra")
+        payload_nzbhydra = json.loads(proc_nzbhydra.stdout)
+        check(
+            "--only nzbhydra scans only the nzbhydra config file",
+            all(
+                Path(f["path"]).name == "nzbhydra.yml"
+                for f in payload_nzbhydra["findings"]
+            )
+            and len(payload_nzbhydra["findings"]) > 0,
+        )
+
         proc_navidrome = run_cli(home, "--json", "--only", "navidrome")
         payload_navidrome = json.loads(proc_navidrome.stdout)
         check(
