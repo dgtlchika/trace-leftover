@@ -9,6 +9,8 @@ version tag is cut.
 
 ### Added
 
+- New scan target: borgmatic (`borgmatic`). Scan the current `~/.config/borgmatic/config.yaml` and legacy `~/.config/borgmatic.d/config.yaml` for plaintext `encryption_passphrase` values, reported under the `borgmatic_passphrase` pattern.
+
 - New scan target: OBS Studio (obsstudio). Scan each profile's `service.json` under the Linux and macOS configuration roots for plaintext stream keys, with masked output.
 
 - New scan target: Signal Desktop (signal). Signal Desktop stores its local configuration at `~/.config/Signal/config.json` on Linux and `~/Library/Application Support/Signal/config.json` on macOS; the JSON `key` field is the SQLCipher key for the local message store, stored as plaintext hexadecimal. A dedicated `signal_db_key` pattern is anchored to a full JSON `key` line containing exactly 64 hexadecimal characters. Fixtures cover both platform paths with dummy keys; the path-mutation check confirms that breaking those candidates removes only the Signal expected pair and `--only signal` findings.

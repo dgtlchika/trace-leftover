@@ -144,6 +144,57 @@ def test_pattern_summary() -> None:
               empty.returncode == 0 and "Findings by pattern:" not in empty.stdout)
 
 
+def test_borgmatic() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp) / "home"
+        paths = {home / ".config" / dirname / "config.yaml"
+                 for dirname in ("borgmatic", "borgmatic.d")}
+        secret = DUMMIES["borgmatic_passphrase"]
+        for path in paths:
+            path.parent.mkdir(parents=True)
+            path.write_text(f"storage:\n  encryption_passphrase: {secret}\n", encoding="utf-8")
+        unrelated = home / ".config" / "borgmatic" / "other.yaml"
+        unrelated.write_text(f"encryption_passphrase: {secret}\n", encoding="utf-8")
+
+        def found_paths(*args: str) -> set[Path]:
+            proc = run_cli(home, "--json", *args)
+            return {home / f["path"] for f in json.loads(proc.stdout)["findings"]
+                    if f["pattern"] == "borgmatic_passphrase"}
+
+        check("borgmatic default scan finds both config paths", found_paths() == paths)
+        check("--only borgmatic finds both config paths", found_paths("--only", "borgmatic") == paths)
+        selected = run_cli(home, "--json", "--only", "borgmatic")
+        selected_findings = json.loads(selected.stdout)["findings"]
+        check("--only borgmatic scans no unrelated files",
+              selected.returncode == 1
+              and {home / f["path"] for f in selected_findings} == paths
+              and secret not in selected.stdout)
+        for path in paths:
+            renamed = path.with_suffix(".missing")
+            path.rename(renamed)
+            check(f"borgmatic path mutation removes only {path.parent.name}",
+                  found_paths() == paths - {path}
+                  and found_paths("--only", "borgmatic") == paths - {path})
+            renamed.rename(path)
+
+        for index, value in enumerate((secret, f"'{secret}'", f'"{secret}"', f"{secret} # comment")):
+            result = trace_leftover.scan_bytes(f"  encryption_passphrase: {value}\n".encode())
+            check(f"borgmatic passphrase value shape {index}",
+                  result.get("borgmatic_passphrase", {}).get("samples")
+                  == [trace_leftover.mask(secret.encode())])
+        for line in ("# encryption_passphrase: ignored", "other_encryption_passphrase: ignored",
+                     "text encryption_passphrase: ignored", "encryption_passphrase: # comment",
+                     "encryption_passphrase:"):
+            check(f"borgmatic ignores non-values {line!r}",
+                  "borgmatic_passphrase" not in trace_leftover.scan_bytes((line + "\n").encode()))
+        for value in ("with spaces", "hash#inside", 'escaped\\"quote'):
+            line = f'  encryption_passphrase: "{value}" # comment\r\n'
+            result = trace_leftover.scan_bytes(line.encode())
+            check(f"borgmatic preserves quoted value {value!r}",
+                  result.get("borgmatic_passphrase", {}).get("samples")
+                  == [trace_leftover.mask(value.encode())])
+
+
 def test_obsstudio() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -264,6 +315,7 @@ def test_netrc() -> None:
 def main() -> int:
     test_baseline()
     test_pattern_summary()
+    test_borgmatic()
     test_obsstudio()
     test_authinfo_pattern()
     test_netrc()
