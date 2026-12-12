@@ -4076,6 +4076,13 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        "httpie_session_authorization",
+        re.compile(
+            rb'"(?i:authorization)"\s*:\s*"((?:\\.|[^"\\\r\n])+)"'
+        ),
+        1,
+    ),
+    (
         # Sentinel Hub OAuth client secrets have no format
         # prefix of their own: the sentinelhub-py
         # configuration documentation (verified 2026-12-12)
@@ -5609,6 +5616,11 @@ def scan_bytes(
             continue
         if name == "ecmwfapi_key" and path != ".ecmwfapirc":
             continue
+        if name == "httpie_session_authorization":
+            parts = Path(path).parts
+            in_sessions_tree = parts[:3] == (".config", "httpie", "sessions")
+            if len(parts) < 5 or not in_sessions_tree or parts[-1] != "session.json":
+                continue
         if name == "sentinelhub_client_secret" and path != ".config/sentinelhub/config.toml":
             continue
         if name == "authinfo_password" and path != ".authinfo":
@@ -8141,6 +8153,14 @@ def iter_ecmwfapi_targets(home: Path):
     candidate = home / ".ecmwfapirc"
     if candidate.is_file():
         yield candidate
+
+
+def iter_httpie_targets(home: Path):
+    """Yield HTTPie session files under ~/.config/httpie/sessions."""
+    sessions = home / ".config" / "httpie" / "sessions"
+    for path in _iter_tree(sessions):
+        if path.name == "session.json":
+            yield path
 
 
 def iter_cloudflared_targets(home: Path):
@@ -14160,6 +14180,12 @@ def run(
             targets.extend(ecmwfapi_files)
         else:
             print("note: ecmwfapi config not found, skipped", file=sys.stderr)
+    if only in (None, "httpie"):
+        httpie_files = list(iter_httpie_targets(home))
+        if httpie_files:
+            targets.extend(httpie_files)
+        else:
+            print("note: HTTPie sessions not found, skipped", file=sys.stderr)
     if only in (None, "cloudflared"):
         cloudflared_files = list(iter_cloudflared_targets(home))
         if cloudflared_files:
@@ -15654,6 +15680,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("conda")
     only_argument.choices.append("cdsapi")
     only_argument.choices.append("ecmwfapi")
+    only_argument.choices.append("httpie")
     only_argument.choices.append("pip")
     only_argument.choices.append("cloudflared")
     only_argument.choices.append("sentinelhub")
