@@ -2747,6 +2747,24 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- komga (komga): ~/.config/Komga/application.yml
+    # Per Komga's social-login documentation, the
+    # OAuth2 provider Client Secret is stored in
+    # application.yml as the plain-text
+    # client-secret value; QuickBox places the
+    # per-user file under ~/.config/Komga.
+    (root / ".config" / "Komga").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "Komga" / "application.yml").write_text(
+        "spring:\n"
+        "  security:\n"
+        "    oauth2:\n"
+        "      client:\n"
+        "        registration:\n"
+        "          google:\n"
+        "            client-secret: " + DUMMIES["generic_assignment"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- glances (glances): ~/.config/glances/glances.conf
     # Per the Glances configuration documentation,
     # the per-user config file is $XDG_CONFIG_HOME/
@@ -5569,6 +5587,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.xml", "readarr_api_key"),
     ("config.xml", "whisparr_api_key"),
     ("settings.conf", "couchpotato_api_key"),
+    ("application.yml", "generic_assignment"),
     ("glances.conf", "generic_assignment"),
     ("notifiarr.conf", "notifiarr_api_key"),
     ("config.toml", "autobrr_session_secret"),

@@ -1792,6 +1792,17 @@ def main() -> int:
             and len(payload_couchpotato["findings"]) > 0,
         )
 
+        proc_komga = run_cli(home, "--json", "--only", "komga")
+        payload_komga = json.loads(proc_komga.stdout)
+        check(
+            "--only komga scans only the komga config file",
+            all(
+                Path(f["path"]).name == "application.yml"
+                for f in payload_komga["findings"]
+            )
+            and len(payload_komga["findings"]) > 0,
+        )
+
         proc_glances = run_cli(home, "--json", "--only", "glances")
         payload_glances = json.loads(proc_glances.stdout)
         check(
