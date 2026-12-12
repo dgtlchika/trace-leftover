@@ -177,9 +177,9 @@ def test_borgmatic() -> None:
                   and found_paths("--only", "borgmatic") == paths - {path})
             renamed.rename(path)
 
-        for value in (secret, f"'{secret}'", f'"{secret}"', f"{secret} # comment"):
+        for index, value in enumerate((secret, f"'{secret}'", f'"{secret}"', f"{secret} # comment")):
             result = trace_leftover.scan_bytes(f"  encryption_passphrase: {value}\n".encode())
-            check(f"borgmatic passphrase value shape {value!r}",
+            check(f"borgmatic passphrase value shape {index}",
                   result.get("borgmatic_passphrase", {}).get("samples")
                   == [trace_leftover.mask(secret.encode())])
         for line in ("# encryption_passphrase: ignored", "other_encryption_passphrase: ignored",
