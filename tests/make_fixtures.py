@@ -49,6 +49,7 @@ DUMMIES: dict[str, str] = {
     "sabnzbd_api_key": "5ab" + "cd" * 14 + "e",
     "nzbget_password": "Nz" * 12,
     "sonarr_api_key": "a1" * 16,
+    "qbittorrent_password_hash": "A" * 22 + "==" + ":" + "B" * 86 + "==",
     "syncthing_api_key": "sY7k" * 8,
     "gftp_password": "gftp-dummy-pass-1234",
     "ncftp_password": "Tm" * 12,
@@ -2616,6 +2617,18 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (root / ".config" / "aria2").mkdir(parents=True, exist_ok=True)
     (root / ".config" / "aria2" / "aria2.conf").write_text(
         "http-proxy-passwd=" + DUMMIES["generic_assignment"] + "\n",
+        encoding="utf-8",
+    )
+
+    # --- qbittorrent (qbittorrent): ~/.config/qBittorrent/qBittorrent.conf
+    # Per the Gentoo wiki verified 2026-12-12, the
+    # main configuration file is
+    # ~/.config/qBittorrent/qBittorrent.conf and the
+    # WebUI password hash is the [Preferences]
+    # WebUI\Password_PBKDF2 @ByteArray value.
+    (root / ".config" / "qBittorrent").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "qBittorrent" / "qBittorrent.conf").write_text(
+        "[Preferences]\nWebUI\\Password_PBKDF2=\"@ByteArray(" + DUMMIES["qbittorrent_password_hash"] + ")\"\n",
         encoding="utf-8",
     )
 
@@ -5313,6 +5326,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.xml", "sonarr_api_key"),
     ("config.xml", "syncthing_api_key"),
     ("ServerConfig.json", "generic_assignment"),
+    ("qBittorrent.conf", "qbittorrent_password_hash"),
     ("aria2.conf", "generic_assignment"),
     ("bookmarks", "gftp_password"),
     ("bookmarks", "ncftp_password"),

@@ -1682,6 +1682,17 @@ def main() -> int:
             and len(payload_aria2["findings"]) > 0,
         )
 
+        proc_qbittorrent = run_cli(home, "--json", "--only", "qbittorrent")
+        payload_qbittorrent = json.loads(proc_qbittorrent.stdout)
+        check(
+            "--only qbittorrent scans only the qbittorrent config file",
+            all(
+                Path(f["path"]).name == "qBittorrent.conf"
+                for f in payload_qbittorrent["findings"]
+            )
+            and len(payload_qbittorrent["findings"]) > 0,
+        )
+
         proc_jackett = run_cli(home, "--json", "--only", "jackett")
         payload_jackett = json.loads(proc_jackett.stdout)
         check(
