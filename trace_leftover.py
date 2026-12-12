@@ -4035,6 +4035,11 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        "pip_index_password",
+        re.compile(rb"(?i)\bhttps?://[^:/?#@\s]*:([^/?#@\s]+)@[^/?#@\s:]+"),
+        1,
+    ),
+    (
         "mailrc_password",
         re.compile(
             rb"(?im)^[ \t]*(?:set[ \t]+smtp-auth-password[ \t]*=[ \t]*"
@@ -5543,6 +5548,8 @@ def scan_bytes(
         if name == "legendary_token" and path != ".config/legendary/user.json":
             continue
         if name == "mailrc_password" and path != ".mailrc":
+            continue
+        if name == "pip_index_password" and path not in (".config/pip/pip.conf", ".pip/pip.conf"):
             continue
         if name == "cdsapi_key" and path != ".cdsapirc":
             continue
@@ -8018,6 +8025,13 @@ def iter_fetchmail_targets(home: Path):
     candidate = home / ".fetchmailrc"
     if candidate.is_file():
         yield candidate
+
+
+def iter_pip_targets(home: Path):
+    """Yield the current and legacy per-user pip configuration files."""
+    for candidate in (home / ".config" / "pip" / "pip.conf", home / ".pip" / "pip.conf"):
+        if candidate.is_file():
+            yield candidate
 
 
 def iter_mailrc_targets(home: Path):
@@ -14028,6 +14042,12 @@ def run(
             targets.extend(mailrc_files)
         else:
             print("note: mailrc config not found, skipped", file=sys.stderr)
+    if only in (None, "pip"):
+        pip_files = list(iter_pip_targets(home))
+        if pip_files:
+            targets.extend(pip_files)
+        else:
+            print("note: pip config not found, skipped", file=sys.stderr)
     if only in (None, "cdsapi"):
         cdsapi_files = list(iter_cdsapi_targets(home))
         if cdsapi_files:
@@ -15514,6 +15534,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("mailrc")
     only_argument.choices.append("cdsapi")
     only_argument.choices.append("ecmwfapi")
+    only_argument.choices.append("pip")
     parser.add_argument(
         "--json",
         action="store_true",
