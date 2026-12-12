@@ -388,7 +388,7 @@ Detection patterns: OpenAI (`sk-…`), Anthropic (`sk-ant-…`), GitHub
 (`ghp_…` / `github_pat_…`), AWS access key IDs (`AKIA…` / `ASIA…`), Slack
 (`xox[baprs]-…`), Google API keys (`AIza…`), GitHub's other token prefixes
 (`gho_…` / `ghu_…` / `ghs_…` / `ghr_…`), GitLab (`glpat-…`),
-Hugging Face (`hf_…`), xAI (`xai-…`), npm (`npm_…`), Stripe (`sk_live_…` / `whsec_…`), SendGrid (`SG.…`), PyPI (`pypi-…`), Groq (`gsk_…`), Perplexity (`pplx-…`), Replicate (`r8_…`), Resend (`re_…`), Linear (`lin_api_…`), Notion (`ntn_…`), Twilio (`SK…`), Discord webhook URLs (`discord.com/api/webhooks/…`), Slack webhook URLs (`hooks.slack.com/services/…`), Telegram bot tokens (`<id>:<secret>`), database / broker connection URLs with an embedded password (`postgres://user:...@host`, also MySQL / MongoDB / Redis / AMQP), Shopify access tokens
+Hugging Face (`hf_…`), xAI (`xai-…`), npm (`npm_…`), Stripe (`sk_live_…` / `whsec_…`), SendGrid (`SG.…`), PyPI (`pypi-…`), Groq (`gsk_…`), Perplexity (`pplx-…`), Replicate (`r8_…`), Resend (`re_…`), Linear (`lin_api_…`), Notion (`ntn_…`), Twilio (`SK…`), Discord webhook URLs (`discord.com/api/webhooks/…`), Slack webhook URLs (`hooks.slack.com/services/…`), Telegram bot tokens (`<id>:<secret>`), NATS NKey seeds (`S[UAOPC]…`), database / broker connection URLs with an embedded password (`postgres://user:...@host`, also MySQL / MongoDB / Redis / AMQP), Shopify access tokens
 (`shpat_…` / `shpca_…` / `shppa_…` / `shpss_…`), DigitalOcean personal access tokens (`dop_v1_…`), Grafana service account tokens
 (`glsa_…`), HashiCorp Vault tokens (`hvs.…` / `hvb.…`), Sentry auth tokens
 (`sntryu_…` / `sntrys_…`), Doppler tokens (`dp.ct.…` / `dp.pt.…` /

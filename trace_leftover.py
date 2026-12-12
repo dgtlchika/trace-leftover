@@ -243,6 +243,25 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # NATS NKey seeds are 58 characters: "S" plus a
+        # type letter (U user / A account / O operator /
+        # P cluster / C server) plus 56 base32 (A-Z2-7)
+        # characters. Per the NATS documentation
+        # (verified 2026-12-13), a credentials (.creds)
+        # file concatenates the user JWT with the
+        # private NKey seed under a "BEGIN USER NKEY
+        # SEED" marker, and the seed alone can sign and
+        # prove identity, so NKEYs are treated as
+        # secrets. Messaging wiring runs inside agent
+        # sessions, so a seed pasted into a transcript
+        # only surfaced behind a named assignment
+        # before. Public NKeys are 56 characters and do
+        # not start with "S", so they do not match.
+        "nats_nkey_seed",
+        re.compile(rb"S[UAOPC][A-Z2-7]{56}"),
+        0,
+    ),
+    (
         # Database / broker connection URLs embed the password in the
         # userinfo: scheme://user:password@host. Agent sessions
         # routinely set DATABASE_URL / REDIS_URL and paste connection

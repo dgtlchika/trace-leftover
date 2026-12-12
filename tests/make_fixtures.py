@@ -143,6 +143,7 @@ DUMMIES: dict[str, str] = {
     "discord_webhook_url": "https://discord.com/api/webhooks/" + "1" * 18 + "/" + "H" * 68,
     "slack_webhook_url": "https://hooks.slack.com/services/" + "T" + "1" * 10 + "/" + "B" + "2" * 10 + "/" + "I" * 24,
     "telegram_bot_token": "123456789" + ":" + "J" * 35,
+    "nats_nkey_seed": "SU" + "K7" * 28,
     "database_connection_url": "postgres://" + "dbuser" + ":" + "P" * 20 + "@db.example.com:5432/app",
     "shopify_access_token": "shpat_" + "a1" * 16,
     "digitalocean_token": "dop_v1_" + "b2" * 32,
@@ -463,6 +464,7 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + _jsonl_line(f"notify via {DUMMIES['discord_webhook_url']} please")
         + _jsonl_line(f"slack notify via {DUMMIES['slack_webhook_url']} please")
         + _jsonl_line(f"telegram bot {DUMMIES['telegram_bot_token']} for alerts")
+        + _jsonl_line(f"nats seed {DUMMIES['nats_nkey_seed']} for the cluster")
         + _jsonl_line(f"database url {DUMMIES['database_connection_url']} for the app")
         + _jsonl_line(f"shopify token {DUMMIES['shopify_access_token']} for the store")
         + _jsonl_line(f"digitalocean token {DUMMIES['digitalocean_token']} for infra")
@@ -6267,6 +6269,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("rollout-fixture.jsonl", "discord_webhook_url"),
     ("rollout-fixture.jsonl", "slack_webhook_url"),
     ("rollout-fixture.jsonl", "telegram_bot_token"),
+    ("rollout-fixture.jsonl", "nats_nkey_seed"),
     ("rollout-fixture.jsonl", "database_connection_url"),
     ("rollout-fixture.jsonl", "shopify_access_token"),
     ("rollout-fixture.jsonl", "digitalocean_token"),
