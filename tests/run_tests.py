@@ -1847,6 +1847,16 @@ def main() -> int:
             and len(payload_kavita["findings"]) > 0,
         )
 
+        proc_aerc = run_cli(home, "--json", "--only", "aerc")
+        payload_aerc = json.loads(proc_aerc.stdout)
+        check(
+            "--only aerc detects only credential URLs in accounts.conf",
+            len(payload_aerc["findings"]) == 1
+            and Path(payload_aerc["findings"][0]["path"]).name == "accounts.conf"
+            and payload_aerc["findings"][0]["pattern"] == "aerc_url_password"
+            and payload_aerc["findings"][0]["count"] == 3,
+        )
+
         proc_komga = run_cli(home, "--json", "--only", "komga")
         payload_komga = json.loads(proc_komga.stdout)
         check(
