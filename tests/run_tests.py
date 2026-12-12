@@ -1781,6 +1781,17 @@ def main() -> int:
             and len(payload_whisparr["findings"]) > 0,
         )
 
+        proc_headphones = run_cli(home, "--json", "--only", "headphones")
+        payload_headphones = json.loads(proc_headphones.stdout)
+        check(
+            "--only headphones scans only the headphones config file",
+            all(
+                Path(f["path"]).name == "config.ini"
+                for f in payload_headphones["findings"]
+            )
+            and len(payload_headphones["findings"]) > 0,
+        )
+
         proc_lazylibrarian = run_cli(home, "--json", "--only", "lazylibrarian")
         payload_lazylibrarian = json.loads(proc_lazylibrarian.stdout)
         check(
