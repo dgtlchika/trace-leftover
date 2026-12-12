@@ -1792,6 +1792,17 @@ def main() -> int:
             and len(payload_couchpotato["findings"]) > 0,
         )
 
+        proc_listenarr = run_cli(home, "--json", "--only", "listenarr")
+        payload_listenarr = json.loads(proc_listenarr.stdout)
+        check(
+            "--only listenarr scans only the listenarr config file",
+            all(
+                Path(f["path"]).name == "config.json"
+                for f in payload_listenarr["findings"]
+            )
+            and len(payload_listenarr["findings"]) > 0,
+        )
+
         proc_komga = run_cli(home, "--json", "--only", "komga")
         payload_komga = json.loads(proc_komga.stdout)
         check(

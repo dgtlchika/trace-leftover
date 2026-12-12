@@ -51,6 +51,7 @@ DUMMIES: dict[str, str] = {
     "sonarr_api_key": "a1" * 16,
     "tautulli_api_key": "b2" * 16,
     "bazarr_api_key": "c3" * 16,
+    "listenarr_api_key": "f7" * 16,
     "radarr_api_key": "d4" * 16,
     "lidarr_api_key": "e5" * 16,
     "prowlarr_api_key": "f6" * 16,
@@ -2744,6 +2745,17 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (root / ".couchpotato").mkdir(parents=True, exist_ok=True)
     (root / ".couchpotato" / "settings.conf").write_text(
         "[core]\napi_key = " + DUMMIES["couchpotato_api_key"] + "\n",
+        encoding="utf-8",
+    )
+
+    # --- listenarr (listenarr): ~/.config/Listenarr/config/config.json
+    # Per QuickBox's Listenarr documentation, the
+    # API key Listenarr generates on first start is
+    # the top-level ApiKey value of config.json,
+    # read back with jq -r .ApiKey.
+    (root / ".config" / "Listenarr" / "config").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "Listenarr" / "config" / "config.json").write_text(
+        '{\n  "ApiKey": "' + DUMMIES["listenarr_api_key"] + '",\n  "Port": 9494\n}\n',
         encoding="utf-8",
     )
 
@@ -5587,6 +5599,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.xml", "readarr_api_key"),
     ("config.xml", "whisparr_api_key"),
     ("settings.conf", "couchpotato_api_key"),
+    ("config.json", "listenarr_api_key"),
     ("application.yml", "generic_assignment"),
     ("glances.conf", "generic_assignment"),
     ("notifiarr.conf", "notifiarr_api_key"),
