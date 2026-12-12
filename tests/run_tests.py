@@ -1792,6 +1792,17 @@ def main() -> int:
             and len(payload_couchpotato["findings"]) > 0,
         )
 
+        proc_plex = run_cli(home, "--json", "--only", "plex")
+        payload_plex = json.loads(proc_plex.stdout)
+        check(
+            "--only plex scans only the plex preferences file",
+            all(
+                Path(f["path"]).name == "Preferences.xml"
+                for f in payload_plex["findings"]
+            )
+            and len(payload_plex["findings"]) > 0,
+        )
+
         proc_medusa = run_cli(home, "--json", "--only", "medusa")
         payload_medusa = json.loads(proc_medusa.stdout)
         check(

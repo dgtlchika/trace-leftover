@@ -4542,6 +4542,32 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Plex tokens are the `PlexOnlineToken="..."`
+        # attribute in Plex Media Server's
+        # Preferences.xml: Plex's own token
+        # documentation (via Plexopedia, verified
+        # 2026-12-12) states the Linux location is
+        # $PLEX_HOME/Library/Application Support/
+        # Plex Media Server/Preferences.xml and the
+        # value is PlexOnlineToken. The token is
+        # the account credential that authenticates
+        # the server (and API clients using the
+        # X-Plex-Token header) and is stored in
+        # plain text as an XML attribute. A
+        # dedicated pattern is anchored on the
+        # `PlexOnlineToken="` attribute shape so
+        # the finding is labelled precisely (see
+        # iter_plex_targets). Documented example
+        # tokens are 20 alphanumeric characters;
+        # the pattern accepts 20 characters of
+        # alphanumerics, underscore or hyphen.
+        "plex_token",
+        re.compile(
+            rb'PlexOnlineToken="([A-Za-z0-9_-]{20})"'
+        ),
+        1,
+    ),
+    (
         # Medusa API keys are the `api_key = ...`
         # line in Medusa's config.ini: QuickBox
         # docs verified 2026-12-12 state Medusa
@@ -8179,6 +8205,36 @@ def iter_couchpotato_targets(home: Path):
         home / ".couchpotato" / "settings.conf",
         home / ".config" / "couchpotato" / "settings.conf",
         home / ".config" / "CouchPotato" / "settings.conf",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
+def iter_plex_targets(home: Path):
+    '''Yield the Plex Media Server preferences file.
+
+    Plex Media Server keeps its server
+    preferences in Preferences.xml, which on
+    Linux lives in $PLEX_HOME/Library/
+    Application Support/Plex Media Server/
+    (verified 2026-12-12: Plex token
+    documentation lists that path and the
+    PlexOnlineToken value; for a per-user
+    install $PLEX_HOME is under the user's
+    home, and the macOS layout uses the same
+    Library/Application Support path under
+    the home). The file holds the account
+    token in plain text as the
+    PlexOnlineToken XML attribute; that token
+    authenticates the server and API clients.
+    No existing target reached this file.
+    The stored token is caught by the
+    plex_token pattern. No local Plex
+    configuration existed on kohaku-01, so
+    the fixture layout is documentation-based.
+    '''
+    for candidate in (
+        home / "Library" / "Application Support" / "Plex Media Server" / "Preferences.xml",
     ):
         if candidate.is_file():
             yield candidate
@@ -13101,6 +13157,12 @@ def run(
             targets.extend(couchpotato_files)
         else:
             print("note: couchpotato settings file not found, skipped", file=sys.stderr)
+    if only in (None, "plex"):
+        plex_files = list(iter_plex_targets(home))
+        if plex_files:
+            targets.extend(plex_files)
+        else:
+            print("note: plex preferences file not found, skipped", file=sys.stderr)
     if only in (None, "medusa"):
         medusa_files = list(iter_medusa_targets(home))
         if medusa_files:
@@ -14275,7 +14337,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr", "readarr", "mylar3", "whisparr", "lazylibrarian", "headphones", "sickchill", "couchpotato", "medusa"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr", "readarr", "mylar3", "whisparr", "lazylibrarian", "headphones", "sickchill", "couchpotato", "medusa", "plex"],
         default=None,
         help="Scan only one agent's records.",
     )

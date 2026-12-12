@@ -62,6 +62,7 @@ DUMMIES: dict[str, str] = {
     "sickchill_api_key": "d2" * 16,
     "couchpotato_api_key": "d3" * 16,
     "medusa_api_key": "d4" * 16,
+    "plex_token": "PlexDummyToken123456",
     "transmission_rpc_password": "{" + "a1" * 20 + "TrSalt99",
     "qbittorrent_password_hash": "A" * 22 + "==" + ":" + "B" * 86 + "==",
     "syncthing_api_key": "sY7k" * 8,
@@ -2739,6 +2740,17 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (root / ".couchpotato").mkdir(parents=True, exist_ok=True)
     (root / ".couchpotato" / "settings.conf").write_text(
         "[core]\napi_key = " + DUMMIES["couchpotato_api_key"] + "\n",
+        encoding="utf-8",
+    )
+
+    # --- plex (plex): ~/Library/Application Support/Plex Media Server/Preferences.xml
+    # Per the docs verified 2026-12-12, the preferences
+    # file is Preferences.xml in the Plex Media Server
+    # data directory and the account token is stored as
+    # the PlexOnlineToken XML attribute.
+    (root / "Library" / "Application Support" / "Plex Media Server").mkdir(parents=True, exist_ok=True)
+    (root / "Library" / "Application Support" / "Plex Media Server" / "Preferences.xml").write_text(
+        '<Preferences PlexOnlineToken="' + DUMMIES["plex_token"] + '" PlexOnlineUsername="fixture-user"/>\n',
         encoding="utf-8",
     )
 
@@ -5489,6 +5501,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.xml", "readarr_api_key"),
     ("config.xml", "whisparr_api_key"),
     ("settings.conf", "couchpotato_api_key"),
+    ("Preferences.xml", "plex_token"),
     ("config.ini", "medusa_api_key"),
     ("config.ini", "sickchill_api_key"),
     ("config.ini", "headphones_api_key"),
