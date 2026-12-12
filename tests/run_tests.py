@@ -1726,6 +1726,17 @@ def main() -> int:
             and len(payload_syncthing["findings"]) > 0,
         )
 
+        proc_tautulli = run_cli(home, "--json", "--only", "tautulli")
+        payload_tautulli = json.loads(proc_tautulli.stdout)
+        check(
+            "--only tautulli scans only the tautulli config file",
+            all(
+                Path(f["path"]).name == "config.ini"
+                for f in payload_tautulli["findings"]
+            )
+            and len(payload_tautulli["findings"]) > 0,
+        )
+
         proc_sonarr = run_cli(home, "--json", "--only", "sonarr")
         payload_sonarr = json.loads(proc_sonarr.stdout)
         check(

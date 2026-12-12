@@ -49,6 +49,7 @@ DUMMIES: dict[str, str] = {
     "sabnzbd_api_key": "5ab" + "cd" * 14 + "e",
     "nzbget_password": "Nz" * 12,
     "sonarr_api_key": "a1" * 16,
+    "tautulli_api_key": "b2" * 16,
     "transmission_rpc_password": "{" + "a1" * 20 + "TrSalt99",
     "qbittorrent_password_hash": "A" * 22 + "==" + ":" + "B" * 86 + "==",
     "syncthing_api_key": "sY7k" * 8,
@@ -2663,6 +2664,17 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (root / ".config" / "syncthing").mkdir(parents=True, exist_ok=True)
     (root / ".config" / "syncthing" / "config.xml").write_text(
         "<configuration>\n<gui>\n<apikey>" + DUMMIES["syncthing_api_key"] + "</apikey>\n</gui>\n</configuration>\n",
+        encoding="utf-8",
+    )
+
+    # --- tautulli (tautulli): ~/.config/Tautulli/config.ini
+    # Per the guides verified 2026-12-12, the
+    # per-user config file is
+    # ~/.config/Tautulli/config.ini and the API
+    # key is stored on an api_key line.
+    (root / ".config" / "Tautulli").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "Tautulli" / "config.ini").write_text(
+        "[General]\napi_key = " + DUMMIES["tautulli_api_key"] + "\n",
         encoding="utf-8",
     )
 
@@ -5337,6 +5349,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("sabnzbd.ini", "sabnzbd_api_key"),
     (".nzbget", "nzbget_password"),
     ("config.xml", "sonarr_api_key"),
+    ("config.ini", "tautulli_api_key"),
     ("config.xml", "syncthing_api_key"),
     ("ServerConfig.json", "generic_assignment"),
     ("settings.json", "transmission_rpc_password"),
