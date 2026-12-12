@@ -4541,6 +4541,11 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        "obs_stream_key",
+        re.compile(rb'(?m)^[ \t]*"key"[ \t]*:[ \t]*"((?:[^"\\\r\n]|\\[^\r\n])+)"[ \t]*,?[ \t]*\r?$'),
+        1,
+    ),
+    (
         # Signal Desktop stores its SQLCipher
         # database key as a 64-character hex
         # value in the `key` field of
@@ -5440,6 +5445,12 @@ def scan_bytes(
     if netrc:
         patterns.append(("netrc_password", iter_netrc_passwords(data), None))
     for name, matches, group in patterns:
+        if name == "obs_stream_key":
+            parts = Path(path).parts
+            if not (parts[-1:] == ("service.json",) and
+                    (len(parts) == 6 and parts[:4] == (".config", "obs-studio", "basic", "profiles")
+                     or len(parts) == 7 and parts[:5] == ("Library", "Application Support", "obs-studio", "basic", "profiles"))):
+                continue
         samples: list[str] = []
         seen: set[str] = set()
         count = 0
@@ -8634,6 +8645,15 @@ def iter_jellyseerr_targets(home: Path):
     ):
         if candidate.is_file():
             yield candidate
+
+
+def iter_obsstudio_targets(home: Path):
+    """Yield per-profile OBS Studio service settings on Linux and macOS."""
+    for base in (home / ".config", home / "Library" / "Application Support"):
+        profiles = base / "obs-studio" / "basic" / "profiles"
+        for candidate in sorted(profiles.glob("*/service.json")):
+            if candidate.is_file():
+                yield candidate
 
 
 def iter_gallerydl_targets(home: Path):
@@ -14017,6 +14037,12 @@ def run(
             targets.extend(kavita_files)
         else:
             print("note: kavita config file not found, skipped", file=sys.stderr)
+    if only in (None, "obsstudio"):
+        obsstudio_files = list(iter_obsstudio_targets(home))
+        if obsstudio_files:
+            targets.extend(obsstudio_files)
+        else:
+            print("note: obsstudio service files not found, skipped", file=sys.stderr)
     if only in (None, "signal"):
         signal_files = list(iter_signal_targets(home))
         if signal_files:
@@ -15256,6 +15282,7 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Scan only one agent's records.",
     )
+    only_argument.choices.append("obsstudio")
     only_argument.choices.append("neomutt")
     only_argument.choices.append("netrc")
     parser.add_argument(
