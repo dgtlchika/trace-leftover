@@ -4057,6 +4057,11 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        "remmina_password",
+        re.compile(rb"(?m)^[ \t]*password[ \t]*=[ \t]*([^ \t\r\n][^\r\n]*?)[ \t]*\r?$"),
+        1,
+    ),
+    (
         # ECMWF Web API keys have no format prefix of their
         # own: the ECMWF Web API documentation (ECMWF
         # Confluence "Install ECMWF API Key" / public datasets
@@ -5600,6 +5605,10 @@ def scan_bytes(
         if name == "cloudflared_tunnel_secret":
             parts = Path(path).parts
             if len(parts) != 2 or parts[0] != ".cloudflared" or not parts[1].endswith(".json"):
+                continue
+        if name == "remmina_password":
+            parts = Path(path).parts
+            if len(parts) != 4 or parts[:3] != (".local", "share", "remmina") or not parts[3].endswith(".remmina"):
                 continue
         if name == "mailrc_password" and path != ".mailrc":
             continue
@@ -8148,6 +8157,15 @@ def iter_cloudflared_targets(home: Path):
     for candidate in (home / ".cloudflared").glob("*.json"):
         if candidate.is_file():
             yield candidate
+
+
+def iter_remmina_targets(home: Path):
+    """Yield top-level Remmina connection files."""
+    for candidate in sorted((home / ".local" / "share" / "remmina").glob("*.remmina")):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_sentinelhub_targets(home: Path):
     """Yield the per-user Sentinel Hub configuration file.
 
@@ -14166,6 +14184,12 @@ def run(
             targets.extend(cloudflared_files)
         else:
             print("note: cloudflared credentials not found, skipped", file=sys.stderr)
+    if only in (None, "remmina"):
+        remmina_files = list(iter_remmina_targets(home))
+        if remmina_files:
+            targets.extend(remmina_files)
+        else:
+            print("note: remmina connections not found, skipped", file=sys.stderr)
     if only in (None, "sentinelhub"):
         sentinelhub_files = list(iter_sentinelhub_targets(home))
         if sentinelhub_files:
@@ -15656,6 +15680,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("ecmwfapi")
     only_argument.choices.append("pip")
     only_argument.choices.append("cloudflared")
+    only_argument.choices.append("remmina")
     only_argument.choices.append("sentinelhub")
     parser.add_argument(
         "--json",

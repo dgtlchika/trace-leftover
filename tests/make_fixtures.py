@@ -39,6 +39,7 @@ DUMMIES: dict[str, str] = {
     "cdsapi_key": "123456:" + "Cd" * 20,
     "ecmwfapi_key": "Ec" * 20,
     "cloudflared_tunnel_secret": "Q2" * 21 + "Q=",
+    "remmina_password": "Rm" * 20,
     "sentinelhub_client_secret": "Sh" * 20,
     "authinfo_password": "@Ai" * 8,
     "mutt_password": "Mu" * 12,
@@ -2483,6 +2484,13 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "TunnelID": "fixture-tunnel",
         "TunnelSecret": DUMMIES["cloudflared_tunnel_secret"],
     }), encoding="utf-8")
+
+    remmina = root / ".local" / "share" / "remmina"
+    remmina.mkdir(parents=True, exist_ok=True)
+    (remmina / "fixture.remmina").write_text(
+        "[remmina]\npassword=" + DUMMIES["remmina_password"] + "\n", encoding="utf-8"
+    )
+    (remmina / "empty.remmina").write_text("[remmina]\npassword=\n", encoding="utf-8")
 
     # --- sentinelhub (sentinelhub): ~/.config/sentinelhub/config.toml
     # Per the sentinelhub-py configuration documentation,
@@ -5856,6 +5864,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".cdsapirc", "cdsapi_key"),
     (".ecmwfapirc", "ecmwfapi_key"),
     ("fixture-tunnel.json", "cloudflared_tunnel_secret"),
+    ("fixture.remmina", "remmina_password"),
     ("config.toml", "sentinelhub_client_secret"),
     (".authinfo", "authinfo_password"),
     (".muttrc", "mutt_password"),

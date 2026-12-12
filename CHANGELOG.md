@@ -9,6 +9,7 @@ version tag is cut.
 
 ### Added
 
+- New scan target: Remmina (`remmina`). Scan top-level `~/.local/share/remmina/*.remmina` connection files for non-empty stored passwords, which are weakly protected and reported masked without decryption.
 - New scan target: conda (`conda`). Scan `~/.condarc` for tokens in channel URL `/t/<token>/` paths and passwords in URL userinfo, reported as `condarc_channel_secret`.
 - New scan target: pip (`pip`). Scan `~/.config/pip/pip.conf` and `~/.pip/pip.conf` for passwords embedded in package index URLs, using the path-guarded `pip_index_password` pattern.
 - New scan target: toot (`toot`). Scan `~/.config/toot/config.json` for plaintext account access tokens using the path-guarded `toot_access_token` pattern. The `--only toot` selector limits scanning to this file.
