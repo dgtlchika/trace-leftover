@@ -182,10 +182,182 @@ def test_bitcoin() -> None:
                   proc.returncode == 0 and json.loads(proc.stdout)["findings"] == [])
 
 
+def test_borgmatic() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp) / "home"
+        paths = {home / ".config" / dirname / "config.yaml"
+                 for dirname in ("borgmatic", "borgmatic.d")}
+        secret = DUMMIES["borgmatic_passphrase"]
+        for path in paths:
+            path.parent.mkdir(parents=True)
+            path.write_text(f"storage:\n  encryption_passphrase: {secret}\n", encoding="utf-8")
+        unrelated = home / ".config" / "borgmatic" / "other.yaml"
+        unrelated.write_text(f"encryption_passphrase: {secret}\n", encoding="utf-8")
+
+        def found_paths(*args: str) -> set[Path]:
+            proc = run_cli(home, "--json", *args)
+            return {home / f["path"] for f in json.loads(proc.stdout)["findings"]
+                    if f["pattern"] == "borgmatic_passphrase"}
+
+        check("borgmatic default scan finds both config paths", found_paths() == paths)
+        check("--only borgmatic finds both config paths", found_paths("--only", "borgmatic") == paths)
+        selected = run_cli(home, "--json", "--only", "borgmatic")
+        selected_findings = json.loads(selected.stdout)["findings"]
+        check("--only borgmatic scans no unrelated files",
+              selected.returncode == 1
+              and {home / f["path"] for f in selected_findings} == paths
+              and secret not in selected.stdout)
+        for path in paths:
+            renamed = path.with_suffix(".missing")
+            path.rename(renamed)
+            check(f"borgmatic path mutation removes only {path.parent.name}",
+                  found_paths() == paths - {path}
+                  and found_paths("--only", "borgmatic") == paths - {path})
+            renamed.rename(path)
+
+        for index, value in enumerate((secret, f"'{secret}'", f'"{secret}"', f"{secret} # comment")):
+            result = trace_leftover.scan_bytes(f"  encryption_passphrase: {value}\n".encode())
+            check(f"borgmatic passphrase value shape {index}",
+                  result.get("borgmatic_passphrase", {}).get("samples")
+                  == [trace_leftover.mask(secret.encode())])
+        for line in ("# encryption_passphrase: ignored", "other_encryption_passphrase: ignored",
+                     "text encryption_passphrase: ignored", "encryption_passphrase: # comment",
+                     "encryption_passphrase:"):
+            check(f"borgmatic ignores non-values {line!r}",
+                  "borgmatic_passphrase" not in trace_leftover.scan_bytes((line + "\n").encode()))
+        for value in ("with spaces", "hash#inside", 'escaped\\"quote'):
+            line = f'  encryption_passphrase: "{value}" # comment\r\n'
+            result = trace_leftover.scan_bytes(line.encode())
+            check(f"borgmatic preserves quoted value {value!r}",
+                  result.get("borgmatic_passphrase", {}).get("samples")
+                  == [trace_leftover.mask(value.encode())])
+
+
+def test_obsstudio() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        build_fixture_home(home)
+        linux = home / ".config" / "obs-studio" / "basic" / "profiles"
+        mac = home / "Library" / "Application Support" / "obs-studio" / "basic" / "profiles"
+        expected = {linux / "First" / "service.json", linux / "Second" / "service.json",
+                    mac / "Mac Profile" / "service.json"}
+        unrelated = linux / "First" / "other.json"
+        unrelated.write_text('  "key": "' + DUMMIES["obs_stream_key"] + '"\n', encoding="utf-8")
+
+        def checks() -> dict[str, bool]:
+            all_scan = run_cli(home, "--json")
+            only_scan = run_cli(home, "--json", "--only", "obsstudio")
+            if only_scan.returncode not in (0, 1):
+                return {"default": False, "selector": False}
+            all_findings = json.loads(all_scan.stdout)["findings"]
+            payload = json.loads(only_scan.stdout)
+            obs = [f for f in payload["findings"] if f["pattern"] == "obs_stream_key"]
+            return {
+                "default": {Path(f["path"]) for f in all_findings
+                            if f["pattern"] == "obs_stream_key"} == expected,
+                "selector": only_scan.returncode == 1 and payload["files_scanned"] == 3
+                            and {Path(f["path"]) for f in obs} == expected
+                            and len(payload["findings"]) == 3,
+            }
+
+        check("OBS default scan and selector discover every profile", all(checks().values()))
+        moved = linux / "First" / "service.json"
+        moved.rename(moved.with_name("service.json.disabled"))
+        failed = {name for name, ok in checks().items() if not ok}
+        check("OBS broken candidate path fails exactly the discovery checks",
+              failed == {"default", "selector"}, f"failed={failed}")
+        moved.with_name("service.json.disabled").rename(moved)
+
+        key_line = ('  "key": "' + DUMMIES["obs_stream_key"] + '"\n').encode()
+        obs_path = ".config/obs-studio/basic/profiles/First/service.json"
+        check("OBS key pattern ignores unrelated target paths",
+              "obs_stream_key" not in trace_leftover.scan_bytes(key_line, ".codex/service.json"))
+        check("OBS key pattern ignores unrelated or empty values",
+              all("obs_stream_key" not in trace_leftover.scan_bytes(data, obs_path)
+                  for data in (b'  "monkey": "long-value"\n', b'  "key": ""\n',
+                               b'prefix "key": "long-value"\n')))
+
+
+def test_authinfo_pattern() -> None:
+    secret = DUMMIES["authinfo_password"]
+    lines = (
+        f"machine imap.example.com login alice password {secret} port 993\n"
+        f'  machine smtp.example.com port 587 login "alice smith" password "{secret} !"\r\n'
+        f"machine password login alice password {secret}\n"
+        f"# machine imap.example.com login alice password {secret}\n"
+        f"notmachine imap.example.com login alice password {secret}\n"
+        f"machine imap.example.com login password {secret}\n"
+        f"machine imap.example.com login alice passwordeval {secret}\n"
+        "machine imap.example.com login alice password\n"
+    )
+    findings = trace_leftover.scan_bytes(lines.encode()).get("authinfo_password", {})
+    check("authinfo pattern matches only complete machine password fields",
+          findings.get("count") == 3
+          and findings.get("samples") == [
+              trace_leftover.mask(secret.encode()),
+              trace_leftover.mask((secret + " !").encode()),
+          ])
+def test_netrc() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        path = home / ".netrc"
+        secret = DUMMIES["netrc_password"]
+        fallback = DUMMIES["netrc_default_password"] + "#suffix"
+        path.write_text(
+            "# machine ignored password " + secret + "\n"
+            "password unrelated\n"
+            "machine ftp.example.com login password password \"" + secret + "\"\n"
+            "machine other.example\n login alice\n password\n " + fallback + "\n"
+            "default account example password short\n"
+            "macdef init\nmachine ignored password ignoredsecret\n\n"
+            "machine last.example login bob password " + secret + "\n",
+            encoding="utf-8",
+        )
+        before = path.read_bytes()
+        proc = run_cli(home, "--only", "netrc", "--json")
+        payload = json.loads(proc.stdout)
+        matches = [f for f in payload["findings"] if f["pattern"] == "netrc_password"]
+        check("netrc detects only entry passwords, including wrapped and quoted values",
+              proc.returncode == 1 and len(matches) == 1 and matches[0]["count"] == 4
+              and matches[0]["samples"] == [
+                  trace_leftover.mask(secret.encode()), trace_leftover.mask(fallback.encode()), "****"])
+        check("netrc selector scans only the candidate file",
+              all(Path(f["path"]) == path for f in payload["findings"]))
+        human = run_cli(home, "--only", "netrc")
+        check("netrc outputs mask passwords and leaves the file unchanged",
+              secret not in proc.stdout and fallback not in proc.stdout
+              and secret not in human.stdout and fallback not in human.stdout
+              and path.read_bytes() == before)
+        wandb = run_cli(home, "--only", "wandb", "--json")
+        check("wandb selector does not enable netrc password detection",
+              all(f["pattern"] != "netrc_password" for f in json.loads(wandb.stdout)["findings"]))
+
+        baseline = home / "baseline.json"
+        run_cli(home, "--only", "netrc", "--write-baseline", str(baseline))
+        filtered = run_cli(home, "--only", "netrc", "--json", "--baseline", str(baseline))
+        check("netrc passwords support baseline suppression",
+              filtered.returncode == 0 and not json.loads(filtered.stdout)["findings"])
+
+        original = trace_leftover.iter_netrc_targets
+        try:
+            trace_leftover.iter_netrc_targets = lambda root: original(root / "broken")
+            expected = {"netrc_password"}
+            findings, _, _ = trace_leftover.run(home, "netrc")
+            missing = expected - {f["pattern"] for f in findings}
+            check("breaking netrc candidate path misses exactly the netrc check",
+                  missing == expected)
+        finally:
+            trace_leftover.iter_netrc_targets = original
+
+
 def main() -> int:
     test_baseline()
     test_pattern_summary()
     test_bitcoin()
+    test_borgmatic()
+    test_obsstudio()
+    test_authinfo_pattern()
+    test_netrc()
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp) / "home"
         home.mkdir()
@@ -1548,6 +1720,26 @@ def main() -> int:
             and len(payload_fetchmail["findings"]) > 0,
         )
 
+        proc_authinfo = run_cli(home, "--json", "--only", "authinfo")
+        payload_authinfo = json.loads(proc_authinfo.stdout)
+        check(
+            "--only authinfo scans only the .authinfo file",
+            proc_authinfo.returncode == 1
+            and {(Path(f["path"]).name, f["pattern"]) for f in payload_authinfo["findings"]}
+            == {(".authinfo", "authinfo_password")},
+        )
+
+        (home / ".authinfo").rename(home / ".authinfo.gpg")
+        mutated = run_cli(home, "--json")
+        mutated_got = {(Path(f["path"]).name, f["pattern"])
+                       for f in json.loads(mutated.stdout)["findings"]}
+        mutated_only = run_cli(home, "--json", "--only", "authinfo")
+        check("broken authinfo path loses exactly its expected pair",
+              EXPECTED - mutated_got == {(".authinfo", "authinfo_password")})
+        check("broken authinfo path makes --only authinfo find nothing",
+              mutated_only.returncode == 0 and json.loads(mutated_only.stdout)["findings"] == [])
+        (home / ".authinfo.gpg").rename(home / ".authinfo")
+
         proc_mutt = run_cli(home, "--json", "--only", "mutt")
         payload_mutt = json.loads(proc_mutt.stdout)
         check(
@@ -1557,6 +1749,18 @@ def main() -> int:
                 for f in payload_mutt["findings"]
             )
             and len(payload_mutt["findings"]) > 0,
+        )
+
+        proc_neomutt = run_cli(home, "--json", "--only", "neomutt")
+        payload_neomutt = json.loads(proc_neomutt.stdout)
+        check(
+            "--only neomutt scans only NeoMutt config files and finds literal passwords",
+            {Path(f["path"]).name for f in payload_neomutt["findings"]}
+            == {"neomuttrc", ".neomuttrc"}
+            and all(f["pattern"] in {"neomutt_pass", "mutt_password"}
+                    for f in payload_neomutt["findings"])
+            and sum(f["count"] for f in payload_neomutt["findings"]
+                    if f["pattern"] == "neomutt_pass") == 3,
         )
 
         proc_offlineimap = run_cli(home, "--json", "--only", "offlineimap")
@@ -1853,6 +2057,39 @@ def main() -> int:
             and len(payload_jellyseerr["findings"]) > 0,
         )
 
+        proc_gallerydl = run_cli(home, "--json", "--only", "gallerydl")
+        payload_gallerydl = json.loads(proc_gallerydl.stdout)
+        check(
+            "--only gallerydl scans only the gallery-dl config file",
+            all(
+                Path(f["path"]).name == "config.json"
+                for f in payload_gallerydl["findings"]
+            )
+            and len(payload_gallerydl["findings"]) > 0,
+        )
+
+        proc_newsboat = run_cli(home, "--json", "--only", "newsboat")
+        payload_newsboat = json.loads(proc_newsboat.stdout)
+        check(
+            "--only newsboat scans only the newsboat config file",
+            all(
+                Path(f["path"]).name == "config"
+                for f in payload_newsboat["findings"]
+            )
+            and len(payload_newsboat["findings"]) > 0,
+        )
+
+        proc_overseerr = run_cli(home, "--json", "--only", "overseerr")
+        payload_overseerr = json.loads(proc_overseerr.stdout)
+        check(
+            "--only overseerr scans only the overseerr config file",
+            all(
+                Path(f["path"]).name == "settings.json"
+                for f in payload_overseerr["findings"]
+            )
+            and len(payload_overseerr["findings"]) > 0,
+        )
+
         proc_kavita = run_cli(home, "--json", "--only", "kavita")
         payload_kavita = json.loads(proc_kavita.stdout)
         check(
@@ -1875,6 +2112,76 @@ def main() -> int:
                 for f in payload_bitcoin["findings"]
             )
             and any(f["pattern"] == "bitcoin_rpcpassword" for f in payload_bitcoin["findings"]),
+        )
+
+        proc_signal = run_cli(home, "--json", "--only", "signal")
+        payload_signal = json.loads(proc_signal.stdout)
+        signal_paths = {
+            Path(f["path"]).relative_to(home).as_posix()
+            for f in payload_signal["findings"]
+        }
+        check(
+            "--only signal scans Linux and macOS config.json files with only the key pattern",
+            proc_signal.returncode == 1
+            and signal_paths
+            == {
+                ".config/Signal/config.json",
+                "Library/Application Support/Signal/config.json",
+            }
+            and all(f["pattern"] == "signal_db_key" for f in payload_signal["findings"]),
+        )
+
+        signal_candidates = (
+            home / ".config" / "Signal" / "config.json",
+            home / "Library" / "Application Support" / "Signal" / "config.json",
+        )
+        mutation_dir = Path(tmp) / "signal-path-mutation"
+        mutation_dir.mkdir()
+        moved_signal_candidates = []
+        try:
+            for index, candidate in enumerate(signal_candidates):
+                moved = mutation_dir / f"config-{index}.json"
+                candidate.rename(moved)
+                moved_signal_candidates.append((candidate, moved))
+
+            mutated_only_signal = run_cli(home, "--json", "--only", "signal")
+            mutated_signal_findings = json.loads(mutated_only_signal.stdout)["findings"]
+            mutated_scan = run_cli(home, "--json")
+            mutated_got = {
+                (Path(f["path"]).name, f["pattern"])
+                for f in json.loads(mutated_scan.stdout)["findings"]
+            }
+        finally:
+            for candidate, moved in moved_signal_candidates:
+                moved.rename(candidate)
+
+        signal_pair = ("config.json", "signal_db_key")
+        check(
+            "breaking both Signal candidate paths fails only the Signal pair and selector checks",
+            EXPECTED - mutated_got == {signal_pair}
+            and signal_pair in got
+            and mutated_only_signal.returncode == 0
+            and mutated_signal_findings == []
+            and (EXPECTED - {signal_pair}) <= mutated_got,
+        )
+
+        proc_himalaya = run_cli(home, "--json", "--only", "himalaya")
+        payload_himalaya = json.loads(proc_himalaya.stdout)
+        check(
+            "--only himalaya reports only the raw password in config.toml",
+            len(payload_himalaya["findings"]) == 1
+            and Path(payload_himalaya["findings"][0]["path"]).name == "config.toml"
+            and payload_himalaya["findings"][0]["pattern"] == "himalaya_passwd",
+        )
+
+        proc_aerc = run_cli(home, "--json", "--only", "aerc")
+        payload_aerc = json.loads(proc_aerc.stdout)
+        check(
+            "--only aerc detects only credential URLs in accounts.conf",
+            len(payload_aerc["findings"]) == 1
+            and Path(payload_aerc["findings"][0]["path"]).name == "accounts.conf"
+            and payload_aerc["findings"][0]["pattern"] == "aerc_url_password"
+            and payload_aerc["findings"][0]["count"] == 3,
         )
 
         proc_komga = run_cli(home, "--json", "--only", "komga")
