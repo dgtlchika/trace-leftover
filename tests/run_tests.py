@@ -261,6 +261,53 @@ def test_ecmwfapi() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_toot() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        build_fixture_home(home)
+        candidate = home / ".config" / "toot" / "config.json"
+        original = candidate.read_bytes()
+        tokens = [DUMMIES["toot_access_token"], DUMMIES["toot_second_access_token"]]
+
+        def probes() -> dict[str, bool]:
+            default = run_cli(home, "--json")
+            selected = run_cli(home, "--only", "toot", "--json")
+            return {
+                "default": any(f["pattern"] == "toot_access_token"
+                               for f in json.loads(default.stdout)["findings"]),
+                "selector": any(f["pattern"] == "toot_access_token"
+                                for f in json.loads(selected.stdout)["findings"]),
+            }
+
+        check("toot found by default and selector", all(probes().values()))
+        selected = run_cli(home, "--only", "toot", "--json")
+        findings = json.loads(selected.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "toot_access_token"]
+        check("toot reports both account tokens from only its config",
+              selected.returncode == 1 and len(matches) == 1 and matches[0]["count"] == 2
+              and set(matches[0]["samples"]) == {trace_leftover.mask(t.encode()) for t in tokens}
+              and all(Path(f["path"]) == candidate for f in findings))
+        human = run_cli(home, "--only", "toot")
+        check("toot output is masked and scan is read-only",
+              all(t not in selected.stdout and t not in human.stdout for t in tokens)
+              and candidate.read_bytes() == original)
+        path = ".config/toot/config.json"
+        compact = json.dumps({"users": {"one": {"access_token": tokens[0]},
+                                        "two": {"access_token": tokens[1]}}}).encode()
+        invalid = b'{"not_access_token":"value","access_token":null,"access_token":"","access_token_hint":"value"}'
+        check("toot pattern handles compact JSON and rejects unrelated fields and empty values",
+              trace_leftover.scan_bytes(compact, path).get("toot_access_token", {}).get("count") == 2
+              and "toot_access_token" not in trace_leftover.scan_bytes(invalid, path))
+        check("toot pattern is guarded by the exact path",
+              all("toot_access_token" not in trace_leftover.scan_bytes(compact, other)
+                  for other in (".codex/config.json", ".config/toot/config.json.bak",
+                                ".config/other/toot/config.json")))
+        candidate.rename(candidate.with_name("config.json.disabled"))
+        failed = {name for name, passed in probes().items() if not passed}
+        check("breaking toot candidate path fails exactly both discovery checks",
+              failed == {"default", "selector"}, f"failed={failed}")
+
+
 def test_legendary() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -530,6 +577,7 @@ def main() -> int:
     test_mailrc()
     test_cdsapi()
     test_ecmwfapi()
+    test_toot()
     test_legendary()
     test_bitcoin()
     test_borgmatic()

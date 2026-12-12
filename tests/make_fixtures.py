@@ -69,6 +69,8 @@ DUMMIES: dict[str, str] = {
     "akamai_client_token": "Ct" * 12,
     "legendary_access_token": "eg1~" + "L" * 32,
     "legendary_refresh_token": "eg1~" + "R" * 32,
+    "toot_access_token": "To" * 24,
+    "toot_second_access_token": "T2" * 24,
     "aerc_url_password": "Ae" * 12,
     "overseerr_api_key": "b8" * 16,
     "newsboat_password": "nB7kQ2mX" * 4,
@@ -2916,6 +2918,16 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "client_token = " + DUMMIES["akamai_client_token"] + "\n"
         "# client_secret = comment-only\n"
         "description = client_secret = nested-value\n",
+        encoding="utf-8",
+    )
+
+    # --- toot: ~/.config/toot/config.json
+    (root / ".config" / "toot").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "toot" / "config.json").write_text(
+        json.dumps({"users": {
+            "first@example.social": {"access_token": DUMMIES["toot_access_token"]},
+            "second@example.social": {"access_token": DUMMIES["toot_second_access_token"]},
+        }}, indent=2),
         encoding="utf-8",
     )
 
@@ -5836,6 +5848,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("settings.json", "overseerr_api_key"),
     ("appsettings.json", "kavita_token_key"),
     (".edgerc", "akamai_edgerc_secret"),
+    ("config.json", "toot_access_token"),
     ("user.json", "legendary_token"),
     ("bitcoin.conf", "bitcoin_rpcpassword"),
     ("config.yaml", "borgmatic_passphrase"),
