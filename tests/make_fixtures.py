@@ -33,14 +33,18 @@ DUMMIES: dict[str, str] = {
     "mailrc_password": "Mr" * 12,
     "mailrc_machine_password": "Mm" * 12,
     "clash_proxy_password": "Cl" * 12,
+    "kodi_source_password": "Kd" * 12,
     "conda_token": "Ct" * 12,
     "conda_password": "Cp" * 12,
     "pip_index_password": "Pi" * 12,
     "pip_extra_index_password": "Px" * 12,
     "cdsapi_key": "123456:" + "Cd" * 20,
     "ecmwfapi_key": "Ec" * 20,
+    "httpie_session_authorization": "Basic " + "QWx" * 12,
     "cloudflared_tunnel_secret": "Q2" * 21 + "Q=",
     "sentinelhub_client_secret": "Sh" * 20,
+    "mopidy_password": "Mo" * 20,
+    "spotifyd_password": "Sp" * 20,
     "authinfo_password": "@Ai" * 8,
     "mutt_password": "Mu" * 12,
     "neomutt_pass": "Nm" * 12,
@@ -2445,6 +2449,17 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    kodi = root / ".kodi" / "userdata"
+    kodi.mkdir(parents=True, exist_ok=True)
+    (kodi / "passwords.xml").write_text(
+        "<passwords>\n"
+        "  <path><from>smb://host/share/</from><to>smb://fixture:"
+        + DUMMIES["kodi_source_password"] + "@host/share/</to></path>\n"
+        "  <path><from>smb://host/public/</from><to>smb://host/public/</to></path>\n"
+        "</passwords>\n",
+        encoding="utf-8",
+    )
+
     (root / ".condarc").write_text(
         "channels:\n"
         "  - https://conda.anaconda.org/t/" + DUMMIES["conda_token"] + "/fixture\n"
@@ -2487,6 +2502,17 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "}\n",
         encoding="utf-8",
     )
+    httpie_sessions = root / ".config" / "httpie" / "sessions"
+    httpie_with_auth = httpie_sessions / "api.example.com" / "session.json"
+    httpie_with_auth.parent.mkdir(parents=True, exist_ok=True)
+    httpie_with_auth.write_text(json.dumps({
+        "headers": {"Authorization": DUMMIES["httpie_session_authorization"]},
+    }), encoding="utf-8")
+    httpie_without_auth = httpie_sessions / "public.example.com" / "session.json"
+    httpie_without_auth.parent.mkdir(parents=True, exist_ok=True)
+    httpie_without_auth.write_text(json.dumps({
+        "headers": {"Accept": "application/json"},
+    }), encoding="utf-8")
     cloudflared = root / ".cloudflared"
     cloudflared.mkdir()
     (cloudflared / "fixture-tunnel.json").write_text(json.dumps({
@@ -2505,6 +2531,32 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "[default-profile]\n"
         'sh_client_id = "fixture-client-id"\n'
         'sh_client_secret = "' + DUMMIES["sentinelhub_client_secret"] + '"\n',
+        encoding="utf-8",
+    )
+    # --- mopidy (mopidy): ~/.config/mopidy/mopidy.conf
+    # Per the Mopidy configuration documentation, the
+    # per-user config file holds extension credentials
+    # such as the [spotify] password in cleartext.
+    (root / ".config" / "mopidy").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "mopidy" / "mopidy.conf").write_text(
+        "[spotify]\n"
+        "enabled = true\n"
+        "username = fixtureuser\n"
+        "password = " + DUMMIES["mopidy_password"] + "\n"
+        "bitrate = 320\n",
+        encoding="utf-8",
+    )
+    # --- spotifyd (spotifyd): ~/.config/spotifyd/spotifyd.conf
+    # Per the spotifyd configuration documentation, the
+    # daemon reads ~/.config/spotifyd/spotifyd.conf, whose
+    # [global] section holds the account password in
+    # cleartext on the `password` line.
+    (root / ".config" / "spotifyd").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "spotifyd" / "spotifyd.conf").write_text(
+        "[global]\n"
+        'username = "fixtureuser"\n'
+        'password = "' + DUMMIES["spotifyd_password"] + '"\n'
+        'backend = "alsa"\n',
         encoding="utf-8",
     )
     # --- authinfo: ~/.authinfo
@@ -5863,12 +5915,16 @@ EXPECTED: set[tuple[str, str]] = {
     (".fetchmailrc", "fetchmail_password"),
     (".mailrc", "mailrc_password"),
     ("config.yaml", "clash_proxy_password"),
+    ("passwords.xml", "kodi_source_password"),
     (".condarc", "condarc_channel_secret"),
     ("pip.conf", "pip_index_password"),
     (".cdsapirc", "cdsapi_key"),
     (".ecmwfapirc", "ecmwfapi_key"),
+    ("session.json", "httpie_session_authorization"),
     ("fixture-tunnel.json", "cloudflared_tunnel_secret"),
     ("config.toml", "sentinelhub_client_secret"),
+    ("mopidy.conf", "mopidy_password"),
+    ("spotifyd.conf", "spotifyd_password"),
     (".authinfo", "authinfo_password"),
     (".muttrc", "mutt_password"),
     ("neomuttrc", "neomutt_pass"),

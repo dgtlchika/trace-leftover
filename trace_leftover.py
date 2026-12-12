@@ -4052,6 +4052,14 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         2,
     ),
     (
+        "kodi_source_password",
+        re.compile(
+            rb"(?i)<to(?:\s+[^<>]*?)?>\s*[a-z][a-z0-9+.-]*://"
+            rb"[^:/?#@\s<>]*:([^/?#@\s<>]+)@[^/?#@\s<>]+"
+        ),
+        1,
+    ),
+    (
         "cloudflared_tunnel_secret",
         re.compile(rb'"TunnelSecret"\s*:\s*"([^"\\\r\n]+)"'),
         1,
@@ -4072,6 +4080,13 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         "ecmwfapi_key",
         re.compile(
             rb"(?im)^[ \t]*\"key\"[ \t]*:[ \t]*\"([A-Za-z0-9][A-Za-z0-9._\-]{15,})\"[ \t]*,?[ \t]*\r?$"
+        ),
+        1,
+    ),
+    (
+        "httpie_session_authorization",
+        re.compile(
+            rb'"(?i:authorization)"\s*:\s*"((?:\\.|[^"\\\r\n])+)"'
         ),
         1,
     ),
@@ -4108,6 +4123,48 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         "cdsapi_key",
         re.compile(
             rb"(?im)^[ \t]*key[ \t]*:[ \t]*([A-Za-z0-9][A-Za-z0-9._\-:+/]{15,})[ \t]*\r?$"
+        ),
+        1,
+    ),
+    (
+        # Mopidy extension credentials have no format prefix
+        # of their own: the Mopidy configuration
+        # documentation and the Mopidy-Spotify extension
+        # documentation (verified 2026-12-13) show the
+        # per-user config file ~/.config/mopidy/mopidy.conf
+        # holds extension sections such as [spotify] with
+        # `password = PASS` and `client_secret = ...` in
+        # cleartext. This pattern is anchored on the bare
+        # `password` assignment line shape; the scan_bytes
+        # path guard restricts it to the mopidy.conf path
+        # only. The line is also caught by
+        # generic_assignment once the file is scanned; the
+        # dedicated pattern keeps the target explicitly
+        # identified.
+        "mopidy_password",
+        re.compile(
+            rb"(?im)^[ \t]*password[ \t]*=[ \t]*\"?([A-Za-z0-9][A-Za-z0-9._\-!@#%^*+]{7,})\"?[ \t]*\r?$"
+        ),
+        1,
+    ),
+    (
+        # Spotify account passwords have no format prefix of
+        # their own: the spotifyd README / configuration
+        # documentation (verified 2026-12-13) shows the
+        # daemon reads ~/.config/spotifyd/spotifyd.conf,
+        # whose [global] section holds `password = PASS` in
+        # cleartext (keyring / password_cmd are the documented
+        # alternatives). This pattern is anchored on the
+        # bare `password` assignment line shape (so
+        # `password_cmd = ...` does not match); the
+        # scan_bytes path guard restricts it to the
+        # spotifyd.conf path only. The line is also caught
+        # by generic_assignment once the file is scanned;
+        # the dedicated pattern keeps the target explicitly
+        # identified.
+        "spotifyd_password",
+        re.compile(
+            rb"(?im)^[ \t]*password[ \t]*=[ \t]*\"?([A-Za-z0-9][A-Za-z0-9._\-!@#%^*+]{7,})\"?[ \t]*\r?$"
         ),
         1,
     ),
@@ -5639,13 +5696,24 @@ def scan_bytes(
                 continue
         if name == "mailrc_password" and path != ".mailrc":
             continue
+        if name == "kodi_source_password" and path != ".kodi/userdata/passwords.xml":
+            continue
         if name == "pip_index_password" and path not in (".config/pip/pip.conf", ".pip/pip.conf"):
             continue
         if name == "cdsapi_key" and path != ".cdsapirc":
             continue
         if name == "ecmwfapi_key" and path != ".ecmwfapirc":
             continue
+        if name == "httpie_session_authorization":
+            parts = Path(path).parts
+            in_sessions_tree = parts[:3] == (".config", "httpie", "sessions")
+            if len(parts) < 5 or not in_sessions_tree or parts[-1] != "session.json":
+                continue
         if name == "sentinelhub_client_secret" and path != ".config/sentinelhub/config.toml":
+            continue
+        if name == "mopidy_password" and path != ".config/mopidy/mopidy.conf":
+            continue
+        if name == "spotifyd_password" and path != ".config/spotifyd/spotifyd.conf":
             continue
         if name == "authinfo_password" and path != ".authinfo":
             continue
@@ -8140,6 +8208,13 @@ def iter_clash_targets(home: Path):
         yield candidate
 
 
+def iter_kodi_targets(home: Path):
+    """Yield the per-user Kodi network source passwords file."""
+    candidate = home / ".kodi" / "userdata" / "passwords.xml"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_conda_targets(home: Path):
     """Yield the per-user conda configuration file."""
     candidate = home / ".condarc"
@@ -8186,6 +8261,14 @@ def iter_ecmwfapi_targets(home: Path):
         yield candidate
 
 
+def iter_httpie_targets(home: Path):
+    """Yield HTTPie session files under ~/.config/httpie/sessions."""
+    sessions = home / ".config" / "httpie" / "sessions"
+    for path in _iter_tree(sessions):
+        if path.name == "session.json":
+            yield path
+
+
 def iter_cloudflared_targets(home: Path):
     """Yield top-level cloudflared tunnel credential JSON files."""
     for candidate in (home / ".cloudflared").glob("*.json"):
@@ -8206,6 +8289,52 @@ def iter_sentinelhub_targets(home: Path):
     documentation-based.
     """
     candidate = home / ".config" / "sentinelhub" / "config.toml"
+    if candidate.is_file():
+        yield candidate
+
+
+def iter_mopidy_targets(home: Path):
+    """Yield the per-user Mopidy configuration file.
+
+    Per the Mopidy configuration documentation and the
+    Mopidy-Spotify extension documentation (verified
+    2026-12-13), a user-level Mopidy install reads
+    ~/.config/mopidy/mopidy.conf, whose extension
+    sections (for example [spotify], [scrobbler] and
+    [mpd]) hold account passwords in cleartext on
+    `password` lines, alongside values such as the
+    Spotify `client_secret`. No existing target reached
+    this file. The stored password is caught by the
+    mopidy_password pattern anchored on the bare
+    `password` assignment line and guarded to this
+    exact path. No local mopidy.conf existed on
+    kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    candidate = home / ".config" / "mopidy" / "mopidy.conf"
+    if candidate.is_file():
+        yield candidate
+
+
+def iter_spotifyd_targets(home: Path):
+    """Yield the per-user spotifyd configuration file.
+
+    Per the spotifyd README / configuration documentation
+    (verified 2026-12-13), the spotifyd daemon searches
+    for spotifyd.conf in the XDG config directories; the
+    per-user file is ~/.config/spotifyd/spotifyd.conf,
+    whose [global] section holds the Spotify account
+    password in cleartext on the `password` line
+    (use_keyring / password_cmd are documented
+    alternatives that store nothing in the file). No
+    existing target reached this file. The stored
+    password is caught by the spotifyd_password pattern
+    anchored on the bare `password` assignment line and
+    guarded to this exact path. No local spotifyd.conf
+    existed on kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    candidate = home / ".config" / "spotifyd" / "spotifyd.conf"
     if candidate.is_file():
         yield candidate
 
@@ -14185,6 +14314,12 @@ def run(
             targets.extend(clash_files)
         else:
             print("note: clash config not found, skipped", file=sys.stderr)
+    if only in (None, "kodi"):
+        kodi_files = list(iter_kodi_targets(home))
+        if kodi_files:
+            targets.extend(kodi_files)
+        else:
+            print("note: kodi passwords not found, skipped", file=sys.stderr)
     if only in (None, "conda"):
         conda_files = list(iter_conda_targets(home))
         if conda_files:
@@ -14209,6 +14344,12 @@ def run(
             targets.extend(ecmwfapi_files)
         else:
             print("note: ecmwfapi config not found, skipped", file=sys.stderr)
+    if only in (None, "httpie"):
+        httpie_files = list(iter_httpie_targets(home))
+        if httpie_files:
+            targets.extend(httpie_files)
+        else:
+            print("note: HTTPie sessions not found, skipped", file=sys.stderr)
     if only in (None, "cloudflared"):
         cloudflared_files = list(iter_cloudflared_targets(home))
         if cloudflared_files:
@@ -14221,6 +14362,18 @@ def run(
             targets.extend(sentinelhub_files)
         else:
             print("note: sentinelhub config not found, skipped", file=sys.stderr)
+    if only in (None, "mopidy"):
+        mopidy_files = list(iter_mopidy_targets(home))
+        if mopidy_files:
+            targets.extend(mopidy_files)
+        else:
+            print("note: mopidy config not found, skipped", file=sys.stderr)
+    if only in (None, "spotifyd"):
+        spotifyd_files = list(iter_spotifyd_targets(home))
+        if spotifyd_files:
+            targets.extend(spotifyd_files)
+        else:
+            print("note: spotifyd config not found, skipped", file=sys.stderr)
     if only in (None, "authinfo"):
         authinfo_files = list(iter_authinfo_targets(home))
         if authinfo_files:
@@ -15701,12 +15854,16 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("netrc")
     only_argument.choices.append("mailrc")
     only_argument.choices.append("clash")
+    only_argument.choices.append("kodi")
     only_argument.choices.append("conda")
     only_argument.choices.append("cdsapi")
     only_argument.choices.append("ecmwfapi")
+    only_argument.choices.append("httpie")
     only_argument.choices.append("pip")
     only_argument.choices.append("cloudflared")
     only_argument.choices.append("sentinelhub")
+    only_argument.choices.append("mopidy")
+    only_argument.choices.append("spotifyd")
     parser.add_argument(
         "--json",
         action="store_true",
