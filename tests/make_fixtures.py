@@ -35,6 +35,7 @@ DUMMIES: dict[str, str] = {
     "cdsapi_key": "123456:" + "Cd" * 20,
     "ecmwfapi_key": "Ec" * 20,
     "cloudflared_tunnel_secret": "Q2" * 21 + "Q=",
+    "sentinelhub_client_secret": "Sh" * 20,
     "authinfo_password": "@Ai" * 8,
     "mutt_password": "Mu" * 12,
     "neomutt_pass": "Nm" * 12,
@@ -2458,6 +2459,19 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "TunnelID": "fixture-tunnel",
         "TunnelSecret": DUMMIES["cloudflared_tunnel_secret"],
     }), encoding="utf-8")
+
+    # --- sentinelhub (sentinelhub): ~/.config/sentinelhub/config.toml
+    # Per the sentinelhub-py configuration documentation,
+    # the client reads ~/.config/sentinelhub/config.toml,
+    # whose profile sections hold sh_client_secret in
+    # cleartext.
+    (root / ".config" / "sentinelhub").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "sentinelhub" / "config.toml").write_text(
+        "[default-profile]\n"
+        'sh_client_id = "fixture-client-id"\n'
+        'sh_client_secret = "' + DUMMIES["sentinelhub_client_secret"] + '"\n',
+        encoding="utf-8",
+    )
     # --- authinfo: ~/.authinfo
     (root / ".authinfo").write_text(
         "machine imap.example.com login fixtureuser password " + DUMMIES["authinfo_password"] + " port 993\n",
@@ -5806,6 +5820,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".cdsapirc", "cdsapi_key"),
     (".ecmwfapirc", "ecmwfapi_key"),
     ("fixture-tunnel.json", "cloudflared_tunnel_secret"),
+    ("config.toml", "sentinelhub_client_secret"),
     (".authinfo", "authinfo_password"),
     (".muttrc", "mutt_password"),
     ("neomuttrc", "neomutt_pass"),

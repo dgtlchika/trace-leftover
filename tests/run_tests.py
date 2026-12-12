@@ -300,6 +300,42 @@ def test_cloudflared() -> None:
               all("cloudflared_tunnel_secret" not in trace_leftover.scan_bytes(
                   value, ".cloudflared/first.json")
                   for value in (b'{"TunnelSecret": ""}', b'{"TunnelSecret": null}')))
+def test_sentinelhub() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".config" / "sentinelhub"
+        cfgdir.mkdir(parents=True)
+        cfg = cfgdir / "config.toml"
+        cfg.write_text(
+            "[default-profile]\n"
+            'sh_client_id = "fixture-client-id"\n'
+            'sh_client_secret = "' + DUMMIES["sentinelhub_client_secret"] + '"\n',
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "sentinelhub", "--json")
+        if result.returncode not in (0, 1):
+            check("--only sentinelhub accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "sentinelhub_client_secret"]
+        check("sentinelhub detects the secret value", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == "config.toml" for f in matches))
+        check("sentinelhub values are masked", DUMMIES["sentinelhub_client_secret"] not in result.stdout)
+        check("sentinelhub pattern does not affect other targets",
+              "sentinelhub_client_secret" not in trace_leftover.scan_bytes(
+                  b'sh_client_secret = "' + DUMMIES["sentinelhub_client_secret"].encode() + b'"\n', ".codex/records.jsonl"))
+
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        cfg.rename(cfgdir / "config.toml.broken")
+        broken = run_cli(home, "--only", "sentinelhub", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking sentinelhub path removes the expected pair",
+              (before - after) == {("config.toml", "sentinelhub_client_secret"),
+                                    ("config.toml", "generic_assignment")})
+        check("breaking sentinelhub path makes --only sentinelhub empty",
+              broken.returncode == 0 and not after)
 
 
 def test_legendary() -> None:
@@ -572,6 +608,7 @@ def main() -> int:
     test_cdsapi()
     test_ecmwfapi()
     test_cloudflared()
+    test_sentinelhub()
     test_legendary()
     test_bitcoin()
     test_borgmatic()
