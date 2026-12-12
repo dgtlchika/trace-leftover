@@ -4541,6 +4541,20 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Signal Desktop stores its SQLCipher
+        # database key as a 64-character hex
+        # value in the `key` field of
+        # config.json. Anchor on the complete
+        # JSON value line so unrelated content
+        # is not flagged (see
+        # iter_signal_targets).
+        "signal_db_key",
+        re.compile(
+            rb'(?m)^[ \t]*"key"[ \t]*:[ \t]*"([0-9a-fA-F]{64})"[ \t]*,?[ \t]*$'
+        ),
+        1,
+    ),
+    (
         # Himalaya stores raw account passwords
         # as `passwd.raw` values in config.toml.
         # Anchor the pattern to that complete
@@ -8760,6 +8774,27 @@ def iter_kavita_targets(home: Path):
         home / ".config" / "Kavita" / "config" / "appsettings.json",
         home / ".config" / "kavita" / "config" / "appsettings.json",
         home / ".config" / "Kavita" / "appsettings.json",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
+def iter_signal_targets(home: Path):
+    '''Yield Signal Desktop configuration files.
+
+    Signal Desktop stores its per-user
+    configuration in config.json under
+    ~/.config/Signal on Linux and
+    ~/Library/Application Support/Signal on
+    macOS. Its JSON `key` field contains the
+    SQLCipher key for the local message
+    database in plaintext hexadecimal. The
+    value is detected by the dedicated
+    signal_db_key pattern.
+    '''
+    for candidate in (
+        home / ".config" / "Signal" / "config.json",
+        home / "Library" / "Application Support" / "Signal" / "config.json",
     ):
         if candidate.is_file():
             yield candidate
@@ -13982,6 +14017,12 @@ def run(
             targets.extend(kavita_files)
         else:
             print("note: kavita config file not found, skipped", file=sys.stderr)
+    if only in (None, "signal"):
+        signal_files = list(iter_signal_targets(home))
+        if signal_files:
+            targets.extend(signal_files)
+        else:
+            print("note: signal config file not found, skipped", file=sys.stderr)
     if only in (None, "himalaya"):
         himalaya_files = list(iter_himalaya_targets(home))
         if himalaya_files:
@@ -15211,7 +15252,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     only_argument = parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "aerc", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr", "readarr", "mylar3", "whisparr", "lazylibrarian", "headphones", "sickchill", "couchpotato", "medusa", "plex", "navidrome", "nzbhydra", "autobrr", "notifiarr", "glances", "komga", "listenarr", "jellyseerr", "kavita", "overseerr", "gallerydl", "authinfo", "newsboat", "himalaya"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "aerc", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr", "readarr", "mylar3", "whisparr", "lazylibrarian", "headphones", "sickchill", "couchpotato", "medusa", "plex", "navidrome", "nzbhydra", "autobrr", "notifiarr", "glances", "komga", "listenarr", "jellyseerr", "kavita", "overseerr", "gallerydl", "authinfo", "newsboat", "himalaya", "signal"],
         default=None,
         help="Scan only one agent's records.",
     )

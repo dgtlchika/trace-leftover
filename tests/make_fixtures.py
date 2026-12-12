@@ -62,6 +62,7 @@ DUMMIES: dict[str, str] = {
     "newsboat_password": "nB7kQ2mX" * 4,
     "gallerydl_password": "g7Hk9mP2" * 4,
     "listenarr_api_key": "f7" * 16,
+    "signal_db_key": "b6" * 32,
     "himalaya_raw_password": "Hm" * 16,
     "radarr_api_key": "d4" * 16,
     "lidarr_api_key": "e5" * 16,
@@ -2847,6 +2848,18 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         '{\n  "TokenKey": "' + DUMMIES["kavita_token_key"] + '",\n  "Port": 5000\n}\n',
         encoding="utf-8",
     )
+
+    # --- Signal Desktop: Linux and macOS config.json files
+    for signal_config in (
+        root / ".config" / "Signal" / "config.json",
+        root / "Library" / "Application Support" / "Signal" / "config.json",
+    ):
+        signal_config.parent.mkdir(parents=True, exist_ok=True)
+        signal_config.write_text(
+            '{\n  "key": "' + DUMMIES["signal_db_key"] + '",\n'
+            '  "unrelated": "not a database key"\n}\n',
+            encoding="utf-8",
+        )
 
     # --- himalaya (himalaya): ~/.config/himalaya/config.toml
     (root / ".config" / "himalaya").mkdir(parents=True, exist_ok=True)
@@ -5721,6 +5734,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config", "newsboat_password"),
     ("settings.json", "overseerr_api_key"),
     ("appsettings.json", "kavita_token_key"),
+    ("config.json", "signal_db_key"),
     ("config.toml", "himalaya_passwd"),
     ("accounts.conf", "aerc_url_password"),
     ("application.yml", "generic_assignment"),
