@@ -52,6 +52,7 @@ DUMMIES: dict[str, str] = {
     "tautulli_api_key": "b2" * 16,
     "bazarr_api_key": "c3" * 16,
     "kavita_token_key": "d5" * 32,
+    "borgmatic_passphrase": "Borg" + "Dummy" * 3,
     "jellyseerr_api_key": "a9" * 16,
     "listenarr_api_key": "f7" * 16,
     "radarr_api_key": "d4" * 16,
@@ -2783,6 +2784,15 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         '{\n  "TokenKey": "' + DUMMIES["kavita_token_key"] + '",\n  "Port": 5000\n}\n',
         encoding="utf-8",
     )
+
+    # --- borgmatic: current and legacy per-user configuration paths
+    for dirname in ("borgmatic", "borgmatic.d"):
+        config = root / ".config" / dirname
+        config.mkdir(parents=True, exist_ok=True)
+        (config / "config.yaml").write_text(
+            "storage:\n  encryption_passphrase: " + DUMMIES["borgmatic_passphrase"] + "\n",
+            encoding="utf-8",
+        )
 
     # --- komga (komga): ~/.config/Komga/application.yml
     # Per Komga's social-login documentation, the
@@ -5627,6 +5637,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.json", "listenarr_api_key"),
     ("settings.json", "jellyseerr_api_key"),
     ("appsettings.json", "kavita_token_key"),
+    ("config.yaml", "borgmatic_passphrase"),
     ("application.yml", "generic_assignment"),
     ("glances.conf", "generic_assignment"),
     ("notifiarr.conf", "notifiarr_api_key"),
