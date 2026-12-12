@@ -63,6 +63,7 @@ DUMMIES: dict[str, str] = {
     "couchpotato_api_key": "d3" * 16,
     "medusa_api_key": "d4" * 16,
     "plex_token": "PlexDummyToken123456",
+    "navidrome_lastfm_secret": "e5" * 16,
     "transmission_rpc_password": "{" + "a1" * 20 + "TrSalt99",
     "qbittorrent_password_hash": "A" * 22 + "==" + ":" + "B" * 86 + "==",
     "syncthing_api_key": "sY7k" * 8,
@@ -2740,6 +2741,18 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (root / ".couchpotato").mkdir(parents=True, exist_ok=True)
     (root / ".couchpotato" / "settings.conf").write_text(
         "[core]\napi_key = " + DUMMIES["couchpotato_api_key"] + "\n",
+        encoding="utf-8",
+    )
+
+    # --- navidrome (navidrome): ~/navidrome.toml
+    # Per the docs verified 2026-12-12, the config file
+    # is navidrome.toml (examples assume it in the home
+    # directory) and the Last.fm API secret is stored as
+    # the LastFM.Secret option in plain text.
+    (root / "navidrome.toml").write_text(
+        'MusicFolder = "/music"\n'
+        + 'LastFM.ApiKey = "' + "a1" * 16 + '"\n'
+        + 'LastFM.Secret = "' + DUMMIES["navidrome_lastfm_secret"] + '"\n',
         encoding="utf-8",
     )
 
@@ -5501,6 +5514,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.xml", "readarr_api_key"),
     ("config.xml", "whisparr_api_key"),
     ("settings.conf", "couchpotato_api_key"),
+    ("navidrome.toml", "navidrome_lastfm_secret"),
     ("Preferences.xml", "plex_token"),
     ("config.ini", "medusa_api_key"),
     ("config.ini", "sickchill_api_key"),

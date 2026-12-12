@@ -1792,6 +1792,17 @@ def main() -> int:
             and len(payload_couchpotato["findings"]) > 0,
         )
 
+        proc_navidrome = run_cli(home, "--json", "--only", "navidrome")
+        payload_navidrome = json.loads(proc_navidrome.stdout)
+        check(
+            "--only navidrome scans only the navidrome config file",
+            all(
+                Path(f["path"]).name == "navidrome.toml"
+                for f in payload_navidrome["findings"]
+            )
+            and len(payload_navidrome["findings"]) > 0,
+        )
+
         proc_plex = run_cli(home, "--json", "--only", "plex")
         payload_plex = json.loads(proc_plex.stdout)
         check(
