@@ -45,6 +45,7 @@ DUMMIES: dict[str, str] = {
     "remmina_password": "Rm" * 20,
     "sentinelhub_client_secret": "Sh" * 20,
     "mpd_password": "Mp" * 20,
+    "ncmpcpp_mpd_password": "Nc" * 20,
     "sublime_music_plaintext_secret": "Su" * 20,
     "mopidy_password": "Mo" * 20,
     "spotifyd_password": "Sp" * 20,
@@ -2551,6 +2552,16 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (root / ".config" / "mpd" / "mpd.conf").write_text(
         'music_directory "~/music"\n'
         'password "' + DUMMIES["mpd_password"] + '@read,add,control,admin"\n',
+        encoding="utf-8",
+    )
+    # --- ncmpcpp (ncmpcpp): ~/.config/ncmpcpp/config
+    # Per the ncmpcpp(1) manual page, ncmpcpp reads
+    # $XDG_CONFIG_HOME/ncmpcpp/config and ~/.ncmpcpp/config,
+    # and mpd_password holds the MPD password in cleartext.
+    (root / ".config" / "ncmpcpp").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "ncmpcpp" / "config").write_text(
+        "mpd_host = localhost\n"
+        "mpd_password = \"" + DUMMIES["ncmpcpp_mpd_password"] + "\"\n",
         encoding="utf-8",
     )
     # --- sublime-music (sublime-music): ~/.config/sublime-music/config.json
@@ -5961,6 +5972,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("fixture.remmina", "remmina_password"),
     ("config.toml", "sentinelhub_client_secret"),
     ("mpd.conf", "mpd_password"),
+    ("config", "ncmpcpp_mpd_password"),
     ("config.json", "sublime_music_plaintext_secret"),
     ("mopidy.conf", "mopidy_password"),
     ("spotifyd.conf", "spotifyd_password"),

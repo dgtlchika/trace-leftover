@@ -697,6 +697,42 @@ def test_sentinelhub() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_ncmpcpp() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".config" / "ncmpcpp"
+        cfgdir.mkdir(parents=True)
+        cfg = cfgdir / "config"
+        cfg.write_text(
+            "mpd_host = localhost\n"
+            "mpd_password = \"" + DUMMIES["ncmpcpp_mpd_password"] + "\"\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "ncmpcpp", "--json")
+        if result.returncode not in (0, 1):
+            check("--only ncmpcpp accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "ncmpcpp_mpd_password"]
+        check("ncmpcpp detects the MPD password", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == "config" for f in matches))
+        check("ncmpcpp values are masked", DUMMIES["ncmpcpp_mpd_password"] not in result.stdout)
+        check("ncmpcpp pattern does not affect other targets",
+              "ncmpcpp_mpd_password" not in trace_leftover.scan_bytes(
+                  b'mpd_password = "' + DUMMIES["ncmpcpp_mpd_password"].encode() + b'"\n', ".codex/records.jsonl"))
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        cfg.rename(cfgdir / "config.broken")
+        broken = run_cli(home, "--only", "ncmpcpp", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking ncmpcpp path removes the expected pairs",
+              (before - after) == {("config", "ncmpcpp_mpd_password"),
+                                    ("config", "generic_assignment")})
+        check("breaking ncmpcpp path makes --only ncmpcpp empty",
+              broken.returncode == 0 and not after)
+
+
 def test_sublime_music() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -1128,6 +1164,7 @@ def main() -> int:
     test_toot()
     test_cloudflared()
     test_sentinelhub()
+    test_ncmpcpp()
     test_sublime_music()
     test_mpd()
     test_mopidy()

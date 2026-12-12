@@ -4149,6 +4149,25 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # ncmpcpp MPD passwords have no format prefix of
+        # their own: the ncmpcpp(1) manual page (verified
+        # 2026-12-13) shows the client reads its settings
+        # from $XDG_CONFIG_HOME/ncmpcpp/config and
+        # $HOME/.ncmpcpp/config, and the mpd_password
+        # option ("Use PASSWORD to authenticate to MPD")
+        # holds the MPD access password in cleartext
+        # there; values may be enclosed in quotation
+        # marks or not. This pattern is anchored on that
+        # exact mpd_password assignment line shape; the
+        # scan_bytes path guard restricts it to the two
+        # ncmpcpp config paths only.
+        "ncmpcpp_mpd_password",
+        re.compile(
+            rb"(?im)^[ \t]*mpd_password[ \t]*=[ \t]*\"?([A-Za-z0-9][A-Za-z0-9._\-!@#%^*+]{7,})\"?[ \t]*\r?$"
+        ),
+        1,
+    ),
+    (
         # Sublime Music secrets have no format prefix of
         # their own: the sublime-music(1) manual page
         # (verified 2026-12-13) shows the configuration
@@ -5758,6 +5777,8 @@ def scan_bytes(
         if name == "sentinelhub_client_secret" and path != ".config/sentinelhub/config.toml":
             continue
         if name == "mpd_password" and path not in (".config/mpd/mpd.conf", ".mpdconf", ".mpd/mpd.conf"):
+            continue
+        if name == "ncmpcpp_mpd_password" and path not in (".config/ncmpcpp/config", ".ncmpcpp/config"):
             continue
         if name == "sublime_music_plaintext_secret" and path != ".config/sublime-music/config.json":
             continue
@@ -8373,6 +8394,29 @@ def iter_mpd_targets(home: Path):
         home / ".config" / "mpd" / "mpd.conf",
         home / ".mpdconf",
         home / ".mpd" / "mpd.conf",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
+def iter_ncmpcpp_targets(home: Path):
+    """Yield the per-user ncmpcpp configuration files.
+
+    Per the ncmpcpp(1) manual page (verified 2026-12-13),
+    ncmpcpp reads its settings from
+    $XDG_CONFIG_HOME/ncmpcpp/config and $HOME/.ncmpcpp/config,
+    and the mpd_password option holds the password used to
+    authenticate to MPD in cleartext in that file (values
+    may be quoted or unquoted). No existing target reached
+    either file. The stored password is caught by the
+    ncmpcpp_mpd_password pattern anchored on the
+    mpd_password assignment line and guarded to these two
+    paths. No local ncmpcpp config existed on kohaku-01,
+    so the fixture layout is documentation-based.
+    """
+    for candidate in (
+        home / ".config" / "ncmpcpp" / "config",
+        home / ".ncmpcpp" / "config",
     ):
         if candidate.is_file():
             yield candidate
@@ -14482,6 +14526,12 @@ def run(
             targets.extend(mpd_files)
         else:
             print("note: mpd config not found, skipped", file=sys.stderr)
+    if only in (None, "ncmpcpp"):
+        ncmpcpp_files = list(iter_ncmpcpp_targets(home))
+        if ncmpcpp_files:
+            targets.extend(ncmpcpp_files)
+        else:
+            print("note: ncmpcpp config not found, skipped", file=sys.stderr)
     if only in (None, "sublime-music"):
         sublime_music_files = list(iter_sublime_music_targets(home))
         if sublime_music_files:
@@ -15990,6 +16040,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("remmina")
     only_argument.choices.append("sentinelhub")
     only_argument.choices.append("mpd")
+    only_argument.choices.append("ncmpcpp")
     only_argument.choices.append("sublime-music")
     only_argument.choices.append("mopidy")
     only_argument.choices.append("spotifyd")
