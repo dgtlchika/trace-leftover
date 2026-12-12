@@ -26,6 +26,8 @@ DUMMIES: dict[str, str] = {
     "bearer_token": "H" * 40,
     "generic_assignment": "I" * 24,
     "generic_password": "J" * 24,
+    "netrc_password": "Nr" * 12,
+    "netrc_default_password": "Nd" * 12,
     "msmtp_password": "Ms" * 12,
     "fetchmail_password": "Fm" * 12,
     "authinfo_password": "@Ai" * 8,
@@ -54,6 +56,9 @@ DUMMIES: dict[str, str] = {
     "bazarr_api_key": "c3" * 16,
     "kavita_token_key": "d5" * 32,
     "jellyseerr_api_key": "a9" * 16,
+    "aerc_url_password": "Ae" * 12,
+    "overseerr_api_key": "b8" * 16,
+    "gallerydl_password": "g7Hk9mP2" * 4,
     "listenarr_api_key": "f7" * 16,
     "radarr_api_key": "d4" * 16,
     "lidarr_api_key": "e5" * 16,
@@ -1158,7 +1163,10 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     # home-root file no existing target reached.
     (root / ".netrc").write_text(
         "machine api.wandb.ai login fixture-user password "
-        + DUMMIES["wandb_api_key"] + "\n",
+        + DUMMIES["wandb_api_key"] + "\n"
+        + "machine ftp.example.com\n  login alice\n  password "
+        + DUMMIES["netrc_password"] + "\n"
+        + "default login fallback password " + DUMMIES["netrc_default_password"] + "\n",
         encoding="utf-8",
     )
 
@@ -2779,6 +2787,26 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- gallerydl (gallerydl): ~/.config/gallery-dl/config.json
+    # Per the gallery-dl.conf man page verified
+    # 2026-12-12, the per-user config holds
+    # extractor username/password pairs.
+    (root / ".config" / "gallery-dl").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "gallery-dl" / "config.json").write_text(
+        '{\n  "extractor": {\n    "pixiv": {\n      "username": "fixture-user",\n      "password": "' + DUMMIES["gallerydl_password"] + '"\n    }\n  }\n}\n',
+        encoding="utf-8",
+    )
+
+    # --- overseerr (overseerr): ~/.config/Overseerr/settings.json
+    # Per guides verified 2026-12-12, the API
+    # key is read from
+    # config/overseerr/settings.json -> main.apiKey.
+    (root / ".config" / "Overseerr").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "Overseerr" / "settings.json").write_text(
+        '{\n  "main": {\n    "apiKey": "' + DUMMIES["overseerr_api_key"] + '"\n  }\n}\n',
+        encoding="utf-8",
+    )
+
     # --- kavita (kavita): ~/.config/Kavita/config/appsettings.json
     # Per Kavita's configuration documentation
     # verified 2026-12-12, server settings are
@@ -2788,6 +2816,16 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (root / ".config" / "Kavita" / "config").mkdir(parents=True, exist_ok=True)
     (root / ".config" / "Kavita" / "config" / "appsettings.json").write_text(
         '{\n  "TokenKey": "' + DUMMIES["kavita_token_key"] + '",\n  "Port": 5000\n}\n',
+        encoding="utf-8",
+    )
+
+    # --- aerc (aerc): ~/.config/aerc/accounts.conf
+    (root / ".config" / "aerc").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "aerc" / "accounts.conf").write_text(
+        "source = imaps://alice:" + DUMMIES["aerc_url_password"] + "@imap.example.com:993\n"
+        "outgoing = smtps://alice:" + DUMMIES["aerc_url_password"] + "@smtp.example.com:465\n"
+        "source-cred = imaps://alice:" + DUMMIES["aerc_url_password"] + "@imap.example.com:993\n"
+        "homepage = https://" + "alice:" + "not-a-password" + "@example.com\n",
         encoding="utf-8",
     )
 
@@ -5356,6 +5394,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("continue-session-fixture.json", "generic_assignment"),
     ("continue-devdata-fixture.jsonl", "bearer_token"),
     (".netrc", "wandb_api_key"),
+    (".netrc", "netrc_password"),
     ("access-token", "supabase_access_token"),
     ("config.json", "netlify_access_token"),
     ("default.toml", "openai_api_key"),
@@ -5634,7 +5673,10 @@ EXPECTED: set[tuple[str, str]] = {
     ("settings.conf", "couchpotato_api_key"),
     ("config.json", "listenarr_api_key"),
     ("settings.json", "jellyseerr_api_key"),
+    ("config.json", "gallerydl_password"),
+    ("settings.json", "overseerr_api_key"),
     ("appsettings.json", "kavita_token_key"),
+    ("accounts.conf", "aerc_url_password"),
     ("application.yml", "generic_assignment"),
     ("glances.conf", "generic_assignment"),
     ("notifiarr.conf", "notifiarr_api_key"),

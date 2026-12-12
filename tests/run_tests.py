@@ -163,12 +163,64 @@ def test_authinfo_pattern() -> None:
               trace_leftover.mask(secret.encode()),
               trace_leftover.mask((secret + " !").encode()),
           ])
+def test_netrc() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        path = home / ".netrc"
+        secret = DUMMIES["netrc_password"]
+        fallback = DUMMIES["netrc_default_password"] + "#suffix"
+        path.write_text(
+            "# machine ignored password " + secret + "\n"
+            "password unrelated\n"
+            "machine ftp.example.com login password password \"" + secret + "\"\n"
+            "machine other.example\n login alice\n password\n " + fallback + "\n"
+            "default account example password short\n"
+            "macdef init\nmachine ignored password ignoredsecret\n\n"
+            "machine last.example login bob password " + secret + "\n",
+            encoding="utf-8",
+        )
+        before = path.read_bytes()
+        proc = run_cli(home, "--only", "netrc", "--json")
+        payload = json.loads(proc.stdout)
+        matches = [f for f in payload["findings"] if f["pattern"] == "netrc_password"]
+        check("netrc detects only entry passwords, including wrapped and quoted values",
+              proc.returncode == 1 and len(matches) == 1 and matches[0]["count"] == 4
+              and matches[0]["samples"] == [
+                  trace_leftover.mask(secret.encode()), trace_leftover.mask(fallback.encode()), "****"])
+        check("netrc selector scans only the candidate file",
+              all(Path(f["path"]) == path for f in payload["findings"]))
+        human = run_cli(home, "--only", "netrc")
+        check("netrc outputs mask passwords and leaves the file unchanged",
+              secret not in proc.stdout and fallback not in proc.stdout
+              and secret not in human.stdout and fallback not in human.stdout
+              and path.read_bytes() == before)
+        wandb = run_cli(home, "--only", "wandb", "--json")
+        check("wandb selector does not enable netrc password detection",
+              all(f["pattern"] != "netrc_password" for f in json.loads(wandb.stdout)["findings"]))
+
+        baseline = home / "baseline.json"
+        run_cli(home, "--only", "netrc", "--write-baseline", str(baseline))
+        filtered = run_cli(home, "--only", "netrc", "--json", "--baseline", str(baseline))
+        check("netrc passwords support baseline suppression",
+              filtered.returncode == 0 and not json.loads(filtered.stdout)["findings"])
+
+        original = trace_leftover.iter_netrc_targets
+        try:
+            trace_leftover.iter_netrc_targets = lambda root: original(root / "broken")
+            expected = {"netrc_password"}
+            findings, _, _ = trace_leftover.run(home, "netrc")
+            missing = expected - {f["pattern"] for f in findings}
+            check("breaking netrc candidate path misses exactly the netrc check",
+                  missing == expected)
+        finally:
+            trace_leftover.iter_netrc_targets = original
 
 
 def main() -> int:
     test_baseline()
     test_pattern_summary()
     test_authinfo_pattern()
+    test_netrc()
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp) / "home"
         home.mkdir()
@@ -1856,6 +1908,28 @@ def main() -> int:
             and len(payload_jellyseerr["findings"]) > 0,
         )
 
+        proc_gallerydl = run_cli(home, "--json", "--only", "gallerydl")
+        payload_gallerydl = json.loads(proc_gallerydl.stdout)
+        check(
+            "--only gallerydl scans only the gallery-dl config file",
+            all(
+                Path(f["path"]).name == "config.json"
+                for f in payload_gallerydl["findings"]
+            )
+            and len(payload_gallerydl["findings"]) > 0,
+        )
+
+        proc_overseerr = run_cli(home, "--json", "--only", "overseerr")
+        payload_overseerr = json.loads(proc_overseerr.stdout)
+        check(
+            "--only overseerr scans only the overseerr config file",
+            all(
+                Path(f["path"]).name == "settings.json"
+                for f in payload_overseerr["findings"]
+            )
+            and len(payload_overseerr["findings"]) > 0,
+        )
+
         proc_kavita = run_cli(home, "--json", "--only", "kavita")
         payload_kavita = json.loads(proc_kavita.stdout)
         check(
@@ -1865,6 +1939,16 @@ def main() -> int:
                 for f in payload_kavita["findings"]
             )
             and len(payload_kavita["findings"]) > 0,
+        )
+
+        proc_aerc = run_cli(home, "--json", "--only", "aerc")
+        payload_aerc = json.loads(proc_aerc.stdout)
+        check(
+            "--only aerc detects only credential URLs in accounts.conf",
+            len(payload_aerc["findings"]) == 1
+            and Path(payload_aerc["findings"][0]["path"]).name == "accounts.conf"
+            and payload_aerc["findings"][0]["pattern"] == "aerc_url_password"
+            and payload_aerc["findings"][0]["count"] == 3,
         )
 
         proc_komga = run_cli(home, "--json", "--only", "komga")
