@@ -1803,6 +1803,17 @@ def main() -> int:
             and len(payload_listenarr["findings"]) > 0,
         )
 
+        proc_jellyseerr = run_cli(home, "--json", "--only", "jellyseerr")
+        payload_jellyseerr = json.loads(proc_jellyseerr.stdout)
+        check(
+            "--only jellyseerr scans only the jellyseerr config file",
+            all(
+                Path(f["path"]).name == "settings.json"
+                for f in payload_jellyseerr["findings"]
+            )
+            and len(payload_jellyseerr["findings"]) > 0,
+        )
+
         proc_komga = run_cli(home, "--json", "--only", "komga")
         payload_komga = json.loads(proc_komga.stdout)
         check(

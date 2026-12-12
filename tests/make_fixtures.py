@@ -51,6 +51,7 @@ DUMMIES: dict[str, str] = {
     "sonarr_api_key": "a1" * 16,
     "tautulli_api_key": "b2" * 16,
     "bazarr_api_key": "c3" * 16,
+    "jellyseerr_api_key": "a9" * 16,
     "listenarr_api_key": "f7" * 16,
     "radarr_api_key": "d4" * 16,
     "lidarr_api_key": "e5" * 16,
@@ -2756,6 +2757,17 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (root / ".config" / "Listenarr" / "config").mkdir(parents=True, exist_ok=True)
     (root / ".config" / "Listenarr" / "config" / "config.json").write_text(
         '{\n  "ApiKey": "' + DUMMIES["listenarr_api_key"] + '",\n  "Port": 9494\n}\n',
+        encoding="utf-8",
+    )
+
+    # --- jellyseerr (jellyseerr): ~/.config/Jellyseerr/settings.json
+    # Per the Seerr Helm chart and app profiles
+    # verified 2026-12-12, the API key Seerr
+    # generates is kept in settings.json, which
+    # also holds media-server and *arr API keys.
+    (root / ".config" / "Jellyseerr").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "Jellyseerr" / "settings.json").write_text(
+        '{\n  "main": {\n    "apiKey": "' + DUMMIES["jellyseerr_api_key"] + '"\n  }\n}\n',
         encoding="utf-8",
     )
 
@@ -5600,6 +5612,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.xml", "whisparr_api_key"),
     ("settings.conf", "couchpotato_api_key"),
     ("config.json", "listenarr_api_key"),
+    ("settings.json", "jellyseerr_api_key"),
     ("application.yml", "generic_assignment"),
     ("glances.conf", "generic_assignment"),
     ("notifiarr.conf", "notifiarr_api_key"),
