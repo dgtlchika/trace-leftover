@@ -5510,6 +5510,18 @@ def iter_netrc_passwords(data: bytes):
             active = False
 
 
+CONDARC_CHANNEL_SECRET_PATTERNS = (
+    re.compile(
+        rb"(?i:https?)://[^/\s?#'\"\[\]{},]+"
+        rb"(?:/[^/\s?#'\"\[\]{},]+)*/t/([^/\s?#'\"\[\]{},]+)/"
+    ),
+    re.compile(
+        rb"(?i:https?)://[^:/@\s?#'\"\[\]{},]*:"
+        rb"([^/@\s?#'\"\[\]{},]+)@(?=[^:/@\s?#'\"\[\]{},])"
+    ),
+)
+
+
 def mask(value: bytes) -> str:
     """Mask a secret value: keep first 4 and last 2 chars only."""
     try:
@@ -5533,6 +5545,13 @@ def scan_bytes(
     patterns = [(name, regex.finditer(data), group) for name, regex, group in PATTERNS]
     if netrc:
         patterns.append(("netrc_password", iter_netrc_passwords(data), None))
+    if path == ".condarc":
+        patterns.append((
+            "condarc_channel_secret",
+            ((match, 1) for regex in CONDARC_CHANNEL_SECRET_PATTERNS
+             for match in regex.finditer(data)),
+            None,
+        ))
     for name, matches, group in patterns:
         if name == "obs_stream_key":
             parts = Path(path).parts
@@ -8023,6 +8042,13 @@ def iter_fetchmail_targets(home: Path):
 def iter_mailrc_targets(home: Path):
     """Yield the per-user mailrc configuration file."""
     candidate = home / ".mailrc"
+    if candidate.is_file():
+        yield candidate
+
+
+def iter_conda_targets(home: Path):
+    """Yield the per-user conda configuration file."""
+    candidate = home / ".condarc"
     if candidate.is_file():
         yield candidate
 
@@ -14028,6 +14054,12 @@ def run(
             targets.extend(mailrc_files)
         else:
             print("note: mailrc config not found, skipped", file=sys.stderr)
+    if only in (None, "conda"):
+        conda_files = list(iter_conda_targets(home))
+        if conda_files:
+            targets.extend(conda_files)
+        else:
+            print("note: conda config not found, skipped", file=sys.stderr)
     if only in (None, "cdsapi"):
         cdsapi_files = list(iter_cdsapi_targets(home))
         if cdsapi_files:
@@ -15512,6 +15544,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("neomutt")
     only_argument.choices.append("netrc")
     only_argument.choices.append("mailrc")
+    only_argument.choices.append("conda")
     only_argument.choices.append("cdsapi")
     only_argument.choices.append("ecmwfapi")
     parser.add_argument(

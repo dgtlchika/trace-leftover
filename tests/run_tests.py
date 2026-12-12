@@ -144,6 +144,70 @@ def test_pattern_summary() -> None:
               empty.returncode == 0 and "Findings by pattern:" not in empty.stdout)
 
 
+def test_conda() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        candidate = home / ".condarc"
+        token = DUMMIES["conda_token"]
+        password = DUMMIES["conda_password"]
+        content = (
+            "channels:\n"
+            "  - https://conda.anaconda.org/t/" + token + "/channel\n"
+            "  - https://user:" + password + "@example.com/t/" + token + "/channel\n"
+            "  - https://conda.anaconda.org/conda-forge\n"
+            "custom_channels:\n"
+            "  private: 'https://user:" + password + "@example.com/path'\n"
+            "channel_alias: \"https://example.com/t/" + token + "/alias\"\n"
+        )
+        candidate.write_text(content, encoding="utf-8")
+        (home / ".codex" / "sessions").mkdir(parents=True)
+        (home / ".codex" / "sessions" / "other.jsonl").write_text(
+            DUMMIES["github_token_classic"], encoding="utf-8")
+
+        def probes() -> dict[str, bool]:
+            default = run_cli(home, "--json")
+            selected = run_cli(home, "--only", "conda", "--json")
+            if default.returncode not in (0, 1) or selected.returncode not in (0, 1):
+                return {"default": False, "selector": False}
+            default_findings = json.loads(default.stdout)["findings"]
+            selected_findings = json.loads(selected.stdout)["findings"]
+            return {
+                "default": any(Path(f["path"]).name == ".condarc"
+                               and f["pattern"] == "condarc_channel_secret" for f in default_findings),
+                "selector": selected.returncode == 1 and len(selected_findings) == 1
+                and selected_findings[0]["pattern"] == "condarc_channel_secret"
+                and selected_findings[0]["count"] == 5
+                and Path(selected_findings[0]["path"]) == candidate,
+            }
+
+        check("conda default and selector discover only the expected target", all(probes().values()))
+        selected = run_cli(home, "--only", "conda", "--json")
+        human = run_cli(home, "--only", "conda")
+        check("conda output masks token and password", all(
+              secret not in output for secret in (token, password) for output in (selected.stdout, human.stdout))
+              and candidate.read_text(encoding="utf-8") == content)
+        matches = trace_leftover.scan_bytes(content.encode(), ".condarc").get("condarc_channel_secret", {})
+        check("conda captures the secret components", matches.get("count") == 5
+              and set(matches.get("samples", [])) == {trace_leftover.mask(token.encode()),
+                                                       trace_leftover.mask(password.encode())})
+        check("conda pattern is path guarded", "condarc_channel_secret" not in
+              trace_leftover.scan_bytes(content.encode(), ".codex/records.jsonl"))
+        candidate.write_text(
+            "channels:\n  - https://conda.anaconda.org/conda-forge\n"
+            "  - https://user@example.com/path\n  - https://example.com/t//channel\n"
+            "channel_alias: https://example.com/path\n",
+            encoding="utf-8",
+        )
+        clean = run_cli(home, "--only", "conda", "--json")
+        check("tokenless conda URLs produce no findings", clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+        candidate.write_text(content, encoding="utf-8")
+        candidate.rename(home / ".condarc.broken")
+        failed = {name for name, passed in probes().items() if not passed}
+        check("breaking conda path fails exactly both discovery checks",
+              failed == {"default", "selector"}, f"failed={failed}")
+
+
 def test_mailrc() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -525,6 +589,7 @@ def test_netrc() -> None:
 
 
 def main() -> int:
+    test_conda()
     test_baseline()
     test_pattern_summary()
     test_mailrc()
