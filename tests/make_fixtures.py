@@ -42,6 +42,7 @@ DUMMIES: dict[str, str] = {
     "httpie_session_authorization": "Basic " + "QWx" * 12,
     "cloudflared_tunnel_secret": "Q2" * 21 + "Q=",
     "sentinelhub_client_secret": "Sh" * 20,
+    "spotifyd_password": "Sp" * 20,
     "authinfo_password": "@Ai" * 8,
     "mutt_password": "Mu" * 12,
     "neomutt_pass": "Nm" * 12,
@@ -2518,6 +2519,19 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "[default-profile]\n"
         'sh_client_id = "fixture-client-id"\n'
         'sh_client_secret = "' + DUMMIES["sentinelhub_client_secret"] + '"\n',
+        encoding="utf-8",
+    )
+    # --- spotifyd (spotifyd): ~/.config/spotifyd/spotifyd.conf
+    # Per the spotifyd configuration documentation, the
+    # daemon reads ~/.config/spotifyd/spotifyd.conf, whose
+    # [global] section holds the account password in
+    # cleartext on the `password` line.
+    (root / ".config" / "spotifyd").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "spotifyd" / "spotifyd.conf").write_text(
+        "[global]\n"
+        'username = "fixtureuser"\n'
+        'password = "' + DUMMIES["spotifyd_password"] + '"\n'
+        'backend = "alsa"\n',
         encoding="utf-8",
     )
     # --- authinfo: ~/.authinfo
@@ -5883,6 +5897,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("session.json", "httpie_session_authorization"),
     ("fixture-tunnel.json", "cloudflared_tunnel_secret"),
     ("config.toml", "sentinelhub_client_secret"),
+    ("spotifyd.conf", "spotifyd_password"),
     (".authinfo", "authinfo_password"),
     (".muttrc", "mutt_password"),
     ("neomuttrc", "neomutt_pass"),

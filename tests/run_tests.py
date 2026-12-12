@@ -597,6 +597,44 @@ def test_sentinelhub() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_spotifyd() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".config" / "spotifyd"
+        cfgdir.mkdir(parents=True)
+        cfg = cfgdir / "spotifyd.conf"
+        cfg.write_text(
+            "[global]\n"
+            'username = "fixtureuser"\n'
+            'password = "' + DUMMIES["spotifyd_password"] + '"\n'
+            'password_cmd = "echo not-a-literal-password"\n'
+            'backend = "alsa"\n',
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "spotifyd", "--json")
+        if result.returncode not in (0, 1):
+            check("--only spotifyd accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "spotifyd_password"]
+        check("spotifyd detects the password value", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == "spotifyd.conf" for f in matches))
+        check("spotifyd values are masked", DUMMIES["spotifyd_password"] not in result.stdout)
+        check("spotifyd pattern does not affect other targets",
+              "spotifyd_password" not in trace_leftover.scan_bytes(
+                  b'password = "' + DUMMIES["spotifyd_password"].encode() + b'"\n', ".codex/records.jsonl"))
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        cfg.rename(cfgdir / "spotifyd.conf.broken")
+        broken = run_cli(home, "--only", "spotifyd", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking spotifyd path removes the expected pairs",
+              (before - after) == {("spotifyd.conf", "spotifyd_password"),
+                                   ("spotifyd.conf", "generic_assignment")})
+        check("breaking spotifyd path makes --only spotifyd empty",
+              broken.returncode == 0 and not after)
+
 def test_legendary() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -873,6 +911,7 @@ def main() -> int:
     test_toot()
     test_cloudflared()
     test_sentinelhub()
+    test_spotifyd()
     test_legendary()
     test_bitcoin()
     test_borgmatic()

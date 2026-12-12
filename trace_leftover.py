@@ -4127,6 +4127,27 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Spotify account passwords have no format prefix of
+        # their own: the spotifyd README / configuration
+        # documentation (verified 2026-12-13) shows the
+        # daemon reads ~/.config/spotifyd/spotifyd.conf,
+        # whose [global] section holds `password = PASS` in
+        # cleartext (keyring / password_cmd are the documented
+        # alternatives). This pattern is anchored on the
+        # bare `password` assignment line shape (so
+        # `password_cmd = ...` does not match); the
+        # scan_bytes path guard restricts it to the
+        # spotifyd.conf path only. The line is also caught
+        # by generic_assignment once the file is scanned;
+        # the dedicated pattern keeps the target explicitly
+        # identified.
+        "spotifyd_password",
+        re.compile(
+            rb"(?im)^[ \t]*password[ \t]*=[ \t]*\"?([A-Za-z0-9][A-Za-z0-9._\-!@#%^*+]{7,})\"?[ \t]*\r?$"
+        ),
+        1,
+    ),
+    (
         # NeoMutt's neomuttrc accepts literal IMAP, POP and
         # SMTP passwords through set ..._pass assignments.
         # Unlike command-backed values, a quoted literal is
@@ -5632,6 +5653,8 @@ def scan_bytes(
             if len(parts) < 5 or not in_sessions_tree or parts[-1] != "session.json":
                 continue
         if name == "sentinelhub_client_secret" and path != ".config/sentinelhub/config.toml":
+            continue
+        if name == "spotifyd_password" and path != ".config/spotifyd/spotifyd.conf":
             continue
         if name == "authinfo_password" and path != ".authinfo":
             continue
@@ -8200,6 +8223,29 @@ def iter_sentinelhub_targets(home: Path):
     documentation-based.
     """
     candidate = home / ".config" / "sentinelhub" / "config.toml"
+    if candidate.is_file():
+        yield candidate
+
+
+def iter_spotifyd_targets(home: Path):
+    """Yield the per-user spotifyd configuration file.
+
+    Per the spotifyd README / configuration documentation
+    (verified 2026-12-13), the spotifyd daemon searches
+    for spotifyd.conf in the XDG config directories; the
+    per-user file is ~/.config/spotifyd/spotifyd.conf,
+    whose [global] section holds the Spotify account
+    password in cleartext on the `password` line
+    (use_keyring / password_cmd are documented
+    alternatives that store nothing in the file). No
+    existing target reached this file. The stored
+    password is caught by the spotifyd_password pattern
+    anchored on the bare `password` assignment line and
+    guarded to this exact path. No local spotifyd.conf
+    existed on kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    candidate = home / ".config" / "spotifyd" / "spotifyd.conf"
     if candidate.is_file():
         yield candidate
 
@@ -14221,6 +14267,12 @@ def run(
             targets.extend(sentinelhub_files)
         else:
             print("note: sentinelhub config not found, skipped", file=sys.stderr)
+    if only in (None, "spotifyd"):
+        spotifyd_files = list(iter_spotifyd_targets(home))
+        if spotifyd_files:
+            targets.extend(spotifyd_files)
+        else:
+            print("note: spotifyd config not found, skipped", file=sys.stderr)
     if only in (None, "authinfo"):
         authinfo_files = list(iter_authinfo_targets(home))
         if authinfo_files:
@@ -15708,6 +15760,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("pip")
     only_argument.choices.append("cloudflared")
     only_argument.choices.append("sentinelhub")
+    only_argument.choices.append("spotifyd")
     parser.add_argument(
         "--json",
         action="store_true",
