@@ -33,6 +33,7 @@ DUMMIES: dict[str, str] = {
     "mailrc_password": "Mr" * 12,
     "mailrc_machine_password": "Mm" * 12,
     "cdsapi_key": "123456:" + "Cd" * 20,
+    "ecmwfapi_key": "Ec" * 20,
     "authinfo_password": "@Ai" * 8,
     "mutt_password": "Mu" * 12,
     "neomutt_pass": "Nm" * 12,
@@ -2434,6 +2435,19 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "url: https://cds.climate.copernicus.eu/api\n"
         "key: " + DUMMIES["cdsapi_key"] + "\n"
         "verify: 0\n",
+        encoding="utf-8",
+    )
+
+    # --- ecmwfapi (ecmwfapi): ~/.ecmwfapirc
+    # Per the ECMWF Web API documentation, the client
+    # reads ~/.ecmwfapirc, a JSON object whose "key"
+    # field holds the API access key in cleartext.
+    (root / ".ecmwfapirc").write_text(
+        "{\n"
+        '    "url"   : "https://api.ecmwf.int/v1",\n'
+        '    "key"   : "' + DUMMIES["ecmwfapi_key"] + '",\n'
+        '    "email" : "fixture@example.com"\n'
+        "}\n",
         encoding="utf-8",
     )
     # --- authinfo: ~/.authinfo
@@ -5782,6 +5796,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".fetchmailrc", "fetchmail_password"),
     (".mailrc", "mailrc_password"),
     (".cdsapirc", "cdsapi_key"),
+    (".ecmwfapirc", "ecmwfapi_key"),
     (".authinfo", "authinfo_password"),
     (".muttrc", "mutt_password"),
     ("neomuttrc", "neomutt_pass"),

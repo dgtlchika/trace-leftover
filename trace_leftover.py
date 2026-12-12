@@ -4047,6 +4047,25 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         2,
     ),
     (
+        # ECMWF Web API keys have no format prefix of their
+        # own: the ECMWF Web API documentation (ECMWF
+        # Confluence "Install ECMWF API Key" / public datasets
+        # pages and the ecmwf-api-client package readme,
+        # verified 2026-12-12) instructs users to copy the
+        # JSON object from https://api.ecmwf.int/v1/key/ into
+        # $HOME/.ecmwfapirc, whose "key" field holds the API
+        # access key in cleartext. The bare word `key` is not
+        # a secret-bearing name for generic_assignment, so
+        # this pattern is anchored on that exact JSON line
+        # shape; the scan_bytes path guard restricts it to
+        # .ecmwfapirc files only.
+        "ecmwfapi_key",
+        re.compile(
+            rb"(?im)^[ \t]*\"key\"[ \t]*:[ \t]*\"([A-Za-z0-9][A-Za-z0-9._\-]{15,})\"[ \t]*,?[ \t]*\r?$"
+        ),
+        1,
+    ),
+    (
         # Copernicus CDS API keys have no format prefix of
         # their own: the CDS API setup documentation
         # (Copernicus Atmosphere / Climate Data Store
@@ -5526,6 +5545,8 @@ def scan_bytes(
         if name == "mailrc_password" and path != ".mailrc":
             continue
         if name == "cdsapi_key" and path != ".cdsapirc":
+            continue
+        if name == "ecmwfapi_key" and path != ".ecmwfapirc":
             continue
         if name == "authinfo_password" and path != ".authinfo":
             continue
@@ -8022,6 +8043,25 @@ def iter_cdsapi_targets(home: Path):
     fixture layout is documentation-based.
     """
     candidate = home / ".cdsapirc"
+    if candidate.is_file():
+        yield candidate
+
+
+def iter_ecmwfapi_targets(home: Path):
+    """Yield the per-user ECMWF Web API configuration file.
+
+    Per the ECMWF Web API documentation (ECMWF Confluence
+    "Install ECMWF API Key" pages and the ecmwf-api-client
+    package readme, verified 2026-12-12), the ECMWF Web API
+    client reads its credentials from ~/.ecmwfapirc, a JSON
+    object whose "key" field holds the API access key in
+    cleartext. No existing target reached this file. The
+    stored key is caught by the ecmwfapi_key pattern
+    anchored on the JSON "key" line and guarded to this
+    exact path. No local .ecmwfapirc existed on kohaku-01,
+    so the fixture layout is documentation-based.
+    """
+    candidate = home / ".ecmwfapirc"
     if candidate.is_file():
         yield candidate
 
@@ -13994,6 +14034,12 @@ def run(
             targets.extend(cdsapi_files)
         else:
             print("note: cdsapi config not found, skipped", file=sys.stderr)
+    if only in (None, "ecmwfapi"):
+        ecmwfapi_files = list(iter_ecmwfapi_targets(home))
+        if ecmwfapi_files:
+            targets.extend(ecmwfapi_files)
+        else:
+            print("note: ecmwfapi config not found, skipped", file=sys.stderr)
     if only in (None, "authinfo"):
         authinfo_files = list(iter_authinfo_targets(home))
         if authinfo_files:
@@ -15467,6 +15513,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("netrc")
     only_argument.choices.append("mailrc")
     only_argument.choices.append("cdsapi")
+    only_argument.choices.append("ecmwfapi")
     parser.add_argument(
         "--json",
         action="store_true",

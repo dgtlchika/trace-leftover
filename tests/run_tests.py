@@ -224,6 +224,43 @@ def test_cdsapi() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_ecmwfapi() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        ecmwfapirc = home / ".ecmwfapirc"
+        ecmwfapirc.write_text(
+            "{\n"
+            '    "url"   : "https://api.ecmwf.int/v1",\n'
+            '    "key"   : "' + DUMMIES["ecmwfapi_key"] + '",\n'
+            '    "email" : "fixture@example.com"\n'
+            "}\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "ecmwfapi", "--json")
+        if result.returncode not in (0, 1):
+            check("--only ecmwfapi accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "ecmwfapi_key"]
+        check("ecmwfapi detects the key value", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == ".ecmwfapirc" for f in matches))
+        check("ecmwfapi values are masked", DUMMIES["ecmwfapi_key"] not in result.stdout)
+        check("ecmwfapi pattern does not affect other targets",
+              "ecmwfapi_key" not in trace_leftover.scan_bytes(
+                  b'"key"   : "' + DUMMIES["ecmwfapi_key"].encode() + b'",\n', ".codex/records.jsonl"))
+
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        ecmwfapirc.rename(home / ".ecmwfapirc.broken")
+        broken = run_cli(home, "--only", "ecmwfapi", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking ecmwfapi path removes the expected pair",
+              (before - after) == {(".ecmwfapirc", "ecmwfapi_key")})
+        check("breaking ecmwfapi path makes --only ecmwfapi empty",
+              broken.returncode == 0 and not after)
+
+
 def test_legendary() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -492,6 +529,7 @@ def main() -> int:
     test_pattern_summary()
     test_mailrc()
     test_cdsapi()
+    test_ecmwfapi()
     test_legendary()
     test_bitcoin()
     test_borgmatic()
