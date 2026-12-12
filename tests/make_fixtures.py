@@ -39,6 +39,7 @@ DUMMIES: dict[str, str] = {
     "pip_extra_index_password": "Px" * 12,
     "cdsapi_key": "123456:" + "Cd" * 20,
     "ecmwfapi_key": "Ec" * 20,
+    "httpie_session_authorization": "Basic " + "QWx" * 12,
     "cloudflared_tunnel_secret": "Q2" * 21 + "Q=",
     "sentinelhub_client_secret": "Sh" * 20,
     "authinfo_password": "@Ai" * 8,
@@ -2488,6 +2489,17 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "}\n",
         encoding="utf-8",
     )
+    httpie_sessions = root / ".config" / "httpie" / "sessions"
+    httpie_with_auth = httpie_sessions / "api.example.com" / "session.json"
+    httpie_with_auth.parent.mkdir(parents=True, exist_ok=True)
+    httpie_with_auth.write_text(json.dumps({
+        "headers": {"Authorization": DUMMIES["httpie_session_authorization"]},
+    }), encoding="utf-8")
+    httpie_without_auth = httpie_sessions / "public.example.com" / "session.json"
+    httpie_without_auth.parent.mkdir(parents=True, exist_ok=True)
+    httpie_without_auth.write_text(json.dumps({
+        "headers": {"Accept": "application/json"},
+    }), encoding="utf-8")
     cloudflared = root / ".cloudflared"
     cloudflared.mkdir()
     (cloudflared / "fixture-tunnel.json").write_text(json.dumps({
@@ -5868,6 +5880,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("pip.conf", "pip_index_password"),
     (".cdsapirc", "cdsapi_key"),
     (".ecmwfapirc", "ecmwfapi_key"),
+    ("session.json", "httpie_session_authorization"),
     ("fixture-tunnel.json", "cloudflared_tunnel_secret"),
     ("config.toml", "sentinelhub_client_secret"),
     (".authinfo", "authinfo_password"),

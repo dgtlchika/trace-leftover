@@ -432,6 +432,49 @@ def test_ecmwfapi() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_httpie() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        build_fixture_home(home)
+        candidate = (
+            home / ".config" / "httpie" / "sessions"
+            / "api.example.com" / "session.json"
+        )
+        without_auth = (
+            home / ".config" / "httpie" / "sessions"
+            / "public.example.com" / "session.json"
+        )
+        result = run_cli(home, "--only", "httpie", "--json")
+        if result.returncode not in (0, 1):
+            check("--only httpie accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "httpie_session_authorization"]
+        check("httpie detects Authorization values only",
+              result.returncode == 1 and len(matches) == 1
+              and matches[0]["count"] == 1
+              and matches[0]["path"] == str(candidate)
+              and all(Path(f["path"]) != without_auth for f in findings))
+        check("httpie Authorization values are masked",
+              DUMMIES["httpie_session_authorization"] not in result.stdout)
+        check("httpie pattern does not affect other targets",
+              "httpie_session_authorization" not in trace_leftover.scan_bytes(
+                  json.dumps({"headers": {
+                      "Authorization": DUMMIES["httpie_session_authorization"],
+                  }}).encode(), ".codex/records.jsonl"))
+
+        before = {(f["path"], f["pattern"]) for f in findings}
+        candidate.rename(candidate.with_name("session.json.broken"))
+        broken = run_cli(home, "--only", "httpie", "--json")
+        after = {(f["path"], f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        expected = (str(candidate), "httpie_session_authorization")
+        check("breaking HTTPie path removes exactly the expected pair",
+              (before - after) == {expected})
+        check("breaking HTTPie path makes --only httpie empty",
+              broken.returncode == 0 and not after)
+
+
 def test_toot() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -826,6 +869,7 @@ def main() -> int:
     test_kodi()
     test_cdsapi()
     test_ecmwfapi()
+    test_httpie()
     test_toot()
     test_cloudflared()
     test_sentinelhub()
