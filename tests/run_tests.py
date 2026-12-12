@@ -1520,6 +1520,18 @@ def main() -> int:
             and len(payload_mutt["findings"]) > 0,
         )
 
+        proc_neomutt = run_cli(home, "--json", "--only", "neomutt")
+        payload_neomutt = json.loads(proc_neomutt.stdout)
+        check(
+            "--only neomutt scans only NeoMutt config files and finds literal passwords",
+            {Path(f["path"]).name for f in payload_neomutt["findings"]}
+            == {"neomuttrc", ".neomuttrc"}
+            and all(f["pattern"] in {"neomutt_pass", "mutt_password"}
+                    for f in payload_neomutt["findings"])
+            and sum(f["count"] for f in payload_neomutt["findings"]
+                    if f["pattern"] == "neomutt_pass") == 3,
+        )
+
         proc_offlineimap = run_cli(home, "--json", "--only", "offlineimap")
         payload_offlineimap = json.loads(proc_offlineimap.stdout)
         check(
