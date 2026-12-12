@@ -804,6 +804,39 @@ b'password = "' + DUMMIES["vdirsyncer_password"].encode() + b'"\n', ".codex/reco
               broken.returncode == 0 and not after)
 
 
+def test_curlrc() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfg = home / ".curlrc"
+        cfg.write_text(
+            'user = "dummyuser:'
+            + DUMMIES["curlrc_password"] + '"\n',
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "curlrc", "--json")
+        if result.returncode not in (0, 1):
+            check("--only curlrc accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "curlrc_password"]
+        check("curlrc detects the plaintext password", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == ".curlrc" for f in matches))
+        check("curlrc values are masked", DUMMIES["curlrc_password"] not in result.stdout)
+        check("curlrc pattern does not affect other targets",
+              "curlrc_password" not in trace_leftover.scan_bytes(
+b'user = "dummyuser:' + DUMMIES["curlrc_password"].encode() + b'"\n', ".codex/records.jsonl"))
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        cfg.rename(home / ".curlrc.broken")
+        broken = run_cli(home, "--only", "curlrc", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking curlrc path removes the expected pairs",
+              (".curlrc", "curlrc_password") in (before - after))
+        check("breaking curlrc path makes --only curlrc empty",
+              broken.returncode == 0 and not after)
+
+
 def test_taskwarrior() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -1340,6 +1373,7 @@ def main() -> int:
     test_ncmpcpp()
     test_pianobar()
     test_vdirsyncer()
+    test_curlrc()
     test_taskwarrior()
     test_poezio()
     test_fdm()

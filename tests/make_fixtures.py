@@ -49,6 +49,7 @@ DUMMIES: dict[str, str] = {
     "pianobar_password": "Pi" * 20,
     "vdirsyncer_password": "Vd" * 20,
     "taskd_credentials_key": "Tk9x-" * 8,
+    "curlrc_password": "Cu9x-" * 8,
     "poezio_password": "Pz" * 20,
     "fdm_password": "Fd" * 20,
     "sublime_music_plaintext_secret": "Su" * 20,
@@ -2589,6 +2590,15 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         '[storage remote]\ntype = "caldav"\nurl = "https://example.com/dav/"\n'
         'username = "dummy"\npassword = "'
         + DUMMIES["vdirsyncer_password"] + '"\n',
+        encoding="utf-8",
+    )
+    # --- curlrc (curlrc): ~/.curlrc
+    # Per curl(1), curl reads $HOME/.curlrc as its
+    # default config file and the user option holds
+    # <user:password> in plain text.
+    (root / ".curlrc").write_text(
+        'user = "dummyuser:'
+        + DUMMIES["curlrc_password"] + '"\n',
         encoding="utf-8",
     )
     # --- taskwarrior (taskwarrior): ~/.taskrc
@@ -6031,6 +6041,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config", "ncmpcpp_mpd_password"),
     ("config", "pianobar_password"),
     ("config", "vdirsyncer_password"),
+    (".curlrc", "curlrc_password"),
     (".taskrc", "taskd_credentials_key"),
     ("poezio.cfg", "poezio_password"),
     (".fdm.conf", "fdm_password"),

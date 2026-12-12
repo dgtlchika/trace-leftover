@@ -4208,6 +4208,26 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # curlrc passwords have no format prefix of
+        # their own: the curl(1) man page (verified
+        # 2026-12-13) lists $HOME/.curlrc (and
+        # $XDG_CONFIG_HOME/curlrc) as the default
+        # config file, whose lines are command-line
+        # options, and documents -u/--user as
+        # <user:password>. A user or proxy-user line
+        # in that file therefore holds the password
+        # in plain text after the colon. This pattern
+        # is anchored on the user/proxy-user option
+        # at line start and captures only the
+        # password segment; the scan_bytes path guard
+        # restricts it to the curlrc paths.
+        "curlrc_password",
+        re.compile(
+            rb"(?m)^[ \t]*(?:--)?(?:proxy-user|user)[ \t]*=?[ \t]*\"?[^:\s\"]+:([^\s\"]+)"
+        ),
+        1,
+    ),
+    (
         # taskd credential keys have no format prefix
         # of their own: the taskrc(5) man page
         # (verified 2026-12-13) names $HOME/.taskrc as
@@ -5886,6 +5906,8 @@ def scan_bytes(
             ".vdirsyncer/config",
             ".config/vdirsyncer/config",
         ):
+            continue
+        if name == "curlrc_password" and path not in (".curlrc", ".config/curlrc"):
             continue
         if name == "taskd_credentials_key" and path != ".taskrc":
             continue
@@ -8579,6 +8601,31 @@ def iter_vdirsyncer_targets(home: Path):
     for candidate in (
         home / ".config" / "vdirsyncer" / "config",
         home / ".vdirsyncer" / "config",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
+def iter_curlrc_targets(home: Path):
+    """Yield the curl default config files.
+
+    Per the curl(1) man page (verified 2026-12-13),
+    curl checks for a default config file at
+    $CURL_HOME/.curlrc, then $XDG_CONFIG_HOME/curlrc,
+    then $HOME/.curlrc, and each line of that file is
+    a command-line option; the documented -u/--user
+    option takes <user:password>, so a user or
+    proxy-user line holds the password in plain text.
+    No existing target reached either file. The stored
+    password is caught by the curlrc_password pattern
+    anchored on the user/proxy-user option and guarded
+    to these paths. No local curlrc existed on
+    kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    for candidate in (
+        home / ".curlrc",
+        home / ".config" / "curlrc",
     ):
         if candidate.is_file():
             yield candidate
@@ -14773,6 +14820,12 @@ def run(
             targets.extend(vdirsyncer_files)
         else:
             print("note: vdirsyncer config not found, skipped", file=sys.stderr)
+    if only in (None, "curlrc"):
+        curlrc_files = list(iter_curlrc_targets(home))
+        if curlrc_files:
+            targets.extend(curlrc_files)
+        else:
+            print("note: curlrc config not found, skipped", file=sys.stderr)
     if only in (None, "taskwarrior"):
         taskwarrior_files = list(iter_taskwarrior_targets(home))
         if taskwarrior_files:
@@ -16302,6 +16355,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("ncmpcpp")
     only_argument.choices.append("pianobar")
     only_argument.choices.append("vdirsyncer")
+    only_argument.choices.append("curlrc")
     only_argument.choices.append("taskwarrior")
     only_argument.choices.append("poezio")
     only_argument.choices.append("fdm")
