@@ -36,6 +36,8 @@ DUMMIES: dict[str, str] = {
     "pip_extra_index_password": "Px" * 12,
     "cdsapi_key": "123456:" + "Cd" * 20,
     "ecmwfapi_key": "Ec" * 20,
+    "cloudflared_tunnel_secret": "Q2" * 21 + "Q=",
+    "sentinelhub_client_secret": "Sh" * 20,
     "authinfo_password": "@Ai" * 8,
     "mutt_password": "Mu" * 12,
     "neomutt_pass": "Nm" * 12,
@@ -71,6 +73,8 @@ DUMMIES: dict[str, str] = {
     "akamai_client_token": "Ct" * 12,
     "legendary_access_token": "eg1~" + "L" * 32,
     "legendary_refresh_token": "eg1~" + "R" * 32,
+    "toot_access_token": "To" * 24,
+    "toot_second_access_token": "T2" * 24,
     "aerc_url_password": "Ae" * 12,
     "overseerr_api_key": "b8" * 16,
     "newsboat_password": "nB7kQ2mX" * 4,
@@ -2462,6 +2466,26 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "}\n",
         encoding="utf-8",
     )
+    cloudflared = root / ".cloudflared"
+    cloudflared.mkdir()
+    (cloudflared / "fixture-tunnel.json").write_text(json.dumps({
+        "AccountTag": "fixture-account",
+        "TunnelID": "fixture-tunnel",
+        "TunnelSecret": DUMMIES["cloudflared_tunnel_secret"],
+    }), encoding="utf-8")
+
+    # --- sentinelhub (sentinelhub): ~/.config/sentinelhub/config.toml
+    # Per the sentinelhub-py configuration documentation,
+    # the client reads ~/.config/sentinelhub/config.toml,
+    # whose profile sections hold sh_client_secret in
+    # cleartext.
+    (root / ".config" / "sentinelhub").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "sentinelhub" / "config.toml").write_text(
+        "[default-profile]\n"
+        'sh_client_id = "fixture-client-id"\n'
+        'sh_client_secret = "' + DUMMIES["sentinelhub_client_secret"] + '"\n',
+        encoding="utf-8",
+    )
     # --- authinfo: ~/.authinfo
     (root / ".authinfo").write_text(
         "machine imap.example.com login fixtureuser password " + DUMMIES["authinfo_password"] + " port 993\n",
@@ -2928,6 +2952,16 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "client_token = " + DUMMIES["akamai_client_token"] + "\n"
         "# client_secret = comment-only\n"
         "description = client_secret = nested-value\n",
+        encoding="utf-8",
+    )
+
+    # --- toot: ~/.config/toot/config.json
+    (root / ".config" / "toot").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "toot" / "config.json").write_text(
+        json.dumps({"users": {
+            "first@example.social": {"access_token": DUMMIES["toot_access_token"]},
+            "second@example.social": {"access_token": DUMMIES["toot_second_access_token"]},
+        }}, indent=2),
         encoding="utf-8",
     )
 
@@ -5810,6 +5844,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("pip.conf", "pip_index_password"),
     (".cdsapirc", "cdsapi_key"),
     (".ecmwfapirc", "ecmwfapi_key"),
+    ("fixture-tunnel.json", "cloudflared_tunnel_secret"),
+    ("config.toml", "sentinelhub_client_secret"),
     (".authinfo", "authinfo_password"),
     (".muttrc", "mutt_password"),
     ("neomuttrc", "neomutt_pass"),
@@ -5849,6 +5885,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("settings.json", "overseerr_api_key"),
     ("appsettings.json", "kavita_token_key"),
     (".edgerc", "akamai_edgerc_secret"),
+    ("config.json", "toot_access_token"),
     ("user.json", "legendary_token"),
     ("bitcoin.conf", "bitcoin_rpcpassword"),
     ("config.yaml", "borgmatic_passphrase"),
