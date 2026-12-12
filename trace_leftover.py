@@ -4187,6 +4187,24 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # fdm passwords have no format prefix of their
+        # own: the fdm(1) manual page (verified
+        # 2026-12-13) names ~/.fdm.conf as the default
+        # per-user configuration file, and fdm.conf(5)
+        # defines mail accounts with a userpass element
+        # of the form user "name" pass "secret", with
+        # strings (passwords explicitly included) in
+        # double quotes. This pattern is anchored on
+        # that exact pass keyword plus double-quoted
+        # value shape; the scan_bytes path guard
+        # restricts it to the .fdm.conf path only.
+        "fdm_password",
+        re.compile(
+            rb"(?i)\bpass[ \t]+\"([A-Za-z0-9][A-Za-z0-9._\-!@#%^*+]{7,})\""
+        ),
+        1,
+    ),
+    (
         # Sublime Music secrets have no format prefix of
         # their own: the sublime-music(1) manual page
         # (verified 2026-12-13) shows the configuration
@@ -5800,6 +5818,8 @@ def scan_bytes(
         if name == "ncmpcpp_mpd_password" and path not in (".config/ncmpcpp/config", ".ncmpcpp/config"):
             continue
         if name == "pianobar_password" and path != ".config/pianobar/config":
+            continue
+        if name == "fdm_password" and path != ".fdm.conf":
             continue
         if name == "sublime_music_plaintext_secret" and path != ".config/sublime-music/config.json":
             continue
@@ -8461,6 +8481,29 @@ def iter_pianobar_targets(home: Path):
     documentation-based.
     """
     candidate = home / ".config" / "pianobar" / "config"
+    if candidate.is_file():
+        yield candidate
+
+
+def iter_fdm_targets(home: Path):
+    """Yield the per-user fdm configuration file.
+
+    Per the fdm(1) manual page (verified 2026-12-13),
+    the default configuration file is ~/.fdm.conf
+    (/etc/fdm.conf is the system-wide fallback, outside
+    the per-user home scan), and fdm.conf(5) defines
+    POP3/IMAP accounts with a userpass element whose
+    pass value is the mail account password in plain
+    text (fdm falls back to ~/.netrc only when no pass
+    is given, and the netrc target covers that file).
+    No existing target reached this file. The stored
+    password is caught by the fdm_password pattern
+    anchored on the pass keyword with a double-quoted
+    value and guarded to this path. No local fdm config
+    existed on kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    candidate = home / ".fdm.conf"
     if candidate.is_file():
         yield candidate
 
@@ -14581,6 +14624,12 @@ def run(
             targets.extend(pianobar_files)
         else:
             print("note: pianobar config not found, skipped", file=sys.stderr)
+    if only in (None, "fdm"):
+        fdm_files = list(iter_fdm_targets(home))
+        if fdm_files:
+            targets.extend(fdm_files)
+        else:
+            print("note: fdm config not found, skipped", file=sys.stderr)
     if only in (None, "sublime-music"):
         sublime_music_files = list(iter_sublime_music_targets(home))
         if sublime_music_files:
@@ -16091,6 +16140,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("mpd")
     only_argument.choices.append("ncmpcpp")
     only_argument.choices.append("pianobar")
+    only_argument.choices.append("fdm")
     only_argument.choices.append("sublime-music")
     only_argument.choices.append("mopidy")
     only_argument.choices.append("spotifyd")

@@ -47,6 +47,7 @@ DUMMIES: dict[str, str] = {
     "mpd_password": "Mp" * 20,
     "ncmpcpp_mpd_password": "Nc" * 20,
     "pianobar_password": "Pi" * 20,
+    "fdm_password": "Fd" * 20,
     "sublime_music_plaintext_secret": "Su" * 20,
     "mopidy_password": "Mo" * 20,
     "spotifyd_password": "Sp" * 20,
@@ -2573,6 +2574,15 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (root / ".config" / "pianobar" / "config").write_text(
         "user = dummy@example.com\n"
 "password = " + DUMMIES["pianobar_password"] + "\n",
+        encoding="utf-8",
+    )
+    # --- fdm (fdm): ~/.fdm.conf
+    # Per fdm(1), the default per-user config is
+    # ~/.fdm.conf, and fdm.conf(5) account definitions
+    # carry the mail password as pass "secret".
+    (root / ".fdm.conf").write_text(
+        'account "work" imaps server "mail.example.com" user "dummy" pass "'
+        + DUMMIES["fdm_password"] + '" folder "INBOX"\n',
         encoding="utf-8",
     )
     # --- sublime-music (sublime-music): ~/.config/sublime-music/config.json
@@ -5985,6 +5995,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("mpd.conf", "mpd_password"),
     ("config", "ncmpcpp_mpd_password"),
     ("config", "pianobar_password"),
+    (".fdm.conf", "fdm_password"),
+    (".fdm.conf", "fetchmail_password"),
     ("config.json", "sublime_music_plaintext_secret"),
     ("mopidy.conf", "mopidy_password"),
     ("spotifyd.conf", "spotifyd_password"),
