@@ -46,6 +46,7 @@ DUMMIES: dict[str, str] = {
     "sentinelhub_client_secret": "Sh" * 20,
     "mpd_password": "Mp" * 20,
     "ncmpcpp_mpd_password": "Nc" * 20,
+    "pianobar_password": "Pi" * 20,
     "sublime_music_plaintext_secret": "Su" * 20,
     "mopidy_password": "Mo" * 20,
     "spotifyd_password": "Sp" * 20,
@@ -2562,6 +2563,16 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (root / ".config" / "ncmpcpp" / "config").write_text(
         "mpd_host = localhost\n"
         "mpd_password = \"" + DUMMIES["ncmpcpp_mpd_password"] + "\"\n",
+        encoding="utf-8",
+    )
+    # --- pianobar (pianobar): ~/.config/pianobar/config
+    # Per the pianobar(1) manual page, the per-user config
+    # is $XDG_CONFIG_HOME/pianobar/config and the password
+    # option holds the pandora.com password in plain text.
+    (root / ".config" / "pianobar").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "pianobar" / "config").write_text(
+        "user = dummy@example.com\n"
+"password = " + DUMMIES["pianobar_password"] + "\n",
         encoding="utf-8",
     )
     # --- sublime-music (sublime-music): ~/.config/sublime-music/config.json
@@ -5973,6 +5984,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.toml", "sentinelhub_client_secret"),
     ("mpd.conf", "mpd_password"),
     ("config", "ncmpcpp_mpd_password"),
+    ("config", "pianobar_password"),
     ("config.json", "sublime_music_plaintext_secret"),
     ("mopidy.conf", "mopidy_password"),
     ("spotifyd.conf", "spotifyd_password"),

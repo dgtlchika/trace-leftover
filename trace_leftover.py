@@ -4168,6 +4168,25 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # pianobar passwords have no format prefix of
+        # their own: the pianobar(1) manual page (verified
+        # 2026-12-13) names $XDG_CONFIG_HOME/pianobar/config
+        # (usually ~/.config/pianobar/config) as the
+        # per-user configuration file, and its password
+        # option is documented verbatim as "Your
+        # pandora.com password. Plain-text." This pattern
+        # is anchored on that exact password assignment
+        # line shape (password_command and partner_password
+        # lines do not match it); the scan_bytes path
+        # guard restricts it to the pianobar config path
+        # only.
+        "pianobar_password",
+        re.compile(
+            rb"(?im)^[ \t]*password[ \t]*=[ \t]*([A-Za-z0-9][A-Za-z0-9._\-!@#%^*+]{7,})[ \t]*\r?$"
+        ),
+        1,
+    ),
+    (
         # Sublime Music secrets have no format prefix of
         # their own: the sublime-music(1) manual page
         # (verified 2026-12-13) shows the configuration
@@ -5779,6 +5798,8 @@ def scan_bytes(
         if name == "mpd_password" and path not in (".config/mpd/mpd.conf", ".mpdconf", ".mpd/mpd.conf"):
             continue
         if name == "ncmpcpp_mpd_password" and path not in (".config/ncmpcpp/config", ".ncmpcpp/config"):
+            continue
+        if name == "pianobar_password" and path != ".config/pianobar/config":
             continue
         if name == "sublime_music_plaintext_secret" and path != ".config/sublime-music/config.json":
             continue
@@ -8420,6 +8441,28 @@ def iter_ncmpcpp_targets(home: Path):
     ):
         if candidate.is_file():
             yield candidate
+
+
+def iter_pianobar_targets(home: Path):
+    """Yield the per-user pianobar configuration file.
+
+    Per the pianobar(1) manual page (verified 2026-12-13),
+    pianobar reads its per-user configuration from
+    $XDG_CONFIG_HOME/pianobar/config (usually
+    ~/.config/pianobar/config), and the password option
+    holds the pandora.com password in plain text there
+    (a password_command option can supply it from a
+    command instead, in which case no password line is
+    present). No existing target reached this file. The
+    stored password is caught by the pianobar_password
+    pattern anchored on the password assignment line and
+    guarded to this path. No local pianobar config
+    existed on kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    candidate = home / ".config" / "pianobar" / "config"
+    if candidate.is_file():
+        yield candidate
 
 
 def iter_sublime_music_targets(home: Path):
@@ -14532,6 +14575,12 @@ def run(
             targets.extend(ncmpcpp_files)
         else:
             print("note: ncmpcpp config not found, skipped", file=sys.stderr)
+    if only in (None, "pianobar"):
+        pianobar_files = list(iter_pianobar_targets(home))
+        if pianobar_files:
+            targets.extend(pianobar_files)
+        else:
+            print("note: pianobar config not found, skipped", file=sys.stderr)
     if only in (None, "sublime-music"):
         sublime_music_files = list(iter_sublime_music_targets(home))
         if sublime_music_files:
@@ -16041,6 +16090,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("sentinelhub")
     only_argument.choices.append("mpd")
     only_argument.choices.append("ncmpcpp")
+    only_argument.choices.append("pianobar")
     only_argument.choices.append("sublime-music")
     only_argument.choices.append("mopidy")
     only_argument.choices.append("spotifyd")

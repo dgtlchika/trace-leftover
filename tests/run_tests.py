@@ -733,6 +733,42 @@ def test_ncmpcpp() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_pianobar() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".config" / "pianobar"
+        cfgdir.mkdir(parents=True)
+        cfg = cfgdir / "config"
+        cfg.write_text(
+            "user = dummy@example.com\n"
+"password = " + DUMMIES["pianobar_password"] + "\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "pianobar", "--json")
+        if result.returncode not in (0, 1):
+            check("--only pianobar accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "pianobar_password"]
+        check("pianobar detects the plaintext password", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == "config" for f in matches))
+        check("pianobar values are masked", DUMMIES["pianobar_password"] not in result.stdout)
+        check("pianobar pattern does not affect other targets",
+              "pianobar_password" not in trace_leftover.scan_bytes(
+b"password = " + DUMMIES["pianobar_password"].encode() + b"\n", ".codex/records.jsonl"))
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        cfg.rename(cfgdir / "config.broken")
+        broken = run_cli(home, "--only", "pianobar", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking pianobar path removes the expected pairs",
+              (before - after) == {("config", "pianobar_password"),
+                                    ("config", "generic_assignment")})
+        check("breaking pianobar path makes --only pianobar empty",
+              broken.returncode == 0 and not after)
+
+
 def test_sublime_music() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -1165,6 +1201,7 @@ def main() -> int:
     test_cloudflared()
     test_sentinelhub()
     test_ncmpcpp()
+    test_pianobar()
     test_sublime_music()
     test_mpd()
     test_mopidy()
