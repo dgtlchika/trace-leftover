@@ -4424,6 +4424,57 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # gallery-dl passwords are the
+        # per-extractor `password` values
+        # in config.json: the gallery-dl.conf
+        # man page verified 2026-12-12 lists
+        # $HOME/.config/gallery-dl/config.json
+        # and $HOME/.gallery-dl.conf as the
+        # per-user configuration files and
+        # its example config stores an
+        # extractor username/password pair
+        # plus Flickr OAuth access-token /
+        # access-token-secret values in
+        # plaintext JSON. A dedicated pattern
+        # is anchored on the JSON password
+        # shape so the finding is labelled
+        # precisely (see
+        # iter_gallerydl_targets).
+        "gallerydl_password",
+        re.compile(
+            rb"\"password\"\s*:\s*\"([^\"\s]{8,})\""
+        ),
+        1,
+    ),
+    (
+        # Overseerr API keys are the
+        # `apiKey` value in the `main`
+        # section of settings.json: guides
+        # verified 2026-12-12 read the Seerr
+        # API key from
+        # config/overseerr/settings.json ->
+        # main.apiKey, the Overseerr API
+        # documentation states the generated
+        # API key authenticates via the
+        # X-Api-Key header, and Overseerr
+        # config guides state settings.json
+        # in the config folder also holds
+        # the integration (Plex / *arr) API
+        # keys. A dedicated pattern is
+        # anchored on the JSON apiKey shape
+        # so the finding is labelled
+        # precisely (see
+        # iter_overseerr_targets). The regex
+        # matches the jellyseerr one under
+        # its own name, as the *arr pairs
+        # already do.
+        "overseerr_api_key",
+        re.compile(
+            rb"\"apiKey\"\s*:\s*\"([A-Za-z0-9]{20,})\""
+        ),
+        1,
+    ),
+    (
         # Kavita TokenKey values are the
         # `TokenKey` value in
         # config/appsettings.json: Kavita's
@@ -8445,6 +8496,77 @@ def iter_jellyseerr_targets(home: Path):
     for candidate in (
         home / ".config" / "Jellyseerr" / "settings.json",
         home / ".config" / "jellyseerr" / "settings.json",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
+def iter_gallerydl_targets(home: Path):
+    '''Yield gallery-dl configuration files.
+
+    gallery-dl (a command-line program to
+    download image galleries) reads per-user
+    configuration from JSON files. Sources
+    verified 2026-12-12: the gallery-dl.conf
+    man page lists the search locations
+    $HOME/.config/gallery-dl/config.json and
+    $HOME/.gallery-dl.conf, and its example
+    configuration stores an extractor
+    username/password pair in plaintext,
+    plus Flickr OAuth access-token and
+    access-token-secret values. No existing
+    target reached these files. The stored
+    password is caught by the dedicated
+    gallerydl_password pattern. No local
+    gallery-dl configuration existed on
+    kohaku-01, so the fixture layout is
+    documentation-based.
+    '''
+    for candidate in (
+        home / ".config" / "gallery-dl" / "config.json",
+        home / ".gallery-dl.conf",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
+def iter_overseerr_targets(home: Path):
+    '''Yield Overseerr configuration files.
+
+    Overseerr (a media request manager for
+    Plex, unified into Seerr) keeps its
+    primary application settings in
+    settings.json inside its config
+    directory. Sources verified 2026-12-12:
+    a mediaserver setup guide reads the
+    API key from
+    config/overseerr/settings.json ->
+    main.apiKey; the Overseerr API
+    documentation states sign-in is
+    possible with the generated API key
+    via the X-Api-Key header and client
+    docs warn the key gives full control
+    of the instance; Overseerr config
+    guides state settings.json in the
+    config folder is the application
+    configuration file and that the
+    config folder holds the integration
+    API keys. QuickBox installs Overseerr
+    per user (per-user systemd service).
+    The per-user XDG-style copies under
+    ~/.config are scanned here. No
+    existing target reached this file
+    (the jellyseerr target scans the
+    Jellyseerr / Seerr folders only). It
+    is caught by the dedicated
+    overseerr_api_key pattern. No local
+    Overseerr configuration existed on
+    kohaku-01, so the fixture layout is
+    documentation-based.
+    '''
+    for candidate in (
+        home / ".config" / "Overseerr" / "settings.json",
+        home / ".config" / "overseerr" / "settings.json",
     ):
         if candidate.is_file():
             yield candidate
@@ -13651,6 +13773,18 @@ def run(
             targets.extend(jellyseerr_files)
         else:
             print("note: jellyseerr config file not found, skipped", file=sys.stderr)
+    if only in (None, "gallerydl"):
+        gallerydl_files = list(iter_gallerydl_targets(home))
+        if gallerydl_files:
+            targets.extend(gallerydl_files)
+        else:
+            print("note: gallery-dl config file not found, skipped", file=sys.stderr)
+    if only in (None, "overseerr"):
+        overseerr_files = list(iter_overseerr_targets(home))
+        if overseerr_files:
+            targets.extend(overseerr_files)
+        else:
+            print("note: overseerr config file not found, skipped", file=sys.stderr)
     if only in (None, "kavita"):
         kavita_files = list(iter_kavita_targets(home))
         if kavita_files:
@@ -14879,7 +15013,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "aerc", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr", "readarr", "mylar3", "whisparr", "lazylibrarian", "headphones", "sickchill", "couchpotato", "medusa", "plex", "navidrome", "nzbhydra", "autobrr", "notifiarr", "glances", "komga", "listenarr", "jellyseerr", "kavita"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "aerc", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr", "readarr", "mylar3", "whisparr", "lazylibrarian", "headphones", "sickchill", "couchpotato", "medusa", "plex", "navidrome", "nzbhydra", "autobrr", "notifiarr", "glances", "komga", "listenarr", "jellyseerr", "kavita", "overseerr", "gallerydl"],
         default=None,
         help="Scan only one agent's records.",
     )
