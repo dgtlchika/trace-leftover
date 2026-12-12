@@ -1964,6 +1964,15 @@ def main() -> int:
             and len(payload_kavita["findings"]) > 0,
         )
 
+        proc_himalaya = run_cli(home, "--json", "--only", "himalaya")
+        payload_himalaya = json.loads(proc_himalaya.stdout)
+        check(
+            "--only himalaya reports only the raw password in config.toml",
+            len(payload_himalaya["findings"]) == 1
+            and Path(payload_himalaya["findings"][0]["path"]).name == "config.toml"
+            and payload_himalaya["findings"][0]["pattern"] == "himalaya_passwd",
+        )
+
         proc_aerc = run_cli(home, "--json", "--only", "aerc")
         payload_aerc = json.loads(proc_aerc.stdout)
         check(

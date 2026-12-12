@@ -9,6 +9,8 @@ version tag is cut.
 
 ### Added
 
+- New scan target: Himalaya (himalaya). Scan `~/.config/himalaya/config.toml` for raw plaintext account passwords in `passwd.raw` values; the dedicated line-anchored `himalaya_passwd` pattern does not match `passwd.cmd` command references. The fixture includes a dummy raw password plus command, comment, and embedded-text controls; mutation validation confirms that breaking the candidate path fails only the expected finding and `--only himalaya` checks.
+
 - New scan target: NeoMutt (neomutt). Scan `~/.config/neomutt/neomuttrc` and the legacy `~/.neomuttrc`, where `imap_pass`, `pop_pass` and `smtp_pass` can contain plaintext account passwords. A dedicated `neomutt_pass` pattern captures quoted literal assignments while excluding shell-variable and command-substitution values. Fixtures cover both paths; breaking the XDG candidate path makes exactly the expected-pair and `--only neomutt` checks fail.
 - New scan target: authinfo (`authinfo`). Scan `~/.authinfo` for plaintext passwords in `machine` entries using the new `authinfo_password` pattern; encrypted `~/.authinfo.gpg` is out of scope. Fixtures cover masked output, the selector, and a broken candidate path.
 - New scan target: netrc (`netrc`). Scan `~/.netrc` for masked plaintext passwords in classic `machine` and `default` entries.
