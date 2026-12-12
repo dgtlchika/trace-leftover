@@ -4052,6 +4052,14 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         2,
     ),
     (
+        "kodi_source_password",
+        re.compile(
+            rb"(?i)<to(?:\s+[^<>]*?)?>\s*[a-z][a-z0-9+.-]*://"
+            rb"[^:/?#@\s<>]*:([^/?#@\s<>]+)@[^/?#@\s<>]+"
+        ),
+        1,
+    ),
+    (
         "cloudflared_tunnel_secret",
         re.compile(rb'"TunnelSecret"\s*:\s*"([^"\\\r\n]+)"'),
         1,
@@ -5602,6 +5610,8 @@ def scan_bytes(
             if len(parts) != 2 or parts[0] != ".cloudflared" or not parts[1].endswith(".json"):
                 continue
         if name == "mailrc_password" and path != ".mailrc":
+            continue
+        if name == "kodi_source_password" and path != ".kodi/userdata/passwords.xml":
             continue
         if name == "pip_index_password" and path not in (".config/pip/pip.conf", ".pip/pip.conf"):
             continue
@@ -8093,6 +8103,13 @@ def iter_pip_targets(home: Path):
 def iter_mailrc_targets(home: Path):
     """Yield the per-user mailrc configuration file."""
     candidate = home / ".mailrc"
+    if candidate.is_file():
+        yield candidate
+
+
+def iter_kodi_targets(home: Path):
+    """Yield the per-user Kodi network source passwords file."""
+    candidate = home / ".kodi" / "userdata" / "passwords.xml"
     if candidate.is_file():
         yield candidate
 
@@ -14136,6 +14153,12 @@ def run(
             targets.extend(mailrc_files)
         else:
             print("note: mailrc config not found, skipped", file=sys.stderr)
+    if only in (None, "kodi"):
+        kodi_files = list(iter_kodi_targets(home))
+        if kodi_files:
+            targets.extend(kodi_files)
+        else:
+            print("note: kodi passwords not found, skipped", file=sys.stderr)
     if only in (None, "conda"):
         conda_files = list(iter_conda_targets(home))
         if conda_files:
@@ -15651,6 +15674,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("neomutt")
     only_argument.choices.append("netrc")
     only_argument.choices.append("mailrc")
+    only_argument.choices.append("kodi")
     only_argument.choices.append("conda")
     only_argument.choices.append("cdsapi")
     only_argument.choices.append("ecmwfapi")
