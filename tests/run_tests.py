@@ -2159,6 +2159,25 @@ def main() -> int:
             and len(payload_kavita["findings"]) > 0,
         )
 
+        proc_akamai = run_cli(home, "--json", "--only", "akamai")
+        payload_akamai = json.loads(proc_akamai.stdout)
+        akamai_secret = next(
+            (
+                f for f in payload_akamai["findings"]
+                if f["pattern"] == "akamai_edgerc_secret"
+            ),
+            None,
+        )
+        check(
+            "--only akamai scans .edgerc and matches only credential lines",
+            all(
+                Path(f["path"]).name == ".edgerc"
+                for f in payload_akamai["findings"]
+            )
+            and akamai_secret is not None
+            and akamai_secret["count"] == 3,
+        )
+
         proc_bitcoin = run_cli(home, "--json", "--only", "bitcoin")
         payload_bitcoin = json.loads(proc_bitcoin.stdout)
         check(

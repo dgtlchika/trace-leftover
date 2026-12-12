@@ -102,6 +102,7 @@ In other words: "deleted" sessions can leave secrets behind. This tool exists to
 - **Hetzner Cloud CLI (hcloud)** — scan the plaintext TOML config file whose contexts store API tokens (`~/.config/hcloud/cli.toml`; per the hcloud configuration reference). *(Unreleased)*
 - **Linode CLI** — scan the plaintext INI config file where `linode-cli configure` saves the API token (`~/.config/linode-cli`; per the linode-cli wiki Configuration page). *(Unreleased)*
 - **Vultr CLI** — scan the plaintext YAML config file where vultr-cli reads its API key (`~/.vultr-cli.yaml`; the `--config` flag default, per the vultr-cli README). *(Unreleased)*
+- **Akamai EdgeGrid** — scan `~/.edgerc`, the INI-style Akamai CLI credentials file whose `client_secret`, `access_token` and `client_token` values are stored in plaintext. *(Unreleased)*
 - **Alibaba Cloud CLI (aliyun)** — scan the plaintext JSON config file where `aliyun configure` saves the AccessKey pair (`~/.aliyun/config.json`; its profiles carry `access_key_secret` in plaintext). *(Unreleased)*
 - **Yandex Cloud CLI (yc)** — scan the plaintext YAML config file where yc saves its profiles (`~/.config/yandex-cloud/config.yaml`; a profile's `token` is stored in plaintext). *(Unreleased)*
 - **Kubernetes kubeconfig** — scan kubectl's default kubeconfig (`~/.kube/config`), whose `users:` entries hold bearer tokens and basic-auth passwords in plaintext YAML. *(Unreleased)*

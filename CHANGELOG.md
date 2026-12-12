@@ -9,6 +9,8 @@ version tag is cut.
 
 ### Added
 
+- New scan target: Akamai EdgeGrid (akamai). Akamai CLI tools read their per-user credentials from the INI-style `~/.edgerc` file, whose `client_secret`, `access_token` and `client_token` values are stored in plaintext. The new `akamai_edgerc_secret` pattern is anchored to those line-start assignments; fixtures verify all three values are detected while comment and nested-text lookalikes are ignored. The expected (`.edgerc`, `akamai_edgerc_secret`) pair and the `--only akamai` check also ensure a broken target path is caught.
+
 - New scan target: Legendary (legendary). Scan `~/.config/legendary/user.json` for plaintext OAuth access and refresh tokens.
 
 - New scan target: Bitcoin Core (`bitcoin`). Scan `~/.bitcoin/bitcoin.conf` for plaintext `rpcpassword` values; hashed `rpcauth` entries are out of scope.

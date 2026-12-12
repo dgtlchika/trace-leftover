@@ -60,6 +60,9 @@ DUMMIES: dict[str, str] = {
     "borgmatic_passphrase": "Borg" + "Dummy" * 3,
     "obs_stream_key": "obs" + "-abcd" * 4,
     "jellyseerr_api_key": "a9" * 16,
+    "akamai_client_secret": "Ak" * 12,
+    "akamai_access_token": "At" * 12,
+    "akamai_client_token": "Ct" * 12,
     "legendary_access_token": "eg1~" + "L" * 32,
     "legendary_refresh_token": "eg1~" + "R" * 32,
     "aerc_url_password": "Ae" * 12,
@@ -2866,6 +2869,17 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (root / ".config" / "Kavita" / "config").mkdir(parents=True, exist_ok=True)
     (root / ".config" / "Kavita" / "config" / "appsettings.json").write_text(
         '{\n  "TokenKey": "' + DUMMIES["kavita_token_key"] + '",\n  "Port": 5000\n}\n',
+        encoding="utf-8",
+    )
+
+    # --- Akamai EdgeGrid (akamai): ~/.edgerc
+    (root / ".edgerc").write_text(
+        "[default]\n"
+        "client_secret = " + DUMMIES["akamai_client_secret"] + "\n"
+        "access_token = " + DUMMIES["akamai_access_token"] + "\n"
+        "client_token = " + DUMMIES["akamai_client_token"] + "\n"
+        "# client_secret = comment-only\n"
+        "description = client_secret = nested-value\n",
         encoding="utf-8",
     )
 
@@ -5782,6 +5796,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config", "newsboat_password"),
     ("settings.json", "overseerr_api_key"),
     ("appsettings.json", "kavita_token_key"),
+    (".edgerc", "akamai_edgerc_secret"),
     ("user.json", "legendary_token"),
     ("bitcoin.conf", "bitcoin_rpcpassword"),
     ("config.yaml", "borgmatic_passphrase"),
