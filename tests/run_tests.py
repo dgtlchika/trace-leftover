@@ -1759,6 +1759,17 @@ def main() -> int:
             and len(payload_readarr["findings"]) > 0,
         )
 
+        proc_mylar3 = run_cli(home, "--json", "--only", "mylar3")
+        payload_mylar3 = json.loads(proc_mylar3.stdout)
+        check(
+            "--only mylar3 scans only the mylar3 config file",
+            all(
+                Path(f["path"]).name == "config.ini"
+                for f in payload_mylar3["findings"]
+            )
+            and len(payload_mylar3["findings"]) > 0,
+        )
+
         proc_prowlarr = run_cli(home, "--json", "--only", "prowlarr")
         payload_prowlarr = json.loads(proc_prowlarr.stdout)
         check(
