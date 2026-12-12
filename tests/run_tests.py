@@ -149,7 +149,7 @@ def test_netrc() -> None:
         home = Path(tmp)
         path = home / ".netrc"
         secret = DUMMIES["netrc_password"]
-        fallback = DUMMIES["netrc_default_password"]
+        fallback = DUMMIES["netrc_default_password"] + "#suffix"
         path.write_text(
             "# machine ignored password " + secret + "\n"
             "password unrelated\n"

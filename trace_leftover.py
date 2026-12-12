@@ -5246,7 +5246,7 @@ MAX_SAMPLES_PER_PATTERN = 3
 
 
 NETRC_TOKEN = re.compile(
-    rb'(?P<comment>#[^\r\n]*)|"(?P<quoted>(?:\\.|[^"\\])*)"|(?P<word>[^\s#"]+)'
+    rb'(?P<comment>#[^\r\n]*)|"(?P<quoted>(?:\\.|[^"\\])*)"|(?P<word>[^\s#"][^\s"]*)'
 )
 
 
