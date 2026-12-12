@@ -4149,6 +4149,26 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Sublime Music secrets have no format prefix of
+        # their own: the sublime-music(1) manual page
+        # (verified 2026-12-13) shows the configuration
+        # defaults to ~/.config/sublime-music/config.json,
+        # and the adapter ConfigurationStore source shows
+        # each secret is stored in that JSON as a
+        # two-element list [storage_type, value], where
+        # the "plaintext" storage type keeps the secret
+        # itself as the value (the "keyring" type keeps
+        # only a keyring entry id instead). This pattern
+        # is anchored on that exact ["plaintext", "..."]
+        # list shape; the scan_bytes path guard restricts
+        # it to the sublime-music config.json path only.
+        "sublime_music_plaintext_secret",
+        re.compile(
+            rb"\"[A-Za-z0-9_\-]+\"[ \t]*:[ \t]*\[[ \t]*\"plaintext\"[ \t]*,[ \t]*\"([A-Za-z0-9][A-Za-z0-9._\-!@#%^*+]{7,})\"[ \t]*\]"
+        ),
+        1,
+    ),
+    (
         # Mopidy extension credentials have no format prefix
         # of their own: the Mopidy configuration
         # documentation and the Mopidy-Spotify extension
@@ -5738,6 +5758,8 @@ def scan_bytes(
         if name == "sentinelhub_client_secret" and path != ".config/sentinelhub/config.toml":
             continue
         if name == "mpd_password" and path not in (".config/mpd/mpd.conf", ".mpdconf", ".mpd/mpd.conf"):
+            continue
+        if name == "sublime_music_plaintext_secret" and path != ".config/sublime-music/config.json":
             continue
         if name == "mopidy_password" and path != ".config/mopidy/mopidy.conf":
             continue
@@ -8354,6 +8376,29 @@ def iter_mpd_targets(home: Path):
     ):
         if candidate.is_file():
             yield candidate
+
+
+def iter_sublime_music_targets(home: Path):
+    """Yield the per-user Sublime Music configuration file.
+
+    Per the sublime-music(1) manual page (verified
+    2026-12-13), the configuration file defaults to
+    ~/.config/sublime-music/config.json. The adapter
+    ConfigurationStore source shows secrets are stored
+    in that JSON as [storage_type, value] lists, and
+    with the "plaintext" storage type (used when no
+    system keyring is available) the value is the
+    server password itself. No existing target reached
+    this file. The stored password is caught by the
+    sublime_music_plaintext_secret pattern anchored on
+    the ["plaintext", "..."] list shape and guarded to
+    this exact path. No local config.json existed on
+    kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    candidate = home / ".config" / "sublime-music" / "config.json"
+    if candidate.is_file():
+        yield candidate
 
 
 def iter_mopidy_targets(home: Path):
@@ -14437,6 +14482,12 @@ def run(
             targets.extend(mpd_files)
         else:
             print("note: mpd config not found, skipped", file=sys.stderr)
+    if only in (None, "sublime-music"):
+        sublime_music_files = list(iter_sublime_music_targets(home))
+        if sublime_music_files:
+            targets.extend(sublime_music_files)
+        else:
+            print("note: sublime-music config not found, skipped", file=sys.stderr)
     if only in (None, "mopidy"):
         mopidy_files = list(iter_mopidy_targets(home))
         if mopidy_files:
@@ -15939,6 +15990,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("remmina")
     only_argument.choices.append("sentinelhub")
     only_argument.choices.append("mpd")
+    only_argument.choices.append("sublime-music")
     only_argument.choices.append("mopidy")
     only_argument.choices.append("spotifyd")
     parser.add_argument(

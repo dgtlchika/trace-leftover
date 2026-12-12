@@ -697,6 +697,46 @@ def test_sentinelhub() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_sublime_music() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".config" / "sublime-music"
+        cfgdir.mkdir(parents=True)
+        cfg = cfgdir / "config.json"
+        cfg.write_text(
+            '{\n'
+            '  "adapter_config": {\n'
+            '    "subsonic": {\n'
+            '      "password": ["plaintext", "' + DUMMIES["sublime_music_plaintext_secret"] + '"]\n'
+            '    }\n'
+            '  }\n'
+            '}\n',
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "sublime-music", "--json")
+        if result.returncode not in (0, 1):
+            check("--only sublime-music accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "sublime_music_plaintext_secret"]
+        check("sublime-music detects the plaintext-stored password", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == "config.json" for f in matches))
+        check("sublime-music values are masked", DUMMIES["sublime_music_plaintext_secret"] not in result.stdout)
+        check("sublime-music pattern does not affect other targets",
+              "sublime_music_plaintext_secret" not in trace_leftover.scan_bytes(
+                  b'"password": ["plaintext", "' + DUMMIES["sublime_music_plaintext_secret"].encode() + b'"]\n', ".codex/records.jsonl"))
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        cfg.rename(cfgdir / "config.json.broken")
+        broken = run_cli(home, "--only", "sublime-music", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking sublime-music path removes the expected pairs",
+              (before - after) == {("config.json", "sublime_music_plaintext_secret")})
+        check("breaking sublime-music path makes --only sublime-music empty",
+              broken.returncode == 0 and not after)
+
+
 def test_mpd() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -1088,6 +1128,7 @@ def main() -> int:
     test_toot()
     test_cloudflared()
     test_sentinelhub()
+    test_sublime_music()
     test_mpd()
     test_mopidy()
     test_spotifyd()
