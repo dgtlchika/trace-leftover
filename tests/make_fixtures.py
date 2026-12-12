@@ -44,6 +44,7 @@ DUMMIES: dict[str, str] = {
     "cloudflared_tunnel_secret": "Q2" * 21 + "Q=",
     "remmina_password": "Rm" * 20,
     "sentinelhub_client_secret": "Sh" * 20,
+    "mpd_password": "Mp" * 20,
     "mopidy_password": "Mo" * 20,
     "spotifyd_password": "Sp" * 20,
     "authinfo_password": "@Ai" * 8,
@@ -2539,6 +2540,16 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "[default-profile]\n"
         'sh_client_id = "fixture-client-id"\n'
         'sh_client_secret = "' + DUMMIES["sentinelhub_client_secret"] + '"\n',
+        encoding="utf-8",
+    )
+    # --- mpd (mpd): ~/.config/mpd/mpd.conf
+    # Per mpd.conf(5), the per-user config file holds
+    # the access password in the form
+    # password "PASS@read,add,control,admin".
+    (root / ".config" / "mpd").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "mpd" / "mpd.conf").write_text(
+        'music_directory "~/music"\n'
+        'password "' + DUMMIES["mpd_password"] + '@read,add,control,admin"\n',
         encoding="utf-8",
     )
     # --- mopidy (mopidy): ~/.config/mopidy/mopidy.conf
@@ -5932,6 +5943,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("fixture-tunnel.json", "cloudflared_tunnel_secret"),
     ("fixture.remmina", "remmina_password"),
     ("config.toml", "sentinelhub_client_secret"),
+    ("mpd.conf", "mpd_password"),
     ("mopidy.conf", "mopidy_password"),
     ("spotifyd.conf", "spotifyd_password"),
     (".authinfo", "authinfo_password"),

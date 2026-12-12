@@ -4132,6 +4132,23 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # MPD access passwords have no format prefix of
+        # their own: the mpd.conf(5) manual (verified
+        # 2026-12-13) shows the password parameter holds
+        # `password "PASS@read,add,control,admin"` in
+        # cleartext, where the value before the @ is the
+        # password and the rest is the permission list.
+        # This pattern is anchored on that exact quoted
+        # password@permissions line shape; the scan_bytes
+        # path guard restricts it to the per-user mpd.conf
+        # paths only.
+        "mpd_password",
+        re.compile(
+            rb"(?im)^[ \t]*password[ \t]+\"([A-Za-z0-9][A-Za-z0-9._\-!#%^*+]{7,}?)@(?:read|add|control|admin)(?:,(?:read|add|control|admin))*\"[ \t]*\r?$"
+        ),
+        1,
+    ),
+    (
         # Mopidy extension credentials have no format prefix
         # of their own: the Mopidy configuration
         # documentation and the Mopidy-Spotify extension
@@ -5719,6 +5736,8 @@ def scan_bytes(
             if len(parts) < 5 or not in_sessions_tree or parts[-1] != "session.json":
                 continue
         if name == "sentinelhub_client_secret" and path != ".config/sentinelhub/config.toml":
+            continue
+        if name == "mpd_password" and path not in (".config/mpd/mpd.conf", ".mpdconf", ".mpd/mpd.conf"):
             continue
         if name == "mopidy_password" and path != ".config/mopidy/mopidy.conf":
             continue
@@ -8309,6 +8328,32 @@ def iter_sentinelhub_targets(home: Path):
     candidate = home / ".config" / "sentinelhub" / "config.toml"
     if candidate.is_file():
         yield candidate
+
+
+def iter_mpd_targets(home: Path):
+    """Yield the per-user MPD configuration files.
+
+    Per the mpd.conf(5) manual (verified 2026-12-13),
+    MPD searches for its configuration first at
+    $XDG_CONFIG_HOME/mpd/mpd.conf (usually
+    ~/.config/mpd/mpd.conf), then at ~/.mpdconf, then
+    at ~/.mpd/mpd.conf. The password parameter in
+    those files holds an access password in cleartext
+    in the form "password@permissions". No existing
+    target reached these files. The stored password
+    is caught by the mpd_password pattern anchored on
+    the quoted password@permissions line and guarded
+    to these exact paths. No local mpd.conf existed
+    on kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    for candidate in (
+        home / ".config" / "mpd" / "mpd.conf",
+        home / ".mpdconf",
+        home / ".mpd" / "mpd.conf",
+    ):
+        if candidate.is_file():
+            yield candidate
 
 
 def iter_mopidy_targets(home: Path):
@@ -14386,6 +14431,12 @@ def run(
             targets.extend(sentinelhub_files)
         else:
             print("note: sentinelhub config not found, skipped", file=sys.stderr)
+    if only in (None, "mpd"):
+        mpd_files = list(iter_mpd_targets(home))
+        if mpd_files:
+            targets.extend(mpd_files)
+        else:
+            print("note: mpd config not found, skipped", file=sys.stderr)
     if only in (None, "mopidy"):
         mopidy_files = list(iter_mopidy_targets(home))
         if mopidy_files:
@@ -15887,6 +15938,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("cloudflared")
     only_argument.choices.append("remmina")
     only_argument.choices.append("sentinelhub")
+    only_argument.choices.append("mpd")
     only_argument.choices.append("mopidy")
     only_argument.choices.append("spotifyd")
     parser.add_argument(
