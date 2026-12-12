@@ -56,6 +56,7 @@ DUMMIES: dict[str, str] = {
     "prowlarr_api_key": "f6" * 16,
     "readarr_api_key": "a7" * 16,
     "mylar3_api_key": "b8" * 16,
+    "whisparr_api_key": "c9" * 16,
     "transmission_rpc_password": "{" + "a1" * 20 + "TrSalt99",
     "qbittorrent_password_hash": "A" * 22 + "==" + ":" + "B" * 86 + "==",
     "syncthing_api_key": "sY7k" * 8,
@@ -2712,6 +2713,16 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (root / ".config" / "Mylar3").mkdir(parents=True, exist_ok=True)
     (root / ".config" / "Mylar3" / "config.ini").write_text(
         "[General]\napi_key = " + DUMMIES["mylar3_api_key"] + "\n",
+        encoding="utf-8",
+    )
+
+    # --- whisparr (whisparr): ~/.config/Whisparr/config.xml
+    # Per the docs verified 2026-12-12, the config
+    # file is config.xml in the AppData folder and
+    # the API key is stored in an <ApiKey> element.
+    (root / ".config" / "Whisparr").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "Whisparr" / "config.xml").write_text(
+        "<Config>\n<ApiKey>" + DUMMIES["whisparr_api_key"] + "</ApiKey>\n</Config>\n",
         encoding="utf-8",
     )
 
@@ -5420,6 +5431,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.xml", "lidarr_api_key"),
     ("config.xml", "prowlarr_api_key"),
     ("config.xml", "readarr_api_key"),
+    ("config.xml", "whisparr_api_key"),
     ("config.ini", "mylar3_api_key"),
     ("config.ini", "tautulli_api_key"),
     ("config.yaml", "bazarr_api_key"),

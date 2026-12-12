@@ -1770,6 +1770,17 @@ def main() -> int:
             and len(payload_mylar3["findings"]) > 0,
         )
 
+        proc_whisparr = run_cli(home, "--json", "--only", "whisparr")
+        payload_whisparr = json.loads(proc_whisparr.stdout)
+        check(
+            "--only whisparr scans only the whisparr config file",
+            all(
+                Path(f["path"]).name == "config.xml"
+                for f in payload_whisparr["findings"]
+            )
+            and len(payload_whisparr["findings"]) > 0,
+        )
+
         proc_prowlarr = run_cli(home, "--json", "--only", "prowlarr")
         payload_prowlarr = json.loads(proc_prowlarr.stdout)
         check(
