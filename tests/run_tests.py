@@ -1781,6 +1781,17 @@ def main() -> int:
             and len(payload_whisparr["findings"]) > 0,
         )
 
+        proc_sickchill = run_cli(home, "--json", "--only", "sickchill")
+        payload_sickchill = json.loads(proc_sickchill.stdout)
+        check(
+            "--only sickchill scans only the sickchill config file",
+            all(
+                Path(f["path"]).name == "config.ini"
+                for f in payload_sickchill["findings"]
+            )
+            and len(payload_sickchill["findings"]) > 0,
+        )
+
         proc_headphones = run_cli(home, "--json", "--only", "headphones")
         payload_headphones = json.loads(proc_headphones.stdout)
         check(

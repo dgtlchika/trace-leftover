@@ -59,6 +59,7 @@ DUMMIES: dict[str, str] = {
     "whisparr_api_key": "c9" * 16,
     "lazylibrarian_api_key": "d0" * 16,
     "headphones_api_key": "d1" * 16,
+    "sickchill_api_key": "d2" * 16,
     "transmission_rpc_password": "{" + "a1" * 20 + "TrSalt99",
     "qbittorrent_password_hash": "A" * 22 + "==" + ":" + "B" * 86 + "==",
     "syncthing_api_key": "sY7k" * 8,
@@ -2725,6 +2726,16 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (root / ".config" / "Whisparr").mkdir(parents=True, exist_ok=True)
     (root / ".config" / "Whisparr" / "config.xml").write_text(
         "<Config>\n<ApiKey>" + DUMMIES["whisparr_api_key"] + "</ApiKey>\n</Config>\n",
+        encoding="utf-8",
+    )
+
+    # --- sickchill (sickchill): ~/.config/SickChill/config.ini
+    # Per the docs verified 2026-12-12, the per-user
+    # config file is ~/.config/SickChill/config.ini
+    # and the API key is stored on an `api_key =` line.
+    (root / ".config" / "SickChill").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "SickChill" / "config.ini").write_text(
+        "[General]\napi_key = " + DUMMIES["sickchill_api_key"] + "\n",
         encoding="utf-8",
     )
 
@@ -5454,6 +5465,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.xml", "prowlarr_api_key"),
     ("config.xml", "readarr_api_key"),
     ("config.xml", "whisparr_api_key"),
+    ("config.ini", "sickchill_api_key"),
     ("config.ini", "headphones_api_key"),
     ("config.ini", "lazylibrarian_api_key"),
     ("config.ini", "mylar3_api_key"),
