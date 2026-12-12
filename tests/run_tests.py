@@ -1868,6 +1868,28 @@ def main() -> int:
             and len(payload_jellyseerr["findings"]) > 0,
         )
 
+        proc_gallerydl = run_cli(home, "--json", "--only", "gallerydl")
+        payload_gallerydl = json.loads(proc_gallerydl.stdout)
+        check(
+            "--only gallerydl scans only the gallery-dl config file",
+            all(
+                Path(f["path"]).name == "config.json"
+                for f in payload_gallerydl["findings"]
+            )
+            and len(payload_gallerydl["findings"]) > 0,
+        )
+
+        proc_overseerr = run_cli(home, "--json", "--only", "overseerr")
+        payload_overseerr = json.loads(proc_overseerr.stdout)
+        check(
+            "--only overseerr scans only the overseerr config file",
+            all(
+                Path(f["path"]).name == "settings.json"
+                for f in payload_overseerr["findings"]
+            )
+            and len(payload_overseerr["findings"]) > 0,
+        )
+
         proc_kavita = run_cli(home, "--json", "--only", "kavita")
         payload_kavita = json.loads(proc_kavita.stdout)
         check(
@@ -1877,6 +1899,16 @@ def main() -> int:
                 for f in payload_kavita["findings"]
             )
             and len(payload_kavita["findings"]) > 0,
+        )
+
+        proc_aerc = run_cli(home, "--json", "--only", "aerc")
+        payload_aerc = json.loads(proc_aerc.stdout)
+        check(
+            "--only aerc detects only credential URLs in accounts.conf",
+            len(payload_aerc["findings"]) == 1
+            and Path(payload_aerc["findings"][0]["path"]).name == "accounts.conf"
+            and payload_aerc["findings"][0]["pattern"] == "aerc_url_password"
+            and payload_aerc["findings"][0]["count"] == 3,
         )
 
         proc_komga = run_cli(home, "--json", "--only", "komga")
