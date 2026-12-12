@@ -49,6 +49,7 @@ DUMMIES: dict[str, str] = {
     "sabnzbd_api_key": "5ab" + "cd" * 14 + "e",
     "nzbget_password": "Nz" * 12,
     "sonarr_api_key": "a1" * 16,
+    "syncthing_api_key": "sY7k" * 8,
     "gftp_password": "gftp-dummy-pass-1234",
     "ncftp_password": "Tm" * 12,
     "quassel_password": "Qu" * 12,
@@ -2615,6 +2616,17 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (root / ".config" / "aria2").mkdir(parents=True, exist_ok=True)
     (root / ".config" / "aria2" / "aria2.conf").write_text(
         "http-proxy-passwd=" + DUMMIES["generic_assignment"] + "\n",
+        encoding="utf-8",
+    )
+
+    # --- syncthing (syncthing): ~/.config/syncthing/config.xml
+    # Per the syncthing-config man page verified
+    # 2026-12-12, the pre-1.27 config file is
+    # ~/.config/syncthing/config.xml and the REST
+    # API key is stored in a <gui><apikey> element.
+    (root / ".config" / "syncthing").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "syncthing" / "config.xml").write_text(
+        "<configuration>\n<gui>\n<apikey>" + DUMMIES["syncthing_api_key"] + "</apikey>\n</gui>\n</configuration>\n",
         encoding="utf-8",
     )
 
@@ -5289,6 +5301,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("sabnzbd.ini", "sabnzbd_api_key"),
     (".nzbget", "nzbget_password"),
     ("config.xml", "sonarr_api_key"),
+    ("config.xml", "syncthing_api_key"),
     ("aria2.conf", "generic_assignment"),
     ("bookmarks", "gftp_password"),
     ("bookmarks", "ncftp_password"),

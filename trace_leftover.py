@@ -4316,6 +4316,28 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Syncthing API keys are the `<apikey>...</apikey>`
+        # element value inside the <gui> element of
+        # Syncthing's config.xml: the syncthing-config
+        # man page (verified 2026-12-12) shows the
+        # element in its example config and defines it
+        # as "the API key that enables usage of the
+        # REST interface". The key is a 32-character
+        # alphanumeric string stored in plain text and
+        # grants full control of the Syncthing instance
+        # through the REST API. A dedicated pattern is
+        # anchored on the lowercase apikey element
+        # shape so the finding is labelled precisely
+        # (see iter_syncthing_targets); the Servarr
+        # <ApiKey> element is a different, capitalised
+        # shape and does not collide.
+        "syncthing_api_key",
+        re.compile(
+            rb"<apikey>([A-Za-z0-9]{32})</apikey>"
+        ),
+        1,
+    ),
+    (
         # Sonarr API keys are the `<ApiKey>...</ApiKey>`
         # element value in Sonarr's config.xml:
         # multiple guides verified 2026-12-12 show
@@ -7460,6 +7482,36 @@ def iter_aria2_targets(home: Path):
     for candidate in (
         home / ".aria2" / "aria2.conf",
         home / ".config" / "aria2" / "aria2.conf",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
+def iter_syncthing_targets(home: Path):
+    """Yield the Syncthing configuration file.
+
+    Syncthing keeps its configuration in
+    config.xml. The syncthing-config man page
+    (verified 2026-12-12) states the configuration
+    directory defaults to $HOME/.config/syncthing
+    on Unix-like systems, changed in version
+    1.27.0 to $HOME/.local/state/syncthing, and
+    that the <gui> element's <apikey> is "the API
+    key that enables usage of the REST interface".
+    The key is stored in plain text and grants
+    full control of the instance through the REST
+    API. No existing target reached these files
+    (the sonarr target scans different config.xml
+    paths and a capitalised <ApiKey> element).
+    The stored key is caught by the
+    syncthing_api_key pattern. No local Syncthing
+    configuration existed on kohaku-01, so the
+    fixture layout is documentation-based.
+    """
+    for candidate in (
+        home / ".config" / "syncthing" / "config.xml",
+        home / ".config" / "Syncthing" / "config.xml",
+        home / ".local" / "state" / "syncthing" / "config.xml",
     ):
         if candidate.is_file():
             yield candidate
@@ -12107,6 +12159,12 @@ def run(
             targets.extend(aria2_files)
         else:
             print("note: aria2 config file not found, skipped", file=sys.stderr)
+    if only in (None, "syncthing"):
+        syncthing_files = list(iter_syncthing_targets(home))
+        if syncthing_files:
+            targets.extend(syncthing_files)
+        else:
+            print("note: syncthing config file not found, skipped", file=sys.stderr)
     if only in (None, "sonarr"):
         sonarr_files = list(iter_sonarr_targets(home))
         if sonarr_files:
@@ -13239,7 +13297,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing"],
         default=None,
         help="Scan only one agent's records.",
     )

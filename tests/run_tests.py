@@ -1682,6 +1682,17 @@ def main() -> int:
             and len(payload_aria2["findings"]) > 0,
         )
 
+        proc_syncthing = run_cli(home, "--json", "--only", "syncthing")
+        payload_syncthing = json.loads(proc_syncthing.stdout)
+        check(
+            "--only syncthing scans only the syncthing config file",
+            all(
+                Path(f["path"]).name == "config.xml"
+                for f in payload_syncthing["findings"]
+            )
+            and len(payload_syncthing["findings"]) > 0,
+        )
+
         proc_sonarr = run_cli(home, "--json", "--only", "sonarr")
         payload_sonarr = json.loads(proc_sonarr.stdout)
         check(
