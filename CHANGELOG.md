@@ -9,6 +9,7 @@ version tag is cut.
 
 ### Added
 
+- New scan target: authinfo (`authinfo`). Scan `~/.authinfo` for plaintext passwords in `machine` entries using the new `authinfo_password` pattern; encrypted `~/.authinfo.gpg` is out of scope. Fixtures cover masked output, the selector, and a broken candidate path.
 - New scan target: netrc (`netrc`). Scan `~/.netrc` for masked plaintext passwords in classic `machine` and `default` entries.
 - New scan target: aerc (aerc). Scans `~/.config/aerc/accounts.conf` for plaintext passwords embedded in URLs on `source`, `outgoing` and `source-cred` lines. The dedicated `aerc_url_password` pattern is line-anchored, so unrelated URL settings are ignored. Fixtures cover all three settings and an unrelated URL; tests verify the expected finding and `--only aerc` selector.
 
