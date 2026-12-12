@@ -32,6 +32,7 @@ DUMMIES: dict[str, str] = {
     "fetchmail_password": "Fm" * 12,
     "mailrc_password": "Mr" * 12,
     "mailrc_machine_password": "Mm" * 12,
+    "clash_proxy_password": "Cl" * 12,
     "kodi_source_password": "Kd" * 12,
     "conda_token": "Ct" * 12,
     "conda_password": "Cp" * 12,
@@ -2435,6 +2436,16 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "  set smtp-auth-password" + "=\"" + DUMMIES["mailrc_password"] + "\"\n"
         "}\n"
         "machine mail.example.com login fixture password " + DUMMIES["mailrc_machine_password"] + "\n",
+        encoding="utf-8",
+    )
+
+    clash_dir = root / ".config" / "clash"
+    clash_dir.mkdir(parents=True, exist_ok=True)
+    (clash_dir / "config.yaml").write_text(
+        "proxies:\n"
+        "  - name: fixture\n"
+        "    type: ss\n"
+        "    password: " + DUMMIES["clash_proxy_password"] + "\n",
         encoding="utf-8",
     )
 
@@ -5903,6 +5914,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".msmtprc", "msmtp_password"),
     (".fetchmailrc", "fetchmail_password"),
     (".mailrc", "mailrc_password"),
+    ("config.yaml", "clash_proxy_password"),
     ("passwords.xml", "kodi_source_password"),
     (".condarc", "condarc_channel_secret"),
     ("pip.conf", "pip_index_password"),

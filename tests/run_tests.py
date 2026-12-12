@@ -277,6 +277,55 @@ def test_pip() -> None:
             broken_path.rename(path)
 
 
+def test_clash() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        config = home / ".config" / "clash" / "config.yaml"
+        config.parent.mkdir(parents=True)
+        content = (
+            "password: outside\n"
+            "proxies: # proxy list\n"
+            "  - name: block\n"
+            "    password: short\n"
+            "  - {name: inline, type: ss, password: 'with spaces!'}\n"
+            "  - name: quoted\n"
+            '    password: "punct!@#$%" # comment\n'
+            "  - name: hash\n"
+            "    password: hash#value # comment\n"
+            '  - {name: "ok, password: decoy", type: ss} # , password: decoy\n'
+            "  # password: commented\n"
+            "proxy-groups:\n"
+            "  - name: unrelated\n"
+            "    password: outside\n"
+        )
+        config.write_text(content, encoding="utf-8")
+        result = run_cli(home, "--only", "clash", "--json")
+        if result.returncode not in (0, 1):
+            check("--only clash accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "clash_proxy_password"]
+        check("clash finds proxy passwords in block and inline entries",
+              result.returncode == 1 and len(matches) == 1 and matches[0]["count"] == 4
+              and all(Path(f["path"]) == config for f in findings))
+        check("clash passwords are masked",
+              all(value not in result.stdout for value in ("short", "with spaces!", "punct!@#$%", "hash#value")))
+        check("clash captures complete bare values",
+              [m.group(group) for m, group in trace_leftover.iter_clash_proxy_passwords(content.encode())]
+              == [b"short", b"with spaces!", b"punct!@#$%", b"hash#value"])
+        check("clash pattern is path guarded",
+              "clash_proxy_password" not in trace_leftover.scan_bytes(
+                  content.encode(), ".config/other/config.yaml"))
+        check("clash finds passwords in a one-line proxy list",
+              [m.group(group) for m, group in trace_leftover.iter_clash_proxy_passwords(
+                  b"proxies: [{name: inline, password: 'one line'}]\n")]
+              == [b"one line"])
+        config.rename(config.with_name("config.yaml.broken"))
+        broken = run_cli(home, "--only", "clash", "--json")
+        check("breaking clash candidate path makes --only clash empty",
+              broken.returncode == 0 and not json.loads(broken.stdout)["findings"])
+
+
 def test_mailrc() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -943,6 +992,7 @@ def main() -> int:
     test_pattern_summary()
     test_pip()
     test_mailrc()
+    test_clash()
     test_kodi()
     test_cdsapi()
     test_ecmwfapi()
@@ -985,6 +1035,22 @@ def main() -> int:
         check("breaking cloudflared candidate path fails only its pair and selector checks",
               EXPECTED - mutated_got == {cloudflared_pair}
               and cloudflared_pair in got
+              and mutated_only.returncode == 0
+              and json.loads(mutated_only.stdout)["findings"] == [])
+        candidate = home / ".config" / "clash" / "config.yaml"
+        moved = candidate.with_name("config.yaml.broken")
+        try:
+            candidate.rename(moved)
+            mutated_only = run_cli(home, "--json", "--only", "clash")
+            mutated_scan = run_cli(home, "--json")
+            mutated_got = {(Path(f["path"]).name, f["pattern"])
+                           for f in json.loads(mutated_scan.stdout)["findings"]}
+        finally:
+            moved.rename(candidate)
+        clash_pair = ("config.yaml", "clash_proxy_password")
+        check("breaking clash candidate path fails only its pair and selector checks",
+              EXPECTED - mutated_got == {clash_pair}
+              and clash_pair in got
               and mutated_only.returncode == 0
               and json.loads(mutated_only.stdout)["findings"] == [])
         candidate = home / ".kodi" / "userdata" / "passwords.xml"

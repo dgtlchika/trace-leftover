@@ -5612,6 +5612,40 @@ CONDARC_CHANNEL_SECRET_PATTERNS = (
     ),
 )
 
+CLASH_PASSWORD = re.compile(
+    rb"""(?:^[ \t]*(?:-[ \t]+)?|[{,][ \t]*)(?:password|"password"|'password')[ \t]*:[ \t]*"""
+    rb"""(?:"((?:\\.|[^"\\\r\n])+)"|'((?:''|[^'\r\n])+)'|([^ \t\r\n#'"\[\]{},][^\r\n,}\]]*?))"""
+    rb"""(?=[ \t]+#|[ \t]*(?:[,}\]]|$))"""
+    rb"""|"(?:\\.|[^"\\\r\n])*"|'(?:''|[^'\r\n])*'|(?<!\S)\#.*"""
+)
+
+
+def iter_clash_proxy_passwords(data: bytes):
+    """Yield password values from the top-level Clash proxies list."""
+    in_proxies = False
+    in_entry = False
+    for line in data.splitlines():
+        if not in_proxies:
+            if re.match(rb"^proxies:[ \t]*(?:#.*)?$", line):
+                in_proxies = True
+            elif re.match(rb"^proxies:[ \t]*\[", line):
+                in_proxies = in_entry = True
+                for match in CLASH_PASSWORD.finditer(line):
+                    if match.lastindex:
+                        yield match, match.lastindex
+            continue
+        stripped = line.lstrip(b" \t")
+        if not stripped or stripped.startswith(b"#"):
+            continue
+        if not line.startswith((b" ", b"\t")) and not stripped.startswith(b"- "):
+            break
+        if stripped.startswith(b"- "):
+            in_entry = True
+        if in_entry:
+            for match in CLASH_PASSWORD.finditer(line):
+                if match.lastindex:
+                    yield match, match.lastindex
+
 
 def mask(value: bytes) -> str:
     """Mask a secret value: keep first 4 and last 2 chars only."""
@@ -5636,6 +5670,8 @@ def scan_bytes(
     patterns = [(name, regex.finditer(data), group) for name, regex, group in PATTERNS]
     if netrc:
         patterns.append(("netrc_password", iter_netrc_passwords(data), None))
+    if path == ".config/clash/config.yaml":
+        patterns.append(("clash_proxy_password", iter_clash_proxy_passwords(data), None))
     if path == ".condarc":
         patterns.append((
             "condarc_channel_secret",
@@ -8161,6 +8197,13 @@ def iter_pip_targets(home: Path):
 def iter_mailrc_targets(home: Path):
     """Yield the per-user mailrc configuration file."""
     candidate = home / ".mailrc"
+    if candidate.is_file():
+        yield candidate
+
+
+def iter_clash_targets(home: Path):
+    """Yield the per-user Clash configuration file."""
+    candidate = home / ".config" / "clash" / "config.yaml"
     if candidate.is_file():
         yield candidate
 
@@ -14265,6 +14308,12 @@ def run(
             targets.extend(mailrc_files)
         else:
             print("note: mailrc config not found, skipped", file=sys.stderr)
+    if only in (None, "clash"):
+        clash_files = list(iter_clash_targets(home))
+        if clash_files:
+            targets.extend(clash_files)
+        else:
+            print("note: clash config not found, skipped", file=sys.stderr)
     if only in (None, "kodi"):
         kodi_files = list(iter_kodi_targets(home))
         if kodi_files:
@@ -15804,6 +15853,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("neomutt")
     only_argument.choices.append("netrc")
     only_argument.choices.append("mailrc")
+    only_argument.choices.append("clash")
     only_argument.choices.append("kodi")
     only_argument.choices.append("conda")
     only_argument.choices.append("cdsapi")
