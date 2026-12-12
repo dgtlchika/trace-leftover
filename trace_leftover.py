@@ -4047,6 +4047,26 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         2,
     ),
     (
+        # Copernicus CDS API keys have no format prefix of
+        # their own: the CDS API setup documentation
+        # (Copernicus Atmosphere / Climate Data Store
+        # "How to use the CDS API" pages and the cdsapi
+        # package readme, verified 2026-12-12) instructs
+        # users to write the personal access token (legacy
+        # form: `<UID>:<API key>`) in cleartext on the
+        # `key:` line of ~/.cdsapirc. The value is separated
+        # from the keyword by ':' and whitespace, and the
+        # bare word `key` is not a secret-bearing name for
+        # generic_assignment, so this pattern is anchored
+        # on that exact line shape; the scan_bytes path
+        # guard restricts it to .cdsapirc files only.
+        "cdsapi_key",
+        re.compile(
+            rb"(?im)^[ \t]*key[ \t]*:[ \t]*([A-Za-z0-9][A-Za-z0-9._\-:+/]{15,})[ \t]*\r?$"
+        ),
+        1,
+    ),
+    (
         # NeoMutt's neomuttrc accepts literal IMAP, POP and
         # SMTP passwords through set ..._pass assignments.
         # Unlike command-backed values, a quoted literal is
@@ -5504,6 +5524,8 @@ def scan_bytes(
         if name == "legendary_token" and path != ".config/legendary/user.json":
             continue
         if name == "mailrc_password" and path != ".mailrc":
+            continue
+        if name == "cdsapi_key" and path != ".cdsapirc":
             continue
         if name == "authinfo_password" and path != ".authinfo":
             continue
@@ -7980,6 +8002,26 @@ def iter_fetchmail_targets(home: Path):
 def iter_mailrc_targets(home: Path):
     """Yield the per-user mailrc configuration file."""
     candidate = home / ".mailrc"
+    if candidate.is_file():
+        yield candidate
+
+
+def iter_cdsapi_targets(home: Path):
+    """Yield the per-user Copernicus CDS API configuration file.
+
+    Per the CDS API setup documentation (Copernicus
+    Atmosphere / Climate Data Store "How to use the CDS
+    API" pages and the cdsapi package readme, verified
+    2026-12-12), the cdsapi client reads its credentials
+    from ~/.cdsapirc, whose `key:` line holds the personal
+    access token (legacy form `<UID>:<API key>`) in
+    cleartext. No existing target reached this file. The
+    stored key is caught by the cdsapi_key pattern
+    anchored on the `key:` line and guarded to this exact
+    path. No local .cdsapirc existed on kohaku-01, so the
+    fixture layout is documentation-based.
+    """
+    candidate = home / ".cdsapirc"
     if candidate.is_file():
         yield candidate
 
@@ -13946,6 +13988,12 @@ def run(
             targets.extend(mailrc_files)
         else:
             print("note: mailrc config not found, skipped", file=sys.stderr)
+    if only in (None, "cdsapi"):
+        cdsapi_files = list(iter_cdsapi_targets(home))
+        if cdsapi_files:
+            targets.extend(cdsapi_files)
+        else:
+            print("note: cdsapi config not found, skipped", file=sys.stderr)
     if only in (None, "authinfo"):
         authinfo_files = list(iter_authinfo_targets(home))
         if authinfo_files:
@@ -15418,6 +15466,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("neomutt")
     only_argument.choices.append("netrc")
     only_argument.choices.append("mailrc")
+    only_argument.choices.append("cdsapi")
     parser.add_argument(
         "--json",
         action="store_true",

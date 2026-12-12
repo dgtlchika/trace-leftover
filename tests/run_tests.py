@@ -189,6 +189,41 @@ def test_mailrc() -> None:
               (before - after) == {(".mailrc", "mailrc_password")})
         check("breaking mailrc path makes --only mailrc empty",
               broken.returncode == 0 and not after)
+def test_cdsapi() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cdsapirc = home / ".cdsapirc"
+        cdsapirc.write_text(
+            "url: https://cds.climate.copernicus.eu/api\n"
+            "key: " + DUMMIES["cdsapi_key"] + "\n"
+            "verify: 0\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "cdsapi", "--json")
+        if result.returncode not in (0, 1):
+            check("--only cdsapi accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "cdsapi_key"]
+        check("cdsapi detects the key value", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == ".cdsapirc" for f in matches))
+        check("cdsapi values are masked", DUMMIES["cdsapi_key"] not in result.stdout)
+        check("cdsapi pattern does not affect other targets",
+              "cdsapi_key" not in trace_leftover.scan_bytes(
+                  b"key: " + DUMMIES["cdsapi_key"].encode() + b"\n", ".codex/records.jsonl"))
+
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        cdsapirc.rename(home / ".cdsapirc.broken")
+        broken = run_cli(home, "--only", "cdsapi", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking cdsapi path removes the expected pair",
+              (before - after) == {(".cdsapirc", "cdsapi_key")})
+        check("breaking cdsapi path makes --only cdsapi empty",
+              broken.returncode == 0 and not after)
+
+
 def test_legendary() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -456,6 +491,7 @@ def main() -> int:
     test_baseline()
     test_pattern_summary()
     test_mailrc()
+    test_cdsapi()
     test_legendary()
     test_bitcoin()
     test_borgmatic()

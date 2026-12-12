@@ -32,6 +32,7 @@ DUMMIES: dict[str, str] = {
     "fetchmail_password": "Fm" * 12,
     "mailrc_password": "Mr" * 12,
     "mailrc_machine_password": "Mm" * 12,
+    "cdsapi_key": "123456:" + "Cd" * 20,
     "authinfo_password": "@Ai" * 8,
     "mutt_password": "Mu" * 12,
     "neomutt_pass": "Nm" * 12,
@@ -2421,6 +2422,18 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "  set smtp-auth-password" + "=\"" + DUMMIES["mailrc_password"] + "\"\n"
         "}\n"
         "machine mail.example.com login fixture password " + DUMMIES["mailrc_machine_password"] + "\n",
+        encoding="utf-8",
+    )
+
+    # --- cdsapi (cdsapi): ~/.cdsapirc
+    # Per the CDS API setup documentation, the cdsapi
+    # client reads ~/.cdsapirc, whose `key:` line holds
+    # the personal access token (legacy form
+    # `<UID>:<API key>`) in cleartext.
+    (root / ".cdsapirc").write_text(
+        "url: https://cds.climate.copernicus.eu/api\n"
+        "key: " + DUMMIES["cdsapi_key"] + "\n"
+        "verify: 0\n",
         encoding="utf-8",
     )
     # --- authinfo: ~/.authinfo
@@ -5768,6 +5781,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".msmtprc", "msmtp_password"),
     (".fetchmailrc", "fetchmail_password"),
     (".mailrc", "mailrc_password"),
+    (".cdsapirc", "cdsapi_key"),
     (".authinfo", "authinfo_password"),
     (".muttrc", "mutt_password"),
     ("neomuttrc", "neomutt_pass"),
