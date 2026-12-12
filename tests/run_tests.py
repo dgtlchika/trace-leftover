@@ -1792,6 +1792,17 @@ def main() -> int:
             and len(payload_couchpotato["findings"]) > 0,
         )
 
+        proc_medusa = run_cli(home, "--json", "--only", "medusa")
+        payload_medusa = json.loads(proc_medusa.stdout)
+        check(
+            "--only medusa scans only the medusa config file",
+            all(
+                Path(f["path"]).name == "config.ini"
+                for f in payload_medusa["findings"]
+            )
+            and len(payload_medusa["findings"]) > 0,
+        )
+
         proc_sickchill = run_cli(home, "--json", "--only", "sickchill")
         payload_sickchill = json.loads(proc_sickchill.stdout)
         check(
