@@ -144,9 +144,55 @@ def test_pattern_summary() -> None:
               empty.returncode == 0 and "Findings by pattern:" not in empty.stdout)
 
 
+def test_obsstudio() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        build_fixture_home(home)
+        linux = home / ".config" / "obs-studio" / "basic" / "profiles"
+        mac = home / "Library" / "Application Support" / "obs-studio" / "basic" / "profiles"
+        expected = {linux / "First" / "service.json", linux / "Second" / "service.json",
+                    mac / "Mac Profile" / "service.json"}
+        unrelated = linux / "First" / "other.json"
+        unrelated.write_text('  "key": "' + DUMMIES["obs_stream_key"] + '"\n', encoding="utf-8")
+
+        def checks() -> dict[str, bool]:
+            all_scan = run_cli(home, "--json")
+            only_scan = run_cli(home, "--json", "--only", "obsstudio")
+            if only_scan.returncode not in (0, 1):
+                return {"default": False, "selector": False}
+            all_findings = json.loads(all_scan.stdout)["findings"]
+            payload = json.loads(only_scan.stdout)
+            obs = [f for f in payload["findings"] if f["pattern"] == "obs_stream_key"]
+            return {
+                "default": {Path(f["path"]) for f in all_findings
+                            if f["pattern"] == "obs_stream_key"} == expected,
+                "selector": only_scan.returncode == 1 and payload["files_scanned"] == 3
+                            and {Path(f["path"]) for f in obs} == expected
+                            and len(payload["findings"]) == 3,
+            }
+
+        check("OBS default scan and selector discover every profile", all(checks().values()))
+        moved = linux / "First" / "service.json"
+        moved.rename(moved.with_name("service.json.disabled"))
+        failed = {name for name, ok in checks().items() if not ok}
+        check("OBS broken candidate path fails exactly the discovery checks",
+              failed == {"default", "selector"}, f"failed={failed}")
+        moved.with_name("service.json.disabled").rename(moved)
+
+        key_line = ('  "key": "' + DUMMIES["obs_stream_key"] + '"\n').encode()
+        obs_path = ".config/obs-studio/basic/profiles/First/service.json"
+        check("OBS key pattern ignores unrelated target paths",
+              "obs_stream_key" not in trace_leftover.scan_bytes(key_line, ".codex/service.json"))
+        check("OBS key pattern ignores unrelated or empty values",
+              all("obs_stream_key" not in trace_leftover.scan_bytes(data, obs_path)
+                  for data in (b'  "monkey": "long-value"\n', b'  "key": ""\n',
+                               b'prefix "key": "long-value"\n')))
+
+
 def main() -> int:
     test_baseline()
     test_pattern_summary()
+    test_obsstudio()
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp) / "home"
         home.mkdir()

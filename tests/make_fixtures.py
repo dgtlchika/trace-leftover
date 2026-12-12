@@ -52,6 +52,7 @@ DUMMIES: dict[str, str] = {
     "tautulli_api_key": "b2" * 16,
     "bazarr_api_key": "c3" * 16,
     "kavita_token_key": "d5" * 32,
+    "obs_stream_key": "obs" + "-abcd" * 4,
     "jellyseerr_api_key": "a9" * 16,
     "listenarr_api_key": "f7" * 16,
     "radarr_api_key": "d4" * 16,
@@ -2771,6 +2772,21 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         '{\n  "main": {\n    "apiKey": "' + DUMMIES["jellyseerr_api_key"] + '"\n  }\n}\n',
         encoding="utf-8",
     )
+
+    # --- obsstudio: stream service settings for each profile
+    for base, profile in (
+        (root / ".config", "First"),
+        (root / ".config", "Second"),
+        (root / "Library" / "Application Support", "Mac Profile"),
+    ):
+        profile_dir = base / "obs-studio" / "basic" / "profiles" / profile
+        profile_dir.mkdir(parents=True, exist_ok=True)
+        (profile_dir / "service.json").write_text(
+            '{\n  "type": "rtmp_custom",\n  "settings": {\n'
+            '    "server": "rtmp://example.invalid/live",\n'
+            '    "key": "' + DUMMIES["obs_stream_key"] + '"\n  }\n}\n',
+            encoding="utf-8",
+        )
 
     # --- kavita (kavita): ~/.config/Kavita/config/appsettings.json
     # Per Kavita's configuration documentation
@@ -5627,6 +5643,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.json", "listenarr_api_key"),
     ("settings.json", "jellyseerr_api_key"),
     ("appsettings.json", "kavita_token_key"),
+    ("service.json", "obs_stream_key"),
     ("application.yml", "generic_assignment"),
     ("glances.conf", "generic_assignment"),
     ("notifiarr.conf", "notifiarr_api_key"),
