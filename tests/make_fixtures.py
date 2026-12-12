@@ -54,6 +54,7 @@ DUMMIES: dict[str, str] = {
     "kavita_token_key": "d5" * 32,
     "jellyseerr_api_key": "a9" * 16,
     "listenarr_api_key": "f7" * 16,
+    "signal_db_key": "b6" * 32,
     "radarr_api_key": "d4" * 16,
     "lidarr_api_key": "e5" * 16,
     "prowlarr_api_key": "f6" * 16,
@@ -2783,6 +2784,18 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         '{\n  "TokenKey": "' + DUMMIES["kavita_token_key"] + '",\n  "Port": 5000\n}\n',
         encoding="utf-8",
     )
+
+    # --- Signal Desktop: Linux and macOS config.json files
+    for signal_config in (
+        root / ".config" / "Signal" / "config.json",
+        root / "Library" / "Application Support" / "Signal" / "config.json",
+    ):
+        signal_config.parent.mkdir(parents=True, exist_ok=True)
+        signal_config.write_text(
+            '{\n  "key": "' + DUMMIES["signal_db_key"] + '",\n'
+            '  "unrelated": "not a database key"\n}\n',
+            encoding="utf-8",
+        )
 
     # --- komga (komga): ~/.config/Komga/application.yml
     # Per Komga's social-login documentation, the
@@ -5627,6 +5640,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.json", "listenarr_api_key"),
     ("settings.json", "jellyseerr_api_key"),
     ("appsettings.json", "kavita_token_key"),
+    ("config.json", "signal_db_key"),
     ("application.yml", "generic_assignment"),
     ("glances.conf", "generic_assignment"),
     ("notifiarr.conf", "notifiarr_api_key"),

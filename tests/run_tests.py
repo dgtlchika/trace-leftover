@@ -1825,6 +1825,57 @@ def main() -> int:
             and len(payload_kavita["findings"]) > 0,
         )
 
+        proc_signal = run_cli(home, "--json", "--only", "signal")
+        payload_signal = json.loads(proc_signal.stdout)
+        signal_paths = {
+            Path(f["path"]).relative_to(home).as_posix()
+            for f in payload_signal["findings"]
+        }
+        check(
+            "--only signal scans Linux and macOS config.json files with only the key pattern",
+            proc_signal.returncode == 1
+            and signal_paths
+            == {
+                ".config/Signal/config.json",
+                "Library/Application Support/Signal/config.json",
+            }
+            and all(f["pattern"] == "signal_db_key" for f in payload_signal["findings"]),
+        )
+
+        signal_candidates = (
+            home / ".config" / "Signal" / "config.json",
+            home / "Library" / "Application Support" / "Signal" / "config.json",
+        )
+        mutation_dir = Path(tmp) / "signal-path-mutation"
+        mutation_dir.mkdir()
+        moved_signal_candidates = []
+        try:
+            for index, candidate in enumerate(signal_candidates):
+                moved = mutation_dir / f"config-{index}.json"
+                candidate.rename(moved)
+                moved_signal_candidates.append((candidate, moved))
+
+            mutated_only_signal = run_cli(home, "--json", "--only", "signal")
+            mutated_signal_findings = json.loads(mutated_only_signal.stdout)["findings"]
+            mutated_scan = run_cli(home, "--json")
+            mutated_got = {
+                (Path(f["path"]).name, f["pattern"])
+                for f in json.loads(mutated_scan.stdout)["findings"]
+            }
+        finally:
+            for candidate, moved in moved_signal_candidates:
+                moved.rename(candidate)
+
+        signal_pair = ("config.json", "signal_db_key")
+        check(
+            "breaking both Signal candidate paths fails only the Signal pair and selector checks",
+            EXPECTED - mutated_got == {signal_pair}
+            and signal_pair in got
+            and mutated_only_signal.returncode == 0
+            and mutated_signal_findings == []
+            and (EXPECTED - {signal_pair}) <= mutated_got,
+        )
+
         proc_komga = run_cli(home, "--json", "--only", "komga")
         payload_komga = json.loads(proc_komga.stdout)
         check(
