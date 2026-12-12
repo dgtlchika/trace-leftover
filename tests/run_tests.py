@@ -322,6 +322,44 @@ def test_mailrc() -> None:
               (before - after) == {(".mailrc", "mailrc_password")})
         check("breaking mailrc path makes --only mailrc empty",
               broken.returncode == 0 and not after)
+def test_kodi() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        candidate = home / ".kodi" / "userdata" / "passwords.xml"
+        candidate.parent.mkdir(parents=True)
+        secret = DUMMIES["kodi_source_password"]
+        candidate.write_text(
+            "<passwords>\n"
+            " <path><from>smb://host/share/</from><to>smb://user:" + secret + "@host/share/</to></path>\n"
+            " <path><to pathversion=\"1\">ftp://fixture:" + "a%40b:cd&amp;ef" + "@host/share</to></path>\n"
+            " <path><to>smb://host/share/</to></path>\n"
+            " <path><to>smb://user@host/share/</to></path>\n"
+            " <path><to>smb://host/share/user:pass@other/</to></path>\n"
+            "</passwords>\n", encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "kodi", "--json")
+        if result.returncode not in (0, 1):
+            check("--only kodi accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "kodi_source_password"]
+        check("kodi detects only source passwords", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 2
+              and all(Path(f["path"]) == candidate for f in findings))
+        check("kodi captures and masks password components",
+              bool(matches) and trace_leftover.mask(secret.encode()) in matches[0]["samples"]
+              and trace_leftover.mask(b"a%40b:cd&amp;ef") in matches[0]["samples"]
+              and secret not in result.stdout and "a%40b:cd&amp;ef" not in result.stdout)
+        check("kodi pattern is restricted to its exact path",
+              "kodi_source_password" not in trace_leftover.scan_bytes(
+                  candidate.read_bytes(), ".other/userdata/passwords.xml"))
+        candidate.write_text("<passwords><path><to>smb://host/share/</to></path></passwords>",
+                             encoding="utf-8")
+        clean = run_cli(home, "--only", "kodi", "--json")
+        check("kodi source without userinfo has no findings",
+              clean.returncode == 0 and not json.loads(clean.stdout)["findings"])
+
+
 def test_cdsapi() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -785,6 +823,7 @@ def main() -> int:
     test_pattern_summary()
     test_pip()
     test_mailrc()
+    test_kodi()
     test_cdsapi()
     test_ecmwfapi()
     test_toot()
@@ -823,6 +862,22 @@ def main() -> int:
         check("breaking cloudflared candidate path fails only its pair and selector checks",
               EXPECTED - mutated_got == {cloudflared_pair}
               and cloudflared_pair in got
+              and mutated_only.returncode == 0
+              and json.loads(mutated_only.stdout)["findings"] == [])
+        candidate = home / ".kodi" / "userdata" / "passwords.xml"
+        moved = candidate.with_name("passwords.xml.broken")
+        try:
+            candidate.rename(moved)
+            mutated_only = run_cli(home, "--json", "--only", "kodi")
+            mutated_scan = run_cli(home, "--json")
+            mutated_got = {(Path(f["path"]).name, f["pattern"])
+                           for f in json.loads(mutated_scan.stdout)["findings"]}
+        finally:
+            moved.rename(candidate)
+        kodi_pair = ("passwords.xml", "kodi_source_password")
+        check("breaking kodi candidate path fails only its pair and selector checks",
+              EXPECTED - mutated_got == {kodi_pair}
+              and kodi_pair in got
               and mutated_only.returncode == 0
               and json.loads(mutated_only.stdout)["findings"] == [])
         check(
