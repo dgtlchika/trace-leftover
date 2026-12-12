@@ -144,9 +144,31 @@ def test_pattern_summary() -> None:
               empty.returncode == 0 and "Findings by pattern:" not in empty.stdout)
 
 
+def test_authinfo_pattern() -> None:
+    secret = DUMMIES["authinfo_password"]
+    lines = (
+        f"machine imap.example.com login alice password {secret} port 993\n"
+        f'  machine smtp.example.com port 587 login "alice smith" password "{secret} !"\r\n'
+        f"machine password login alice password {secret}\n"
+        f"# machine imap.example.com login alice password {secret}\n"
+        f"notmachine imap.example.com login alice password {secret}\n"
+        f"machine imap.example.com login password {secret}\n"
+        f"machine imap.example.com login alice passwordeval {secret}\n"
+        "machine imap.example.com login alice password\n"
+    )
+    findings = trace_leftover.scan_bytes(lines.encode()).get("authinfo_password", {})
+    check("authinfo pattern matches only complete machine password fields",
+          findings.get("count") == 3
+          and findings.get("samples") == [
+              trace_leftover.mask(secret.encode()),
+              trace_leftover.mask((secret + " !").encode()),
+          ])
+
+
 def main() -> int:
     test_baseline()
     test_pattern_summary()
+    test_authinfo_pattern()
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp) / "home"
         home.mkdir()
@@ -1508,6 +1530,26 @@ def main() -> int:
             )
             and len(payload_fetchmail["findings"]) > 0,
         )
+
+        proc_authinfo = run_cli(home, "--json", "--only", "authinfo")
+        payload_authinfo = json.loads(proc_authinfo.stdout)
+        check(
+            "--only authinfo scans only the .authinfo file",
+            proc_authinfo.returncode == 1
+            and {(Path(f["path"]).name, f["pattern"]) for f in payload_authinfo["findings"]}
+            == {(".authinfo", "authinfo_password")},
+        )
+
+        (home / ".authinfo").rename(home / ".authinfo.gpg")
+        mutated = run_cli(home, "--json")
+        mutated_got = {(Path(f["path"]).name, f["pattern"])
+                       for f in json.loads(mutated.stdout)["findings"]}
+        mutated_only = run_cli(home, "--json", "--only", "authinfo")
+        check("broken authinfo path loses exactly its expected pair",
+              EXPECTED - mutated_got == {(".authinfo", "authinfo_password")})
+        check("broken authinfo path makes --only authinfo find nothing",
+              mutated_only.returncode == 0 and json.loads(mutated_only.stdout)["findings"] == [])
+        (home / ".authinfo.gpg").rename(home / ".authinfo")
 
         proc_mutt = run_cli(home, "--json", "--only", "mutt")
         payload_mutt = json.loads(proc_mutt.stdout)
