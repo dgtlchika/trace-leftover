@@ -42,6 +42,7 @@ DUMMIES: dict[str, str] = {
     "ecmwfapi_key": "Ec" * 20,
     "httpie_session_authorization": "Basic " + "QWx" * 12,
     "cloudflared_tunnel_secret": "Q2" * 21 + "Q=",
+    "remmina_password": "Rm" * 20,
     "sentinelhub_client_secret": "Sh" * 20,
     "mopidy_password": "Mo" * 20,
     "spotifyd_password": "Sp" * 20,
@@ -2520,6 +2521,13 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "TunnelID": "fixture-tunnel",
         "TunnelSecret": DUMMIES["cloudflared_tunnel_secret"],
     }), encoding="utf-8")
+
+    remmina = root / ".local" / "share" / "remmina"
+    remmina.mkdir(parents=True, exist_ok=True)
+    (remmina / "fixture.remmina").write_text(
+        "[remmina]\npassword=" + DUMMIES["remmina_password"] + "\n", encoding="utf-8"
+    )
+    (remmina / "empty.remmina").write_text("[remmina]\npassword=\n", encoding="utf-8")
 
     # --- sentinelhub (sentinelhub): ~/.config/sentinelhub/config.toml
     # Per the sentinelhub-py configuration documentation,
@@ -5922,6 +5930,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".ecmwfapirc", "ecmwfapi_key"),
     ("session.json", "httpie_session_authorization"),
     ("fixture-tunnel.json", "cloudflared_tunnel_secret"),
+    ("fixture.remmina", "remmina_password"),
     ("config.toml", "sentinelhub_client_secret"),
     ("mopidy.conf", "mopidy_password"),
     ("spotifyd.conf", "spotifyd_password"),

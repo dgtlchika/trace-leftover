@@ -444,6 +444,57 @@ def test_cdsapi() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_remmina() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        directory = home / ".local" / "share" / "remmina"
+        directory.mkdir(parents=True)
+        secret = DUMMIES["remmina_password"]
+        connection = directory / "fixture.remmina"
+        connection.write_text(
+            "[remmina]\npassword=" + secret + "\n", encoding="utf-8"
+        )
+        (directory / "empty.remmina").write_text(
+            "[remmina]\npassword=\npassword=  \n", encoding="utf-8"
+        )
+        (directory / "other.txt").write_text("password" + "=" + secret + "\n", encoding="utf-8")
+        nested = directory / "nested"
+        nested.mkdir()
+        (nested / "nested.remmina").write_text("password" + "=" + secret + "\n", encoding="utf-8")
+
+        result = run_cli(home, "--only", "remmina", "--json")
+        if result.returncode not in (0, 1):
+            check("--only remmina accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "remmina_password"]
+        check("remmina detects only non-empty top-level connection passwords",
+              result.returncode == 1 and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == "fixture.remmina" for f in findings))
+        human = run_cli(home, "--only", "remmina")
+        check("remmina values are masked in JSON and human output",
+              secret not in result.stdout and secret not in human.stdout
+              and trace_leftover.mask(secret.encode()) in result.stdout)
+        data = b"password" + b"=" + secret.encode() + b"\n"
+        check("remmina pattern is restricted to top-level connection paths",
+              all("remmina_password" not in trace_leftover.scan_bytes(data, path)
+                  for path in (".codex/fixture.remmina",
+                               ".local/share/remmina/fixture.txt",
+                               ".local/share/remmina/nested/fixture.remmina")))
+        check("remmina pattern anchors the password line and accepts CRLF",
+              "remmina_password" not in trace_leftover.scan_bytes(
+                  b"# " + data,
+                  ".local/share/remmina/fixture.remmina")
+              and trace_leftover.scan_bytes(
+                  data[:-1] + b"\r\n", ".local/share/remmina/fixture.remmina"
+              )["remmina_password"]["count"] == 1)
+
+        connection.rename(directory / "fixture.remmina.broken")
+        broken = run_cli(home, "--only", "remmina", "--json")
+        check("breaking remmina path makes --only remmina empty",
+              broken.returncode == 0 and json.loads(broken.stdout)["findings"] == [])
+
+
 def test_ecmwfapi() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -996,6 +1047,7 @@ def main() -> int:
     test_kodi()
     test_cdsapi()
     test_ecmwfapi()
+    test_remmina()
     test_httpie()
     test_toot()
     test_cloudflared()
@@ -1035,6 +1087,22 @@ def main() -> int:
         check("breaking cloudflared candidate path fails only its pair and selector checks",
               EXPECTED - mutated_got == {cloudflared_pair}
               and cloudflared_pair in got
+              and mutated_only.returncode == 0
+              and json.loads(mutated_only.stdout)["findings"] == [])
+        candidate = home / ".local" / "share" / "remmina" / "fixture.remmina"
+        moved = candidate.with_name("fixture.remmina.broken")
+        try:
+            candidate.rename(moved)
+            mutated_only = run_cli(home, "--json", "--only", "remmina")
+            mutated_scan = run_cli(home, "--json")
+            mutated_got = {(Path(f["path"]).name, f["pattern"])
+                           for f in json.loads(mutated_scan.stdout)["findings"]}
+        finally:
+            moved.rename(candidate)
+        remmina_pair = ("fixture.remmina", "remmina_password")
+        check("breaking remmina candidate path fails only its pair and selector checks",
+              EXPECTED - mutated_got == {remmina_pair}
+              and remmina_pair in got
               and mutated_only.returncode == 0
               and json.loads(mutated_only.stdout)["findings"] == [])
         candidate = home / ".config" / "clash" / "config.yaml"
