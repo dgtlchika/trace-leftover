@@ -277,6 +277,55 @@ def test_pip() -> None:
             broken_path.rename(path)
 
 
+def test_clash() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        config = home / ".config" / "clash" / "config.yaml"
+        config.parent.mkdir(parents=True)
+        content = (
+            "password: outside\n"
+            "proxies: # proxy list\n"
+            "  - name: block\n"
+            "    password: short\n"
+            "  - {name: inline, type: ss, password: 'with spaces!'}\n"
+            "  - name: quoted\n"
+            '    password: "punct!@#$%" # comment\n'
+            "  - name: hash\n"
+            "    password: hash#value # comment\n"
+            '  - {name: "ok, password: decoy", type: ss} # , password: decoy\n'
+            "  # password: commented\n"
+            "proxy-groups:\n"
+            "  - name: unrelated\n"
+            "    password: outside\n"
+        )
+        config.write_text(content, encoding="utf-8")
+        result = run_cli(home, "--only", "clash", "--json")
+        if result.returncode not in (0, 1):
+            check("--only clash accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "clash_proxy_password"]
+        check("clash finds proxy passwords in block and inline entries",
+              result.returncode == 1 and len(matches) == 1 and matches[0]["count"] == 4
+              and all(Path(f["path"]) == config for f in findings))
+        check("clash passwords are masked",
+              all(value not in result.stdout for value in ("short", "with spaces!", "punct!@#$%", "hash#value")))
+        check("clash captures complete bare values",
+              [m.group(group) for m, group in trace_leftover.iter_clash_proxy_passwords(content.encode())]
+              == [b"short", b"with spaces!", b"punct!@#$%", b"hash#value"])
+        check("clash pattern is path guarded",
+              "clash_proxy_password" not in trace_leftover.scan_bytes(
+                  content.encode(), ".config/other/config.yaml"))
+        check("clash finds passwords in a one-line proxy list",
+              [m.group(group) for m, group in trace_leftover.iter_clash_proxy_passwords(
+                  b"proxies: [{name: inline, password: 'one line'}]\n")]
+              == [b"one line"])
+        config.rename(config.with_name("config.yaml.broken"))
+        broken = run_cli(home, "--only", "clash", "--json")
+        check("breaking clash candidate path makes --only clash empty",
+              broken.returncode == 0 and not json.loads(broken.stdout)["findings"])
+
+
 def test_mailrc() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -322,6 +371,44 @@ def test_mailrc() -> None:
               (before - after) == {(".mailrc", "mailrc_password")})
         check("breaking mailrc path makes --only mailrc empty",
               broken.returncode == 0 and not after)
+def test_kodi() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        candidate = home / ".kodi" / "userdata" / "passwords.xml"
+        candidate.parent.mkdir(parents=True)
+        secret = DUMMIES["kodi_source_password"]
+        candidate.write_text(
+            "<passwords>\n"
+            " <path><from>smb://host/share/</from><to>smb://user:" + secret + "@host/share/</to></path>\n"
+            " <path><to pathversion=\"1\">ftp://fixture:" + "a%40b:cd&amp;ef" + "@host/share</to></path>\n"
+            " <path><to>smb://host/share/</to></path>\n"
+            " <path><to>smb://user@host/share/</to></path>\n"
+            " <path><to>smb://host/share/user:pass@other/</to></path>\n"
+            "</passwords>\n", encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "kodi", "--json")
+        if result.returncode not in (0, 1):
+            check("--only kodi accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "kodi_source_password"]
+        check("kodi detects only source passwords", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 2
+              and all(Path(f["path"]) == candidate for f in findings))
+        check("kodi captures and masks password components",
+              bool(matches) and trace_leftover.mask(secret.encode()) in matches[0]["samples"]
+              and trace_leftover.mask(b"a%40b:cd&amp;ef") in matches[0]["samples"]
+              and secret not in result.stdout and "a%40b:cd&amp;ef" not in result.stdout)
+        check("kodi pattern is restricted to its exact path",
+              "kodi_source_password" not in trace_leftover.scan_bytes(
+                  candidate.read_bytes(), ".other/userdata/passwords.xml"))
+        candidate.write_text("<passwords><path><to>smb://host/share/</to></path></passwords>",
+                             encoding="utf-8")
+        clean = run_cli(home, "--only", "kodi", "--json")
+        check("kodi source without userinfo has no findings",
+              clean.returncode == 0 and not json.loads(clean.stdout)["findings"])
+
+
 def test_cdsapi() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -442,6 +529,49 @@ def test_ecmwfapi() -> None:
         check("breaking ecmwfapi path removes the expected pair",
               (before - after) == {(".ecmwfapirc", "ecmwfapi_key")})
         check("breaking ecmwfapi path makes --only ecmwfapi empty",
+              broken.returncode == 0 and not after)
+
+
+def test_httpie() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        build_fixture_home(home)
+        candidate = (
+            home / ".config" / "httpie" / "sessions"
+            / "api.example.com" / "session.json"
+        )
+        without_auth = (
+            home / ".config" / "httpie" / "sessions"
+            / "public.example.com" / "session.json"
+        )
+        result = run_cli(home, "--only", "httpie", "--json")
+        if result.returncode not in (0, 1):
+            check("--only httpie accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "httpie_session_authorization"]
+        check("httpie detects Authorization values only",
+              result.returncode == 1 and len(matches) == 1
+              and matches[0]["count"] == 1
+              and matches[0]["path"] == str(candidate)
+              and all(Path(f["path"]) != without_auth for f in findings))
+        check("httpie Authorization values are masked",
+              DUMMIES["httpie_session_authorization"] not in result.stdout)
+        check("httpie pattern does not affect other targets",
+              "httpie_session_authorization" not in trace_leftover.scan_bytes(
+                  json.dumps({"headers": {
+                      "Authorization": DUMMIES["httpie_session_authorization"],
+                  }}).encode(), ".codex/records.jsonl"))
+
+        before = {(f["path"], f["pattern"]) for f in findings}
+        candidate.rename(candidate.with_name("session.json.broken"))
+        broken = run_cli(home, "--only", "httpie", "--json")
+        after = {(f["path"], f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        expected = (str(candidate), "httpie_session_authorization")
+        check("breaking HTTPie path removes exactly the expected pair",
+              (before - after) == {expected})
+        check("breaking HTTPie path makes --only httpie empty",
               broken.returncode == 0 and not after)
 
 
@@ -566,6 +696,83 @@ def test_sentinelhub() -> None:
         check("breaking sentinelhub path makes --only sentinelhub empty",
               broken.returncode == 0 and not after)
 
+
+def test_mopidy() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".config" / "mopidy"
+        cfgdir.mkdir(parents=True)
+        cfg = cfgdir / "mopidy.conf"
+        cfg.write_text(
+            "[spotify]\n"
+            "enabled = true\n"
+            "username = fixtureuser\n"
+            "password = " + DUMMIES["mopidy_password"] + "\n"
+            "bitrate = 320\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "mopidy", "--json")
+        if result.returncode not in (0, 1):
+            check("--only mopidy accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "mopidy_password"]
+        check("mopidy detects the password value", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == "mopidy.conf" for f in matches))
+        check("mopidy values are masked", DUMMIES["mopidy_password"] not in result.stdout)
+        check("mopidy pattern does not affect other targets",
+              "mopidy_password" not in trace_leftover.scan_bytes(
+                  b"password = " + DUMMIES["mopidy_password"].encode() + b"\n", ".codex/records.jsonl"))
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        cfg.rename(cfgdir / "mopidy.conf.broken")
+        broken = run_cli(home, "--only", "mopidy", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking mopidy path removes the expected pairs",
+              (before - after) == {("mopidy.conf", "mopidy_password"),
+                                   ("mopidy.conf", "generic_assignment")})
+        check("breaking mopidy path makes --only mopidy empty",
+              broken.returncode == 0 and not after)
+
+
+def test_spotifyd() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".config" / "spotifyd"
+        cfgdir.mkdir(parents=True)
+        cfg = cfgdir / "spotifyd.conf"
+        cfg.write_text(
+            "[global]\n"
+            'username = "fixtureuser"\n'
+            'password = "' + DUMMIES["spotifyd_password"] + '"\n'
+            'password_cmd = "echo not-a-literal-password"\n'
+            'backend = "alsa"\n',
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "spotifyd", "--json")
+        if result.returncode not in (0, 1):
+            check("--only spotifyd accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "spotifyd_password"]
+        check("spotifyd detects the password value", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == "spotifyd.conf" for f in matches))
+        check("spotifyd values are masked", DUMMIES["spotifyd_password"] not in result.stdout)
+        check("spotifyd pattern does not affect other targets",
+              "spotifyd_password" not in trace_leftover.scan_bytes(
+                  b'password = "' + DUMMIES["spotifyd_password"].encode() + b'"\n', ".codex/records.jsonl"))
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        cfg.rename(cfgdir / "spotifyd.conf.broken")
+        broken = run_cli(home, "--only", "spotifyd", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking spotifyd path removes the expected pairs",
+              (before - after) == {("spotifyd.conf", "spotifyd_password"),
+                                   ("spotifyd.conf", "generic_assignment")})
+        check("breaking spotifyd path makes --only spotifyd empty",
+              broken.returncode == 0 and not after)
 
 def test_legendary() -> None:
     with tempfile.TemporaryDirectory() as tmp:
@@ -836,12 +1043,17 @@ def main() -> int:
     test_pattern_summary()
     test_pip()
     test_mailrc()
+    test_clash()
+    test_kodi()
     test_cdsapi()
     test_ecmwfapi()
     test_remmina()
+    test_httpie()
     test_toot()
     test_cloudflared()
     test_sentinelhub()
+    test_mopidy()
+    test_spotifyd()
     test_legendary()
     test_bitcoin()
     test_borgmatic()
@@ -891,6 +1103,38 @@ def main() -> int:
         check("breaking remmina candidate path fails only its pair and selector checks",
               EXPECTED - mutated_got == {remmina_pair}
               and remmina_pair in got
+              and mutated_only.returncode == 0
+              and json.loads(mutated_only.stdout)["findings"] == [])
+        candidate = home / ".config" / "clash" / "config.yaml"
+        moved = candidate.with_name("config.yaml.broken")
+        try:
+            candidate.rename(moved)
+            mutated_only = run_cli(home, "--json", "--only", "clash")
+            mutated_scan = run_cli(home, "--json")
+            mutated_got = {(Path(f["path"]).name, f["pattern"])
+                           for f in json.loads(mutated_scan.stdout)["findings"]}
+        finally:
+            moved.rename(candidate)
+        clash_pair = ("config.yaml", "clash_proxy_password")
+        check("breaking clash candidate path fails only its pair and selector checks",
+              EXPECTED - mutated_got == {clash_pair}
+              and clash_pair in got
+              and mutated_only.returncode == 0
+              and json.loads(mutated_only.stdout)["findings"] == [])
+        candidate = home / ".kodi" / "userdata" / "passwords.xml"
+        moved = candidate.with_name("passwords.xml.broken")
+        try:
+            candidate.rename(moved)
+            mutated_only = run_cli(home, "--json", "--only", "kodi")
+            mutated_scan = run_cli(home, "--json")
+            mutated_got = {(Path(f["path"]).name, f["pattern"])
+                           for f in json.loads(mutated_scan.stdout)["findings"]}
+        finally:
+            moved.rename(candidate)
+        kodi_pair = ("passwords.xml", "kodi_source_password")
+        check("breaking kodi candidate path fails only its pair and selector checks",
+              EXPECTED - mutated_got == {kodi_pair}
+              and kodi_pair in got
               and mutated_only.returncode == 0
               and json.loads(mutated_only.stdout)["findings"] == [])
         check(

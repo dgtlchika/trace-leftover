@@ -21,6 +21,8 @@ In other words: "deleted" sessions can leave secrets behind. This tool exists to
 
 - **Remmina (remmina)** — scan top-level `~/.local/share/remmina/*.remmina` connection files for non-empty stored passwords, reported masked without decryption. *(Unreleased)*
 - **conda (conda)** — scan `~/.condarc` for channel URL path tokens and embedded userinfo passwords. *(Unreleased)*
+- **HTTPie (httpie)** — scan `~/.config/httpie/sessions/` for persisted `Authorization` header values in each host's `session.json`, with masked output. *(Unreleased)*
+- **Kodi (kodi)** — scan `~/.kodi/userdata/passwords.xml` for passwords embedded in network source URLs. *(Unreleased)*
 - **toot (toot)** — scan `~/.config/toot/config.json` for plaintext Mastodon account `access_token` values. *(Unreleased)*
 - **cloudflared (cloudflared)** — scan top-level `~/.cloudflared/*.json` tunnel credential files for plaintext `TunnelSecret` values. *(Unreleased)*
 - **Legendary (legendary)** — scan `~/.config/legendary/user.json` for plaintext OAuth `access_token` and `refresh_token` values. *(Unreleased)*
@@ -155,9 +157,12 @@ In other words: "deleted" sessions can leave secrets behind. This tool exists to
 - **msmtp (msmtp)** — scan `~/.msmtprc` and `~/.config/msmtp/config`, the msmtp user configuration files whose `password` command holds the SMTP authentication password in cleartext (per the msmtp manual, which advises using `passwordeval` or a key ring instead). *(Unreleased)*
 - **fetchmail (fetchmail)** — scan `~/.fetchmailrc`, the per-user fetchmail configuration file whose user options hold the mail-server password in cleartext (`user 'name' there with password 'secret'`; per the fetchmail documentation in the Red Hat Deployment Guide). *(Unreleased)*
 - **mailrc (mailrc)** — scan `~/.mailrc` for plaintext `smtp-auth-password` assignments and passwords in `machine` entries. *(Unreleased)*
+- **Clash (clash)** — scan `~/.config/clash/config.yaml` for plaintext proxy passwords. *(Unreleased)*
 - **pip (pip)** — scan `~/.config/pip/pip.conf` and `~/.pip/pip.conf` for passwords embedded in index URLs. *(Unreleased)*
 - **Copernicus CDS API (cdsapi)** — scan `~/.cdsapirc`, the cdsapi client configuration file whose `key:` line holds the personal access token (legacy form `<UID>:<API key>`) in cleartext (per the Copernicus CDS API setup documentation). *(Unreleased)*
 - **ECMWF Web API (ecmwfapi)** — scan `~/.ecmwfapirc`, the JSON configuration file whose `"key"` field holds the ECMWF Web API access key in cleartext (per the ECMWF Web API documentation). *(Unreleased)*
+- **Mopidy (mopidy)** — scan `~/.config/mopidy/mopidy.conf`, the per-user configuration file whose extension sections (such as `[spotify]`) hold account `password` values in cleartext (per the Mopidy configuration documentation and the Mopidy-Spotify extension documentation). *(Unreleased)*
+- **Spotifyd (spotifyd)** — scan `~/.config/spotifyd/spotifyd.conf`, the configuration file whose `[global]` section holds the Spotify account `password` in cleartext (per the spotifyd configuration documentation; `use_keyring` / `password_cmd` configurations store nothing in the file). *(Unreleased)*
 - **Sentinel Hub (sentinelhub)** — scan `~/.config/sentinelhub/config.toml`, the TOML configuration file whose profile sections hold the `sh_client_secret` OAuth client secret in cleartext (per the sentinelhub-py configuration documentation). *(Unreleased)*
 - **authinfo (authinfo)** — scan `~/.authinfo` for plaintext passwords in Emacs/Gnus `machine` entries. Encrypted `~/.authinfo.gpg` is not scanned. *(Unreleased)*
 - **Mutt (mutt)** — scan `~/.muttrc`, `~/.mutt/muttrc` and `~/.config/mutt/muttrc`, the configuration files whose `imap_pass` / `pop_pass` / `smtp_pass` variables hold the account passwords in cleartext (per the Mutt manual's configuration variables chapter). *(Unreleased)*
