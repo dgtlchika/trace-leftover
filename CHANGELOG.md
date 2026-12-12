@@ -9,6 +9,7 @@ version tag is cut.
 
 ### Added
 
+- New scan target: netrc (`netrc`). Scan `~/.netrc` for masked plaintext passwords in classic `machine` and `default` entries.
 - New scan target: aerc (aerc). Scans `~/.config/aerc/accounts.conf` for plaintext passwords embedded in URLs on `source`, `outgoing` and `source-cred` lines. The dedicated `aerc_url_password` pattern is line-anchored, so unrelated URL settings are ignored. Fixtures cover all three settings and an unrelated URL; tests verify the expected finding and `--only aerc` selector.
 
 - New scan target: Quassel (quassel). Per Quassel bug #1448 (verified 2026-12-12), the Quassel client stores its configuration in `~/.config/quassel-irc.org/quasselclient.conf` in plain ASCII, with each core account password in plain text as a numbered `N\Password=...` line under `[CoreAccounts]`; bug #1505 (Debian #806500) shows the same file under the older `~/.config/quasselirc.org/` spelling. No existing target reached either file. A new `quassel_password` pattern is anchored on the numbered backslash prefix, which distinguishes this shape from other `Password=` assignments. Fixtures plant a dummy password in a fixture quasselclient.conf; the mutation check confirms the new (`quasselclient.conf`, `quassel_password`) expected pair and the `--only quassel` check fail when the target wiring is broken. No local Quassel configuration existed on kohaku-01, so the fixture layout is documentation-based.
