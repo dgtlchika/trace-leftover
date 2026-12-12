@@ -21,6 +21,7 @@ In other words: "deleted" sessions can leave secrets behind. This tool exists to
 
 - **conda (conda)** — scan `~/.condarc` for channel URL path tokens and embedded userinfo passwords. *(Unreleased)*
 - **HTTPie (httpie)** — scan `~/.config/httpie/sessions/` for persisted `Authorization` header values in each host's `session.json`, with masked output. *(Unreleased)*
+- **Kodi (kodi)** — scan `~/.kodi/userdata/passwords.xml` for passwords embedded in network source URLs. *(Unreleased)*
 - **toot (toot)** — scan `~/.config/toot/config.json` for plaintext Mastodon account `access_token` values. *(Unreleased)*
 - **cloudflared (cloudflared)** — scan top-level `~/.cloudflared/*.json` tunnel credential files for plaintext `TunnelSecret` values. *(Unreleased)*
 - **Legendary (legendary)** — scan `~/.config/legendary/user.json` for plaintext OAuth `access_token` and `refresh_token` values. *(Unreleased)*

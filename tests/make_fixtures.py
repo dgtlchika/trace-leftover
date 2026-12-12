@@ -32,6 +32,7 @@ DUMMIES: dict[str, str] = {
     "fetchmail_password": "Fm" * 12,
     "mailrc_password": "Mr" * 12,
     "mailrc_machine_password": "Mm" * 12,
+    "kodi_source_password": "Kd" * 12,
     "conda_token": "Ct" * 12,
     "conda_password": "Cp" * 12,
     "pip_index_password": "Pi" * 12,
@@ -2432,6 +2433,17 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "  set smtp-auth-password" + "=\"" + DUMMIES["mailrc_password"] + "\"\n"
         "}\n"
         "machine mail.example.com login fixture password " + DUMMIES["mailrc_machine_password"] + "\n",
+        encoding="utf-8",
+    )
+
+    kodi = root / ".kodi" / "userdata"
+    kodi.mkdir(parents=True, exist_ok=True)
+    (kodi / "passwords.xml").write_text(
+        "<passwords>\n"
+        "  <path><from>smb://host/share/</from><to>smb://fixture:"
+        + DUMMIES["kodi_source_password"] + "@host/share/</to></path>\n"
+        "  <path><from>smb://host/public/</from><to>smb://host/public/</to></path>\n"
+        "</passwords>\n",
         encoding="utf-8",
     )
 
@@ -5863,6 +5875,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".msmtprc", "msmtp_password"),
     (".fetchmailrc", "fetchmail_password"),
     (".mailrc", "mailrc_password"),
+    ("passwords.xml", "kodi_source_password"),
     (".condarc", "condarc_channel_secret"),
     ("pip.conf", "pip_index_password"),
     (".cdsapirc", "cdsapi_key"),
