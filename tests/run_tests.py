@@ -154,6 +154,7 @@ def test_conda() -> None:
             "channels:\n"
             "  - https://conda.anaconda.org/t/" + token + "/channel\n"
             "  - https://user:" + password + "@example.com/t/" + token + "/channel\n"
+            "  - ftp://user:" + "x" + "@[::1]/t/" + token + "/channel\n"
             "  - https://conda.anaconda.org/conda-forge\n"
             "custom_channels:\n"
             "  private: 'https://user:" + password + "@example.com/path'\n"
@@ -176,7 +177,7 @@ def test_conda() -> None:
                                and f["pattern"] == "condarc_channel_secret" for f in default_findings),
                 "selector": selected.returncode == 1 and len(selected_findings) == 1
                 and selected_findings[0]["pattern"] == "condarc_channel_secret"
-                and selected_findings[0]["count"] == 5
+                and selected_findings[0]["count"] == 7
                 and Path(selected_findings[0]["path"]) == candidate,
             }
 
@@ -187,11 +188,18 @@ def test_conda() -> None:
               secret not in output for secret in (token, password) for output in (selected.stdout, human.stdout))
               and candidate.read_text(encoding="utf-8") == content)
         matches = trace_leftover.scan_bytes(content.encode(), ".condarc").get("condarc_channel_secret", {})
-        check("conda captures the secret components", matches.get("count") == 5
+        check("conda captures the secret components", matches.get("count") == 7
               and set(matches.get("samples", [])) == {trace_leftover.mask(token.encode()),
-                                                       trace_leftover.mask(password.encode())})
+                                                       trace_leftover.mask(password.encode()), "****"})
         check("conda pattern is path guarded", "condarc_channel_secret" not in
               trace_leftover.scan_bytes(content.encode(), ".codex/records.jsonl"))
+        baseline = home / "baseline.json"
+        created = run_cli(home, "--only", "conda", "--json", "--write-baseline", str(baseline))
+        filtered = run_cli(home, "--only", "conda", "--json", "--baseline", str(baseline))
+        check("conda baseline suppresses both secret types", created.returncode == 1
+              and filtered.returncode == 0 and json.loads(filtered.stdout)["findings"] == []
+              and token not in baseline.read_text(encoding="utf-8")
+              and password not in baseline.read_text(encoding="utf-8"))
         candidate.write_text(
             "channels:\n  - https://conda.anaconda.org/conda-forge\n"
             "  - https://user@example.com/path\n  - https://example.com/t//channel\n"
