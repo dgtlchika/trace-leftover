@@ -392,7 +392,7 @@ def test_authinfo_pattern() -> None:
         f"machine imap.example.com login alice passwordeval {secret}\n"
         "machine imap.example.com login alice password\n"
     )
-    findings = trace_leftover.scan_bytes(lines.encode()).get("authinfo_password", {})
+    findings = trace_leftover.scan_bytes(lines.encode(), ".authinfo").get("authinfo_password", {})
     check("authinfo pattern matches only complete machine password fields",
           findings.get("count") == 3
           and findings.get("samples") == [

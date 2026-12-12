@@ -5505,6 +5505,8 @@ def scan_bytes(
             continue
         if name == "mailrc_password" and path != ".mailrc":
             continue
+        if name == "authinfo_password" and path != ".authinfo":
+            continue
         samples: list[str] = []
         seen: set[str] = set()
         count = 0
