@@ -53,6 +53,8 @@ DUMMIES: dict[str, str] = {
     "bazarr_api_key": "c3" * 16,
     "kavita_token_key": "d5" * 32,
     "jellyseerr_api_key": "a9" * 16,
+    "legendary_access_token": "eg1~" + "L" * 32,
+    "legendary_refresh_token": "eg1~" + "R" * 32,
     "listenarr_api_key": "f7" * 16,
     "radarr_api_key": "d4" * 16,
     "lidarr_api_key": "e5" * 16,
@@ -2781,6 +2783,17 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (root / ".config" / "Kavita" / "config").mkdir(parents=True, exist_ok=True)
     (root / ".config" / "Kavita" / "config" / "appsettings.json").write_text(
         '{\n  "TokenKey": "' + DUMMIES["kavita_token_key"] + '",\n  "Port": 5000\n}\n',
+        encoding="utf-8",
+    )
+
+    # --- legendary (legendary): ~/.config/legendary/user.json
+    (root / ".config" / "legendary").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "legendary" / "user.json").write_text(
+        json.dumps({
+            "access_token": DUMMIES["legendary_access_token"],
+            "refresh_token": DUMMIES["legendary_refresh_token"],
+            "displayName": "Fixture User",
+        }, indent=2),
         encoding="utf-8",
     )
 
@@ -5627,6 +5640,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.json", "listenarr_api_key"),
     ("settings.json", "jellyseerr_api_key"),
     ("appsettings.json", "kavita_token_key"),
+    ("user.json", "legendary_token"),
     ("application.yml", "generic_assignment"),
     ("glances.conf", "generic_assignment"),
     ("notifiarr.conf", "notifiarr_api_key"),

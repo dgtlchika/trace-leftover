@@ -144,9 +144,67 @@ def test_pattern_summary() -> None:
               empty.returncode == 0 and "Findings by pattern:" not in empty.stdout)
 
 
+def test_legendary() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        candidate = home / ".config" / "legendary" / "user.json"
+        candidate.parent.mkdir(parents=True)
+        access = DUMMIES["legendary_access_token"]
+        refresh = DUMMIES["legendary_refresh_token"]
+        candidate.write_text(json.dumps({
+            "access_token": access, "refresh_token": refresh,
+            "not_access_token": "unrelated",
+        }, indent=2), encoding="utf-8")
+        before = candidate.read_bytes()
+
+        def probes() -> dict[str, bool]:
+            default = run_cli(home, "--json")
+            selected = run_cli(home, "--only", "legendary", "--json")
+            findings = json.loads(default.stdout)["findings"]
+            selected_findings = json.loads(selected.stdout).get("findings", []) if selected.stdout else []
+            return {
+                "default": any(f["pattern"] == "legendary_token" for f in findings),
+                "selector": any(f["pattern"] == "legendary_token" for f in selected_findings),
+            }
+
+        check("legendary found by default and selector", all(probes().values()))
+        selected = run_cli(home, "--only", "legendary", "--json")
+        if selected.stdout:
+            findings = json.loads(selected.stdout)["findings"]
+            tokens = [f for f in findings if f["pattern"] == "legendary_token"]
+        else:
+            findings, tokens = [], []
+        check("legendary reports both masked tokens from only its user file",
+              selected.returncode == 1 and len(tokens) == 1 and tokens[0]["count"] == 2
+              and set(tokens[0]["samples"]) == {trace_leftover.mask(access.encode()),
+                                               trace_leftover.mask(refresh.encode())}
+              and all(Path(f["path"]) == candidate for f in findings)
+              and access not in selected.stdout and refresh not in selected.stdout)
+        human = run_cli(home, "--only", "legendary")
+        check("legendary human output is masked and scan is read-only",
+              access not in human.stdout and refresh not in human.stdout
+              and candidate.read_bytes() == before)
+
+        path = ".config/legendary/user.json"
+        invalid = (b'{"not_access_token": "value", "access_token": null, '
+                   b'"refresh_token": "", "access_token_hint": "value"}')
+        compact = json.dumps({"access_token": access, "refresh_token": refresh}).encode()
+        check("legendary pattern rejects unrelated fields and empty values",
+              "legendary_token" not in trace_leftover.scan_bytes(invalid, path))
+        check("legendary pattern supports compact JSON without affecting other targets",
+              trace_leftover.scan_bytes(compact, path).get("legendary_token", {}).get("count") == 2
+              and "legendary_token" not in trace_leftover.scan_bytes(compact, ".codex/user.json"))
+
+        candidate.rename(candidate.with_name("user.json.disabled"))
+        failed = {name for name, passed in probes().items() if not passed}
+        check("breaking legendary candidate path fails exactly both discovery checks",
+              failed == {"default", "selector"}, f"failed={failed}")
+
+
 def main() -> int:
     test_baseline()
     test_pattern_summary()
+    test_legendary()
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp) / "home"
         home.mkdir()
