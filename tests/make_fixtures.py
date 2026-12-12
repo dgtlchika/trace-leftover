@@ -2747,6 +2747,24 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- glances (glances): ~/.config/glances/glances.conf
+    # Per the Glances configuration documentation,
+    # the per-user config file is $XDG_CONFIG_HOME/
+    # glances/glances.conf (~/.config/glances/
+    # glances.conf). Export sections such as
+    # [influxdb] hold the target service password
+    # in plain text.
+    (root / ".config" / "glances").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "glances" / "glances.conf").write_text(
+        "[influxdb]\n"
+        "host=localhost\n"
+        "port=8086\n"
+        "user=root\n"
+        "password=" + DUMMIES["generic_assignment"] + "\n"
+        "db=glances\n",
+        encoding="utf-8",
+    )
+
     # --- notifiarr (notifiarr): ~/.config/Notifiarr/config/notifiarr.conf
     # Per the docs verified 2026-12-12, the per-user
     # QuickBox config file is
@@ -5551,6 +5569,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.xml", "readarr_api_key"),
     ("config.xml", "whisparr_api_key"),
     ("settings.conf", "couchpotato_api_key"),
+    ("glances.conf", "generic_assignment"),
     ("notifiarr.conf", "notifiarr_api_key"),
     ("config.toml", "autobrr_session_secret"),
     ("nzbhydra.yml", "nzbhydra_api_key"),

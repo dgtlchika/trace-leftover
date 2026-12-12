@@ -1792,6 +1792,17 @@ def main() -> int:
             and len(payload_couchpotato["findings"]) > 0,
         )
 
+        proc_glances = run_cli(home, "--json", "--only", "glances")
+        payload_glances = json.loads(proc_glances.stdout)
+        check(
+            "--only glances scans only the glances config file",
+            all(
+                Path(f["path"]).name == "glances.conf"
+                for f in payload_glances["findings"]
+            )
+            and len(payload_glances["findings"]) > 0,
+        )
+
         proc_notifiarr = run_cli(home, "--json", "--only", "notifiarr")
         payload_notifiarr = json.loads(proc_notifiarr.stdout)
         check(
