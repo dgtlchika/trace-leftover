@@ -1814,6 +1814,17 @@ def main() -> int:
             and len(payload_jellyseerr["findings"]) > 0,
         )
 
+        proc_overseerr = run_cli(home, "--json", "--only", "overseerr")
+        payload_overseerr = json.loads(proc_overseerr.stdout)
+        check(
+            "--only overseerr scans only the overseerr config file",
+            all(
+                Path(f["path"]).name == "settings.json"
+                for f in payload_overseerr["findings"]
+            )
+            and len(payload_overseerr["findings"]) > 0,
+        )
+
         proc_kavita = run_cli(home, "--json", "--only", "kavita")
         payload_kavita = json.loads(proc_kavita.stdout)
         check(
