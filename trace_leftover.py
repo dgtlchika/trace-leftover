@@ -3965,6 +3965,17 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        "authinfo_password",
+        re.compile(
+            rb'(?m)^[ \t]*machine[ \t]+(?:[^\s"#]+|"(?:\\.|[^"\\\r\n])+")'
+            rb'(?:[ \t]+(?!password(?:[ \t]|$))[^\s"#]+[ \t]+'
+            rb'(?:[^\s"#]+|"(?:\\.|[^"\\\r\n])*"))*'
+            rb'[ \t]+password[ \t]+(")?((?(1)(?:\\.|[^"\\\r\n])+|[^\s"#]+))(?(1)")'
+            rb'(?=[ \t\r\n]|$)'
+        ),
+        2,
+    ),
+    (
         # msmtp passwords have no prefix or format of their
         # own: the msmtp manual (marlam.de, verified
         # 2026-12-11) documents the `password` command of the
@@ -4022,6 +4033,18 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
             rb"(?i)\b(?:password|pass)[ \t]+['\"]?([A-Za-z0-9._\-/+]{8,})['\"]?"
         ),
         1,
+    ),
+    (
+        # NeoMutt's neomuttrc accepts literal IMAP, POP and
+        # SMTP passwords through set ..._pass assignments.
+        # Unlike command-backed values, a quoted literal is
+        # present directly in the file; require that exact
+        # line shape and exclude shell-expansion markers.
+        "neomutt_pass",
+        re.compile(
+            rb"(?im)^[ \t]*set[ \t]+(?:imap|pop|smtp)_pass[ \t]*=[ \t]*(['\"])([^'\"`$]{8,})\1[ \t]*(?:#.*)?$"
+        ),
+        2,
     ),
     (
         # Mutt account passwords have no prefix or format of
@@ -4424,6 +4447,78 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # gallery-dl passwords are the
+        # per-extractor `password` values
+        # in config.json: the gallery-dl.conf
+        # man page verified 2026-12-12 lists
+        # $HOME/.config/gallery-dl/config.json
+        # and $HOME/.gallery-dl.conf as the
+        # per-user configuration files and
+        # its example config stores an
+        # extractor username/password pair
+        # plus Flickr OAuth access-token /
+        # access-token-secret values in
+        # plaintext JSON. A dedicated pattern
+        # is anchored on the JSON password
+        # shape so the finding is labelled
+        # precisely (see
+        # iter_gallerydl_targets).
+        "gallerydl_password",
+        re.compile(
+            rb"\"password\"\s*:\s*\"([^\"\s]{8,})\""
+        ),
+        1,
+    ),
+    (
+        # Newsboat external-API passwords are the
+        # quoted values of the *-password options
+        # in its config file: the newsboat(1) man
+        # page verified 2026-12-12 documents
+        # freshrss-password / feedhq-password as
+        # plaintext <password> options in the
+        # config file stored next to the urls file
+        # (~/.newsboat, or ~/.config/newsboat),
+        # with passwordeval / passwordfile offered
+        # as the more secure alternatives. A
+        # dedicated pattern is anchored on the
+        # freshrss-/feedhq-password option shape
+        # so the finding is labelled precisely
+        # (see iter_newsboat_targets).
+        "newsboat_password",
+        re.compile(
+            rb"(?:freshrss|feedhq)-password\s+\"([^\"]{8,})\""
+        ),
+        1,
+    ),
+    (
+        # Overseerr API keys are the
+        # `apiKey` value in the `main`
+        # section of settings.json: guides
+        # verified 2026-12-12 read the Seerr
+        # API key from
+        # config/overseerr/settings.json ->
+        # main.apiKey, the Overseerr API
+        # documentation states the generated
+        # API key authenticates via the
+        # X-Api-Key header, and Overseerr
+        # config guides state settings.json
+        # in the config folder also holds
+        # the integration (Plex / *arr) API
+        # keys. A dedicated pattern is
+        # anchored on the JSON apiKey shape
+        # so the finding is labelled
+        # precisely (see
+        # iter_overseerr_targets). The regex
+        # matches the jellyseerr one under
+        # its own name, as the *arr pairs
+        # already do.
+        "overseerr_api_key",
+        re.compile(
+            rb"\"apiKey\"\s*:\s*\"([A-Za-z0-9]{20,})\""
+        ),
+        1,
+    ),
+    (
         # Kavita TokenKey values are the
         # `TokenKey` value in
         # config/appsettings.json: Kavita's
@@ -4448,6 +4543,46 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
     (
         "obs_stream_key",
         re.compile(rb'(?m)^[ \t]*"key"[ \t]*:[ \t]*"((?:[^"\\\r\n]|\\[^\r\n])+)"[ \t]*,?[ \t]*\r?$'),
+        1,
+    ),
+    (
+        # Signal Desktop stores its SQLCipher
+        # database key as a 64-character hex
+        # value in the `key` field of
+        # config.json. Anchor on the complete
+        # JSON value line so unrelated content
+        # is not flagged (see
+        # iter_signal_targets).
+        "signal_db_key",
+        re.compile(
+            rb'(?m)^[ \t]*"key"[ \t]*:[ \t]*"([0-9a-fA-F]{64})"[ \t]*,?[ \t]*$'
+        ),
+        1,
+    ),
+    (
+        # Himalaya stores raw account passwords
+        # as `passwd.raw` values in config.toml.
+        # Anchor the pattern to that complete
+        # line shape so command references such
+        # as `passwd.cmd` are not reported.
+        "himalaya_passwd",
+        re.compile(
+            rb'(?m)^[ \t]*passwd\.raw[ \t]*=[ \t]*"([^"\r\n]+)"[ \t]*(?:\#[^\r\n]*)?$'
+        ),
+        1,
+    ),
+    (
+        # aerc account URLs may embed the mail
+        # password in source, outgoing or
+        # source-cred settings in accounts.conf.
+        # Anchor the pattern to those setting
+        # lines so unrelated URLs are ignored.
+        "aerc_url_password",
+        re.compile(
+            rb"(?m)^\s*(?:source|outgoing|source-cred)\s*=\s*"
+            rb"[A-Za-z][A-Za-z0-9+.-]*://[^:/@\s]+:([^@\s]+)"
+            rb"@[^/\s#]+\s*(?:#.*)?$"
+        ),
         1,
     ),
     (
@@ -5250,6 +5385,42 @@ MAX_FILE_BYTES = 1 << 30  # skip files larger than 1 GiB (note on stderr)
 MAX_SAMPLES_PER_PATTERN = 3
 
 
+NETRC_TOKEN = re.compile(
+    rb'(?P<comment>#[^\r\n]*)|"(?P<quoted>(?:\\.|[^"\\])*)"|(?P<word>[^\s#"][^\s"]*)'
+)
+
+
+def iter_netrc_passwords(data: bytes):
+    """Yield password value matches from classic netrc entries."""
+    active = False
+    field = None
+    skip_until = 0
+    for match in NETRC_TOKEN.finditer(data):
+        if match.start() < skip_until or match.group("comment") is not None:
+            continue
+        group = "quoted" if match.group("quoted") is not None else "word"
+        token = match.group(group)
+        if field:
+            if field == b"machine":
+                active = True
+            elif field == b"password" and token:
+                yield match, group
+            field = None
+        elif group == "word" and token == b"machine":
+            active = False
+            field = token
+        elif group == "word" and token == b"default":
+            active = True
+        elif group == "word" and token == b"macdef":
+            active = False
+            end = re.search(rb"\r?\n[ \t]*\r?\n", data[match.end():])
+            skip_until = match.end() + end.end() if end else len(data)
+        elif active and group == "word" and token in (b"login", b"account", b"password"):
+            field = token
+        else:
+            active = False
+
+
 def mask(value: bytes) -> str:
     """Mask a secret value: keep first 4 and last 2 chars only."""
     try:
@@ -5266,10 +5437,14 @@ def scan_bytes(
     path: str = "",
     baseline: set[tuple[str, str, str]] | None = None,
     recorded: set[tuple[str, str, str]] | None = None,
+    netrc: bool = False,
 ) -> dict[str, dict]:
     """Return {pattern_name: {"count": int, "samples": [masked, ...]}}."""
     found: dict[str, dict] = {}
-    for name, regex, group in PATTERNS:
+    patterns = [(name, regex.finditer(data), group) for name, regex, group in PATTERNS]
+    if netrc:
+        patterns.append(("netrc_password", iter_netrc_passwords(data), None))
+    for name, matches, group in patterns:
         if name == "obs_stream_key":
             parts = Path(path).parts
             if not (parts[-1:] == ("service.json",) and
@@ -5279,15 +5454,16 @@ def scan_bytes(
         samples: list[str] = []
         seen: set[str] = set()
         count = 0
-        for m in regex.finditer(data):
+        for match in matches:
+            m, value_group = match if group is None else (match, group)
             if baseline is not None or recorded is not None:
-                fingerprint = (path, name, hashlib.sha256(m.group(group)).hexdigest())
+                fingerprint = (path, name, hashlib.sha256(m.group(value_group)).hexdigest())
                 if recorded is not None:
                     recorded.add(fingerprint)
                 if baseline is not None and fingerprint in baseline:
                     continue
             count += 1
-            masked = mask(m.group(group))
+            masked = mask(m.group(value_group))
             if masked not in seen and len(samples) < MAX_SAMPLES_PER_PATTERN:
                 seen.add(masked)
                 samples.append(masked)
@@ -5808,6 +5984,13 @@ def iter_wandb_targets(home: Path):
     measured machines, so the fixture layout is
     documentation-based.
     """
+    netrc_file = home / ".netrc"
+    if netrc_file.is_file():
+        yield netrc_file
+
+
+def iter_netrc_targets(home: Path):
+    """Yield the user's classic plaintext netrc file."""
     netrc_file = home / ".netrc"
     if netrc_file.is_file():
         yield netrc_file
@@ -7710,6 +7893,13 @@ def iter_wgetrc_targets(home: Path):
         yield candidate
 
 
+def iter_authinfo_targets(home: Path):
+    """Yield the plaintext authinfo file, if present."""
+    candidate = home / ".authinfo"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_fetchmail_targets(home: Path):
     """Yield the fetchmail per-user configuration file.
 
@@ -7754,6 +7944,16 @@ def iter_mutt_targets(home: Path):
         home / ".muttrc",
         home / ".mutt" / "muttrc",
         home / ".config" / "mutt" / "muttrc",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
+def iter_neomutt_targets(home: Path):
+    """Yield NeoMutt configuration files containing account settings."""
+    for candidate in (
+        home / ".config" / "neomutt" / "neomuttrc",
+        home / ".neomuttrc",
     ):
         if candidate.is_file():
             yield candidate
@@ -8456,6 +8656,107 @@ def iter_obsstudio_targets(home: Path):
                 yield candidate
 
 
+def iter_gallerydl_targets(home: Path):
+    '''Yield gallery-dl configuration files.
+
+    gallery-dl (a command-line program to
+    download image galleries) reads per-user
+    configuration from JSON files. Sources
+    verified 2026-12-12: the gallery-dl.conf
+    man page lists the search locations
+    $HOME/.config/gallery-dl/config.json and
+    $HOME/.gallery-dl.conf, and its example
+    configuration stores an extractor
+    username/password pair in plaintext,
+    plus Flickr OAuth access-token and
+    access-token-secret values. No existing
+    target reached these files. The stored
+    password is caught by the dedicated
+    gallerydl_password pattern. No local
+    gallery-dl configuration existed on
+    kohaku-01, so the fixture layout is
+    documentation-based.
+    '''
+    for candidate in (
+        home / ".config" / "gallery-dl" / "config.json",
+        home / ".gallery-dl.conf",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
+def iter_newsboat_targets(home: Path):
+    '''Yield Newsboat configuration files.
+
+    Newsboat (a text-terminal RSS/Atom feed
+    reader) reads its configuration from a
+    config file stored next to the urls file.
+    Sources verified 2026-12-12: the
+    newsboat(1) man page states the urls file
+    is ~/.newsboat/urls (the XDG copy under
+    ~/.config/newsboat is also supported) and
+    documents freshrss-password and
+    feedhq-password as plaintext password
+    options for the external feed APIs, with
+    passwordeval / passwordfile as the more
+    secure alternatives. No existing target
+    reached these files. The stored password
+    is caught by the dedicated
+    newsboat_password pattern. No local
+    Newsboat configuration existed on
+    kohaku-01, so the fixture layout is
+    documentation-based.
+    '''
+    for candidate in (
+        home / ".newsboat" / "config",
+        home / ".config" / "newsboat" / "config",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
+def iter_overseerr_targets(home: Path):
+    '''Yield Overseerr configuration files.
+
+    Overseerr (a media request manager for
+    Plex, unified into Seerr) keeps its
+    primary application settings in
+    settings.json inside its config
+    directory. Sources verified 2026-12-12:
+    a mediaserver setup guide reads the
+    API key from
+    config/overseerr/settings.json ->
+    main.apiKey; the Overseerr API
+    documentation states sign-in is
+    possible with the generated API key
+    via the X-Api-Key header and client
+    docs warn the key gives full control
+    of the instance; Overseerr config
+    guides state settings.json in the
+    config folder is the application
+    configuration file and that the
+    config folder holds the integration
+    API keys. QuickBox installs Overseerr
+    per user (per-user systemd service).
+    The per-user XDG-style copies under
+    ~/.config are scanned here. No
+    existing target reached this file
+    (the jellyseerr target scans the
+    Jellyseerr / Seerr folders only). It
+    is caught by the dedicated
+    overseerr_api_key pattern. No local
+    Overseerr configuration existed on
+    kohaku-01, so the fixture layout is
+    documentation-based.
+    '''
+    for candidate in (
+        home / ".config" / "Overseerr" / "settings.json",
+        home / ".config" / "overseerr" / "settings.json",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_kavita_targets(home: Path):
     '''Yield Kavita configuration files.
 
@@ -8496,6 +8797,48 @@ def iter_kavita_targets(home: Path):
     ):
         if candidate.is_file():
             yield candidate
+
+
+def iter_signal_targets(home: Path):
+    '''Yield Signal Desktop configuration files.
+
+    Signal Desktop stores its per-user
+    configuration in config.json under
+    ~/.config/Signal on Linux and
+    ~/Library/Application Support/Signal on
+    macOS. Its JSON `key` field contains the
+    SQLCipher key for the local message
+    database in plaintext hexadecimal. The
+    value is detected by the dedicated
+    signal_db_key pattern.
+    '''
+    for candidate in (
+        home / ".config" / "Signal" / "config.json",
+        home / "Library" / "Application Support" / "Signal" / "config.json",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
+def iter_himalaya_targets(home: Path):
+    '''Yield the Himalaya mail CLI configuration file.
+
+    Himalaya keeps its per-user configuration
+    in ~/.config/himalaya/config.toml. Account
+    authentication can store a raw plaintext
+    password in a `passwd.raw` value; command
+    references in `passwd.cmd` are not secrets.
+    '''
+    candidate = home / ".config" / "himalaya" / "config.toml"
+    if candidate.is_file():
+        yield candidate
+
+
+def iter_aerc_targets(home: Path):
+    '''Yield the aerc accounts configuration file.'''
+    candidate = home / ".config" / "aerc" / "accounts.conf"
+    if candidate.is_file():
+        yield candidate
 
 
 def iter_komga_targets(home: Path):
@@ -12791,6 +13134,7 @@ def scan_file(
     relative_path: str = "",
     baseline: set[tuple[str, str, str]] | None = None,
     recorded: set[tuple[str, str, str]] | None = None,
+    netrc: bool = False,
 ) -> tuple[dict[str, dict], str | None]:
     try:
         size = path.stat().st_size
@@ -12804,7 +13148,7 @@ def scan_file(
     except OSError as exc:
         print(f"warning: could not read {path}: {exc}", file=sys.stderr)
         return {}, "read_error"
-    return scan_bytes(data, relative_path, baseline, recorded), None
+    return scan_bytes(data, relative_path, baseline, recorded, netrc), None
 
 
 def run(
@@ -12893,6 +13237,13 @@ def run(
         if wandb_files:
             targets.extend(wandb_files)
         else:
+            print("note: ~/.netrc not found, skipped", file=sys.stderr)
+    netrc_files = []
+    if only in (None, "netrc"):
+        netrc_files = list(iter_netrc_targets(home))
+        if netrc_files:
+            targets.extend(path for path in netrc_files if path not in targets)
+        elif only == "netrc":
             print("note: ~/.netrc not found, skipped", file=sys.stderr)
     if only in (None, "supabase"):
         supabase_files = list(iter_supabase_targets(home))
@@ -13488,12 +13839,24 @@ def run(
             targets.extend(fetchmail_files)
         else:
             print("note: fetchmail config not found, skipped", file=sys.stderr)
+    if only in (None, "authinfo"):
+        authinfo_files = list(iter_authinfo_targets(home))
+        if authinfo_files:
+            targets.extend(authinfo_files)
+        else:
+            print("note: authinfo file not found, skipped", file=sys.stderr)
     if only in (None, "mutt"):
         mutt_files = list(iter_mutt_targets(home))
         if mutt_files:
             targets.extend(mutt_files)
         else:
             print("note: mutt config not found, skipped", file=sys.stderr)
+    if only in (None, "neomutt"):
+        neomutt_files = list(iter_neomutt_targets(home))
+        if neomutt_files:
+            targets.extend(neomutt_files)
+        else:
+            print("note: neomutt config file not found, skipped", file=sys.stderr)
     if only in (None, "offlineimap"):
         offlineimap_files = list(iter_offlineimap_targets(home))
         if offlineimap_files:
@@ -13650,6 +14013,24 @@ def run(
             targets.extend(jellyseerr_files)
         else:
             print("note: jellyseerr config file not found, skipped", file=sys.stderr)
+    if only in (None, "gallerydl"):
+        gallerydl_files = list(iter_gallerydl_targets(home))
+        if gallerydl_files:
+            targets.extend(gallerydl_files)
+        else:
+            print("note: gallery-dl config file not found, skipped", file=sys.stderr)
+    if only in (None, "newsboat"):
+        newsboat_files = list(iter_newsboat_targets(home))
+        if newsboat_files:
+            targets.extend(newsboat_files)
+        else:
+            print("note: Newsboat config file not found, skipped", file=sys.stderr)
+    if only in (None, "overseerr"):
+        overseerr_files = list(iter_overseerr_targets(home))
+        if overseerr_files:
+            targets.extend(overseerr_files)
+        else:
+            print("note: overseerr config file not found, skipped", file=sys.stderr)
     if only in (None, "kavita"):
         kavita_files = list(iter_kavita_targets(home))
         if kavita_files:
@@ -13662,6 +14043,24 @@ def run(
             targets.extend(obsstudio_files)
         else:
             print("note: obsstudio service files not found, skipped", file=sys.stderr)
+    if only in (None, "signal"):
+        signal_files = list(iter_signal_targets(home))
+        if signal_files:
+            targets.extend(signal_files)
+        else:
+            print("note: signal config file not found, skipped", file=sys.stderr)
+    if only in (None, "himalaya"):
+        himalaya_files = list(iter_himalaya_targets(home))
+        if himalaya_files:
+            targets.extend(himalaya_files)
+        else:
+            print("note: himalaya config file not found, skipped", file=sys.stderr)
+    if only in (None, "aerc"):
+        aerc_files = list(iter_aerc_targets(home))
+        if aerc_files:
+            targets.extend(aerc_files)
+        else:
+            print("note: aerc accounts.conf not found, skipped", file=sys.stderr)
     if only in (None, "komga"):
         komga_files = list(iter_komga_targets(home))
         if komga_files:
@@ -14776,7 +15175,8 @@ def run(
 
     for path in targets:
         per_pattern, skip_reason = scan_file(
-            path, path.relative_to(home).as_posix(), baseline, recorded
+            path, path.relative_to(home).as_posix(), baseline, recorded,
+            path in netrc_files,
         )
         if skip_reason is not None:
             files_unscanned[skip_reason] += 1
@@ -14876,13 +15276,15 @@ def main(argv: list[str] | None = None) -> int:
         default=Path.home(),
         help="Home directory to scan (default: current user's home).",
     )
-    only_option = parser.add_argument(
+    only_argument = parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr", "readarr", "mylar3", "whisparr", "lazylibrarian", "headphones", "sickchill", "couchpotato", "medusa", "plex", "navidrome", "nzbhydra", "autobrr", "notifiarr", "glances", "komga", "listenarr", "jellyseerr", "kavita"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "aerc", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr", "readarr", "mylar3", "whisparr", "lazylibrarian", "headphones", "sickchill", "couchpotato", "medusa", "plex", "navidrome", "nzbhydra", "autobrr", "notifiarr", "glances", "komga", "listenarr", "jellyseerr", "kavita", "overseerr", "gallerydl", "authinfo", "newsboat", "himalaya", "signal"],
         default=None,
         help="Scan only one agent's records.",
     )
-    only_option.choices.append("obsstudio")
+    only_argument.choices.append("obsstudio")
+    only_argument.choices.append("neomutt")
+    only_argument.choices.append("netrc")
     parser.add_argument(
         "--json",
         action="store_true",

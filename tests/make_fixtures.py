@@ -26,9 +26,13 @@ DUMMIES: dict[str, str] = {
     "bearer_token": "H" * 40,
     "generic_assignment": "I" * 24,
     "generic_password": "J" * 24,
+    "netrc_password": "Nr" * 12,
+    "netrc_default_password": "Nd" * 12,
     "msmtp_password": "Ms" * 12,
     "fetchmail_password": "Fm" * 12,
+    "authinfo_password": "@Ai" * 8,
     "mutt_password": "Mu" * 12,
+    "neomutt_pass": "Nm" * 12,
     "offlineimap_password": "Oi" * 12,
     "mbsync_password": "Mb" * 12,
     "mpop_password": "Mp" * 12,
@@ -54,7 +58,13 @@ DUMMIES: dict[str, str] = {
     "kavita_token_key": "d5" * 32,
     "obs_stream_key": "obs" + "-abcd" * 4,
     "jellyseerr_api_key": "a9" * 16,
+    "aerc_url_password": "Ae" * 12,
+    "overseerr_api_key": "b8" * 16,
+    "newsboat_password": "nB7kQ2mX" * 4,
+    "gallerydl_password": "g7Hk9mP2" * 4,
     "listenarr_api_key": "f7" * 16,
+    "signal_db_key": "b6" * 32,
+    "himalaya_raw_password": "Hm" * 16,
     "radarr_api_key": "d4" * 16,
     "lidarr_api_key": "e5" * 16,
     "prowlarr_api_key": "f6" * 16,
@@ -1158,7 +1168,10 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     # home-root file no existing target reached.
     (root / ".netrc").write_text(
         "machine api.wandb.ai login fixture-user password "
-        + DUMMIES["wandb_api_key"] + "\n",
+        + DUMMIES["wandb_api_key"] + "\n"
+        + "machine ftp.example.com\n  login alice\n  password "
+        + DUMMIES["netrc_password"] + "\n"
+        + "default login fallback password " + DUMMIES["netrc_default_password"] + "\n",
         encoding="utf-8",
     )
 
@@ -2394,6 +2407,12 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- authinfo: ~/.authinfo
+    (root / ".authinfo").write_text(
+        "machine imap.example.com login fixtureuser password " + DUMMIES["authinfo_password"] + " port 993\n",
+        encoding="utf-8",
+    )
+
     # --- Mutt (mutt): ~/.muttrc
     # Per the Mutt manual, the muttrc holds the IMAP
     # account password in cleartext as `set imap_pass`.
@@ -2401,6 +2420,21 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "set imap_user = 'fixtureuser@example.com'\n"
         "set imap_pass = '" + DUMMIES["mutt_password"] + "'\n"
         "set smtp_pass = $imap_pass\n",
+        encoding="utf-8",
+    )
+
+    # --- NeoMutt (neomutt): XDG and legacy neomuttrc paths
+    neomutt_dir = root / ".config" / "neomutt"
+    neomutt_dir.mkdir(parents=True)
+    (neomutt_dir / "neomuttrc").write_text(
+        'set imap_pass = "' + DUMMIES["neomutt_pass"] + '"\n'
+        'set smtp_pass = "' + DUMMIES["neomutt_pass"] + '"\n'
+        'set imap_pass = "$imap_pass"\n'
+        'set pop_pass = "`pass show mail`"\n',
+        encoding="utf-8",
+    )
+    (root / ".neomuttrc").write_text(
+        "set pop_pass = '" + DUMMIES["neomutt_pass"] + "'\n",
         encoding="utf-8",
     )
 
@@ -2788,6 +2822,37 @@ def build_fixture_home(root: Path) -> dict[str, str]:
             encoding="utf-8",
         )
 
+    # --- gallerydl (gallerydl): ~/.config/gallery-dl/config.json
+    # Per the gallery-dl.conf man page verified
+    # 2026-12-12, the per-user config holds
+    # extractor username/password pairs.
+    (root / ".config" / "gallery-dl").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "gallery-dl" / "config.json").write_text(
+        '{\n  "extractor": {\n    "pixiv": {\n      "username": "fixture-user",\n      "password": "' + DUMMIES["gallerydl_password"] + '"\n    }\n  }\n}\n',
+        encoding="utf-8",
+    )
+
+    # --- newsboat (newsboat): ~/.newsboat/config
+    # Per the newsboat(1) man page verified
+    # 2026-12-12, the config file stored next
+    # to the urls file holds plaintext
+    # *-password options for external feed APIs.
+    (root / ".newsboat").mkdir(parents=True, exist_ok=True)
+    (root / ".newsboat" / "config").write_text(
+        'urls-source "freshrss"\nfreshrss-login "fixture-user"\nfreshrss-password "' + DUMMIES["newsboat_password"] + '"\n',
+        encoding="utf-8",
+    )
+
+    # --- overseerr (overseerr): ~/.config/Overseerr/settings.json
+    # Per guides verified 2026-12-12, the API
+    # key is read from
+    # config/overseerr/settings.json -> main.apiKey.
+    (root / ".config" / "Overseerr").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "Overseerr" / "settings.json").write_text(
+        '{\n  "main": {\n    "apiKey": "' + DUMMIES["overseerr_api_key"] + '"\n  }\n}\n',
+        encoding="utf-8",
+    )
+
     # --- kavita (kavita): ~/.config/Kavita/config/appsettings.json
     # Per Kavita's configuration documentation
     # verified 2026-12-12, server settings are
@@ -2797,6 +2862,39 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (root / ".config" / "Kavita" / "config").mkdir(parents=True, exist_ok=True)
     (root / ".config" / "Kavita" / "config" / "appsettings.json").write_text(
         '{\n  "TokenKey": "' + DUMMIES["kavita_token_key"] + '",\n  "Port": 5000\n}\n',
+        encoding="utf-8",
+    )
+
+    # --- Signal Desktop: Linux and macOS config.json files
+    for signal_config in (
+        root / ".config" / "Signal" / "config.json",
+        root / "Library" / "Application Support" / "Signal" / "config.json",
+    ):
+        signal_config.parent.mkdir(parents=True, exist_ok=True)
+        signal_config.write_text(
+            '{\n  "key": "' + DUMMIES["signal_db_key"] + '",\n'
+            '  "unrelated": "not a database key"\n}\n',
+            encoding="utf-8",
+        )
+
+    # --- himalaya (himalaya): ~/.config/himalaya/config.toml
+    (root / ".config" / "himalaya").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "himalaya" / "config.toml").write_text(
+        '[accounts.personal.auth]\n'
+        'passwd.raw = "' + DUMMIES["himalaya_raw_password"] + '"\n'
+        'passwd.cmd = "secret-tool lookup"\n'
+        '# passwd.raw = "commented-out-not-a-secret"\n'
+        'note = "passwd.raw = \\"embedded-not-a-secret\\""\n',
+        encoding="utf-8",
+    )
+
+    # --- aerc (aerc): ~/.config/aerc/accounts.conf
+    (root / ".config" / "aerc").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "aerc" / "accounts.conf").write_text(
+        "source = imaps://alice:" + DUMMIES["aerc_url_password"] + "@imap.example.com:993\n"
+        "outgoing = smtps://alice:" + DUMMIES["aerc_url_password"] + "@smtp.example.com:465\n"
+        "source-cred = imaps://alice:" + DUMMIES["aerc_url_password"] + "@imap.example.com:993\n"
+        "homepage = https://" + "alice:" + "not-a-password" + "@example.com\n",
         encoding="utf-8",
     )
 
@@ -5365,6 +5463,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("continue-session-fixture.json", "generic_assignment"),
     ("continue-devdata-fixture.jsonl", "bearer_token"),
     (".netrc", "wandb_api_key"),
+    (".netrc", "netrc_password"),
     ("access-token", "supabase_access_token"),
     ("config.json", "netlify_access_token"),
     ("default.toml", "openai_api_key"),
@@ -5613,7 +5712,12 @@ EXPECTED: set[tuple[str, str]] = {
     (".wgetrc", "generic_assignment"),
     (".msmtprc", "msmtp_password"),
     (".fetchmailrc", "fetchmail_password"),
+    (".authinfo", "authinfo_password"),
     (".muttrc", "mutt_password"),
+    ("neomuttrc", "neomutt_pass"),
+    (".neomuttrc", "neomutt_pass"),
+    ("neomuttrc", "mutt_password"),
+    (".neomuttrc", "mutt_password"),
     (".offlineimaprc", "offlineimap_password"),
     (".mbsyncrc", "mbsync_password"),
     (".mpoprc", "mpop_password"),
@@ -5642,8 +5746,14 @@ EXPECTED: set[tuple[str, str]] = {
     ("settings.conf", "couchpotato_api_key"),
     ("config.json", "listenarr_api_key"),
     ("settings.json", "jellyseerr_api_key"),
+    ("config.json", "gallerydl_password"),
+    ("config", "newsboat_password"),
+    ("settings.json", "overseerr_api_key"),
     ("appsettings.json", "kavita_token_key"),
     ("service.json", "obs_stream_key"),
+    ("config.json", "signal_db_key"),
+    ("config.toml", "himalaya_passwd"),
+    ("accounts.conf", "aerc_url_password"),
     ("application.yml", "generic_assignment"),
     ("glances.conf", "generic_assignment"),
     ("notifiarr.conf", "notifiarr_api_key"),
