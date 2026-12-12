@@ -1682,6 +1682,17 @@ def main() -> int:
             and len(payload_aria2["findings"]) > 0,
         )
 
+        proc_jackett = run_cli(home, "--json", "--only", "jackett")
+        payload_jackett = json.loads(proc_jackett.stdout)
+        check(
+            "--only jackett scans only the jackett config file",
+            all(
+                Path(f["path"]).name == "ServerConfig.json"
+                for f in payload_jackett["findings"]
+            )
+            and len(payload_jackett["findings"]) > 0,
+        )
+
         proc_syncthing = run_cli(home, "--json", "--only", "syncthing")
         payload_syncthing = json.loads(proc_syncthing.stdout)
         check(

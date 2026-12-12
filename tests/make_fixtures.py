@@ -2619,6 +2619,16 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- jackett (jackett): ~/.config/Jackett/ServerConfig.json
+    # Per the install guides verified 2026-12-12, the
+    # Linux config file is ~/.config/Jackett/ServerConfig.json
+    # and the API key is stored as the `APIKey` value.
+    (root / ".config" / "Jackett").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "Jackett" / "ServerConfig.json").write_text(
+        "{\n  \"Port\": 9117,\n  \"APIKey\": \"" + DUMMIES["generic_assignment"] + "\"\n}\n",
+        encoding="utf-8",
+    )
+
     # --- syncthing (syncthing): ~/.config/syncthing/config.xml
     # Per the syncthing-config man page verified
     # 2026-12-12, the pre-1.27 config file is
@@ -5302,6 +5312,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".nzbget", "nzbget_password"),
     ("config.xml", "sonarr_api_key"),
     ("config.xml", "syncthing_api_key"),
+    ("ServerConfig.json", "generic_assignment"),
     ("aria2.conf", "generic_assignment"),
     ("bookmarks", "gftp_password"),
     ("bookmarks", "ncftp_password"),
