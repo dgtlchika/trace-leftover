@@ -51,6 +51,7 @@ DUMMIES: dict[str, str] = {
     "sonarr_api_key": "a1" * 16,
     "tautulli_api_key": "b2" * 16,
     "bazarr_api_key": "c3" * 16,
+    "kavita_token_key": "d5" * 32,
     "jellyseerr_api_key": "a9" * 16,
     "listenarr_api_key": "f7" * 16,
     "radarr_api_key": "d4" * 16,
@@ -2768,6 +2769,18 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (root / ".config" / "Jellyseerr").mkdir(parents=True, exist_ok=True)
     (root / ".config" / "Jellyseerr" / "settings.json").write_text(
         '{\n  "main": {\n    "apiKey": "' + DUMMIES["jellyseerr_api_key"] + '"\n  }\n}\n',
+        encoding="utf-8",
+    )
+
+    # --- kavita (kavita): ~/.config/Kavita/config/appsettings.json
+    # Per Kavita's configuration documentation
+    # verified 2026-12-12, server settings are
+    # persisted in config/appsettings.json and
+    # its TokenKey is the JWT signing key,
+    # auto-generated on first boot.
+    (root / ".config" / "Kavita" / "config").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "Kavita" / "config" / "appsettings.json").write_text(
+        '{\n  "TokenKey": "' + DUMMIES["kavita_token_key"] + '",\n  "Port": 5000\n}\n',
         encoding="utf-8",
     )
 
@@ -5613,6 +5626,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("settings.conf", "couchpotato_api_key"),
     ("config.json", "listenarr_api_key"),
     ("settings.json", "jellyseerr_api_key"),
+    ("appsettings.json", "kavita_token_key"),
     ("application.yml", "generic_assignment"),
     ("glances.conf", "generic_assignment"),
     ("notifiarr.conf", "notifiarr_api_key"),

@@ -1814,6 +1814,17 @@ def main() -> int:
             and len(payload_jellyseerr["findings"]) > 0,
         )
 
+        proc_kavita = run_cli(home, "--json", "--only", "kavita")
+        payload_kavita = json.loads(proc_kavita.stdout)
+        check(
+            "--only kavita scans only the kavita config file",
+            all(
+                Path(f["path"]).name == "appsettings.json"
+                for f in payload_kavita["findings"]
+            )
+            and len(payload_kavita["findings"]) > 0,
+        )
+
         proc_komga = run_cli(home, "--json", "--only", "komga")
         payload_komga = json.loads(proc_komga.stdout)
         check(
