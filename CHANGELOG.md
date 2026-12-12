@@ -9,6 +9,7 @@ version tag is cut.
 
 ### Added
 
+- New scan target: mailrc (`mailrc`). Scan `~/.mailrc` for plaintext SMTP authentication passwords and passwords in machine entries, using the `mailrc_password` pattern. The `--only mailrc` selector limits scanning to this file.
 - New scan target: Akamai EdgeGrid (akamai). Akamai CLI tools read their per-user credentials from the INI-style `~/.edgerc` file, whose `client_secret`, `access_token` and `client_token` values are stored in plaintext. The new `akamai_edgerc_secret` pattern is anchored to those line-start assignments; fixtures verify all three values are detected while comment and nested-text lookalikes are ignored. The expected (`.edgerc`, `akamai_edgerc_secret`) pair and the `--only akamai` check also ensure a broken target path is caught.
 
 - New scan target: Legendary (legendary). Scan `~/.config/legendary/user.json` for plaintext OAuth access and refresh tokens.

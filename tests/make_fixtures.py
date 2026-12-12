@@ -30,6 +30,8 @@ DUMMIES: dict[str, str] = {
     "netrc_default_password": "Nd" * 12,
     "msmtp_password": "Ms" * 12,
     "fetchmail_password": "Fm" * 12,
+    "mailrc_password": "Mr" * 12,
+    "mailrc_machine_password": "Mm" * 12,
     "authinfo_password": "@Ai" * 8,
     "mutt_password": "Mu" * 12,
     "neomutt_pass": "Nm" * 12,
@@ -2414,6 +2416,13 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    (root / ".mailrc").write_text(
+        "account fixture {\n"
+        "  set smtp-auth-password" + "=\"" + DUMMIES["mailrc_password"] + "\"\n"
+        "}\n"
+        "machine mail.example.com login fixture password " + DUMMIES["mailrc_machine_password"] + "\n",
+        encoding="utf-8",
+    )
     # --- authinfo: ~/.authinfo
     (root / ".authinfo").write_text(
         "machine imap.example.com login fixtureuser password " + DUMMIES["authinfo_password"] + " port 993\n",
@@ -5758,6 +5767,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".wgetrc", "generic_assignment"),
     (".msmtprc", "msmtp_password"),
     (".fetchmailrc", "fetchmail_password"),
+    (".mailrc", "mailrc_password"),
     (".authinfo", "authinfo_password"),
     (".muttrc", "mutt_password"),
     ("neomuttrc", "neomutt_pass"),

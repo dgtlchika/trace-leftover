@@ -4035,6 +4035,18 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        "mailrc_password",
+        re.compile(
+            rb"(?im)^[ \t]*(?:set[ \t]+smtp-auth-password[ \t]*=[ \t]*"
+            rb"|machine[ \t]+[^ \t\r\n#]+[ \t]+"
+            rb"(?:(?:[^ \t\r\n#'\"]+|'[^'\r\n]*'|\"[^\"\r\n]*\")[ \t]+)*?"
+            rb"password[ \t]+)"
+            rb"(?P<mailrc_quote>['\"])?(?![$`'\"#])([^\r\n]+?)"
+            rb"(?(mailrc_quote)(?P=mailrc_quote))(?=[ \t\r\n]|$)"
+        ),
+        2,
+    ),
+    (
         # NeoMutt's neomuttrc accepts literal IMAP, POP and
         # SMTP passwords through set ..._pass assignments.
         # Unlike command-backed values, a quoted literal is
@@ -5490,6 +5502,10 @@ def scan_bytes(
                      or len(parts) == 7 and parts[:5] == ("Library", "Application Support", "obs-studio", "basic", "profiles"))):
                 continue
         if name == "legendary_token" and path != ".config/legendary/user.json":
+            continue
+        if name == "mailrc_password" and path != ".mailrc":
+            continue
+        if name == "authinfo_password" and path != ".authinfo":
             continue
         samples: list[str] = []
         seen: set[str] = set()
@@ -7957,6 +7973,13 @@ def iter_fetchmail_targets(home: Path):
     documentation-based.
     """
     candidate = home / ".fetchmailrc"
+    if candidate.is_file():
+        yield candidate
+
+
+def iter_mailrc_targets(home: Path):
+    """Yield the per-user mailrc configuration file."""
+    candidate = home / ".mailrc"
     if candidate.is_file():
         yield candidate
 
@@ -13917,6 +13940,12 @@ def run(
             targets.extend(fetchmail_files)
         else:
             print("note: fetchmail config not found, skipped", file=sys.stderr)
+    if only in (None, "mailrc"):
+        mailrc_files = list(iter_mailrc_targets(home))
+        if mailrc_files:
+            targets.extend(mailrc_files)
+        else:
+            print("note: mailrc config not found, skipped", file=sys.stderr)
     if only in (None, "authinfo"):
         authinfo_files = list(iter_authinfo_targets(home))
         if authinfo_files:
@@ -15388,6 +15417,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("obsstudio")
     only_argument.choices.append("neomutt")
     only_argument.choices.append("netrc")
+    only_argument.choices.append("mailrc")
     parser.add_argument(
         "--json",
         action="store_true",
