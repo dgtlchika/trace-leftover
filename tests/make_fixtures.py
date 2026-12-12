@@ -32,6 +32,8 @@ DUMMIES: dict[str, str] = {
     "fetchmail_password": "Fm" * 12,
     "mailrc_password": "Mr" * 12,
     "mailrc_machine_password": "Mm" * 12,
+    "conda_token": "Ct" * 12,
+    "conda_password": "Cp" * 12,
     "pip_index_password": "Pi" * 12,
     "pip_extra_index_password": "Px" * 12,
     "cdsapi_key": "123456:" + "Cd" * 20,
@@ -2432,6 +2434,14 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    (root / ".condarc").write_text(
+        "channels:\n"
+        "  - https://conda.anaconda.org/t/" + DUMMIES["conda_token"] + "/fixture\n"
+        "custom_channels:\n"
+        "  private: https://user:" + DUMMIES["conda_password"] + "@example.com/conda\n"
+        "channel_alias: https://conda.example.com/channels\n",
+        encoding="utf-8",
+    )
     for directory, option, secret in (
         (root / ".config" / "pip", "index-url", DUMMIES["pip_index_password"]),
         (root / ".pip", "extra-index-url", DUMMIES["pip_extra_index_password"]),
@@ -5841,6 +5851,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".msmtprc", "msmtp_password"),
     (".fetchmailrc", "fetchmail_password"),
     (".mailrc", "mailrc_password"),
+    (".condarc", "condarc_channel_secret"),
     ("pip.conf", "pip_index_password"),
     (".cdsapirc", "cdsapi_key"),
     (".ecmwfapirc", "ecmwfapi_key"),
