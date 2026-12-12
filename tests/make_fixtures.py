@@ -34,6 +34,7 @@ DUMMIES: dict[str, str] = {
     "mailrc_machine_password": "Mm" * 12,
     "cdsapi_key": "123456:" + "Cd" * 20,
     "ecmwfapi_key": "Ec" * 20,
+    "cloudflared_tunnel_secret": "Q2" * 21 + "Q=",
     "sentinelhub_client_secret": "Sh" * 20,
     "authinfo_password": "@Ai" * 8,
     "mutt_password": "Mu" * 12,
@@ -2451,6 +2452,13 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "}\n",
         encoding="utf-8",
     )
+    cloudflared = root / ".cloudflared"
+    cloudflared.mkdir()
+    (cloudflared / "fixture-tunnel.json").write_text(json.dumps({
+        "AccountTag": "fixture-account",
+        "TunnelID": "fixture-tunnel",
+        "TunnelSecret": DUMMIES["cloudflared_tunnel_secret"],
+    }), encoding="utf-8")
 
     # --- sentinelhub (sentinelhub): ~/.config/sentinelhub/config.toml
     # Per the sentinelhub-py configuration documentation,
@@ -5811,6 +5819,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".mailrc", "mailrc_password"),
     (".cdsapirc", "cdsapi_key"),
     (".ecmwfapirc", "ecmwfapi_key"),
+    ("fixture-tunnel.json", "cloudflared_tunnel_secret"),
     ("config.toml", "sentinelhub_client_secret"),
     (".authinfo", "authinfo_password"),
     (".muttrc", "mutt_password"),
