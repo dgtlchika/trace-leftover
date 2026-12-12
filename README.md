@@ -19,6 +19,7 @@ In other words: "deleted" sessions can leave secrets behind. This tool exists to
 
 ## Scope
 
+- **Legendary (legendary)** — scan `~/.config/legendary/user.json` for plaintext OAuth `access_token` and `refresh_token` values. *(Unreleased)*
 - **Codex CLI** — scan `~/.codex` session records, SQLite databases and top-level records (including `auth.json`, the plaintext credential store), plus the `log/` and `shell_snapshots/` stores.
 - **Claude Code** — scan `~/.claude` session records the same way, including the `sessions/`, `shell-snapshots/`, `backups/`, `session-env/`, `state/` and `telemetry/` stores, plus the main config `~/.claude.json` in the home root (user-scope and per-project `mcpServers`, whose `env` blocks commonly hold plaintext API keys) and top-level timestamped backups and stale temp copies of JSON records (e.g. `settings.json.bak-<timestamp>` and `.credentials.json.tmp.<hash>`, which carry the same `env` / credential content as the live file), plus the MCP server logs under `~/.cache/claude-cli-nodejs` (per-project `mcp-logs-<server>` JSONL records of live-session MCP traffic, outside `~/.claude`).
 - **Gemini CLI** — scan `~/.gemini` session records the same way, including the `history/` store and top-level backup/temp copies of its JSON records (e.g. `state.json.bak`, `projects.json.<uuid>.tmp`). *(v0.2)*

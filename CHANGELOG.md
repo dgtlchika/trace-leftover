@@ -9,6 +9,8 @@ version tag is cut.
 
 ### Added
 
+- New scan target: Legendary (legendary). Scan `~/.config/legendary/user.json` for plaintext OAuth access and refresh tokens.
+
 - New scan target: Bitcoin Core (`bitcoin`). Scan `~/.bitcoin/bitcoin.conf` for plaintext `rpcpassword` values; hashed `rpcauth` entries are out of scope.
 
 - New scan target: borgmatic (`borgmatic`). Scan the current `~/.config/borgmatic/config.yaml` and legacy `~/.config/borgmatic.d/config.yaml` for plaintext `encryption_passphrase` values, reported under the `borgmatic_passphrase` pattern.

@@ -4541,6 +4541,14 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        "legendary_token",
+        re.compile(
+            rb'(?:^|[{,])[ \t\r\n]*"(?:access_token|refresh_token)"[ \t\r\n]*:'
+            rb'[ \t\r\n]*"((?:[^"\\\r\n]|\\[^\r\n])+)"[ \t\r\n]*(?=[,}]|$)'
+        ),
+        1,
+    ),
+    (
         "bitcoin_rpcpassword",
         re.compile(
             rb"(?m)^[ \t]*rpcpassword[ \t]*=[ \t]*([^ \t\r\n](?:[^\r\n]*?[^ \t\r\n])?)[ \t]*\r?$"
@@ -5468,6 +5476,8 @@ def scan_bytes(
                     (len(parts) == 6 and parts[:4] == (".config", "obs-studio", "basic", "profiles")
                      or len(parts) == 7 and parts[:5] == ("Library", "Application Support", "obs-studio", "basic", "profiles"))):
                 continue
+        if name == "legendary_token" and path != ".config/legendary/user.json":
+            continue
         samples: list[str] = []
         seen: set[str] = set()
         count = 0
@@ -8814,6 +8824,13 @@ def iter_kavita_targets(home: Path):
     ):
         if candidate.is_file():
             yield candidate
+
+
+def iter_legendary_targets(home: Path):
+    """Yield Legendary's per-user session file, if present."""
+    candidate = home / ".config" / "legendary" / "user.json"
+    if candidate.is_file():
+        yield candidate
 
 
 def iter_bitcoin_targets(home: Path):
@@ -14071,6 +14088,12 @@ def run(
             targets.extend(kavita_files)
         else:
             print("note: kavita config file not found, skipped", file=sys.stderr)
+    if only in (None, "legendary"):
+        legendary_files = list(iter_legendary_targets(home))
+        if legendary_files:
+            targets.extend(legendary_files)
+        else:
+            print("note: legendary user file not found, skipped", file=sys.stderr)
     if only in (None, "bitcoin"):
         bitcoin_files = list(iter_bitcoin_targets(home))
         if bitcoin_files:
@@ -15328,6 +15351,7 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Scan only one agent's records.",
     )
+    only_argument.choices.append("legendary")
     only_argument.choices.append("obsstudio")
     only_argument.choices.append("neomutt")
     only_argument.choices.append("netrc")

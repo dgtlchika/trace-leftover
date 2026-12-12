@@ -60,6 +60,8 @@ DUMMIES: dict[str, str] = {
     "borgmatic_passphrase": "Borg" + "Dummy" * 3,
     "obs_stream_key": "obs" + "-abcd" * 4,
     "jellyseerr_api_key": "a9" * 16,
+    "legendary_access_token": "eg1~" + "L" * 32,
+    "legendary_refresh_token": "eg1~" + "R" * 32,
     "aerc_url_password": "Ae" * 12,
     "overseerr_api_key": "b8" * 16,
     "newsboat_password": "nB7kQ2mX" * 4,
@@ -2864,6 +2866,17 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (root / ".config" / "Kavita" / "config").mkdir(parents=True, exist_ok=True)
     (root / ".config" / "Kavita" / "config" / "appsettings.json").write_text(
         '{\n  "TokenKey": "' + DUMMIES["kavita_token_key"] + '",\n  "Port": 5000\n}\n',
+        encoding="utf-8",
+    )
+
+    # --- legendary (legendary): ~/.config/legendary/user.json
+    (root / ".config" / "legendary").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "legendary" / "user.json").write_text(
+        json.dumps({
+            "access_token": DUMMIES["legendary_access_token"],
+            "refresh_token": DUMMIES["legendary_refresh_token"],
+            "displayName": "Fixture User",
+        }, indent=2),
         encoding="utf-8",
     )
 
@@ -5769,6 +5782,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config", "newsboat_password"),
     ("settings.json", "overseerr_api_key"),
     ("appsettings.json", "kavita_token_key"),
+    ("user.json", "legendary_token"),
     ("bitcoin.conf", "bitcoin_rpcpassword"),
     ("config.yaml", "borgmatic_passphrase"),
     ("service.json", "obs_stream_key"),
