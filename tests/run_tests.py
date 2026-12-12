@@ -144,6 +144,69 @@ def test_pattern_summary() -> None:
               empty.returncode == 0 and "Findings by pattern:" not in empty.stdout)
 
 
+def test_pip() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        paths = [home / ".config" / "pip" / "pip.conf", home / ".pip" / "pip.conf"]
+        secrets = [DUMMIES["pip_index_password"], DUMMIES["pip_extra_index_password"]]
+        contents = [
+            "[global]\nindex-url = https://fixture:" + secrets[0] + "@index.example.com/simple\n",
+            "[global]\nextra-index-url =\n  https://fixture:" + secrets[1] + "@index.example.com/simple\n",
+        ]
+        for path, content in zip(paths, contents):
+            path.parent.mkdir(parents=True)
+            path.write_text(content, encoding="utf-8")
+
+        result = run_cli(home, "--only", "pip", "--json")
+        if result.returncode not in (0, 1):
+            check("--only pip accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "pip_index_password"]
+        check("pip detects passwords in both candidate files",
+              result.returncode == 1 and len(matches) == 2
+              and {Path(f["path"]) for f in matches} == set(paths)
+              and all(f["count"] == 1 for f in matches))
+        check("pip captures and masks only passwords",
+              {s for f in matches for s in f["samples"]}
+              == {trace_leftover.mask(secret.encode()) for secret in secrets}
+              and all(secret not in result.stdout for secret in secrets))
+        check("pip pattern is guarded to exact candidate paths",
+              all("pip_index_password" not in trace_leftover.scan_bytes(contents[0].encode(), path)
+                  for path in (".codex/records.jsonl", ".config/other/pip.conf", ".pip/pip.conf.bak")))
+        special = (b"https://fixture:" + b"p%40ss:word" + b"@index.example.com/simple "
+                   + b"https://" + b":x" + b"@index.example.com/simple")
+        special_matches = trace_leftover.scan_bytes(special, ".pip/pip.conf")["pip_index_password"]
+        check("pip handles encoded, colon-containing and short passwords",
+              special_matches["count"] == 2
+              and special_matches["samples"] == [trace_leftover.mask(b"p%40ss:word"), "****"])
+
+        for path in paths:
+            path.write_text(
+                "[global]\nindex-url = https://index.example.com:443/simple\n"
+                "extra-index-url = https://fixture@index.example.com/simple\n"
+                "  https://fixture:" + "@index.example.com/simple\n"
+                "  https://index.example.com/path@other.example.com/simple\n",
+                encoding="utf-8",
+            )
+        clean = run_cli(home, "--only", "pip", "--json")
+        check("pip URLs without passwords produce no findings",
+              clean.returncode == 0 and not json.loads(clean.stdout)["findings"])
+        for path, content in zip(paths, contents):
+            path.write_text(content, encoding="utf-8")
+
+        before = {(f["path"], f["pattern"]) for f in findings}
+        for path in paths:
+            broken_path = path.with_name("pip.conf.broken")
+            path.rename(broken_path)
+            broken = run_cli(home, "--only", "pip", "--json")
+            after = {(f["path"], f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+            check(f"breaking {path.relative_to(home)} removes exactly its expected pair",
+                  broken.returncode == 1 and before - after == {(str(path), "pip_index_password")}
+                  and not after - before)
+            broken_path.rename(path)
+
+
 def test_mailrc() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -649,6 +712,7 @@ def test_netrc() -> None:
 def main() -> int:
     test_baseline()
     test_pattern_summary()
+    test_pip()
     test_mailrc()
     test_cdsapi()
     test_ecmwfapi()

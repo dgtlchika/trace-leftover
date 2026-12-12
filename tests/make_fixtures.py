@@ -32,6 +32,8 @@ DUMMIES: dict[str, str] = {
     "fetchmail_password": "Fm" * 12,
     "mailrc_password": "Mr" * 12,
     "mailrc_machine_password": "Mm" * 12,
+    "pip_index_password": "Pi" * 12,
+    "pip_extra_index_password": "Px" * 12,
     "cdsapi_key": "123456:" + "Cd" * 20,
     "ecmwfapi_key": "Ec" * 20,
     "cloudflared_tunnel_secret": "Q2" * 21 + "Q=",
@@ -2429,6 +2431,16 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "machine mail.example.com login fixture password " + DUMMIES["mailrc_machine_password"] + "\n",
         encoding="utf-8",
     )
+
+    for directory, option, secret in (
+        (root / ".config" / "pip", "index-url", DUMMIES["pip_index_password"]),
+        (root / ".pip", "extra-index-url", DUMMIES["pip_extra_index_password"]),
+    ):
+        directory.mkdir(parents=True, exist_ok=True)
+        (directory / "pip.conf").write_text(
+            "[global]\n" + option + " = https://fixture:" + secret + "@index.example.com/simple\n",
+            encoding="utf-8",
+        )
 
     # --- cdsapi (cdsapi): ~/.cdsapirc
     # Per the CDS API setup documentation, the cdsapi
@@ -5829,6 +5841,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".msmtprc", "msmtp_password"),
     (".fetchmailrc", "fetchmail_password"),
     (".mailrc", "mailrc_password"),
+    ("pip.conf", "pip_index_password"),
     (".cdsapirc", "cdsapi_key"),
     (".ecmwfapirc", "ecmwfapi_key"),
     ("fixture-tunnel.json", "cloudflared_tunnel_secret"),

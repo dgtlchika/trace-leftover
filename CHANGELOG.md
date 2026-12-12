@@ -9,6 +9,7 @@ version tag is cut.
 
 ### Added
 
+- New scan target: pip (`pip`). Scan `~/.config/pip/pip.conf` and `~/.pip/pip.conf` for passwords embedded in package index URLs, using the path-guarded `pip_index_password` pattern.
 - New scan target: toot (`toot`). Scan `~/.config/toot/config.json` for plaintext account access tokens using the path-guarded `toot_access_token` pattern. The `--only toot` selector limits scanning to this file.
 
 - New scan target: cloudflared (`cloudflared`). Scan top-level `~/.cloudflared/*.json` tunnel credential files for plaintext `TunnelSecret` values, with masked output.
