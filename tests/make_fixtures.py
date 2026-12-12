@@ -26,6 +26,8 @@ DUMMIES: dict[str, str] = {
     "bearer_token": "H" * 40,
     "generic_assignment": "I" * 24,
     "generic_password": "J" * 24,
+    "netrc_password": "Nr" * 12,
+    "netrc_default_password": "Nd" * 12,
     "msmtp_password": "Ms" * 12,
     "fetchmail_password": "Fm" * 12,
     "mutt_password": "Mu" * 12,
@@ -1157,7 +1159,10 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     # home-root file no existing target reached.
     (root / ".netrc").write_text(
         "machine api.wandb.ai login fixture-user password "
-        + DUMMIES["wandb_api_key"] + "\n",
+        + DUMMIES["wandb_api_key"] + "\n"
+        + "machine ftp.example.com\n  login alice\n  password "
+        + DUMMIES["netrc_password"] + "\n"
+        + "default login fallback password " + DUMMIES["netrc_default_password"] + "\n",
         encoding="utf-8",
     )
 
@@ -5349,6 +5354,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("continue-session-fixture.json", "generic_assignment"),
     ("continue-devdata-fixture.jsonl", "bearer_token"),
     (".netrc", "wandb_api_key"),
+    (".netrc", "netrc_password"),
     ("access-token", "supabase_access_token"),
     ("config.json", "netlify_access_token"),
     ("default.toml", "openai_api_key"),

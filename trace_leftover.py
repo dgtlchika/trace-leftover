@@ -5245,6 +5245,42 @@ MAX_FILE_BYTES = 1 << 30  # skip files larger than 1 GiB (note on stderr)
 MAX_SAMPLES_PER_PATTERN = 3
 
 
+NETRC_TOKEN = re.compile(
+    rb'(?P<comment>#[^\r\n]*)|"(?P<quoted>(?:\\.|[^"\\])*)"|(?P<word>[^\s#"]+)'
+)
+
+
+def iter_netrc_passwords(data: bytes):
+    """Yield password value matches from classic netrc entries."""
+    active = False
+    field = None
+    skip_until = 0
+    for match in NETRC_TOKEN.finditer(data):
+        if match.start() < skip_until or match.group("comment") is not None:
+            continue
+        group = "quoted" if match.group("quoted") is not None else "word"
+        token = match.group(group)
+        if field:
+            if field == b"machine":
+                active = True
+            elif field == b"password" and token:
+                yield match, group
+            field = None
+        elif group == "word" and token == b"machine":
+            active = False
+            field = token
+        elif group == "word" and token == b"default":
+            active = True
+        elif group == "word" and token == b"macdef":
+            active = False
+            end = re.search(rb"\r?\n[ \t]*\r?\n", data[match.end():])
+            skip_until = match.end() + end.end() if end else len(data)
+        elif active and group == "word" and token in (b"login", b"account", b"password"):
+            field = token
+        else:
+            active = False
+
+
 def mask(value: bytes) -> str:
     """Mask a secret value: keep first 4 and last 2 chars only."""
     try:
@@ -5261,22 +5297,27 @@ def scan_bytes(
     path: str = "",
     baseline: set[tuple[str, str, str]] | None = None,
     recorded: set[tuple[str, str, str]] | None = None,
+    netrc: bool = False,
 ) -> dict[str, dict]:
     """Return {pattern_name: {"count": int, "samples": [masked, ...]}}."""
     found: dict[str, dict] = {}
-    for name, regex, group in PATTERNS:
+    patterns = [(name, regex.finditer(data), group) for name, regex, group in PATTERNS]
+    if netrc:
+        patterns.append(("netrc_password", iter_netrc_passwords(data), None))
+    for name, matches, group in patterns:
         samples: list[str] = []
         seen: set[str] = set()
         count = 0
-        for m in regex.finditer(data):
+        for match in matches:
+            m, value_group = match if group is None else (match, group)
             if baseline is not None or recorded is not None:
-                fingerprint = (path, name, hashlib.sha256(m.group(group)).hexdigest())
+                fingerprint = (path, name, hashlib.sha256(m.group(value_group)).hexdigest())
                 if recorded is not None:
                     recorded.add(fingerprint)
                 if baseline is not None and fingerprint in baseline:
                     continue
             count += 1
-            masked = mask(m.group(group))
+            masked = mask(m.group(value_group))
             if masked not in seen and len(samples) < MAX_SAMPLES_PER_PATTERN:
                 seen.add(masked)
                 samples.append(masked)
@@ -5797,6 +5838,13 @@ def iter_wandb_targets(home: Path):
     measured machines, so the fixture layout is
     documentation-based.
     """
+    netrc_file = home / ".netrc"
+    if netrc_file.is_file():
+        yield netrc_file
+
+
+def iter_netrc_targets(home: Path):
+    """Yield the user's classic plaintext netrc file."""
     netrc_file = home / ".netrc"
     if netrc_file.is_file():
         yield netrc_file
@@ -12771,6 +12819,7 @@ def scan_file(
     relative_path: str = "",
     baseline: set[tuple[str, str, str]] | None = None,
     recorded: set[tuple[str, str, str]] | None = None,
+    netrc: bool = False,
 ) -> tuple[dict[str, dict], str | None]:
     try:
         size = path.stat().st_size
@@ -12784,7 +12833,7 @@ def scan_file(
     except OSError as exc:
         print(f"warning: could not read {path}: {exc}", file=sys.stderr)
         return {}, "read_error"
-    return scan_bytes(data, relative_path, baseline, recorded), None
+    return scan_bytes(data, relative_path, baseline, recorded, netrc), None
 
 
 def run(
@@ -12873,6 +12922,13 @@ def run(
         if wandb_files:
             targets.extend(wandb_files)
         else:
+            print("note: ~/.netrc not found, skipped", file=sys.stderr)
+    netrc_files = []
+    if only in (None, "netrc"):
+        netrc_files = list(iter_netrc_targets(home))
+        if netrc_files:
+            targets.extend(path for path in netrc_files if path not in targets)
+        elif only == "netrc":
             print("note: ~/.netrc not found, skipped", file=sys.stderr)
     if only in (None, "supabase"):
         supabase_files = list(iter_supabase_targets(home))
@@ -14750,7 +14806,8 @@ def run(
 
     for path in targets:
         per_pattern, skip_reason = scan_file(
-            path, path.relative_to(home).as_posix(), baseline, recorded
+            path, path.relative_to(home).as_posix(), baseline, recorded,
+            path in netrc_files,
         )
         if skip_reason is not None:
             files_unscanned[skip_reason] += 1
@@ -14850,12 +14907,13 @@ def main(argv: list[str] | None = None) -> int:
         default=Path.home(),
         help="Home directory to scan (default: current user's home).",
     )
-    parser.add_argument(
+    only_argument = parser.add_argument(
         "--only",
         choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr", "readarr", "mylar3", "whisparr", "lazylibrarian", "headphones", "sickchill", "couchpotato", "medusa", "plex", "navidrome", "nzbhydra", "autobrr", "notifiarr", "glances", "komga", "listenarr", "jellyseerr", "kavita"],
         default=None,
         help="Scan only one agent's records.",
     )
+    only_argument.choices.append("netrc")
     parser.add_argument(
         "--json",
         action="store_true",
