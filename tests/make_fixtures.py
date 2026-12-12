@@ -59,6 +59,7 @@ DUMMIES: dict[str, str] = {
     "jellyseerr_api_key": "a9" * 16,
     "aerc_url_password": "Ae" * 12,
     "overseerr_api_key": "b8" * 16,
+    "newsboat_password": "nB7kQ2mX" * 4,
     "gallerydl_password": "g7Hk9mP2" * 4,
     "listenarr_api_key": "f7" * 16,
     "radarr_api_key": "d4" * 16,
@@ -2810,6 +2811,17 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (root / ".config" / "gallery-dl").mkdir(parents=True, exist_ok=True)
     (root / ".config" / "gallery-dl" / "config.json").write_text(
         '{\n  "extractor": {\n    "pixiv": {\n      "username": "fixture-user",\n      "password": "' + DUMMIES["gallerydl_password"] + '"\n    }\n  }\n}\n',
+        encoding="utf-8",
+    )
+
+    # --- newsboat (newsboat): ~/.newsboat/config
+    # Per the newsboat(1) man page verified
+    # 2026-12-12, the config file stored next
+    # to the urls file holds plaintext
+    # *-password options for external feed APIs.
+    (root / ".newsboat").mkdir(parents=True, exist_ok=True)
+    (root / ".newsboat" / "config").write_text(
+        'urls-source "freshrss"\nfreshrss-login "fixture-user"\nfreshrss-password "' + DUMMIES["newsboat_password"] + '"\n',
         encoding="utf-8",
     )
 
@@ -5694,6 +5706,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.json", "listenarr_api_key"),
     ("settings.json", "jellyseerr_api_key"),
     ("config.json", "gallerydl_password"),
+    ("config", "newsboat_password"),
     ("settings.json", "overseerr_api_key"),
     ("appsettings.json", "kavita_token_key"),
     ("accounts.conf", "aerc_url_password"),

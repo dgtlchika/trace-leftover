@@ -1931,6 +1931,17 @@ def main() -> int:
             and len(payload_gallerydl["findings"]) > 0,
         )
 
+        proc_newsboat = run_cli(home, "--json", "--only", "newsboat")
+        payload_newsboat = json.loads(proc_newsboat.stdout)
+        check(
+            "--only newsboat scans only the newsboat config file",
+            all(
+                Path(f["path"]).name == "config"
+                for f in payload_newsboat["findings"]
+            )
+            and len(payload_newsboat["findings"]) > 0,
+        )
+
         proc_overseerr = run_cli(home, "--json", "--only", "overseerr")
         payload_overseerr = json.loads(proc_overseerr.stdout)
         check(
