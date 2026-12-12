@@ -32,6 +32,7 @@ DUMMIES: dict[str, str] = {
     "fetchmail_password": "Fm" * 12,
     "authinfo_password": "@Ai" * 8,
     "mutt_password": "Mu" * 12,
+    "neomutt_pass": "Nm" * 12,
     "offlineimap_password": "Oi" * 12,
     "mbsync_password": "Mb" * 12,
     "mpop_password": "Mp" * 12,
@@ -2415,6 +2416,21 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "set imap_user = 'fixtureuser@example.com'\n"
         "set imap_pass = '" + DUMMIES["mutt_password"] + "'\n"
         "set smtp_pass = $imap_pass\n",
+        encoding="utf-8",
+    )
+
+    # --- NeoMutt (neomutt): XDG and legacy neomuttrc paths
+    neomutt_dir = root / ".config" / "neomutt"
+    neomutt_dir.mkdir(parents=True)
+    (neomutt_dir / "neomuttrc").write_text(
+        'set imap_pass = "' + DUMMIES["neomutt_pass"] + '"\n'
+        'set smtp_pass = "' + DUMMIES["neomutt_pass"] + '"\n'
+        'set imap_pass = "$imap_pass"\n'
+        'set pop_pass = "`pass show mail`"\n',
+        encoding="utf-8",
+    )
+    (root / ".neomuttrc").write_text(
+        "set pop_pass = '" + DUMMIES["neomutt_pass"] + "'\n",
         encoding="utf-8",
     )
 
@@ -5645,6 +5661,10 @@ EXPECTED: set[tuple[str, str]] = {
     (".fetchmailrc", "fetchmail_password"),
     (".authinfo", "authinfo_password"),
     (".muttrc", "mutt_password"),
+    ("neomuttrc", "neomutt_pass"),
+    (".neomuttrc", "neomutt_pass"),
+    ("neomuttrc", "mutt_password"),
+    (".neomuttrc", "mutt_password"),
     (".offlineimaprc", "offlineimap_password"),
     (".mbsyncrc", "mbsync_password"),
     (".mpoprc", "mpop_password"),

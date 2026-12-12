@@ -9,6 +9,7 @@ version tag is cut.
 
 ### Added
 
+- New scan target: NeoMutt (neomutt). Scan `~/.config/neomutt/neomuttrc` and the legacy `~/.neomuttrc`, where `imap_pass`, `pop_pass` and `smtp_pass` can contain plaintext account passwords. A dedicated `neomutt_pass` pattern captures quoted literal assignments while excluding shell-variable and command-substitution values. Fixtures cover both paths; breaking the XDG candidate path makes exactly the expected-pair and `--only neomutt` checks fail.
 - New scan target: authinfo (`authinfo`). Scan `~/.authinfo` for plaintext passwords in `machine` entries using the new `authinfo_password` pattern; encrypted `~/.authinfo.gpg` is out of scope. Fixtures cover masked output, the selector, and a broken candidate path.
 - New scan target: netrc (`netrc`). Scan `~/.netrc` for masked plaintext passwords in classic `machine` and `default` entries.
 - New scan target: aerc (aerc). Scans `~/.config/aerc/accounts.conf` for plaintext passwords embedded in URLs on `source`, `outgoing` and `source-cred` lines. The dedicated `aerc_url_password` pattern is line-anchored, so unrelated URL settings are ignored. Fixtures cover all three settings and an unrelated URL; tests verify the expected finding and `--only aerc` selector.

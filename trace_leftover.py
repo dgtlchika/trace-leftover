@@ -4035,6 +4035,18 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # NeoMutt's neomuttrc accepts literal IMAP, POP and
+        # SMTP passwords through set ..._pass assignments.
+        # Unlike command-backed values, a quoted literal is
+        # present directly in the file; require that exact
+        # line shape and exclude shell-expansion markers.
+        "neomutt_pass",
+        re.compile(
+            rb"(?im)^[ \t]*set[ \t]+(?:imap|pop|smtp)_pass[ \t]*=[ \t]*(['\"])([^'\"`$]{8,})\1[ \t]*(?:#.*)?$"
+        ),
+        2,
+    ),
+    (
         # Mutt account passwords have no prefix or format of
         # their own: the Mutt manual (configuration variables
         # chapter, verified 2026-12-11) documents imap_pass as
@@ -7874,6 +7886,16 @@ def iter_mutt_targets(home: Path):
         home / ".muttrc",
         home / ".mutt" / "muttrc",
         home / ".config" / "mutt" / "muttrc",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
+def iter_neomutt_targets(home: Path):
+    """Yield NeoMutt configuration files containing account settings."""
+    for candidate in (
+        home / ".config" / "neomutt" / "neomuttrc",
+        home / ".neomuttrc",
     ):
         if candidate.is_file():
             yield candidate
@@ -13697,6 +13719,12 @@ def run(
             targets.extend(mutt_files)
         else:
             print("note: mutt config not found, skipped", file=sys.stderr)
+    if only in (None, "neomutt"):
+        neomutt_files = list(iter_neomutt_targets(home))
+        if neomutt_files:
+            targets.extend(neomutt_files)
+        else:
+            print("note: neomutt config file not found, skipped", file=sys.stderr)
     if only in (None, "offlineimap"):
         offlineimap_files = list(iter_offlineimap_targets(home))
         if offlineimap_files:
@@ -15098,6 +15126,7 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Scan only one agent's records.",
     )
+    only_argument.choices.append("neomutt")
     only_argument.choices.append("netrc")
     parser.add_argument(
         "--json",
