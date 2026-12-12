@@ -214,6 +214,67 @@ def test_conda() -> None:
         failed = {name for name, passed in probes().items() if not passed}
         check("breaking conda path fails exactly both discovery checks",
               failed == {"default", "selector"}, f"failed={failed}")
+def test_pip() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        paths = [home / ".config" / "pip" / "pip.conf", home / ".pip" / "pip.conf"]
+        secrets = [DUMMIES["pip_index_password"], DUMMIES["pip_extra_index_password"]]
+        contents = [
+            "[global]\nindex-url = https://fixture:" + secrets[0] + "@index.example.com/simple\n",
+            "[global]\nextra-index-url =\n  https://fixture:" + secrets[1] + "@index.example.com/simple\n",
+        ]
+        for path, content in zip(paths, contents):
+            path.parent.mkdir(parents=True)
+            path.write_text(content, encoding="utf-8")
+
+        result = run_cli(home, "--only", "pip", "--json")
+        if result.returncode not in (0, 1):
+            check("--only pip accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "pip_index_password"]
+        check("pip detects passwords in both candidate files",
+              result.returncode == 1 and len(matches) == 2
+              and {Path(f["path"]) for f in matches} == set(paths)
+              and all(f["count"] == 1 for f in matches))
+        check("pip captures and masks only passwords",
+              {s for f in matches for s in f["samples"]}
+              == {trace_leftover.mask(secret.encode()) for secret in secrets}
+              and all(secret not in result.stdout for secret in secrets))
+        check("pip pattern is guarded to exact candidate paths",
+              all("pip_index_password" not in trace_leftover.scan_bytes(contents[0].encode(), path)
+                  for path in (".codex/records.jsonl", ".config/other/pip.conf", ".pip/pip.conf.bak")))
+        special = (b"https://fixture:" + b"p%40ss:word" + b"@index.example.com/simple "
+                   + b"https://" + b":x" + b"@index.example.com/simple")
+        special_matches = trace_leftover.scan_bytes(special, ".pip/pip.conf")["pip_index_password"]
+        check("pip handles encoded, colon-containing and short passwords",
+              special_matches["count"] == 2
+              and special_matches["samples"] == [trace_leftover.mask(b"p%40ss:word"), "****"])
+
+        for path in paths:
+            path.write_text(
+                "[global]\nindex-url = https://index.example.com:443/simple\n"
+                "extra-index-url = https://fixture@index.example.com/simple\n"
+                "  https://fixture:" + "@index.example.com/simple\n"
+                "  https://index.example.com/path@other.example.com/simple\n",
+                encoding="utf-8",
+            )
+        clean = run_cli(home, "--only", "pip", "--json")
+        check("pip URLs without passwords produce no findings",
+              clean.returncode == 0 and not json.loads(clean.stdout)["findings"])
+        for path, content in zip(paths, contents):
+            path.write_text(content, encoding="utf-8")
+
+        before = {(f["path"], f["pattern"]) for f in findings}
+        for path in paths:
+            broken_path = path.with_name("pip.conf.broken")
+            path.rename(broken_path)
+            broken = run_cli(home, "--only", "pip", "--json")
+            after = {(f["path"], f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+            check(f"breaking {path.relative_to(home)} removes exactly its expected pair",
+                  broken.returncode == 1 and before - after == {(str(path), "pip_index_password")}
+                  and not after - before)
+            broken_path.rename(path)
 
 
 def test_mailrc() -> None:
@@ -330,6 +391,128 @@ def test_ecmwfapi() -> None:
         check("breaking ecmwfapi path removes the expected pair",
               (before - after) == {(".ecmwfapirc", "ecmwfapi_key")})
         check("breaking ecmwfapi path makes --only ecmwfapi empty",
+              broken.returncode == 0 and not after)
+
+
+def test_toot() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        build_fixture_home(home)
+        candidate = home / ".config" / "toot" / "config.json"
+        original = candidate.read_bytes()
+        tokens = [DUMMIES["toot_access_token"], DUMMIES["toot_second_access_token"]]
+
+        def probes() -> dict[str, bool]:
+            default = run_cli(home, "--json")
+            selected = run_cli(home, "--only", "toot", "--json")
+            return {
+                "default": any(f["pattern"] == "toot_access_token"
+                               for f in json.loads(default.stdout)["findings"]),
+                "selector": any(f["pattern"] == "toot_access_token"
+                                for f in json.loads(selected.stdout)["findings"]),
+            }
+
+        check("toot found by default and selector", all(probes().values()))
+        selected = run_cli(home, "--only", "toot", "--json")
+        findings = json.loads(selected.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "toot_access_token"]
+        check("toot reports both account tokens from only its config",
+              selected.returncode == 1 and len(matches) == 1 and matches[0]["count"] == 2
+              and set(matches[0]["samples"]) == {trace_leftover.mask(t.encode()) for t in tokens}
+              and all(Path(f["path"]) == candidate for f in findings))
+        human = run_cli(home, "--only", "toot")
+        check("toot output is masked and scan is read-only",
+              all(t not in selected.stdout and t not in human.stdout for t in tokens)
+              and candidate.read_bytes() == original)
+        path = ".config/toot/config.json"
+        compact = json.dumps({"users": {"one": {"access_token": tokens[0]},
+                                        "two": {"access_token": tokens[1]}}}).encode()
+        invalid = b'{"not_access_token":"value","access_token":null,"access_token":"","access_token_hint":"value"}'
+        check("toot pattern handles compact JSON and rejects unrelated fields and empty values",
+              trace_leftover.scan_bytes(compact, path).get("toot_access_token", {}).get("count") == 2
+              and "toot_access_token" not in trace_leftover.scan_bytes(invalid, path))
+        check("toot pattern is guarded by the exact path",
+              all("toot_access_token" not in trace_leftover.scan_bytes(compact, other)
+                  for other in (".codex/config.json", ".config/toot/config.json.bak",
+                                ".config/other/toot/config.json")))
+        candidate.rename(candidate.with_name("config.json.disabled"))
+        failed = {name for name, passed in probes().items() if not passed}
+        check("breaking toot candidate path fails exactly both discovery checks",
+              failed == {"default", "selector"}, f"failed={failed}")
+def test_cloudflared() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        directory = home / ".cloudflared"
+        directory.mkdir()
+        secret = DUMMIES["cloudflared_tunnel_secret"]
+        data = json.dumps({"AccountTag": "fixture", "TunnelSecret": secret,
+                           "TunnelID": "fixture"}).encode()
+        (directory / "first.json").write_bytes(data)
+        (directory / "second.json").write_bytes(
+            ('{\n  "TunnelSecret" : "' + secret + '"\n}').encode())
+        (directory / "ignored.txt").write_bytes(data)
+        nested = directory / "nested"
+        nested.mkdir()
+        (nested / "ignored.json").write_bytes(data)
+        (directory / "directory.json").mkdir()
+
+        result = run_cli(home, "--only", "cloudflared", "--json")
+        if result.returncode not in (0, 1):
+            check("--only cloudflared accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "cloudflared_tunnel_secret"]
+        check("cloudflared scans only top-level JSON files", result.returncode == 1
+              and {Path(f["path"]).relative_to(home).as_posix() for f in matches} == {
+                  ".cloudflared/first.json", ".cloudflared/second.json"}
+              and all(f["count"] == 1 for f in matches)
+              and all(Path(f["path"]).name in {"first.json", "second.json"} for f in findings))
+        check("cloudflared masks the entire padded secret",
+              secret not in result.stdout and all(
+                  f["samples"] == [trace_leftover.mask(secret.encode())] for f in matches))
+        check("cloudflared pattern is guarded to top-level JSON files",
+              all("cloudflared_tunnel_secret" not in trace_leftover.scan_bytes(data, path)
+                  for path in (".codex/first.json", ".cloudflared/first.txt",
+                               ".cloudflared/nested/first.json", "other/.cloudflared/first.json")))
+        check("cloudflared ignores empty and non-string secrets",
+              all("cloudflared_tunnel_secret" not in trace_leftover.scan_bytes(
+                  value, ".cloudflared/first.json")
+                  for value in (b'{"TunnelSecret": ""}', b'{"TunnelSecret": null}')))
+def test_sentinelhub() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".config" / "sentinelhub"
+        cfgdir.mkdir(parents=True)
+        cfg = cfgdir / "config.toml"
+        cfg.write_text(
+            "[default-profile]\n"
+            'sh_client_id = "fixture-client-id"\n'
+            'sh_client_secret = "' + DUMMIES["sentinelhub_client_secret"] + '"\n',
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "sentinelhub", "--json")
+        if result.returncode not in (0, 1):
+            check("--only sentinelhub accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "sentinelhub_client_secret"]
+        check("sentinelhub detects the secret value", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == "config.toml" for f in matches))
+        check("sentinelhub values are masked", DUMMIES["sentinelhub_client_secret"] not in result.stdout)
+        check("sentinelhub pattern does not affect other targets",
+              "sentinelhub_client_secret" not in trace_leftover.scan_bytes(
+                  b'sh_client_secret = "' + DUMMIES["sentinelhub_client_secret"].encode() + b'"\n', ".codex/records.jsonl"))
+
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        cfg.rename(cfgdir / "config.toml.broken")
+        broken = run_cli(home, "--only", "sentinelhub", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking sentinelhub path removes the expected pair",
+              (before - after) == {("config.toml", "sentinelhub_client_secret"),
+                                    ("config.toml", "generic_assignment")})
+        check("breaking sentinelhub path makes --only sentinelhub empty",
               broken.returncode == 0 and not after)
 
 
@@ -600,9 +783,13 @@ def main() -> int:
     test_conda()
     test_baseline()
     test_pattern_summary()
+    test_pip()
     test_mailrc()
     test_cdsapi()
     test_ecmwfapi()
+    test_toot()
+    test_cloudflared()
+    test_sentinelhub()
     test_legendary()
     test_bitcoin()
     test_borgmatic()
@@ -622,6 +809,22 @@ def main() -> int:
         got = {(Path(f["path"]).name, f["pattern"]) for f in payload["findings"]}
         missing = EXPECTED - got
         check("all expected (file, pattern) pairs found", not missing, f"missing={missing}")
+        candidate = home / ".cloudflared" / "fixture-tunnel.json"
+        moved = home / ".cloudflared" / "fixture-tunnel.json.broken"
+        try:
+            candidate.rename(moved)
+            mutated_only = run_cli(home, "--json", "--only", "cloudflared")
+            mutated_scan = run_cli(home, "--json")
+            mutated_got = {(Path(f["path"]).name, f["pattern"])
+                           for f in json.loads(mutated_scan.stdout)["findings"]}
+        finally:
+            moved.rename(candidate)
+        cloudflared_pair = ("fixture-tunnel.json", "cloudflared_tunnel_secret")
+        check("breaking cloudflared candidate path fails only its pair and selector checks",
+              EXPECTED - mutated_got == {cloudflared_pair}
+              and cloudflared_pair in got
+              and mutated_only.returncode == 0
+              and json.loads(mutated_only.stdout)["findings"] == [])
         check(
             "clean file produces no findings",
             all(Path(f["path"]).name != "rollout-clean.jsonl" for f in payload["findings"]),
