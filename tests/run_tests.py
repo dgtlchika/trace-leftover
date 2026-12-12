@@ -1748,6 +1748,17 @@ def main() -> int:
             and len(payload_tautulli["findings"]) > 0,
         )
 
+        proc_prowlarr = run_cli(home, "--json", "--only", "prowlarr")
+        payload_prowlarr = json.loads(proc_prowlarr.stdout)
+        check(
+            "--only prowlarr scans only the prowlarr config file",
+            all(
+                Path(f["path"]).name == "config.xml"
+                for f in payload_prowlarr["findings"]
+            )
+            and len(payload_prowlarr["findings"]) > 0,
+        )
+
         proc_lidarr = run_cli(home, "--json", "--only", "lidarr")
         payload_lidarr = json.loads(proc_lidarr.stdout)
         check(
