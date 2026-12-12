@@ -53,6 +53,9 @@ DUMMIES: dict[str, str] = {
     "bazarr_api_key": "c3" * 16,
     "kavita_token_key": "d5" * 32,
     "jellyseerr_api_key": "a9" * 16,
+    "akamai_client_secret": "Ak" * 12,
+    "akamai_access_token": "At" * 12,
+    "akamai_client_token": "Ct" * 12,
     "listenarr_api_key": "f7" * 16,
     "radarr_api_key": "d4" * 16,
     "lidarr_api_key": "e5" * 16,
@@ -2781,6 +2784,17 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (root / ".config" / "Kavita" / "config").mkdir(parents=True, exist_ok=True)
     (root / ".config" / "Kavita" / "config" / "appsettings.json").write_text(
         '{\n  "TokenKey": "' + DUMMIES["kavita_token_key"] + '",\n  "Port": 5000\n}\n',
+        encoding="utf-8",
+    )
+
+    # --- Akamai EdgeGrid (akamai): ~/.edgerc
+    (root / ".edgerc").write_text(
+        "[default]\n"
+        "client_secret = " + DUMMIES["akamai_client_secret"] + "\n"
+        "access_token = " + DUMMIES["akamai_access_token"] + "\n"
+        "client_token = " + DUMMIES["akamai_client_token"] + "\n"
+        "# client_secret = comment-only\n"
+        "description = client_secret = nested-value\n",
         encoding="utf-8",
     )
 
@@ -5627,6 +5641,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.json", "listenarr_api_key"),
     ("settings.json", "jellyseerr_api_key"),
     ("appsettings.json", "kavita_token_key"),
+    (".edgerc", "akamai_edgerc_secret"),
     ("application.yml", "generic_assignment"),
     ("glances.conf", "generic_assignment"),
     ("notifiarr.conf", "notifiarr_api_key"),
