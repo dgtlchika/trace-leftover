@@ -1781,6 +1781,17 @@ def main() -> int:
             and len(payload_whisparr["findings"]) > 0,
         )
 
+        proc_lazylibrarian = run_cli(home, "--json", "--only", "lazylibrarian")
+        payload_lazylibrarian = json.loads(proc_lazylibrarian.stdout)
+        check(
+            "--only lazylibrarian scans only the lazylibrarian config file",
+            all(
+                Path(f["path"]).name == "config.ini"
+                for f in payload_lazylibrarian["findings"]
+            )
+            and len(payload_lazylibrarian["findings"]) > 0,
+        )
+
         proc_prowlarr = run_cli(home, "--json", "--only", "prowlarr")
         payload_prowlarr = json.loads(proc_prowlarr.stdout)
         check(
