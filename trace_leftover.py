@@ -4047,6 +4047,11 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         2,
     ),
     (
+        "cloudflared_tunnel_secret",
+        re.compile(rb'"TunnelSecret"\s*:\s*"([^"\\\r\n]+)"'),
+        1,
+    ),
+    (
         # ECMWF Web API keys have no format prefix of their
         # own: the ECMWF Web API documentation (ECMWF
         # Confluence "Install ECMWF API Key" / public datasets
@@ -5542,6 +5547,10 @@ def scan_bytes(
                 continue
         if name == "legendary_token" and path != ".config/legendary/user.json":
             continue
+        if name == "cloudflared_tunnel_secret":
+            parts = Path(path).parts
+            if len(parts) != 2 or parts[0] != ".cloudflared" or not parts[1].endswith(".json"):
+                continue
         if name == "mailrc_password" and path != ".mailrc":
             continue
         if name == "cdsapi_key" and path != ".cdsapirc":
@@ -8064,6 +8073,13 @@ def iter_ecmwfapi_targets(home: Path):
     candidate = home / ".ecmwfapirc"
     if candidate.is_file():
         yield candidate
+
+
+def iter_cloudflared_targets(home: Path):
+    """Yield top-level cloudflared tunnel credential JSON files."""
+    for candidate in (home / ".cloudflared").glob("*.json"):
+        if candidate.is_file():
+            yield candidate
 
 
 def iter_mutt_targets(home: Path):
@@ -14040,6 +14056,12 @@ def run(
             targets.extend(ecmwfapi_files)
         else:
             print("note: ecmwfapi config not found, skipped", file=sys.stderr)
+    if only in (None, "cloudflared"):
+        cloudflared_files = list(iter_cloudflared_targets(home))
+        if cloudflared_files:
+            targets.extend(cloudflared_files)
+        else:
+            print("note: cloudflared credentials not found, skipped", file=sys.stderr)
     if only in (None, "authinfo"):
         authinfo_files = list(iter_authinfo_targets(home))
         if authinfo_files:
@@ -15514,6 +15536,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("mailrc")
     only_argument.choices.append("cdsapi")
     only_argument.choices.append("ecmwfapi")
+    only_argument.choices.append("cloudflared")
     parser.add_argument(
         "--json",
         action="store_true",
