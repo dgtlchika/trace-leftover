@@ -4424,6 +4424,37 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Readarr API keys are the `<ApiKey>...</ApiKey>`
+        # element value in Readarr's config.xml:
+        # QuickBox docs verified 2026-12-12 read the
+        # port back from
+        # `~/.config/Readarr/config.xml` with
+        # `grep -E '<Port>'`, place the database at
+        # `~/.config/Readarr/readarr.db` in the same
+        # folder, and note updates auto-detect the
+        # channel from config.xml. Readarr is a
+        # Servarr app (retired by the Servarr team,
+        # with existing installs still in the field),
+        # and its config.xml carries the same
+        # `<ApiKey>` element as the other Servarr
+        # apps. The file holds the auto-generated
+        # API key (full admin access to the Readarr
+        # instance) in plain text. A dedicated
+        # pattern is anchored on the ApiKey element
+        # shape so the finding is labelled precisely
+        # (see iter_readarr_targets). The element
+        # shape is shared with
+        # Sonarr/Radarr/Lidarr/Prowlarr, so the regex
+        # matches theirs, under its own name (the
+        # msmtp/mpop and clickhouse/pidgin pairs
+        # already share shapes this way).
+        "readarr_api_key",
+        re.compile(
+            rb"<ApiKey>([0-9a-fA-F]{32})</ApiKey>"
+        ),
+        1,
+    ),
+    (
         # Prowlarr API keys are the `<ApiKey>...</ApiKey>`
         # element value in Prowlarr's config.xml:
         # QuickBox docs verified 2026-12-12 read the
@@ -7818,6 +7849,37 @@ def iter_tautulli_targets(home: Path):
     for candidate in (
         home / ".config" / "Tautulli" / "config.ini",
         home / ".config" / "tautulli" / "config.ini",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
+def iter_readarr_targets(home: Path):
+    '''Yield the Readarr configuration file.
+
+    Readarr (a Servarr app, the ebook and
+    audiobook counterpart of Sonarr; retired by
+    the Servarr team, with existing installs
+    still in the field) keeps its host settings
+    in config.xml, which on Linux lives in the
+    per-user appdata folder ~/.config/Readarr
+    (verified 2026-12-12: QuickBox docs read the
+    port back from ~/.config/Readarr/config.xml
+    and place readarr.db in the same folder).
+    The file holds the auto-generated API key in
+    an <ApiKey> element in plain text; that key
+    grants full admin access to the instance. No
+    existing target reached this file (the
+    sonarr/radarr/lidarr/prowlarr targets scan
+    their own paths only). The stored key is
+    caught by the readarr_api_key pattern. No
+    local Readarr configuration existed on
+    kohaku-01, so the fixture layout is
+    documentation-based.
+    '''
+    for candidate in (
+        home / ".config" / "Readarr" / "config.xml",
+        home / ".config" / "readarr" / "config.xml",
     ):
         if candidate.is_file():
             yield candidate
@@ -12587,6 +12649,12 @@ def run(
             targets.extend(tautulli_files)
         else:
             print("note: tautulli config file not found, skipped", file=sys.stderr)
+    if only in (None, "readarr"):
+        readarr_files = list(iter_readarr_targets(home))
+        if readarr_files:
+            targets.extend(readarr_files)
+        else:
+            print("note: readarr config file not found, skipped", file=sys.stderr)
     if only in (None, "prowlarr"):
         prowlarr_files = list(iter_prowlarr_targets(home))
         if prowlarr_files:
@@ -13737,7 +13805,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr", "readarr"],
         default=None,
         help="Scan only one agent's records.",
     )
