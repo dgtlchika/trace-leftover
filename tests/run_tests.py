@@ -769,6 +769,41 @@ b"password = " + DUMMIES["pianobar_password"].encode() + b"\n", ".codex/records.
               broken.returncode == 0 and not after)
 
 
+def test_vdirsyncer() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".config" / "vdirsyncer"
+        cfgdir.mkdir(parents=True)
+        cfg = cfgdir / "config"
+        cfg.write_text(
+            '[storage remote]\ntype = "caldav"\nusername = "dummy"\npassword = "'
+            + DUMMIES["vdirsyncer_password"] + '"\n',
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "vdirsyncer", "--json")
+        if result.returncode not in (0, 1):
+            check("--only vdirsyncer accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "vdirsyncer_password"]
+        check("vdirsyncer detects the plaintext password", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == "config" for f in matches))
+        check("vdirsyncer values are masked", DUMMIES["vdirsyncer_password"] not in result.stdout)
+        check("vdirsyncer pattern does not affect other targets",
+              "vdirsyncer_password" not in trace_leftover.scan_bytes(
+b'password = "' + DUMMIES["vdirsyncer_password"].encode() + b'"\n', ".codex/records.jsonl"))
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        cfg.rename(cfgdir / "config.broken")
+        broken = run_cli(home, "--only", "vdirsyncer", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking vdirsyncer path removes the expected pairs",
+              ("config", "vdirsyncer_password") in (before - after))
+        check("breaking vdirsyncer path makes --only vdirsyncer empty",
+              broken.returncode == 0 and not after)
+
+
 def test_fdm() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -1236,6 +1271,7 @@ def main() -> int:
     test_sentinelhub()
     test_ncmpcpp()
     test_pianobar()
+    test_vdirsyncer()
     test_fdm()
     test_sublime_music()
     test_mpd()

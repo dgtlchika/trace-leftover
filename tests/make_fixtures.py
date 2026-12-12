@@ -47,6 +47,7 @@ DUMMIES: dict[str, str] = {
     "mpd_password": "Mp" * 20,
     "ncmpcpp_mpd_password": "Nc" * 20,
     "pianobar_password": "Pi" * 20,
+    "vdirsyncer_password": "Vd" * 20,
     "fdm_password": "Fd" * 20,
     "sublime_music_plaintext_secret": "Su" * 20,
     "mopidy_password": "Mo" * 20,
@@ -2574,6 +2575,18 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (root / ".config" / "pianobar" / "config").write_text(
         "user = dummy@example.com\n"
 "password = " + DUMMIES["pianobar_password"] + "\n",
+        encoding="utf-8",
+    )
+    # --- vdirsyncer (vdirsyncer): ~/.config/vdirsyncer/config
+    # Per the vdirsyncer documentation, the XDG config
+    # location is ~/.config/vdirsyncer/config and storage
+    # sections carry the password in plain text.
+    vdirsyncer_dir = root / ".config" / "vdirsyncer"
+    vdirsyncer_dir.mkdir(parents=True, exist_ok=True)
+    (vdirsyncer_dir / "config").write_text(
+        '[storage remote]\ntype = "caldav"\nurl = "https://example.com/dav/"\n'
+        'username = "dummy"\npassword = "'
+        + DUMMIES["vdirsyncer_password"] + '"\n',
         encoding="utf-8",
     )
     # --- fdm (fdm): ~/.fdm.conf
@@ -5995,6 +6008,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("mpd.conf", "mpd_password"),
     ("config", "ncmpcpp_mpd_password"),
     ("config", "pianobar_password"),
+    ("config", "vdirsyncer_password"),
     (".fdm.conf", "fdm_password"),
     (".fdm.conf", "fetchmail_password"),
     ("config.json", "sublime_music_plaintext_secret"),

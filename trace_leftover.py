@@ -4187,6 +4187,27 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # vdirsyncer passwords have no format prefix
+        # of their own: the vdirsyncer documentation
+        # (verified 2026-12-13) names ~/.vdirsyncer/config
+        # and $XDG_CONFIG_HOME/vdirsyncer/config (normally
+        # ~/.config/vdirsyncer/config) as the default
+        # configuration locations, storage sections carry
+        # the CalDAV/CardDAV password in plain text as
+        # password = "secret", and the docs offer
+        # password.fetch precisely because the plain form
+        # stores it in cleartext. This pattern is anchored
+        # on the password assignment with a double-quoted
+        # value (password.fetch / password_command lines
+        # do not match); the scan_bytes path guard
+        # restricts it to the two vdirsyncer config paths.
+        "vdirsyncer_password",
+        re.compile(
+            rb"(?i)\bpassword[ \t]*=[ \t]*\"([A-Za-z0-9][A-Za-z0-9._\-!@#%^*+]{7,})\""
+        ),
+        1,
+    ),
+    (
         # fdm passwords have no format prefix of their
         # own: the fdm(1) manual page (verified
         # 2026-12-13) names ~/.fdm.conf as the default
@@ -5818,6 +5839,11 @@ def scan_bytes(
         if name == "ncmpcpp_mpd_password" and path not in (".config/ncmpcpp/config", ".ncmpcpp/config"):
             continue
         if name == "pianobar_password" and path != ".config/pianobar/config":
+            continue
+        if name == "vdirsyncer_password" and path not in (
+            ".vdirsyncer/config",
+            ".config/vdirsyncer/config",
+        ):
             continue
         if name == "fdm_password" and path != ".fdm.conf":
             continue
@@ -8483,6 +8509,33 @@ def iter_pianobar_targets(home: Path):
     candidate = home / ".config" / "pianobar" / "config"
     if candidate.is_file():
         yield candidate
+
+
+def iter_vdirsyncer_targets(home: Path):
+    """Yield the per-user vdirsyncer configuration files.
+
+    Per the vdirsyncer documentation (verified
+    2026-12-13), the default configuration file is
+    looked up at ~/.vdirsyncer/config and at
+    $XDG_CONFIG_HOME/vdirsyncer/config (normally
+    ~/.config/vdirsyncer/config), and storage sections
+    for CalDAV/CardDAV servers carry the account
+    password in plain text as password = "secret"
+    (password.fetch exists precisely to avoid storing
+    it in cleartext). No existing target reached either
+    file. The stored password is caught by the
+    vdirsyncer_password pattern anchored on the
+    password assignment with a double-quoted value and
+    guarded to these two paths. No local vdirsyncer
+    config existed on kohaku-01, so the fixture layout
+    is documentation-based.
+    """
+    for candidate in (
+        home / ".config" / "vdirsyncer" / "config",
+        home / ".vdirsyncer" / "config",
+    ):
+        if candidate.is_file():
+            yield candidate
 
 
 def iter_fdm_targets(home: Path):
@@ -14624,6 +14677,12 @@ def run(
             targets.extend(pianobar_files)
         else:
             print("note: pianobar config not found, skipped", file=sys.stderr)
+    if only in (None, "vdirsyncer"):
+        vdirsyncer_files = list(iter_vdirsyncer_targets(home))
+        if vdirsyncer_files:
+            targets.extend(vdirsyncer_files)
+        else:
+            print("note: vdirsyncer config not found, skipped", file=sys.stderr)
     if only in (None, "fdm"):
         fdm_files = list(iter_fdm_targets(home))
         if fdm_files:
@@ -16140,6 +16199,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("mpd")
     only_argument.choices.append("ncmpcpp")
     only_argument.choices.append("pianobar")
+    only_argument.choices.append("vdirsyncer")
     only_argument.choices.append("fdm")
     only_argument.choices.append("sublime-music")
     only_argument.choices.append("mopidy")
