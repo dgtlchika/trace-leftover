@@ -4542,6 +4542,29 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Notifiarr API keys are the
+        # `api_key = "..."` value in
+        # notifiarr.conf: the Notifiarr client
+        # example configuration (verified
+        # 2026-12-12 in the upstream repo's
+        # examples/notifiarr.conf.example and
+        # its config template) defines api_key
+        # as the key copied from the user's
+        # notifiarr.com account, used for
+        # bi-directional authorization, and the
+        # upstream install script matches it as
+        # a 36-character hex-and-dash token
+        # (UUID shape). A dedicated pattern is
+        # anchored on the `api_key =` line
+        # shape so the finding is labelled
+        # precisely (see iter_notifiarr_targets).
+        "notifiarr_api_key",
+        re.compile(
+            rb'(?m)^\s*api_key\s*=\s*"?([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})"?\s*$'
+        ),
+        1,
+    ),
+    (
         # autobrr session secrets are the
         # `sessionSecret = "..."` value in
         # autobrr's config.toml: autobrr's
@@ -8283,6 +8306,38 @@ def iter_couchpotato_targets(home: Path):
         home / ".couchpotato" / "settings.conf",
         home / ".config" / "couchpotato" / "settings.conf",
         home / ".config" / "CouchPotato" / "settings.conf",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
+def iter_notifiarr_targets(home: Path):
+    '''Yield Notifiarr client configuration files.
+
+    Notifiarr (the unified client for
+    Notifiarr.com, connecting a media server
+    stack to the Notifiarr web service) keeps
+    its configuration in notifiarr.conf. For a
+    per-user QuickBox install the file lives in
+    ~/.config/Notifiarr/config/notifiarr.conf
+    (verified 2026-12-12 in QuickBox's
+    Notifiarr documentation), and the macOS
+    app documented upstream creates
+    ~/.notifiarr/notifiarr.conf on first run.
+    The file holds the api_key copied from the
+    user's notifiarr.com account in plain text;
+    that key authorizes bi-directional
+    communication between the client and the
+    service. No existing target reached these
+    files. The stored key is caught by the
+    notifiarr_api_key pattern. No local
+    Notifiarr configuration existed on
+    kohaku-01, so the fixture layout is
+    documentation-based.
+    '''
+    for candidate in (
+        home / ".config" / "Notifiarr" / "config" / "notifiarr.conf",
+        home / ".notifiarr" / "notifiarr.conf",
     ):
         if candidate.is_file():
             yield candidate
@@ -13328,6 +13383,12 @@ def run(
             targets.extend(couchpotato_files)
         else:
             print("note: couchpotato settings file not found, skipped", file=sys.stderr)
+    if only in (None, "notifiarr"):
+        notifiarr_files = list(iter_notifiarr_targets(home))
+        if notifiarr_files:
+            targets.extend(notifiarr_files)
+        else:
+            print("note: notifiarr config file not found, skipped", file=sys.stderr)
     if only in (None, "autobrr"):
         autobrr_files = list(iter_autobrr_targets(home))
         if autobrr_files:
@@ -14526,7 +14587,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr", "readarr", "mylar3", "whisparr", "lazylibrarian", "headphones", "sickchill", "couchpotato", "medusa", "plex", "navidrome", "nzbhydra", "autobrr"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr", "readarr", "mylar3", "whisparr", "lazylibrarian", "headphones", "sickchill", "couchpotato", "medusa", "plex", "navidrome", "nzbhydra", "autobrr", "notifiarr"],
         default=None,
         help="Scan only one agent's records.",
     )

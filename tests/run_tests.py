@@ -1792,6 +1792,17 @@ def main() -> int:
             and len(payload_couchpotato["findings"]) > 0,
         )
 
+        proc_notifiarr = run_cli(home, "--json", "--only", "notifiarr")
+        payload_notifiarr = json.loads(proc_notifiarr.stdout)
+        check(
+            "--only notifiarr scans only the notifiarr config file",
+            all(
+                Path(f["path"]).name == "notifiarr.conf"
+                for f in payload_notifiarr["findings"]
+            )
+            and len(payload_notifiarr["findings"]) > 0,
+        )
+
         proc_autobrr = run_cli(home, "--json", "--only", "autobrr")
         payload_autobrr = json.loads(proc_autobrr.stdout)
         check(

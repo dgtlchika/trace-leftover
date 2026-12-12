@@ -64,6 +64,7 @@ DUMMIES: dict[str, str] = {
     "medusa_api_key": "d4" * 16,
     "plex_token": "PlexDummyToken123456",
     "navidrome_lastfm_secret": "e5" * 16,
+    "notifiarr_api_key": "123e4567-e89b-42d3-a456-426614174000",
     "autobrr_session_secret": "AutobrrDummySessionSecret1234",
     "nzbhydra_api_key": "NzbHydraDummyKey1234567890",
     "transmission_rpc_password": "{" + "a1" * 20 + "TrSalt99",
@@ -2743,6 +2744,18 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (root / ".couchpotato").mkdir(parents=True, exist_ok=True)
     (root / ".couchpotato" / "settings.conf").write_text(
         "[core]\napi_key = " + DUMMIES["couchpotato_api_key"] + "\n",
+        encoding="utf-8",
+    )
+
+    # --- notifiarr (notifiarr): ~/.config/Notifiarr/config/notifiarr.conf
+    # Per the docs verified 2026-12-12, the per-user
+    # QuickBox config file is
+    # ~/.config/Notifiarr/config/notifiarr.conf and the
+    # notifiarr.com API key is stored as the api_key
+    # value in plain text (UUID-shaped token).
+    (root / ".config" / "Notifiarr" / "config").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "Notifiarr" / "config" / "notifiarr.conf").write_text(
+        'api_key = "' + DUMMIES["notifiarr_api_key"] + '"\n',
         encoding="utf-8",
     )
 
@@ -5538,6 +5551,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.xml", "readarr_api_key"),
     ("config.xml", "whisparr_api_key"),
     ("settings.conf", "couchpotato_api_key"),
+    ("notifiarr.conf", "notifiarr_api_key"),
     ("config.toml", "autobrr_session_secret"),
     ("nzbhydra.yml", "nzbhydra_api_key"),
     ("navidrome.toml", "navidrome_lastfm_secret"),
