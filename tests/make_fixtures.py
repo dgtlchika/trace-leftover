@@ -34,6 +34,9 @@ DUMMIES: dict[str, str] = {
     "mailrc_password": "Mr" * 12,
     "mailrc_machine_password": "Mm" * 12,
     "clash_proxy_password": "Cl" * 12,
+    "cloudmonkey_apikey": "Ca" * 20,
+    "cloudmonkey_secretkey": "Cs" * 20,
+    "cloudmonkey_password": "Cw" * 12,
     "kodi_source_password": "Kd" * 12,
     "conda_token": "Ct" * 12,
     "conda_password": "Cp" * 12,
@@ -2523,6 +2526,17 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "  set smtp-auth-password" + "=\"" + DUMMIES["mailrc_password"] + "\"\n"
         "}\n"
         "machine mail.example.com login fixture password " + DUMMIES["mailrc_machine_password"] + "\n",
+        encoding="utf-8",
+    )
+
+    cloudmonkey_dir = root / ".cloudmonkey"
+    cloudmonkey_dir.mkdir(parents=True, exist_ok=True)
+    (cloudmonkey_dir / "config").write_text(
+        "[server]\n"
+        "apikey = " + DUMMIES["cloudmonkey_apikey"] + "\n"
+        "secretkey = " + DUMMIES["cloudmonkey_secretkey"] + "\n"
+        "password = " + DUMMIES["cloudmonkey_password"] + "\n"
+        "[empty]\napikey =\nsecretkey = \npassword = \n",
         encoding="utf-8",
     )
 
@@ -6303,6 +6317,9 @@ def build_fixture_home(root: Path) -> dict[str, str]:
 
 # Expected (file name, pattern) pairs the scanner must report.
 EXPECTED: set[tuple[str, str]] = {
+    ("config", "cloudmonkey_apikey"),
+    ("config", "cloudmonkey_secretkey"),
+    ("config", "cloudmonkey_password"),
     ("rollout-fixture.jsonl", "openai_api_key"),
     ("rollout-fixture.jsonl", "anthropic_api_key"),
     ("rollout-fixture.jsonl", "github_token_classic"),
