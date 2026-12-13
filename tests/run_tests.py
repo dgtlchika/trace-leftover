@@ -2125,6 +2125,45 @@ def test_cqlsh_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_cypher_shell_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        histdir = home / ".neo4j"
+        histdir.mkdir(parents=True)
+        hist = histdir / ".cypher_shell_history"
+        hist.write_text(
+            "CREATE USER fixture SET PASSWORD '"
+            + DUMMIES["cypher_shell_history_password"]
+            + "' CHANGE NOT REQUIRED;\n"
+            "MATCH (n) RETURN n;\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "cypher-shell-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only cypher-shell-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "cypher_shell_set_password"]
+        check("cypher-shell-history detects the SET PASSWORD literal", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == ".cypher_shell_history" for f in matches))
+        check("cypher-shell-history values are masked", DUMMIES["cypher_shell_history_password"] not in result.stdout)
+        check("cypher-shell-history pattern does not affect other targets",
+              "cypher_shell_set_password" not in trace_leftover.scan_bytes(
+                  b"CREATE USER fixture SET PASSWORD '"
+                  + DUMMIES["cypher_shell_history_password"].encode() + b"' CHANGE NOT REQUIRED;\n", ".codex/records.jsonl"))
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(histdir / ".cypher_shell_history.broken")
+        broken = run_cli(home, "--only", "cypher-shell-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking cypher-shell-history path removes the expected pairs",
+              (before - after) == {(".cypher_shell_history", "cypher_shell_set_password"),
+                                   (".cypher_shell_history", "fetchmail_password")})
+        check("breaking cypher-shell-history path makes --only cypher-shell-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_sqlline_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -2558,6 +2597,7 @@ def main() -> int:
     test_cqlsh_history()
     test_beeline_history()
     test_sqlline_history()
+    test_cypher_shell_history()
     test_spotifyd()
     test_legendary()
     test_bitcoin()

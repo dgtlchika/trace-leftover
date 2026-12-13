@@ -4246,6 +4246,34 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Neo4j Cypher Shell user-management passwords
+        # have no format prefix of their own: the Neo4j
+        # Cypher Manual (verified 2026-12-14) documents
+        # CREATE USER name SET PASSWORD 'password' and
+        # ALTER USER name SET PASSWORD 'password', with
+        # the password as a plaintext string literal,
+        # and the Neo4j Operations Manual states that
+        # cypher-shell saves its statement history by
+        # default to <user home>/.neo4j/.cypher_shell_history
+        # (older versions used ~/.cypher_shell_history).
+        # A user-management statement typed in an
+        # interactive session therefore leaves the
+        # account password in plaintext in that history
+        # file. This pattern is anchored on the
+        # CREATE/ALTER USER ... SET PASSWORD '...' shape;
+        # the scan_bytes path guard restricts it to the
+        # two history paths only. A pre-implementation
+        # probe confirmed the same lines are also caught
+        # by the fetchmail_password pattern (its
+        # password-keyword shape), so the expected pairs
+        # are honestly recorded as two.
+        "cypher_shell_set_password",
+        re.compile(
+            rb"(?i)\b(?:CREATE|ALTER)[ \t]+(?:OR[ \t]+REPLACE[ \t]+)?USER\b[^;\n]*?\bSET[ \t]+PASSWORD[ \t]+'([A-Za-z0-9][A-Za-z0-9._\-!@#%^*+~]{7,})'"
+        ),
+        1,
+    ),
+    (
         # SQLLine connect passwords have no format
         # prefix of their own: the SQLLine manual
         # (julianhyde.github.io/sqlline, verified
@@ -6528,6 +6556,8 @@ def scan_bytes(
         if name == "beeline_connect_password" and path != ".beeline/history":
             continue
         if name == "sqlline_connect_password" and path != ".sqlline/history":
+            continue
+        if name == "cypher_shell_set_password" and path not in (".neo4j/.cypher_shell_history", ".cypher_shell_history"):
             continue
         if name == "cmus_passwd" and path not in (".config/cmus/rc", ".config/cmus/autosave"):
             continue
@@ -10152,6 +10182,38 @@ def iter_cqlsh_history_targets(home: Path):
     candidate = home / ".cassandra" / "cqlsh_history"
     if candidate.is_file():
         yield candidate
+
+
+def iter_cypher_shell_history_targets(home: Path):
+    """Yield the Neo4j Cypher Shell statement history files.
+
+    Per the Neo4j Operations Manual (verified 2026-12-14),
+    cypher-shell saves its statement history by default to
+    <user home>/.neo4j/.cypher_shell_history (the --history
+    option / NEO4J_CYPHER_SHELL_HISTORY can change it);
+    older versions used ~/.cypher_shell_history, so both
+    locations are yielded. The Cypher Manual documents
+    CREATE USER name SET PASSWORD 'password' and ALTER
+    USER name SET PASSWORD 'password' with the password
+    as a plaintext string literal, so a user-management
+    statement typed in a session leaves the account
+    password in plaintext in the history file. No
+    existing target reached either path. The password is
+    caught by the dedicated cypher_shell_set_password
+    pattern (guarded to these paths only); a
+    pre-implementation probe confirmed the same lines are
+    also caught by fetchmail_password, so the mutation
+    expectation is honestly recorded as two pairs. No
+    local .neo4j directory or .cypher_shell_history file
+    existed on kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    for candidate in (
+        home / ".neo4j" / ".cypher_shell_history",
+        home / ".cypher_shell_history",
+    ):
+        if candidate.is_file():
+            yield candidate
 
 
 def iter_sqlline_history_targets(home: Path):
@@ -16538,6 +16600,12 @@ def run(
             targets.extend(sqlline_history_files)
         else:
             print("note: sqlline history not found, skipped", file=sys.stderr)
+    if only in (None, "cypher-shell-history"):
+        cypher_shell_history_files = list(iter_cypher_shell_history_targets(home))
+        if cypher_shell_history_files:
+            targets.extend(cypher_shell_history_files)
+        else:
+            print("note: cypher shell history not found, skipped", file=sys.stderr)
     if only in (None, "spotifyd"):
         spotifyd_files = list(iter_spotifyd_targets(home))
         if spotifyd_files:
@@ -18074,6 +18142,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("cqlsh-history")
     only_argument.choices.append("beeline-history")
     only_argument.choices.append("sqlline-history")
+    only_argument.choices.append("cypher-shell-history")
     only_argument.choices.append("spotifyd")
     parser.add_argument(
         "--json",

@@ -108,6 +108,7 @@ DUMMIES: dict[str, str] = {
     "cqlsh_history_password": "Cq" * 20,
     "beeline_history_password": "Be" * 20,
     "sqlline_history_password": "Sq" * 20,
+    "cypher_shell_history_password": "Cy" * 20,
     "sabnzbd_api_key": "5ab" + "cd" * 14 + "e",
     "nzbget_password": "Nz" * 12,
     "sonarr_api_key": "a1" * 16,
@@ -3077,6 +3078,20 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + DUMMIES["cqlsh_history_password"]
         + "' AND LOGIN = true;\n"
         "SELECT * FROM system.local;\n",
+        encoding="utf-8",
+    )
+    # --- cypher-shell-history (cypher-shell-history): ~/.neo4j/.cypher_shell_history
+    # Per the Neo4j Operations Manual, cypher-shell saves
+    # its statement history by default to
+    # ~/.neo4j/.cypher_shell_history, and the Cypher Manual
+    # documents CREATE USER ... SET PASSWORD '...' with a
+    # plaintext string literal.
+    (root / ".neo4j").mkdir(parents=True, exist_ok=True)
+    (root / ".neo4j" / ".cypher_shell_history").write_text(
+        "CREATE USER fixture SET PASSWORD '"
+        + DUMMIES["cypher_shell_history_password"]
+        + "' CHANGE NOT REQUIRED;\n"
+        "MATCH (n) RETURN n;\n",
         encoding="utf-8",
     )
     # --- sqlline-history (sqlline-history): ~/.sqlline/history
@@ -6544,6 +6559,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("cqlsh_history", "generic_assignment"),
     ("history", "beeline_connect_password"),
     ("history", "sqlline_connect_password"),
+    (".cypher_shell_history", "cypher_shell_set_password"),
+    (".cypher_shell_history", "fetchmail_password"),
     ("config", "snowsql_password"),
     ("spotifyd.conf", "spotifyd_password"),
     (".authinfo", "authinfo_password"),
