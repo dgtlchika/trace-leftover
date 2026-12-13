@@ -949,6 +949,48 @@ def test_slrn() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_bip() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        bip_dir = home / ".bip"
+        bip_dir.mkdir(parents=True, exist_ok=True)
+        conf = bip_dir / "bip.conf"
+        conf.write_text(
+            "user {\n"
+            "    name = \"fixture\";\n"
+            "    connection {\n"
+            "        name = \"fixture\";\n"
+            "        password = \"" + DUMMIES["bip_password"] + "\";\n"
+            "    };\n"
+            "};\n"
+            "password = \"short\";\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "bip", "--json")
+        if result.returncode not in (0, 1):
+            check("--only bip accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "bip_password"]
+        check("bip detects the IRC server password value", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == "bip.conf" for f in matches))
+        check("bip values are masked",
+              DUMMIES["bip_password"] not in result.stdout)
+        check("bip pattern does not affect other targets",
+              "bip_password" not in trace_leftover.scan_bytes(
+                  b"password = \"" + DUMMIES["bip_password"].encode() + b"\";", ".codex/records.jsonl"))
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        conf.rename(bip_dir / "bip.conf.broken")
+        broken = run_cli(home, "--only", "bip", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking bip path removes the expected pairs",
+              (before - after) == {("bip.conf", "bip_password"), ("bip.conf", "irssi_password"), ("bip.conf", "generic_assignment")})
+        check("breaking bip path makes --only bip empty",
+              broken.returncode == 0 and not after)
+
+
 def test_pan() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -1866,6 +1908,7 @@ def main() -> int:
     test_slrn()
     test_tin()
     test_pan()
+    test_bip()
     test_remmina()
     test_httpie()
     test_toot()

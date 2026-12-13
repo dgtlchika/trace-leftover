@@ -4364,6 +4364,36 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # bip IRC server passwords: the bip.conf(5)
+        # man page (verified 2026-12-13) gives the
+        # configuration file as ~/.bip/bip.conf
+        # (bipdir defaults to $HOME/.bip) and
+        # documents the connection sub-section's
+        # password option as "the IRC server
+        # password, which is sent upon connection
+        # to the IRC server only"; assignments are
+        # quoted strings terminated with a
+        # semicolon, and the same file's
+        # sasl_password option holds the
+        # connection's SASL password in the same
+        # shape. This pattern is anchored on the
+        # quoted password assignment shape (at
+        # least eight password characters); the
+        # scan_bytes path guard restricts it to
+        # the documented .bip/bip.conf path only.
+        # A pre-implementation probe confirmed the
+        # same line is also caught by the
+        # irssi_password and generic_assignment
+        # patterns once the file is scanned, so
+        # all three pairs are recorded as
+        # expected.
+        "bip_password",
+        re.compile(
+            rb"(?im)^[ \t]*(?:password|sasl_password)[ \t]*=[ \t]*\"([A-Za-z0-9][A-Za-z0-9._\-!#%^*+~/+=]{7,})\"[ \t]*;[ \t]*\r?$"
+        ),
+        1,
+    ),
+    (
         # Pan NNTP passwords: the pan(1) man page
         # (verified 2026-12-13) documents PAN_HOME
         # defaulting to $HOME/.pan2, and Pan stores
@@ -6221,6 +6251,8 @@ def scan_bytes(
         if name == "tin_password" and path != ".newsauth":
             continue
         if name == "pan_password" and path != ".pan2/servers.xml":
+            continue
+        if name == "bip_password" and path != ".bip/bip.conf":
             continue
         if name == "usql_dsn_password" and path != ".config/usql/config.yaml":
             continue
@@ -9049,6 +9081,31 @@ def iter_slrn_targets(home: Path):
     documentation-based.
     """
     candidate = home / ".slrnrc"
+    if candidate.is_file():
+        yield candidate
+
+
+def iter_bip_targets(home: Path):
+    """Yield the per-user bip IRC proxy configuration file.
+
+    Per the bip.conf(5) man page (verified
+    2026-12-13), bip's configuration file is
+    ~/.bip/bip.conf (bipdir defaults to
+    $HOME/.bip), and the connection
+    sub-section's password option is the IRC
+    server password sent upon connection,
+    stored as a quoted string terminated with
+    a semicolon (the sasl_password option
+    holds the connection's SASL password in
+    the same shape). No existing target
+    reached this file. The stored password is
+    caught by the bip_password pattern
+    anchored on the quoted assignment shape
+    and guarded to this path. No local
+    .bip/bip.conf existed on kohaku-01, so
+    the fixture layout is documentation-based.
+    """
+    candidate = home / ".bip" / "bip.conf"
     if candidate.is_file():
         yield candidate
 
@@ -15454,6 +15511,12 @@ def run(
             targets.extend(slrn_files)
         else:
             print("note: slrn config not found, skipped", file=sys.stderr)
+    if only in (None, "bip"):
+        bip_files = list(iter_bip_targets(home))
+        if bip_files:
+            targets.extend(bip_files)
+        else:
+            print("note: bip config not found, skipped", file=sys.stderr)
     if only in (None, "pan"):
         pan_files = list(iter_pan_targets(home))
         if pan_files:
@@ -17071,6 +17134,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("slrn")
     only_argument.choices.append("tin")
     only_argument.choices.append("pan")
+    only_argument.choices.append("bip")
     only_argument.choices.append("httpie")
     only_argument.choices.append("pip")
     only_argument.choices.append("cloudflared")

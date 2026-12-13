@@ -56,6 +56,7 @@ DUMMIES: dict[str, str] = {
     "slrn_password": "Sl" * 20,
     "tin_password": "Tn" * 20,
     "pan_password": "Pn" * 20,
+    "bip_password": "Bp" * 20,
     "httpie_session_authorization": "Basic " + "QWx" * 12,
     "cloudflared_tunnel_secret": "Q2" * 21 + "Q=",
     "remmina_password": "Rm" * 20,
@@ -2660,6 +2661,23 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "address irc.libera.chat\n"
         "nickname fixture\n"
         "password " + DUMMIES["senpai_password"] + "\n",
+        encoding="utf-8",
+    )
+    # --- bip (bip): ~/.bip/bip.conf
+    # Per bip.conf(5), the configuration file is
+    # ~/.bip/bip.conf and the connection
+    # sub-section's password option holds the
+    # IRC server password as a quoted string.
+    bip_dir = root / ".bip"
+    bip_dir.mkdir(parents=True, exist_ok=True)
+    (bip_dir / "bip.conf").write_text(
+        "user {\n"
+        "    name = \"fixture\";\n"
+        "    connection {\n"
+        "        name = \"fixture\";\n"
+        "        password = \"" + DUMMIES["bip_password"] + "\";\n"
+        "    };\n"
+        "};\n",
         encoding="utf-8",
     )
     # --- Pan (pan): ~/.pan2/servers.xml
@@ -6226,6 +6244,9 @@ EXPECTED: set[tuple[str, str]] = {
     (".slrnrc", "slrn_password"),
     (".newsauth", "tin_password"),
     ("servers.xml", "pan_password"),
+    ("bip.conf", "bip_password"),
+    ("bip.conf", "irssi_password"),
+    ("bip.conf", "generic_assignment"),
     ("servers.xml", "maven_settings_password"),
     ("servers.xml", "clickhouse_password"),
     ("servers.xml", "pidgin_password"),
