@@ -9802,6 +9802,33 @@ def iter_flexget_targets(home: Path):
             yield candidate
 
 
+def iter_duckdb_targets(home: Path):
+    """Yield the DuckDB CLI command history file.
+
+    Per DuckDB's official CLI documentation
+    (verified 2026-12-13), the CLI reads and writes
+    several files in the user's home directory,
+    including ~/.duckdb_history, which holds the
+    command history. History lines are stored
+    verbatim, so an ATTACH statement typed in the
+    session with an embedded credential --
+    ATTACH 'postgres://user:password@host/db' AS pg
+    (TYPE postgres); -- leaves the password in
+    plaintext in that file. No existing target
+    reached it. The embedded password is caught by
+    the existing database_connection_url pattern; a
+    pre-implementation probe confirmed that pattern
+    is the only one that fires on such lines (it
+    fired on both the postgres and mysql ATTACH
+    lines in the probe). No local .duckdb_history
+    existed on kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    candidate = home / ".duckdb_history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_spotifyd_targets(home: Path):
     """Yield the per-user spotifyd configuration file.
 
@@ -16046,6 +16073,12 @@ def run(
             targets.extend(flexget_files)
         else:
             print("note: flexget config not found, skipped", file=sys.stderr)
+    if only in (None, "duckdb"):
+        duckdb_files = list(iter_duckdb_targets(home))
+        if duckdb_files:
+            targets.extend(duckdb_files)
+        else:
+            print("note: duckdb history not found, skipped", file=sys.stderr)
     if only in (None, "spotifyd"):
         spotifyd_files = list(iter_spotifyd_targets(home))
         if spotifyd_files:
@@ -17573,6 +17606,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("bazaar")
     only_argument.choices.append("cvs")
     only_argument.choices.append("flexget")
+    only_argument.choices.append("duckdb")
     only_argument.choices.append("spotifyd")
     parser.add_argument(
         "--json",

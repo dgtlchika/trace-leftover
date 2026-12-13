@@ -100,6 +100,7 @@ DUMMIES: dict[str, str] = {
     "sitecopy_password": "Sc" * 12,
     "davfs2_password": "Dv" * 12,
     "deluge_password": "Dl" * 12,
+    "duckdb_uri_password": "Dk" * 20,
     "sabnzbd_api_key": "5ab" + "cd" * 14 + "e",
     "nzbget_password": "Nz" * 12,
     "sonarr_api_key": "a1" * 16,
@@ -2972,6 +2973,19 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (root / ".config" / "flexget").mkdir(parents=True, exist_ok=True)
     (root / ".config" / "flexget" / "config.yml").write_text(
         _flexget_body,
+        encoding="utf-8",
+    )
+    # --- duckdb (duckdb): ~/.duckdb_history
+    # Per DuckDB's official CLI documentation, the
+    # CLI reads and writes ~/.duckdb_history in the
+    # user's home directory; history lines are stored
+    # verbatim, so an ATTACH line with an embedded
+    # credential leaves the password in plaintext.
+    (root / ".duckdb_history").write_text(
+        "ATTACH 'postgres://fixtureuser:"
+        + DUMMIES["duckdb_uri_password"]
+        + "@host.example.org:5432/db' AS pg (TYPE postgres);\n"
+        "SELECT 42;\n",
         encoding="utf-8",
     )
     # --- spotifyd (spotifyd): ~/.config/spotifyd/spotifyd.conf
@@ -6406,6 +6420,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".psql_history", "database_connection_url"),
     (".rediscli_history", "rediscli_auth_password"),
     ("config.yml", "generic_assignment"),
+    (".duckdb_history", "database_connection_url"),
     ("spotifyd.conf", "spotifyd_password"),
     (".authinfo", "authinfo_password"),
     (".muttrc", "mutt_password"),

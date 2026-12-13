@@ -1872,6 +1872,38 @@ def test_flexget() -> None:
               and any(f["pattern"] == "generic_assignment" for f in xdg_findings))
 
 
+def test_duckdb() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        hist = home / ".duckdb_history"
+        hist.write_text(
+            "ATTACH 'postgres://fixtureuser:"
+            + DUMMIES["duckdb_uri_password"]
+            + "@host.example.org:5432/db' AS pg (TYPE postgres);\n"
+            "SELECT 42;\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "duckdb", "--json")
+        if result.returncode not in (0, 1):
+            check("--only duckdb accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "database_connection_url"]
+        check("duckdb detects the connection-string password", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == ".duckdb_history" for f in matches))
+        check("duckdb values are masked", DUMMIES["duckdb_uri_password"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(home / ".duckdb_history.broken")
+        broken = run_cli(home, "--only", "duckdb", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking duckdb path removes the expected pairs",
+              (before - after) == {(".duckdb_history", "database_connection_url")})
+        check("breaking duckdb path makes --only duckdb empty",
+              broken.returncode == 0 and not after)
+
+
 def test_spotifyd() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -2220,6 +2252,7 @@ def main() -> int:
     test_bazaar()
     test_cvs()
     test_flexget()
+    test_duckdb()
     test_spotifyd()
     test_legendary()
     test_bitcoin()
