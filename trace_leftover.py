@@ -4446,6 +4446,34 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Sylpheed account passwords have no format prefix
+        # of their own: the Sylpheed FAQ (verified
+        # 2026-12-13) says Sylpheed creates its
+        # configuration files under ~/.sylpheed-2.0/
+        # and that accountrc holds the settings for
+        # POP/IMAP/NNTP accounts (the legacy
+        # ~/.sylpheed/accountrc location is named by
+        # the sylpheed-claws(1) manual page), and the
+        # password is stored in plaintext in the
+        # Sylpheed configuration file (the account
+        # preferences source names the accountrc key
+        # "password"). This pattern is anchored on
+        # that exact password assignment line shape;
+        # the scan_bytes path guard restricts it to
+        # the two accountrc paths only. A
+        # pre-implementation probe confirmed the same
+        # line is also caught by the
+        # generic_assignment, gftp_password and
+        # profanity_password patterns once the file
+        # is scanned, so all four pairs are recorded
+        # as expected in the dedicated test.
+        "sylpheed_password",
+        re.compile(
+            rb"(?im)^[ \t]*password[ \t]*=[ \t]*([A-Za-z0-9][A-Za-z0-9._\-!@#%^*+]{7,})[ \t]*\r?$"
+        ),
+        1,
+    ),
+    (
         # slrn NNTP passwords have no format prefix
         # of their own: the slrn reference manual
         # (verified 2026-12-13) documents the
@@ -6269,6 +6297,8 @@ def scan_bytes(
         if name == "meli_server_password" and path != ".config/meli/config.toml":
             continue
         if name == "senpai_password" and path != ".config/senpai/senpai.scfg":
+            continue
+        if name == "sylpheed_password" and path not in (".sylpheed-2.0/accountrc", ".sylpheed/accountrc"):
             continue
         if name == "slrn_password" and path != ".slrnrc":
             continue
@@ -9086,6 +9116,33 @@ def iter_senpai_targets(home: Path):
     candidate = home / ".config" / "senpai" / "senpai.scfg"
     if candidate.is_file():
         yield candidate
+
+
+def iter_sylpheed_targets(home: Path):
+    """Yield the per-user Sylpheed account configuration files.
+
+    Per the Sylpheed FAQ (verified 2026-12-13),
+    Sylpheed creates its configuration files under
+    ~/.sylpheed-2.0/ and accountrc holds the
+    settings for POP/IMAP/NNTP accounts; the
+    legacy ~/.sylpheed/accountrc location is named
+    by the sylpheed-claws(1) manual page. The
+    password is stored in plaintext in the
+    Sylpheed configuration file, under the
+    accountrc key "password". No existing target
+    reached either file. The stored password is
+    caught by the sylpheed_password pattern
+    anchored on the password assignment line and
+    guarded to these two paths. No local Sylpheed
+    config existed on kohaku-01, so the fixture
+    layout is documentation-based.
+    """
+    for candidate in (
+        home / ".sylpheed-2.0" / "accountrc",
+        home / ".sylpheed" / "accountrc",
+    ):
+        if candidate.is_file():
+            yield candidate
 
 
 def iter_slrn_targets(home: Path):
@@ -15555,6 +15612,12 @@ def run(
             targets.extend(senpai_files)
         else:
             print("note: senpai config not found, skipped", file=sys.stderr)
+    if only in (None, "sylpheed"):
+        sylpheed_files = list(iter_sylpheed_targets(home))
+        if sylpheed_files:
+            targets.extend(sylpheed_files)
+        else:
+            print("note: sylpheed config not found, skipped", file=sys.stderr)
     if only in (None, "slrn"):
         slrn_files = list(iter_slrn_targets(home))
         if slrn_files:
@@ -17187,6 +17250,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("usql")
     only_argument.choices.append("meli")
     only_argument.choices.append("senpai")
+    only_argument.choices.append("sylpheed")
     only_argument.choices.append("slrn")
     only_argument.choices.append("tin")
     only_argument.choices.append("pan")

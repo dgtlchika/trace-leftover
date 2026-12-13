@@ -915,6 +915,44 @@ def test_senpai() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_sylpheed() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".sylpheed-2.0"
+        cfgdir.mkdir(parents=True)
+        cfg = cfgdir / "accountrc"
+        cfg.write_text(
+            "password=" + DUMMIES["sylpheed_password"] + "\n"
+            "password=short\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "sylpheed", "--json")
+        if result.returncode not in (0, 1):
+            check("--only sylpheed accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "sylpheed_password"]
+        check("sylpheed detects the account password", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == "accountrc" for f in matches))
+        check("sylpheed values are masked", DUMMIES["sylpheed_password"] not in result.stdout)
+        check("sylpheed pattern does not affect other targets",
+              "sylpheed_password" not in trace_leftover.scan_bytes(
+                  b"password=" + DUMMIES["sylpheed_password"].encode(), ".codex/records.jsonl"))
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        cfg.rename(cfgdir / "accountrc.broken")
+        broken = run_cli(home, "--only", "sylpheed", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking sylpheed path removes the expected pairs",
+              (before - after) == {("accountrc", "sylpheed_password"),
+                                    ("accountrc", "generic_assignment"),
+                                    ("accountrc", "gftp_password"),
+                                    ("accountrc", "profanity_password")})
+        check("breaking sylpheed path makes --only sylpheed empty",
+              broken.returncode == 0 and not after)
+
+
 def test_slrn() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -1942,6 +1980,7 @@ def main() -> int:
     test_usql()
     test_meli()
     test_senpai()
+    test_sylpheed()
     test_slrn()
     test_tin()
     test_pan()

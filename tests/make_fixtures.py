@@ -53,6 +53,7 @@ DUMMIES: dict[str, str] = {
     "usql_dsn_password": "Uq" * 20,
     "meli_server_password": "Ml" * 20,
     "senpai_password": "Sp" * 20,
+    "sylpheed_password": "Sy" * 20,
     "slrn_password": "Sl" * 20,
     "tin_password": "Tn" * 20,
     "pan_password": "Pn" * 20,
@@ -2698,6 +2699,16 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     # password in cleartext as the second field.
     (root / ".newsauth").write_text(
         "news.example.com " + DUMMIES["tin_password"] + " fixture\n",
+        encoding="utf-8",
+    )
+    # --- sylpheed (sylpheed): ~/.sylpheed-2.0/accountrc
+    # Per the Sylpheed FAQ, Sylpheed creates its
+    # configuration files under ~/.sylpheed-2.0/ and
+    # accountrc holds the account settings; the
+    # password is stored in plaintext there.
+    (root / ".sylpheed-2.0").mkdir(parents=True, exist_ok=True)
+    (root / ".sylpheed-2.0" / "accountrc").write_text(
+        "password=" + DUMMIES["sylpheed_password"] + "\n",
         encoding="utf-8",
     )
     # --- slrn (slrn): ~/.slrnrc
@@ -6252,6 +6263,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.toml", "meli_server_password"),
     ("config.toml", "generic_assignment"),
     ("senpai.scfg", "senpai_password"),
+    ("accountrc", "sylpheed_password"),
     (".slrnrc", "slrn_password"),
     (".newsauth", "tin_password"),
     ("servers.xml", "pan_password"),
