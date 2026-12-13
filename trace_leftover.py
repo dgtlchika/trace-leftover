@@ -6482,6 +6482,64 @@ def iter_clash_proxy_passwords(data: bytes):
                     yield match, match.lastindex
 
 
+KAFKACTL_LINE = re.compile(
+    rb"""^( *)(?:"([^"\r\n]+)"|'([^'\r\n]+)'|([^:#\s][^:]*?)):[ \t]*(.*)$"""
+)
+KAFKACTL_VALUE = re.compile(
+    rb"""^(?:"((?:\\.|[^"\\])*)"|'((?:''|[^'])*)'|([^#].*?))"""
+    rb"""[ \t]*(?:[ \t]+#.*)?$"""
+)
+
+
+def iter_kafkactl_credentials(data: bytes):
+    """Yield scalar credentials under contexts, preserving the YAML nesting."""
+    stack: list[tuple[int, bytes]] = []
+    block_indent = None
+    block_credential = False
+    for line in data.splitlines():
+        stripped = line.lstrip(b" ")
+        if not stripped or stripped.startswith(b"#"):
+            continue
+        indent = len(line) - len(stripped)
+        if block_indent is not None:
+            if indent > block_indent:
+                if block_credential:
+                    value = re.match(rb"^ *(.*\S)", line)
+                    if value:
+                        yield value, 1
+                        block_credential = False
+                continue
+            block_indent = None
+        match = KAFKACTL_LINE.match(line)
+        if not match:
+            continue
+        while stack and stack[-1][0] >= indent:
+            stack.pop()
+        key = next(part for part in match.group(2, 3, 4) if part is not None).strip()
+        value = match.group(5).strip()
+        parents = [entry[1] for entry in stack]
+        credential = (
+            len(parents) == 3 and parents[0] == b"contexts"
+            and ((parents[2] in (b"sasl", b"registry", b"schemaRegistry") and key == b"password")
+                 or (parents[2] == b"tls" and key == b"certKeyPassphrase"))
+        ) or (
+            len(parents) == 4 and parents[0] == b"contexts"
+            and parents[2:] == [b"schemaRegistry", b"tls"]
+            and key == b"certKeyPassphrase"
+        )
+        if re.fullmatch(rb"[|>][+-]?[1-9]?(?:[ \t]+#.*)?", value):
+            block_indent, block_credential = indent, credential
+        elif not value or value.startswith(b"#"):
+            stack.append((indent, key))
+        elif credential:
+            scalar = KAFKACTL_VALUE.match(value)
+            if scalar:
+                group = next(i for i in (1, 2, 3) if scalar.group(i) is not None)
+                secret = scalar.group(group).strip()
+                if secret and (group != 3 or secret.lower() not in (b"null", b"~")):
+                    yield scalar, group
+
+
 def mask(value: bytes) -> str:
     """Mask a secret value: keep first 4 and last 2 chars only."""
     try:
@@ -6499,6 +6557,7 @@ def scan_bytes(
     baseline: set[tuple[str, str, str]] | None = None,
     recorded: set[tuple[str, str, str]] | None = None,
     netrc: bool = False,
+    kafkactl: bool = False,
 ) -> dict[str, dict]:
     """Return {pattern_name: {"count": int, "samples": [masked, ...]}}."""
     found: dict[str, dict] = {}
@@ -6507,6 +6566,9 @@ def scan_bytes(
         patterns.append(("netrc_password", iter_netrc_passwords(data), None))
     if path == ".config/clash/config.yaml":
         patterns.append(("clash_proxy_password", iter_clash_proxy_passwords(data), None))
+    if kafkactl or path in (".config/kafkactl/config.yml", ".kafkactl/config.yml",
+                           "AppData/Roaming/kafkactl/config.yml"):
+        patterns.append(("kafkactl_credential", iter_kafkactl_credentials(data), None))
     if path == ".condarc":
         patterns.append((
             "condarc_channel_secret",
@@ -7297,6 +7359,25 @@ def iter_railway_targets(home: Path):
     ):
         if config_file.is_file():
             yield config_file
+
+
+def iter_kafkactl_targets(home: Path):
+    """Yield the documented per-user kafkactl configuration files."""
+    paths = [
+        home / ".config" / "kafkactl" / "config.yml",
+        home / ".kafkactl" / "config.yml",
+        home / "AppData" / "Roaming" / "kafkactl" / "config.yml",
+    ]
+    appdata = os.environ.get("APPDATA")
+    if appdata:
+        appdata_path = Path(appdata)
+        if appdata_path.is_absolute() and (
+            home == Path.home() or home in appdata_path.parents
+        ):
+            paths.append(appdata_path / "kafkactl" / "config.yml")
+    for path in dict.fromkeys(paths):
+        if path.is_file():
+            yield path
 
 
 def iter_flyctl_targets(home: Path):
@@ -15695,6 +15776,7 @@ def scan_file(
     baseline: set[tuple[str, str, str]] | None = None,
     recorded: set[tuple[str, str, str]] | None = None,
     netrc: bool = False,
+    kafkactl: bool = False,
 ) -> tuple[dict[str, dict], str | None]:
     try:
         size = path.stat().st_size
@@ -15708,7 +15790,7 @@ def scan_file(
     except OSError as exc:
         print(f"warning: could not read {path}: {exc}", file=sys.stderr)
         return {}, "read_error"
-    return scan_bytes(data, relative_path, baseline, recorded, netrc), None
+    return scan_bytes(data, relative_path, baseline, recorded, netrc, kafkactl), None
 
 
 def run(
@@ -15835,6 +15917,10 @@ def run(
             targets.extend(railway_files)
         else:
             print("note: railway config.json not found, skipped", file=sys.stderr)
+    kafkactl_files = []
+    if only in (None, "kafkactl"):
+        kafkactl_files = list(iter_kafkactl_targets(home))
+        targets.extend(kafkactl_files)
     if only in (None, "flyctl"):
         flyctl_files = list(iter_flyctl_targets(home))
         if flyctl_files:
@@ -18106,9 +18192,13 @@ def run(
             print(f"note: {mem0_dir} not found, skipped", file=sys.stderr)
 
     for path in targets:
+        try:
+            relative_path = path.relative_to(home).as_posix()
+        except ValueError:
+            relative_path = path.as_posix()
         per_pattern, skip_reason = scan_file(
-            path, path.relative_to(home).as_posix(), baseline, recorded,
-            path in netrc_files,
+            path, relative_path, baseline, recorded,
+            path in netrc_files, path in kafkactl_files,
         )
         if skip_reason is not None:
             files_unscanned[skip_reason] += 1
@@ -18221,6 +18311,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("netrc")
     only_argument.choices.append("mailrc")
     only_argument.choices.append("clash")
+    only_argument.choices.append("kafkactl")
     only_argument.choices.append("kodi")
     only_argument.choices.append("conda")
     only_argument.choices.append("cdsapi")
