@@ -2051,6 +2051,42 @@ def test_mariadb_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_clickhouse_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        hist = home / ".clickhouse-client-history"
+        hist.write_text(
+            "CREATE USER fixture IDENTIFIED WITH sha256_password BY '"
+            + DUMMIES["clickhouse_history_password"]
+            + "';\n"
+            "SELECT 42;\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "clickhouse-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only clickhouse-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "mysql_identified_by"]
+        check("clickhouse-history detects the IDENTIFIED BY password", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == ".clickhouse-client-history" for f in matches))
+        check("clickhouse-history values are masked", DUMMIES["clickhouse_history_password"] not in result.stdout)
+        check("clickhouse-history pattern does not affect other targets",
+              "mysql_identified_by" not in trace_leftover.scan_bytes(
+                  b"CREATE USER fixture IDENTIFIED WITH sha256_password BY '"
+                  + DUMMIES["clickhouse_history_password"].encode() + b"';\n", ".codex/records.jsonl"))
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(home / ".clickhouse-client-history.broken")
+        broken = run_cli(home, "--only", "clickhouse-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking clickhouse-history path removes the expected pairs",
+              (before - after) == {(".clickhouse-client-history", "mysql_identified_by")})
+        check("breaking clickhouse-history path makes --only clickhouse-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_spotifyd() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -2404,6 +2440,7 @@ def main() -> int:
     test_pgservice()
     test_snowsql()
     test_mariadb_history()
+    test_clickhouse_history()
     test_spotifyd()
     test_legendary()
     test_bitcoin()

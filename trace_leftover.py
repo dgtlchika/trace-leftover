@@ -6435,7 +6435,7 @@ def scan_bytes(
             continue
         if name == "twurl_credential" and path != ".twurlrc":
             continue
-        if name == "mysql_identified_by" and path not in (".mysql_history", ".mariadb_history"):
+        if name == "mysql_identified_by" and path not in (".mysql_history", ".mariadb_history", ".clickhouse-client-history"):
             continue
         if name == "pgservice_password" and path not in (".pg_service.conf", "AppData/Roaming/postgresql/.pg_service.conf"):
             continue
@@ -9993,6 +9993,41 @@ def iter_mariadb_history_targets(home: Path):
     fixture layout is documentation-based.
     """
     candidate = home / ".mariadb_history"
+    if candidate.is_file():
+        yield candidate
+
+
+def iter_clickhouse_history_targets(home: Path):
+    """Yield the ClickHouse client command history file.
+
+    Per the official ClickHouse client documentation
+    (verified 2026-12-13), clickhouse-client keeps a
+    history of entered commands and writes it to
+    ~/.clickhouse-client-history by default. The history
+    is verbatim, so a statement typed in a session such
+    as CREATE USER ... IDENTIFIED WITH sha256_password
+    BY 'password' (or the short form IDENTIFIED BY
+    'password', both documented in the ClickHouse
+    CREATE USER syntax) leaves the account password in
+    plaintext in that file; with sha256_password the
+    typed value is the plaintext password itself, which
+    the server hashes. The existing mysql-history and
+    mariadb-history targets read ~/.mysql_history and
+    ~/.mariadb_history only, so no existing target
+    reached ~/.clickhouse-client-history, and a
+    pre-implementation probe confirmed no pattern fires
+    on IDENTIFIED BY lines at that path (the
+    mysql_identified_by guard admitted .mysql_history
+    and .mariadb_history only). This target reuses the
+    dedicated mysql_identified_by pattern, whose regex
+    already covers the IDENTIFIED [WITH <method>] BY
+    shape, with its scan_bytes guard extended to
+    .clickhouse-client-history. Only the documented
+    default path is scanned. No local
+    .clickhouse-client-history existed on kohaku-01, so
+    the fixture layout is documentation-based.
+    """
+    candidate = home / ".clickhouse-client-history"
     if candidate.is_file():
         yield candidate
 
@@ -16306,6 +16341,12 @@ def run(
             targets.extend(mariadb_history_files)
         else:
             print("note: mariadb history not found, skipped", file=sys.stderr)
+    if only in (None, "clickhouse-history"):
+        clickhouse_history_files = list(iter_clickhouse_history_targets(home))
+        if clickhouse_history_files:
+            targets.extend(clickhouse_history_files)
+        else:
+            print("note: clickhouse client history not found, skipped", file=sys.stderr)
     if only in (None, "spotifyd"):
         spotifyd_files = list(iter_spotifyd_targets(home))
         if spotifyd_files:
@@ -17838,6 +17879,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("pgservice")
     only_argument.choices.append("snowsql")
     only_argument.choices.append("mariadb-history")
+    only_argument.choices.append("clickhouse-history")
     only_argument.choices.append("spotifyd")
     parser.add_argument(
         "--json",

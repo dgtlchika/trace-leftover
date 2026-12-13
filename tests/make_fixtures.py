@@ -104,6 +104,7 @@ DUMMIES: dict[str, str] = {
     "snowsql_password": "Sn" * 20,
     "mysql_history_password": "Mh" * 20,
     "mariadb_history_password": "Ma" * 20,
+    "clickhouse_history_password": "Ch" * 20,
     "sabnzbd_api_key": "5ab" + "cd" * 14 + "e",
     "nzbget_password": "Nz" * 12,
     "sonarr_api_key": "a1" * 16,
@@ -3044,6 +3045,18 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (root / ".mariadb_history").write_text(
         "CREATE USER 'fixture'@'localhost' IDENTIFIED BY '"
         + DUMMIES["mariadb_history_password"]
+        + "';\n"
+        "SELECT 42;\n",
+        encoding="utf-8",
+    )
+    # --- clickhouse-history (clickhouse-history): ~/.clickhouse-client-history
+    # Per the ClickHouse client documentation, the client
+    # writes its command history to ~/.clickhouse-client-history
+    # by default, and CREATE USER ... IDENTIFIED ... BY
+    # statements typed in a session leave the password there.
+    (root / ".clickhouse-client-history").write_text(
+        "CREATE USER fixture IDENTIFIED WITH sha256_password BY '"
+        + DUMMIES["clickhouse_history_password"]
         + "';\n"
         "SELECT 42;\n",
         encoding="utf-8",
@@ -6484,6 +6497,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".duckdb_history", "database_connection_url"),
     (".mysql_history", "mysql_identified_by"),
     (".mariadb_history", "mysql_identified_by"),
+    (".clickhouse-client-history", "mysql_identified_by"),
     ("config", "snowsql_password"),
     ("spotifyd.conf", "spotifyd_password"),
     (".authinfo", "authinfo_password"),
