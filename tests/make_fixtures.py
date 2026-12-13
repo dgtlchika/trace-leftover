@@ -102,6 +102,7 @@ DUMMIES: dict[str, str] = {
     "deluge_password": "Dl" * 12,
     "duckdb_uri_password": "Dk" * 20,
     "snowsql_password": "Sn" * 20,
+    "snowsql_history_password": "Sw" * 20,
     "mysql_history_password": "Mh" * 20,
     "mariadb_history_password": "Ma" * 20,
     "clickhouse_history_password": "Ch" * 20,
@@ -3042,6 +3043,20 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "password = "
         + DUMMIES["snowsql_password"]
         + "\n",
+        encoding="utf-8",
+    )
+    # --- snowsql-history (snowsql-history): ~/.snowsql/history
+    # Per the SnowSQL documentation, the interactive
+    # command line history file is named history and is
+    # located in ~/.snowsql/, and CREATE USER ... PASSWORD
+    # = '...' statements typed in a session leave the
+    # password there in plaintext.
+    (root / ".snowsql").mkdir(parents=True, exist_ok=True)
+    (root / ".snowsql" / "history").write_text(
+        "CREATE USER fixture PASSWORD = '"
+        + DUMMIES["snowsql_history_password"]
+        + "';\n"
+        "SELECT 42;\n",
         encoding="utf-8",
     )
     # --- mariadb-history (mariadb-history): ~/.mariadb_history
@@ -6607,6 +6622,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".cypher_shell_history", "cypher_shell_set_password"),
     (".cypher_shell_history", "fetchmail_password"),
     ("config", "snowsql_password"),
+    ("history", "snowsql_user_password"),
+    ("history", "generic_assignment"),
     ("spotifyd.conf", "spotifyd_password"),
     (".authinfo", "authinfo_password"),
     (".muttrc", "mutt_password"),

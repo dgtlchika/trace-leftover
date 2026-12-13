@@ -2351,6 +2351,44 @@ def test_mysqlsh_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_snowsql_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        histdir = home / ".snowsql"
+        histdir.mkdir()
+        hist = histdir / "history"
+        hist.write_text(
+            "CREATE USER fixture PASSWORD = '"
+            + DUMMIES["snowsql_history_password"]
+            + "';\n"
+            "SELECT 42;\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "snowsql-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only snowsql-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "snowsql_user_password"]
+        check("snowsql-history detects the CREATE USER password", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == "history" for f in matches))
+        check("snowsql-history values are masked", DUMMIES["snowsql_history_password"] not in result.stdout)
+        check("snowsql-history pattern does not affect other targets",
+              "snowsql_user_password" not in trace_leftover.scan_bytes(
+                  b"CREATE USER fixture PASSWORD = '"
+                  + DUMMIES["snowsql_history_password"].encode() + b"';\n", ".codex/records.jsonl"))
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(histdir / "history.broken")
+        broken = run_cli(home, "--only", "snowsql-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking snowsql-history path removes the expected pairs",
+              (before - after) == {("history", "snowsql_user_password"), ("history", "generic_assignment")})
+        check("breaking snowsql-history path makes --only snowsql-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_spotifyd() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -2703,6 +2741,7 @@ def main() -> int:
     test_mysql_history()
     test_pgservice()
     test_snowsql()
+    test_snowsql_history()
     test_mariadb_history()
     test_clickhouse_history()
     test_cqlsh_history()

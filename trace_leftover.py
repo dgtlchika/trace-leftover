@@ -4329,6 +4329,33 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Snowflake user-management passwords typed in
+        # SnowSQL have no format prefix of their own:
+        # Snowflake's official CREATE USER documentation
+        # (verified 2026-12-14) documents CREATE USER
+        # name PASSWORD = '<string>', with the password
+        # enclosed in single or double quotes (ALTER
+        # USER ... SET PASSWORD = '<string>' uses the
+        # same shape), and the SnowSQL documentation
+        # names the interactive command-line history
+        # file "history", located in ~/.snowsql/, so a
+        # user-management statement typed in an
+        # interactive session leaves the account
+        # password in plaintext in that file. This
+        # pattern is anchored on the CREATE/ALTER USER
+        # ... PASSWORD = '...' shape; the scan_bytes
+        # path guard restricts it to .snowsql/history
+        # only. A pre-implementation probe confirmed
+        # the existing generic_assignment pattern also
+        # fires on such lines, so the expected pairs
+        # are honestly recorded as two.
+        "snowsql_user_password",
+        re.compile(
+            rb"(?i)\b(?:CREATE|ALTER)[ \t]+(?:OR[ \t]+REPLACE[ \t]+)?USER\b[^;\n]*?\bPASSWORD[ \t]*=[ \t]*'([A-Za-z0-9][A-Za-z0-9._\-!@#%^*+~]{7,})'"
+        ),
+        1,
+    ),
+    (
         # SnowSQL connection passwords have no format
         # prefix of their own: Snowflake's official
         # SnowSQL documentation (verified 2026-12-13)
@@ -6550,6 +6577,8 @@ def scan_bytes(
         if name == "pgservice_password" and path not in (".pg_service.conf", "AppData/Roaming/postgresql/.pg_service.conf"):
             continue
         if name == "snowsql_password" and path != ".snowsql/config":
+            continue
+        if name == "snowsql_user_password" and path != ".snowsql/history":
             continue
         if name == "cqlsh_with_password" and path not in (".cassandra/cqlsh_history", ".cockroachsql_history"):
             continue
@@ -10077,6 +10106,36 @@ def iter_snowsql_targets(home: Path):
     documentation-based.
     """
     candidate = home / ".snowsql" / "config"
+    if candidate.is_file():
+        yield candidate
+
+
+def iter_snowsql_history_targets(home: Path):
+    """Yield the SnowSQL interactive history file.
+
+    Per the SnowSQL documentation (verified
+    2026-12-14), the interactive command line history
+    file is named history and is located in
+    ~/.snowsql/, and Snowflake's official CREATE USER
+    documentation documents CREATE USER name
+    PASSWORD = '<string>' with the password enclosed
+    in single or double quotes (ALTER USER ... SET
+    PASSWORD = '<string>' uses the same shape), so a
+    user-management statement typed in an interactive
+    SnowSQL session leaves the account password in
+    plaintext in that history file. The existing
+    snowsql target reads ~/.snowsql/config only, so
+    no existing target reached ~/.snowsql/history.
+    The plaintext password is caught by the dedicated
+    snowsql_user_password pattern (guarded to this
+    path only); a pre-implementation probe confirmed
+    the existing generic_assignment pattern also
+    fires on such lines. Only the documented default
+    path is scanned. No local .snowsql existed on
+    kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    candidate = home / ".snowsql" / "history"
     if candidate.is_file():
         yield candidate
 
@@ -16681,6 +16740,12 @@ def run(
             targets.extend(snowsql_files)
         else:
             print("note: snowsql config not found, skipped", file=sys.stderr)
+    if only in (None, "snowsql-history"):
+        snowsql_history_files = list(iter_snowsql_history_targets(home))
+        if snowsql_history_files:
+            targets.extend(snowsql_history_files)
+        else:
+            print("note: snowsql history not found, skipped", file=sys.stderr)
     if only in (None, "mariadb-history"):
         mariadb_history_files = list(iter_mariadb_history_targets(home))
         if mariadb_history_files:
@@ -18266,6 +18331,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("mysql-history")
     only_argument.choices.append("pgservice")
     only_argument.choices.append("snowsql")
+    only_argument.choices.append("snowsql-history")
     only_argument.choices.append("mariadb-history")
     only_argument.choices.append("clickhouse-history")
     only_argument.choices.append("cqlsh-history")
