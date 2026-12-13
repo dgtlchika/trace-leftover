@@ -108,6 +108,7 @@ DUMMIES: dict[str, str] = {
     "cqlsh_history_password": "Cq" * 20,
     "beeline_history_password": "Be" * 20,
     "sqlline_history_password": "Sq" * 20,
+    "impala_ldap_password": "Ip" * 20,
     "cypher_shell_history_password": "Cy" * 20,
     "vsql_history_password": "Vs" * 20,
     "cockroach_history_password": "Cr" * 20,
@@ -3119,6 +3120,21 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + DUMMIES["beeline_history_password"]
         + "\n"
         "show tables;\n",
+        encoding="utf-8",
+    )
+    # --- impala-shell: ~/.impalarc
+    (root / ".impalarc").write_text(
+        "[impala]\n"
+        "ldap_password_cmd=echo -n "
+        + DUMMIES["impala_ldap_password"]
+        + "\n",
+        encoding="utf-8",
+    )
+    impala_control = root / "impala-cat-control"
+    impala_control.mkdir()
+    (impala_control / ".impalarc").write_text(
+        "[impala]\n"
+        "ldap_password_cmd=cat /path/to/password-file\n",
         encoding="utf-8",
     )
     # --- vsql-history (vsql-history): ~/.vsql_history
@@ -6604,6 +6620,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("cqlsh_history", "generic_assignment"),
     ("history", "beeline_connect_password"),
     ("history", "sqlline_connect_password"),
+    (".impalarc", "impala_ldap_password_cmd"),
     (".cypher_shell_history", "cypher_shell_set_password"),
     (".cypher_shell_history", "fetchmail_password"),
     ("config", "snowsql_password"),

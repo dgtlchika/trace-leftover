@@ -4329,6 +4329,17 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        "impala_ldap_password_cmd",
+        re.compile(
+            rb"(?im)^[ \t]*\[impala\][^\r\n]*\r?\n"
+            rb"(?:(?!^[ \t]*\[)[^\r\n]*(?:\r?\n|$))*"
+            rb"^[ \t]*ldap_password_cmd[ \t]*=[ \t]*echo(?:[ \t]+-n)?[ \t]+"
+            rb"(['\"])?([A-Za-z0-9][A-Za-z0-9._\-!@#%^*+~]{7,})(?(1)\1)"
+            rb"[ \t]*(?:\#.*)?\r?$"
+        ),
+        2,
+    ),
+    (
         # SnowSQL connection passwords have no format
         # prefix of their own: Snowflake's official
         # SnowSQL documentation (verified 2026-12-13)
@@ -6556,6 +6567,8 @@ def scan_bytes(
         if name == "beeline_connect_password" and path != ".beeline/history":
             continue
         if name == "sqlline_connect_password" and path != ".sqlline/history":
+            continue
+        if name == "impala_ldap_password_cmd" and path != ".impalarc":
             continue
         if name == "cypher_shell_set_password" and path not in (".neo4j/.cypher_shell_history", ".cypher_shell_history"):
             continue
@@ -10263,6 +10276,13 @@ def iter_beeline_history_targets(home: Path):
     fixture layout is documentation-based.
     """
     candidate = home / ".beeline" / "history"
+    if candidate.is_file():
+        yield candidate
+
+
+def iter_impala_targets(home: Path):
+    """Yield the Apache Impala shell config file (~/.impalarc)."""
+    candidate = home / ".impalarc"
     if candidate.is_file():
         yield candidate
 
@@ -16711,6 +16731,12 @@ def run(
             targets.extend(sqlline_history_files)
         else:
             print("note: sqlline history not found, skipped", file=sys.stderr)
+    if only in (None, "impala-shell"):
+        impala_files = list(iter_impala_targets(home))
+        if impala_files:
+            targets.extend(impala_files)
+        else:
+            print("note: impala-shell config not found, skipped", file=sys.stderr)
     if only in (None, "cypher-shell-history"):
         cypher_shell_history_files = list(iter_cypher_shell_history_targets(home))
         if cypher_shell_history_files:
@@ -18271,6 +18297,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("cqlsh-history")
     only_argument.choices.append("beeline-history")
     only_argument.choices.append("sqlline-history")
+    only_argument.choices.append("impala-shell")
     only_argument.choices.append("cypher-shell-history")
     only_argument.choices.append("vsql-history")
     only_argument.choices.append("cockroach-history")

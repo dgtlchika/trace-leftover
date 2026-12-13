@@ -2240,6 +2240,46 @@ def test_beeline_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_impala_shell() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        build_fixture_home(home)
+        config = home / ".impalarc"
+        config_text = config.read_text(encoding="utf-8")
+        result = run_cli(home, "--only", "impala-shell", "--json")
+        if result.returncode not in (0, 1):
+            check("--only impala-shell accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "impala_ldap_password_cmd"]
+        check("impala-shell detects the echo-embedded LDAP password",
+              result.returncode == 1 and len(matches) == 1
+              and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == ".impalarc" for f in matches))
+        check("impala-shell values are masked",
+              DUMMIES["impala_ldap_password"] not in result.stdout)
+        control = (home / "impala-cat-control" / ".impalarc").read_bytes()
+        check("impala-shell ignores external password commands",
+              "impala_ldap_password_cmd" not in trace_leftover.scan_bytes(control, ".impalarc"))
+        quoted = (
+            "[impala]\n"
+            "ldap_password_cmd=echo '"
+            + DUMMIES["impala_ldap_password"]
+            + "'\n"
+        ).encode()
+        quoted_findings = trace_leftover.scan_bytes(quoted, ".impalarc")
+        check("impala-shell detects quoted echo passwords",
+              "impala_ldap_password_cmd" in quoted_findings
+              and DUMMIES["impala_ldap_password"] not in str(quoted_findings))
+        check("impala-shell pattern does not affect other files",
+              "impala_ldap_password_cmd" not in trace_leftover.scan_bytes(
+                  config_text.encode(), ".codex/records.jsonl"))
+        check("impala-shell pattern only matches the [impala] section",
+              "impala_ldap_password_cmd" not in trace_leftover.scan_bytes(
+                  ("[other]\nldap_password_cmd=echo -n "
+                   + DUMMIES["impala_ldap_password"] + "\n").encode(), ".impalarc"))
+
+
 def test_vsql_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -2708,6 +2748,7 @@ def main() -> int:
     test_cqlsh_history()
     test_beeline_history()
     test_sqlline_history()
+    test_impala_shell()
     test_cypher_shell_history()
     test_vsql_history()
     test_cockroach_history()

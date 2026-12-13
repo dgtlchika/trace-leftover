@@ -9,6 +9,7 @@ version tag is cut.
 
 ### Added
 
+- New scan target: Impala shell (`impala-shell`). Scan `~/.impalarc` for a literal LDAP password embedded in `ldap_password_cmd=echo ...`, with a path guard limited to `.impalarc`; external commands such as `cat` do not match.
 - New detection pattern: NATS NKey seeds (`nats_nkey_seed`). Per the NATS documentation (verified 2026-12-13), a credentials (.creds) file concatenates the user JWT with the private user NKey seed under a `BEGIN USER NKEY SEED` marker, and the seed alone can be used to sign and prove identity, so NKEYs are sensitive and should be treated as secrets. A seed is 58 characters: `S` plus a type letter (U user / A account / O operator / P cluster / C server) plus 56 base32 (A-Z2-7) characters; public NKeys are 56 characters and do not start with `S`, so they do not match. No pattern named this format before, so a seed pasted into an agent session transcript only surfaced behind a named assignment. Fixtures plant a dummy seed in the session transcript fixture; the mutation check confirms the new (`rollout-fixture.jsonl`, `nats_nkey_seed`) expected pair fails when the pattern is removed.
 
 - New scan target: Remmina (`remmina`). Scan top-level `~/.local/share/remmina/*.remmina` connection files for non-empty stored passwords, which are weakly protected and reported masked without decryption.
