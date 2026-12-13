@@ -34,6 +34,21 @@ from pathlib import Path
 # --------------------------------------------------------------------------
 PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
     (
+        "cloudmonkey_apikey",
+        re.compile(rb"(?im)^[ \t]*apikey[ \t]*=[ \t]*([^\s](?:[^\r\n]*[^\s])?)[ \t]*\r?$"),
+        1,
+    ),
+    (
+        "cloudmonkey_secretkey",
+        re.compile(rb"(?im)^[ \t]*secretkey[ \t]*=[ \t]*([^\s](?:[^\r\n]*[^\s])?)[ \t]*\r?$"),
+        1,
+    ),
+    (
+        "cloudmonkey_password",
+        re.compile(rb"(?im)^[ \t]*password[ \t]*=[ \t]*([^\s](?:[^\r\n]*[^\s])?)[ \t]*\r?$"),
+        1,
+    ),
+    (
         "anthropic_api_key",
         re.compile(rb"sk-ant-[A-Za-z0-9_\-]{20,}"),
         0,
@@ -4020,6 +4035,11 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         2,
     ),
     (
+        "opennebula_auth_secret",
+        re.compile(rb"\A[^:\s\r\n]+:([^\s\r\n]+)\r?\n?\Z"),
+        1,
+    ),
+    (
         # msmtp passwords have no prefix or format of their
         # own: the msmtp manual (marlam.de, verified
         # 2026-12-11) documents the `password` command of the
@@ -4196,6 +4216,20 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        "semgrep_api_token",
+        re.compile(
+            rb"""(?im)^[ \t]*api_token[ \t]*:[ \t]*(?!(?:null|~)(?:[ \t]*(?:\#.*)?\r?$))(["']?)([^ \t\r\n"'#](?:[^\r\n]*?[^ \t\r\n"'])??)\1[ \t]*(?:[ \t]+\#.*)?\r?$"""
+        ),
+        2,
+    ),
+    (
+        "semgrep_guardian_oauth_token",
+        re.compile(
+            rb"""(?im)^[ \t]*(?:access_token|refresh_token|id_token|oauth_token)[ \t]*:[ \t]*(?!(?:null|~)(?:[ \t]*(?:\#.*)?\r?$))(["']?)([^ \t\r\n"'#](?:[^\r\n]*?[^ \t\r\n"'])??)\1[ \t]*(?:[ \t]+\#.*)?\r?$"""
+        ),
+        2,
+    ),
+    (
         # MySQL client history passwords have no format
         # prefix of their own: MySQL's official mysql
         # client logging documentation (verified
@@ -4325,6 +4359,33 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         "beeline_connect_password",
         re.compile(
             rb"(?im)^[ \t]*!connect[ \t]+jdbc:[^ \t]+[ \t]+[^ \t]+[ \t]+([A-Za-z0-9][A-Za-z0-9._\-!@#%^*+~]{7,})"
+        ),
+        1,
+    ),
+    (
+        # Snowflake user-management passwords typed in
+        # SnowSQL have no format prefix of their own:
+        # Snowflake's official CREATE USER documentation
+        # (verified 2026-12-14) documents CREATE USER
+        # name PASSWORD = '<string>', with the password
+        # enclosed in single or double quotes (ALTER
+        # USER ... SET PASSWORD = '<string>' uses the
+        # same shape), and the SnowSQL documentation
+        # names the interactive command-line history
+        # file "history", located in ~/.snowsql/, so a
+        # user-management statement typed in an
+        # interactive session leaves the account
+        # password in plaintext in that file. This
+        # pattern is anchored on the CREATE/ALTER USER
+        # ... PASSWORD = '...' shape; the scan_bytes
+        # path guard restricts it to .snowsql/history
+        # only. A pre-implementation probe confirmed
+        # the existing generic_assignment pattern also
+        # fires on such lines, so the expected pairs
+        # are honestly recorded as two.
+        "snowsql_user_password",
+        re.compile(
+            rb"(?i)\b(?:CREATE|ALTER)[ \t]+(?:OR[ \t]+REPLACE[ \t]+)?USER\b[^;\n]*?\bPASSWORD[ \t]*=[ \t]*'([A-Za-z0-9][A-Za-z0-9._\-!@#%^*+~]{7,})'"
         ),
         1,
     ),
@@ -6447,6 +6508,16 @@ CONDARC_CHANNEL_SECRET_PATTERNS = (
     ),
 )
 
+NIX_ACCESS_TOKENS_LINE = re.compile(rb"^[ \t]*access-tokens[ \t]*=[ \t]*([^#\r\n]*)", re.MULTILINE)
+NIX_ACCESS_TOKEN = re.compile(rb"(?:^|[ \t])([^ \t=#]+)=([^ \t#]+)(?=[ \t]|$)")
+
+
+def iter_nix_access_tokens(data: bytes):
+    for line in NIX_ACCESS_TOKENS_LINE.finditer(data):
+        for match in NIX_ACCESS_TOKEN.finditer(line.group(1)):
+            yield match, 2
+
+
 CLASH_PASSWORD = re.compile(
     rb"""(?:^[ \t]*(?:-[ \t]+)?|[{,][ \t]*)(?:password|"password"|'password')[ \t]*:[ \t]*"""
     rb"""(?:"((?:\\.|[^"\\\r\n])+)"|'((?:''|[^'\r\n])+)'|([^ \t\r\n#'"\[\]{},][^\r\n,}\]]*?))"""
@@ -6560,7 +6631,11 @@ def scan_bytes(
                  for match in re.finditer(rb"([\s\S]+)", value.encode("utf-8", errors="replace"))),
                 1,
             ))
+    if path == ".config/nix/nix.conf":
+        patterns.append(("nix_access_token", iter_nix_access_tokens(data), None))
     for name, matches, group in patterns:
+        if name in ("cloudmonkey_apikey", "cloudmonkey_secretkey", "cloudmonkey_password") and path not in (".cloudmonkey/config", ".cloudmonkey_config"):
+            continue
         if name == "obs_stream_key":
             parts = Path(path).parts
             if not (parts[-1:] == ("service.json",) and
@@ -6591,13 +6666,19 @@ def scan_bytes(
             continue
         if name == "twurl_credential" and path != ".twurlrc":
             continue
+        if name == "semgrep_api_token" and path != ".semgrep/settings.yml":
+            continue
+        if name == "semgrep_guardian_oauth_token" and path != ".semgrep/guardian.yml":
+            continue
         if name == "mysql_identified_by" and path not in (".mysql_history", ".mariadb_history", ".clickhouse-client-history", ".vsql_history", ".vsql_hist", ".mysqlsh/history.sql", ".mysqlsh/history"):
             continue
         if name == "pgservice_password" and path not in (".pg_service.conf", "AppData/Roaming/postgresql/.pg_service.conf"):
             continue
         if name == "snowsql_password" and path != ".snowsql/config":
             continue
-        if name == "cqlsh_with_password" and path not in (".cassandra/cqlsh_history", ".cockroachsql_history"):
+        if name == "snowsql_user_password" and path != ".snowsql/history":
+            continue
+        if name == "cqlsh_with_password" and path not in (".cassandra/cqlsh_history", ".cockroachsql_history", ".influx_history"):
             continue
         if name == "beeline_connect_password" and path != ".beeline/history":
             continue
@@ -6675,6 +6756,8 @@ def scan_bytes(
             continue
         if name == "authinfo_password" and path != ".authinfo":
             continue
+        if name == "opennebula_auth_secret" and path != ".one/one_auth":
+            continue
         samples: list[str] = []
         seen: set[str] = set()
         count = 0
@@ -6688,6 +6771,8 @@ def scan_bytes(
                     continue
             count += 1
             masked = mask(m.group(value_group))
+            if name == "nix_access_token":
+                masked = m.group(1).decode("ascii", errors="replace") + "=" + masked
             if masked not in seen and len(samples) < MAX_SAMPLES_PER_PATTERN:
                 seen.add(masked)
                 samples.append(masked)
@@ -7755,6 +7840,13 @@ def iter_openstack_targets(home: Path):
         yield config_file
 
 
+def iter_opennebula_targets(home: Path):
+    """Yield the OpenNebula CLI's plaintext auth file."""
+    auth_file = home / ".one" / "one_auth"
+    if auth_file.is_file():
+        yield auth_file
+
+
 def iter_npm_targets(home: Path):
     """Yield the per-user npm config file ~/.npmrc.
 
@@ -7963,6 +8055,14 @@ def iter_hub_cli_targets(home: Path):
     candidate = home / ".config" / "hub"
     if candidate.is_file():
         yield candidate
+
+
+def iter_semgrep_targets(home: Path):
+    """Yield the Semgrep CLI and Guardian credential files."""
+    for name in ("settings.yml", "guardian.yml"):
+        candidate = home / ".semgrep" / name
+        if candidate.is_file():
+            yield candidate
 
 
 def iter_snyk_targets(home: Path):
@@ -9180,6 +9280,13 @@ def iter_conda_targets(home: Path):
         yield candidate
 
 
+def iter_nix_targets(home: Path):
+    """Yield the per-user Nix configuration file."""
+    candidate = home / ".config" / "nix" / "nix.conf"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_cdsapi_targets(home: Path):
     """Yield the per-user Copernicus CDS API configuration file.
 
@@ -10135,6 +10242,36 @@ def iter_snowsql_targets(home: Path):
         yield candidate
 
 
+def iter_snowsql_history_targets(home: Path):
+    """Yield the SnowSQL interactive history file.
+
+    Per the SnowSQL documentation (verified
+    2026-12-14), the interactive command line history
+    file is named history and is located in
+    ~/.snowsql/, and Snowflake's official CREATE USER
+    documentation documents CREATE USER name
+    PASSWORD = '<string>' with the password enclosed
+    in single or double quotes (ALTER USER ... SET
+    PASSWORD = '<string>' uses the same shape), so a
+    user-management statement typed in an interactive
+    SnowSQL session leaves the account password in
+    plaintext in that history file. The existing
+    snowsql target reads ~/.snowsql/config only, so
+    no existing target reached ~/.snowsql/history.
+    The plaintext password is caught by the dedicated
+    snowsql_user_password pattern (guarded to this
+    path only); a pre-implementation probe confirmed
+    the existing generic_assignment pattern also
+    fires on such lines. Only the documented default
+    path is scanned. No local .snowsql existed on
+    kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    candidate = home / ".snowsql" / "history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_mariadb_history_targets(home: Path):
     """Yield the MariaDB client command history file.
 
@@ -10430,6 +10567,41 @@ def iter_mysqlsh_history_targets(home: Path):
     ):
         if candidate.is_file():
             yield candidate
+
+
+def iter_influx_history_targets(home: Path):
+    """Yield the InfluxDB 1.x CLI (influx) command history file.
+
+    Per the InfluxDB 1 documentation for the influx
+    CLI (verified 2026-12-14), influx stores the last
+    1,000 commands in the user's home directory in
+    .influx_history, and the InfluxDB authentication
+    documentation documents CREATE USER name WITH
+    PASSWORD 'password' (with ALL PRIVILEGES for
+    admins; SET PASSWORD FOR name = 'password' is
+    the password-change form), with the password as
+    a single-quoted plaintext string, so a
+    user-management statement typed in an interactive
+    session leaves the account password in plaintext
+    in that history file. The existing influxdb
+    target reads ~/.influxdbv2/configs only, so no
+    existing target reached ~/.influx_history. A
+    pre-implementation probe confirmed the dedicated
+    cqlsh_with_password pattern was guarded away
+    from this path (only the fetchmail_password
+    pattern, whose password-keyword shape also
+    matches the line, fired there). This target
+    reuses the dedicated cqlsh_with_password
+    pattern, whose regex already covers the
+    WITH PASSWORD '...' shape, with its scan_bytes
+    guard extended to .influx_history. Only the
+    documented default history path is scanned. No
+    local .influx_history existed on kohaku-01, so
+    the fixture layout is documentation-based.
+    """
+    candidate = home / ".influx_history"
+    if candidate.is_file():
+        yield candidate
 
 
 def iter_spotifyd_targets(home: Path):
@@ -12897,6 +13069,13 @@ def iter_pulumi_targets(home: Path):
     cred_file = home / ".pulumi" / "credentials.json"
     if cred_file.is_file():
         yield cred_file
+
+
+def iter_cloudmonkey_targets(home: Path):
+    """Yield CloudMonkey's current and legacy plaintext configuration files."""
+    for candidate in (home / ".cloudmonkey" / "config", home / ".cloudmonkey_config"):
+        if candidate.is_file():
+            yield candidate
 
 
 def iter_doctl_targets(home: Path):
@@ -15991,6 +16170,12 @@ def run(
             targets.extend(openstack_files)
         else:
             print("note: openstack clouds.yaml not found, skipped", file=sys.stderr)
+    if only in (None, "opennebula"):
+        opennebula_files = list(iter_opennebula_targets(home))
+        if opennebula_files:
+            targets.extend(opennebula_files)
+        else:
+            print("note: OpenNebula one_auth file not found, skipped", file=sys.stderr)
     if only in (None, "npm"):
         npm_files = list(iter_npm_targets(home))
         if npm_files:
@@ -16057,6 +16242,12 @@ def run(
             targets.extend(hub_cli_files)
         else:
             print("note: hub config file not found, skipped", file=sys.stderr)
+    if only in (None, "semgrep"):
+        semgrep_files = list(iter_semgrep_targets(home))
+        if semgrep_files:
+            targets.extend(semgrep_files)
+        else:
+            print("note: semgrep credential files not found, skipped", file=sys.stderr)
     if only in (None, "snyk"):
         snyk_files = list(iter_snyk_targets(home))
         if snyk_files:
@@ -16483,6 +16674,12 @@ def run(
             targets.extend(conda_files)
         else:
             print("note: conda config not found, skipped", file=sys.stderr)
+    if only in (None, "nix"):
+        nix_files = list(iter_nix_targets(home))
+        if nix_files:
+            targets.extend(nix_files)
+        else:
+            print("note: nix config not found, skipped", file=sys.stderr)
     if only in (None, "pip"):
         pip_files = list(iter_pip_targets(home))
         if pip_files:
@@ -16741,6 +16938,12 @@ def run(
             targets.extend(snowsql_files)
         else:
             print("note: snowsql config not found, skipped", file=sys.stderr)
+    if only in (None, "snowsql-history"):
+        snowsql_history_files = list(iter_snowsql_history_targets(home))
+        if snowsql_history_files:
+            targets.extend(snowsql_history_files)
+        else:
+            print("note: snowsql history not found, skipped", file=sys.stderr)
     if only in (None, "mariadb-history"):
         mariadb_history_files = list(iter_mariadb_history_targets(home))
         if mariadb_history_files:
@@ -16795,6 +16998,12 @@ def run(
             targets.extend(mysqlsh_history_files)
         else:
             print("note: mysqlsh history not found, skipped", file=sys.stderr)
+    if only in (None, "influx-history"):
+        influx_history_files = list(iter_influx_history_targets(home))
+        if influx_history_files:
+            targets.extend(influx_history_files)
+        else:
+            print("note: influx history not found, skipped", file=sys.stderr)
     if only in (None, "spotifyd"):
         spotifyd_files = list(iter_spotifyd_targets(home))
         if spotifyd_files:
@@ -17287,6 +17496,12 @@ def run(
             targets.extend(pulumi_files)
         else:
             print("note: ~/.pulumi/credentials.json not found, skipped", file=sys.stderr)
+    if only in (None, "cloudmonkey"):
+        cloudmonkey_files = list(iter_cloudmonkey_targets(home))
+        if cloudmonkey_files:
+            targets.extend(cloudmonkey_files)
+        else:
+            print("note: cloudmonkey config not found, skipped", file=sys.stderr)
     if only in (None, "doctl"):
         doctl_files = list(iter_doctl_targets(home))
         if doctl_files:
@@ -18270,10 +18485,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     only_argument = parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "aerc", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr", "readarr", "mylar3", "whisparr", "lazylibrarian", "headphones", "sickchill", "couchpotato", "medusa", "plex", "navidrome", "nzbhydra", "autobrr", "notifiarr", "glances", "komga", "listenarr", "jellyseerr", "kavita", "overseerr", "gallerydl", "authinfo", "newsboat", "himalaya", "signal", "borgmatic", "bitcoin", "akamai"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "cloudmonkey", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "aerc", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr", "readarr", "mylar3", "whisparr", "lazylibrarian", "headphones", "sickchill", "couchpotato", "medusa", "plex", "navidrome", "nzbhydra", "autobrr", "notifiarr", "glances", "komga", "listenarr", "jellyseerr", "kavita", "overseerr", "gallerydl", "authinfo", "newsboat", "himalaya", "signal", "borgmatic", "bitcoin", "akamai"],
         default=None,
         help="Scan only one agent's records.",
     )
+    only_argument.choices.append("semgrep")
     only_argument.choices.append("toot")
     only_argument.choices.append("legendary")
     only_argument.choices.append("obsstudio")
@@ -18283,6 +18499,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("clash")
     only_argument.choices.append("kodi")
     only_argument.choices.append("conda")
+    only_argument.choices.append("nix")
     only_argument.choices.append("cdsapi")
     only_argument.choices.append("ecmwfapi")
     only_argument.choices.append("twurl")
@@ -18327,6 +18544,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("mysql-history")
     only_argument.choices.append("pgservice")
     only_argument.choices.append("snowsql")
+    only_argument.choices.append("snowsql-history")
     only_argument.choices.append("mariadb-history")
     only_argument.choices.append("clickhouse-history")
     only_argument.choices.append("cqlsh-history")
@@ -18336,7 +18554,9 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("vsql-history")
     only_argument.choices.append("cockroach-history")
     only_argument.choices.append("mysqlsh-history")
+    only_argument.choices.append("influx-history")
     only_argument.choices.append("spotifyd")
+    only_argument.choices.append("opennebula")
     parser.add_argument(
         "--json",
         action="store_true",
