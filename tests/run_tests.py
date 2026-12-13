@@ -2125,6 +2125,44 @@ def test_cqlsh_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_sqlline_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        histdir = home / ".sqlline"
+        histdir.mkdir(parents=True)
+        hist = histdir / "history"
+        hist.write_text(
+            "!connect jdbc:oracle:thin:@localhost:1521:mydb fixture "
+            + DUMMIES["sqlline_history_password"]
+            + "\n"
+            "select * from dual;\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "sqlline-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only sqlline-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "sqlline_connect_password"]
+        check("sqlline-history detects the !connect password", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == "history" for f in matches))
+        check("sqlline-history values are masked", DUMMIES["sqlline_history_password"] not in result.stdout)
+        check("sqlline-history pattern does not affect other targets",
+              "sqlline_connect_password" not in trace_leftover.scan_bytes(
+                  b"!connect jdbc:oracle:thin:@localhost:1521:mydb fixture "
+                  + DUMMIES["sqlline_history_password"].encode() + b"\n", ".codex/records.jsonl"))
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(histdir / "history.broken")
+        broken = run_cli(home, "--only", "sqlline-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking sqlline-history path removes the expected pairs",
+              (before - after) == {("history", "sqlline_connect_password")})
+        check("breaking sqlline-history path makes --only sqlline-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_beeline_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -2519,6 +2557,7 @@ def main() -> int:
     test_clickhouse_history()
     test_cqlsh_history()
     test_beeline_history()
+    test_sqlline_history()
     test_spotifyd()
     test_legendary()
     test_bitcoin()

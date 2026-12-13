@@ -107,6 +107,7 @@ DUMMIES: dict[str, str] = {
     "clickhouse_history_password": "Ch" * 20,
     "cqlsh_history_password": "Cq" * 20,
     "beeline_history_password": "Be" * 20,
+    "sqlline_history_password": "Sq" * 20,
     "sabnzbd_api_key": "5ab" + "cd" * 14 + "e",
     "nzbget_password": "Nz" * 12,
     "sonarr_api_key": "a1" * 16,
@@ -3076,6 +3077,18 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + DUMMIES["cqlsh_history_password"]
         + "' AND LOGIN = true;\n"
         "SELECT * FROM system.local;\n",
+        encoding="utf-8",
+    )
+    # --- sqlline-history (sqlline-history): ~/.sqlline/history
+    # Per the SQLLine manual, !connect takes the JDBC
+    # URL followed by the username and password, and the
+    # history file defaults to ~/.sqlline/history.
+    (root / ".sqlline").mkdir(parents=True, exist_ok=True)
+    (root / ".sqlline" / "history").write_text(
+        "!connect jdbc:oracle:thin:@localhost:1521:mydb fixture "
+        + DUMMIES["sqlline_history_password"]
+        + "\n"
+        "select * from dual;\n",
         encoding="utf-8",
     )
     # --- beeline-history (beeline-history): ~/.beeline/history
@@ -6530,6 +6543,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("cqlsh_history", "cqlsh_with_password"),
     ("cqlsh_history", "generic_assignment"),
     ("history", "beeline_connect_password"),
+    ("history", "sqlline_connect_password"),
     ("config", "snowsql_password"),
     ("spotifyd.conf", "spotifyd_password"),
     (".authinfo", "authinfo_password"),

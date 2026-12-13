@@ -4246,6 +4246,36 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # SQLLine connect passwords have no format
+        # prefix of their own: the SQLLine manual
+        # (julianhyde.github.io/sqlline, verified
+        # 2026-12-14) states that the !connect command
+        # takes the JDBC URL of the database, followed
+        # by the username and password (followed
+        # optionally by the driver class name), with the
+        # example !connect
+        # jdbc:oracle:thin:@localhost:1521:mydb scott
+        # tiger oracle.jdbc.driver.OracleDriver. The
+        # SQLLine historyFile variable defaults to
+        # $HOME/.sqlline/history on UNIX, Linux and
+        # Mac OS (per the same manual's variable
+        # reference and the Apache Drill shell
+        # documentation, verified 2026-12-14), so a
+        # connect typed in a session leaves the account
+        # password in plaintext in that file. This
+        # pattern is anchored on that !connect jdbc:
+        # shape; the scan_bytes path guard restricts it
+        # to .sqlline/history only. A pre-implementation
+        # probe confirmed no existing pattern fires on
+        # such lines, so the expected pair is honestly
+        # recorded as one.
+        "sqlline_connect_password",
+        re.compile(
+            rb"(?im)^[ \t]*!connect[ \t]+jdbc:[^ \t]+[ \t]+[^ \t]+[ \t]+([A-Za-z0-9][A-Za-z0-9._\-!@#%^*+~]{7,})"
+        ),
+        1,
+    ),
+    (
         # Beeline connect passwords have no format
         # prefix of their own: Apache Hive issue
         # HIVE-13091 (verified 2026-12-14) records that
@@ -6496,6 +6526,8 @@ def scan_bytes(
         if name == "cqlsh_with_password" and path != ".cassandra/cqlsh_history":
             continue
         if name == "beeline_connect_password" and path != ".beeline/history":
+            continue
+        if name == "sqlline_connect_password" and path != ".sqlline/history":
             continue
         if name == "cmus_passwd" and path not in (".config/cmus/rc", ".config/cmus/autosave"):
             continue
@@ -10118,6 +10150,30 @@ def iter_cqlsh_history_targets(home: Path):
     documentation-based.
     """
     candidate = home / ".cassandra" / "cqlsh_history"
+    if candidate.is_file():
+        yield candidate
+
+
+def iter_sqlline_history_targets(home: Path):
+    """Yield the SQLLine command history file.
+
+    Per the SQLLine manual (julianhyde.github.io/sqlline,
+    verified 2026-12-14), the !connect command takes the
+    JDBC URL, followed by the username and password
+    (followed optionally by the driver class name), and
+    the historyFile variable defaults to
+    $HOME/.sqlline/history on UNIX, Linux and Mac OS. A
+    connect typed in a session therefore leaves the
+    account password in plaintext in that file. No
+    existing target reached ~/.sqlline/history. The
+    password is caught by the dedicated
+    sqlline_connect_password pattern (guarded to this
+    path only); a pre-implementation probe confirmed no
+    existing pattern fires on such lines. No local
+    .sqlline directory existed on kohaku-01, so the
+    fixture layout is documentation-based.
+    """
+    candidate = home / ".sqlline" / "history"
     if candidate.is_file():
         yield candidate
 
@@ -16476,6 +16532,12 @@ def run(
             targets.extend(beeline_history_files)
         else:
             print("note: beeline history not found, skipped", file=sys.stderr)
+    if only in (None, "sqlline-history"):
+        sqlline_history_files = list(iter_sqlline_history_targets(home))
+        if sqlline_history_files:
+            targets.extend(sqlline_history_files)
+        else:
+            print("note: sqlline history not found, skipped", file=sys.stderr)
     if only in (None, "spotifyd"):
         spotifyd_files = list(iter_spotifyd_targets(home))
         if spotifyd_files:
@@ -18011,6 +18073,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("clickhouse-history")
     only_argument.choices.append("cqlsh-history")
     only_argument.choices.append("beeline-history")
+    only_argument.choices.append("sqlline-history")
     only_argument.choices.append("spotifyd")
     parser.add_argument(
         "--json",
