@@ -724,6 +724,42 @@ def test_pgcli() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_harlequin() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        conf = home / ".harlequin.toml"
+        conf.write_text(
+            "[profiles.fixturepg]\n"
+            "adapter = \"postgres\"\n"
+            "password = \"" + DUMMIES["harlequin_password"] + "\"\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "harlequin", "--json")
+        if result.returncode not in (0, 1):
+            check("--only harlequin accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "harlequin_password"]
+        check("harlequin detects the profile password value", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == ".harlequin.toml" for f in matches))
+        check("harlequin values are masked",
+              DUMMIES["harlequin_password"] not in result.stdout)
+        check("harlequin pattern does not affect other targets",
+              "harlequin_password" not in trace_leftover.scan_bytes(
+                  b"password = \"" + DUMMIES["harlequin_password"].encode() + b"\"\n", ".codex/records.jsonl"))
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        conf.rename(home / ".harlequin.toml.broken")
+        broken = run_cli(home, "--only", "harlequin", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking harlequin path removes the expected pairs",
+              (before - after) == {(".harlequin.toml", "harlequin_password"),
+                                   (".harlequin.toml", "generic_assignment")})
+        check("breaking harlequin path makes --only harlequin empty",
+              broken.returncode == 0 and not after)
+
+
 def test_httpie() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -1562,6 +1598,7 @@ def main() -> int:
     test_ytdlp()
     test_mycli()
     test_pgcli()
+    test_harlequin()
     test_remmina()
     test_httpie()
     test_toot()

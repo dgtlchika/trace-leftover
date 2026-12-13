@@ -4251,6 +4251,26 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Harlequin profile passwords have no format prefix
+        # of their own: the Harlequin documentation
+        # (harlequin.sh, verified 2026-12-13) documents that
+        # Harlequin searches the home directory for a file
+        # called .harlequin.toml and that its [profiles.*]
+        # sections can carry adapter options including a
+        # database `password` in cleartext, so the password
+        # sits in a TOML assignment in that file. This
+        # pattern is anchored on that bare `password`
+        # assignment line shape; the scan_bytes path guard
+        # restricts it to the documented home config path
+        # only. The line is also caught by
+        # generic_assignment once the file is scanned.
+        "harlequin_password",
+        re.compile(
+            rb"(?im)^[ \t]*password[ \t]*=[ \t]*\"([A-Za-z0-9][A-Za-z0-9._\-!#%^*+~]{7,})\""
+        ),
+        1,
+    ),
+    (
         # MPD access passwords have no format prefix of
         # their own: the mpd.conf(5) manual (verified
         # 2026-12-13) shows the password parameter holds
@@ -6017,6 +6037,8 @@ def scan_bytes(
         if name == "mycli_dsn_password" and path not in (".myclirc", ".config/mycli/myclirc"):
             continue
         if name == "pgcli_dsn_password" and path != ".config/pgcli/config":
+            continue
+        if name == "harlequin_password" and path != ".harlequin.toml":
             continue
         if name == "httpie_session_authorization":
             parts = Path(path).parts
@@ -8713,6 +8735,26 @@ def iter_pgcli_targets(home: Path):
     documentation-based.
     """
     candidate = home / ".config" / "pgcli" / "config"
+    if candidate.is_file():
+        yield candidate
+
+
+def iter_harlequin_targets(home: Path):
+    """Yield the per-user Harlequin configuration file.
+
+    Per the Harlequin documentation (harlequin.sh,
+    verified 2026-12-13), Harlequin searches the home
+    directory for a file called .harlequin.toml, and
+    its [profiles.*] sections can carry adapter options
+    including a database password in cleartext. No
+    existing target reached this file. The stored
+    password is caught by the harlequin_password
+    pattern anchored on the bare `password` assignment
+    line and guarded to this path. No local Harlequin
+    config existed on kohaku-01, so the fixture layout
+    is documentation-based.
+    """
+    candidate = home / ".harlequin.toml"
     if candidate.is_file():
         yield candidate
 
@@ -15040,6 +15082,12 @@ def run(
             targets.extend(pgcli_files)
         else:
             print("note: pgcli config not found, skipped", file=sys.stderr)
+    if only in (None, "harlequin"):
+        harlequin_files = list(iter_harlequin_targets(home))
+        if harlequin_files:
+            targets.extend(harlequin_files)
+        else:
+            print("note: harlequin config not found, skipped", file=sys.stderr)
     if only in (None, "yt-dlp"):
         ytdlp_files = list(iter_ytdlp_targets(home))
         if ytdlp_files:
@@ -16631,6 +16679,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("yt-dlp")
     only_argument.choices.append("mycli")
     only_argument.choices.append("pgcli")
+    only_argument.choices.append("harlequin")
     only_argument.choices.append("httpie")
     only_argument.choices.append("pip")
     only_argument.choices.append("cloudflared")

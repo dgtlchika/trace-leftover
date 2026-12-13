@@ -48,6 +48,7 @@ DUMMIES: dict[str, str] = {
     "ytdlp_password": "Yd" * 20,
     "mycli_dsn_password": "Mc" * 20,
     "pgcli_dsn_password": "Pg" * 20,
+    "harlequin_password": "Hq" * 20,
     "httpie_session_authorization": "Basic " + "QWx" * 12,
     "cloudflared_tunnel_secret": "Q2" * 21 + "Q=",
     "remmina_password": "Rm" * 20,
@@ -2588,6 +2589,17 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (pgcli_dir / "config").write_text(
         "[alias_dsn]\n"
         "fixturedb = postgresql://fixture_user:" + DUMMIES["pgcli_dsn_password"] + "@localhost:5432/fixturedb\n",
+        encoding="utf-8",
+    )
+    # --- harlequin (harlequin): ~/.harlequin.toml
+    # Per the Harlequin documentation, Harlequin searches
+    # the home directory for .harlequin.toml, whose
+    # [profiles.*] sections can carry a database password
+    # in cleartext.
+    (root / ".harlequin.toml").write_text(
+        "[profiles.fixturepg]\n"
+        "adapter = \"postgres\"\n"
+        "password = \"" + DUMMIES["harlequin_password"] + "\"\n",
         encoding="utf-8",
     )
     httpie_sessions = root / ".config" / "httpie" / "sessions"
@@ -6113,6 +6125,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".ecmwfapirc", "ecmwfapi_key"),
     (".twurlrc", "twurl_credential"),
     (".twurlrc", "generic_assignment"),
+    (".harlequin.toml", "harlequin_password"),
+    (".harlequin.toml", "generic_assignment"),
     ("config", "pgcli_dsn_password"),
     ("config", "database_connection_url"),
     (".myclirc", "mycli_dsn_password"),
