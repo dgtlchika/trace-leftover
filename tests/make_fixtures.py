@@ -74,6 +74,7 @@ DUMMIES: dict[str, str] = {
     "sublime_music_plaintext_secret": "Su" * 20,
     "mopidy_password": "Mo" * 20,
     "mongosh_uri_password": "Mo" * 20,
+    "psql_uri_password": "Ps" * 20,
     "spotifyd_password": "Sp" * 20,
     "authinfo_password": "@Ai" * 8,
     "mutt_password": "Mu" * 12,
@@ -2888,6 +2889,19 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         'Mongo("mongodb://tracefixture:'
         + DUMMIES["mongosh_uri_password"]
         + '@db.example.invalid:27017/app")\n',
+        encoding="utf-8",
+    )
+    # --- psql (psql): ~/.psql_history
+    # Per PostgreSQL's official psql documentation,
+    # the history list is stored in ~/.psql_history
+    # by default and every interactive line is
+    # saved verbatim, so a \\connect line with an
+    # embedded credential leaves the password in
+    # plaintext there.
+    (root / ".psql_history").write_text(
+        '\\connect postgresql://tracefixture:'
+        + DUMMIES["psql_uri_password"]
+        + '@db.example.invalid:5432/app\n',
         encoding="utf-8",
     )
     # --- spotifyd (spotifyd): ~/.config/spotifyd/spotifyd.conf
@@ -6314,6 +6328,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.json", "sublime_music_plaintext_secret"),
     ("mopidy.conf", "mopidy_password"),
     ("mongosh_repl_history", "database_connection_url"),
+    (".psql_history", "database_connection_url"),
     ("spotifyd.conf", "spotifyd_password"),
     (".authinfo", "authinfo_password"),
     (".muttrc", "mutt_password"),

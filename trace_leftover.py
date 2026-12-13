@@ -9570,6 +9570,35 @@ def iter_mongosh_targets(home: Path):
         yield candidate
 
 
+def iter_psql_targets(home: Path):
+    """Yield the psql command history file.
+
+    Per PostgreSQL's official psql documentation
+    (verified 2026-12-13), psql stores the history
+    list in ~/.psql_history by default on Unix
+    (HISTFILE / PSQL_HISTORY can override it, and
+    %APPDATA%\\postgresql\\psql_history is the
+    Windows default), and with the default
+    HISTCONTROL=none every line read in interactive
+    mode is saved. Lines are stored verbatim, so a
+    reconnect typed inside the session with an
+    embedded credential --
+    \\connect postgresql://user:password@host/db --
+    leaves the password in plaintext in that file.
+    No existing target reached it. The embedded
+    password is caught by the existing
+    database_connection_url pattern; a
+    pre-implementation probe confirmed that pattern
+    is the only one that fires on such a line. Only
+    the documented Unix default path is scanned.
+    No local psql history existed on kohaku-01, so
+    the fixture layout is documentation-based.
+    """
+    candidate = home / ".psql_history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_spotifyd_targets(home: Path):
     """Yield the per-user spotifyd configuration file.
 
@@ -15784,6 +15813,12 @@ def run(
             targets.extend(mongosh_files)
         else:
             print("note: mongosh history not found, skipped", file=sys.stderr)
+    if only in (None, "psql"):
+        psql_files = list(iter_psql_targets(home))
+        if psql_files:
+            targets.extend(psql_files)
+        else:
+            print("note: psql history not found, skipped", file=sys.stderr)
     if only in (None, "spotifyd"):
         spotifyd_files = list(iter_spotifyd_targets(home))
         if spotifyd_files:
@@ -17306,6 +17341,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("sublime-music")
     only_argument.choices.append("mopidy")
     only_argument.choices.append("mongosh")
+    only_argument.choices.append("psql")
     only_argument.choices.append("spotifyd")
     parser.add_argument(
         "--json",

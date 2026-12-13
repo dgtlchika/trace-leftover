@@ -1693,6 +1693,38 @@ def test_mongosh() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_psql() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        hist = home / ".psql_history"
+        hist.write_text(
+            '\\connect postgresql://tracefixture:'
+            + DUMMIES["psql_uri_password"]
+            + '@db.example.invalid:5432/app\n'
+            "select 1;\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "psql", "--json")
+        if result.returncode not in (0, 1):
+            check("--only psql accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "database_connection_url"]
+        check("psql detects the connection-string password", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == ".psql_history" for f in matches))
+        check("psql values are masked", DUMMIES["psql_uri_password"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(home / ".psql_history.broken")
+        broken = run_cli(home, "--only", "psql", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking psql path removes the expected pairs",
+              (before - after) == {(".psql_history", "database_connection_url")})
+        check("breaking psql path makes --only psql empty",
+              broken.returncode == 0 and not after)
+
+
 def test_spotifyd() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -2036,6 +2068,7 @@ def main() -> int:
     test_mpd()
     test_mopidy()
     test_mongosh()
+    test_psql()
     test_spotifyd()
     test_legendary()
     test_bitcoin()
