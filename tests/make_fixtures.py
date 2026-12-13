@@ -51,6 +51,7 @@ DUMMIES: dict[str, str] = {
     "harlequin_password": "Hq" * 20,
     "sq_dsn_password": "Sq" * 20,
     "usql_dsn_password": "Uq" * 20,
+    "meli_server_password": "Ml" * 20,
     "httpie_session_authorization": "Basic " + "QWx" * 12,
     "cloudflared_tunnel_secret": "Q2" * 21 + "Q=",
     "remmina_password": "Rm" * 20,
@@ -2628,6 +2629,21 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (usql_dir / "config.yaml").write_text(
         "connections:\n"
         "    fixturepg: postgres://fixture_user:" + DUMMIES["usql_dsn_password"] + "@localhost:5432/fixturedb\n",
+        encoding="utf-8",
+    )
+    # --- meli (meli): ~/.config/meli/config.toml
+    # Per meli.conf(5), meli reads config.toml in
+    # ~/.config/meli, and an account's server_password
+    # option holds the server password in cleartext.
+    meli_dir = root / ".config" / "meli"
+    meli_dir.mkdir(parents=True, exist_ok=True)
+    (meli_dir / "config.toml").write_text(
+        "[accounts.fixture]\n"
+        "root_mailbox = \"/tmp/maildir\"\n"
+        "format = \"imap\"\n"
+        "server_hostname = \"imap.example.com\"\n"
+        "server_username = \"fixture_user\"\n"
+        "server_password = \"" + DUMMIES["meli_server_password"] + "\"\n",
         encoding="utf-8",
     )
     httpie_sessions = root / ".config" / "httpie" / "sessions"
@@ -6161,6 +6177,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("sq.yml", "database_connection_url"),
     ("config.yaml", "usql_dsn_password"),
     ("config.yaml", "database_connection_url"),
+    ("config.toml", "meli_server_password"),
+    ("config.toml", "generic_assignment"),
     (".myclirc", "mycli_dsn_password"),
     (".myclirc", "database_connection_url"),
     ("config", "ytdlp_password"),

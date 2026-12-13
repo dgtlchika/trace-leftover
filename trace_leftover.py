@@ -4316,6 +4316,28 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # meli server passwords have no format prefix
+        # of their own: the meli documentation
+        # (meli.conf(5), verified 2026-12-13) documents
+        # that meli reads a plain-text TOML config at
+        # $XDG_CONFIG_HOME/meli/config.toml and that an
+        # IMAP/JMAP account's `server_password` option
+        # holds the server password directly in the file
+        # (server_password_command is the documented
+        # alternative), so the password sits in
+        # cleartext as a TOML string value. This pattern
+        # is anchored on that option line shape; the
+        # scan_bytes path guard restricts it to the
+        # documented meli config path only. The line is
+        # also caught by generic_assignment once the
+        # file is scanned.
+        "meli_server_password",
+        re.compile(
+            rb"(?im)^[ \t]*server_password[ \t]*=[ \t]*[\"']?([A-Za-z0-9][A-Za-z0-9._\-!#%^*+~]{7,})[\"']?[ \t]*\r?$"
+        ),
+        1,
+    ),
+    (
         # MPD access passwords have no format prefix of
         # their own: the mpd.conf(5) manual (verified
         # 2026-12-13) shows the password parameter holds
@@ -6086,6 +6108,8 @@ def scan_bytes(
         if name == "harlequin_password" and path != ".harlequin.toml":
             continue
         if name == "sq_dsn_password" and path != ".config/sq/sq.yml":
+            continue
+        if name == "meli_server_password" and path != ".config/meli/config.toml":
             continue
         if name == "usql_dsn_password" and path != ".config/usql/config.yaml":
             continue
@@ -8847,6 +8871,27 @@ def iter_usql_targets(home: Path):
     documentation-based.
     """
     candidate = home / ".config" / "usql" / "config.yaml"
+    if candidate.is_file():
+        yield candidate
+
+
+def iter_meli_targets(home: Path):
+    """Yield the per-user meli configuration file.
+
+    Per the meli documentation (meli.conf(5),
+    verified 2026-12-13), meli reads a plain-text
+    TOML config file at $XDG_CONFIG_HOME/meli/
+    config.toml (~/.config/meli/config.toml when
+    XDG_CONFIG_HOME is unset), and an account's
+    `server_password` option can hold the mail
+    server password in cleartext. No existing target
+    reached this file. The stored password is caught
+    by the meli_server_password pattern anchored on
+    the option line and guarded to this path. No
+    local meli config existed on kohaku-01, so the
+    fixture layout is documentation-based.
+    """
+    candidate = home / ".config" / "meli" / "config.toml"
     if candidate.is_file():
         yield candidate
 
@@ -15192,6 +15237,12 @@ def run(
             targets.extend(usql_files)
         else:
             print("note: usql config not found, skipped", file=sys.stderr)
+    if only in (None, "meli"):
+        meli_files = list(iter_meli_targets(home))
+        if meli_files:
+            targets.extend(meli_files)
+        else:
+            print("note: meli config not found, skipped", file=sys.stderr)
     if only in (None, "yt-dlp"):
         ytdlp_files = list(iter_ytdlp_targets(home))
         if ytdlp_files:
@@ -16786,6 +16837,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("harlequin")
     only_argument.choices.append("sq")
     only_argument.choices.append("usql")
+    only_argument.choices.append("meli")
     only_argument.choices.append("httpie")
     only_argument.choices.append("pip")
     only_argument.choices.append("cloudflared")

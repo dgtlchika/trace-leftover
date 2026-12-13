@@ -836,6 +836,43 @@ def test_usql() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_meli() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        conf_dir = home / ".config" / "meli"
+        conf_dir.mkdir(parents=True)
+        conf = conf_dir / "config.toml"
+        conf.write_text(
+            "[accounts.fixture]\n"
+            "server_password = \"" + DUMMIES["meli_server_password"] + "\"\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "meli", "--json")
+        if result.returncode not in (0, 1):
+            check("--only meli accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "meli_server_password"]
+        check("meli detects the server password value", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == "config.toml" for f in matches))
+        check("meli values are masked",
+              DUMMIES["meli_server_password"] not in result.stdout)
+        check("meli pattern does not affect other targets",
+              "meli_server_password" not in trace_leftover.scan_bytes(
+                  b"server_password = \"" + DUMMIES["meli_server_password"].encode() + b"\"\n", ".codex/records.jsonl"))
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        conf.rename(conf_dir / "config.toml.broken")
+        broken = run_cli(home, "--only", "meli", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking meli path removes the expected pairs",
+              (before - after) == {("config.toml", "meli_server_password"),
+                                   ("config.toml", "generic_assignment")})
+        check("breaking meli path makes --only meli empty",
+              broken.returncode == 0 and not after)
+
+
 def test_httpie() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -1677,6 +1714,7 @@ def main() -> int:
     test_harlequin()
     test_sq()
     test_usql()
+    test_meli()
     test_remmina()
     test_httpie()
     test_toot()
