@@ -4364,6 +4364,31 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # tin NNTP passwords have no format prefix
+        # of their own: the tin documentation
+        # (tin(1) / tin(5) and the tin AUTHINFO
+        # authentication note, verified 2026-12-13)
+        # documents the file ~/.newsauth in the home
+        # directory, whose lines have the shape
+        # `nntpserver password [user]`, so the NNTP
+        # server password sits in cleartext as the
+        # second field of the line (tin warns when
+        # the file permissions are not 0600 but
+        # still uses it). This pattern is anchored
+        # on that line shape (the capture needs at
+        # least eight password characters); the
+        # scan_bytes path guard restricts it to the
+        # documented .newsauth path only. A
+        # pre-implementation probe confirmed no
+        # existing pattern catches this line once
+        # the file is scanned.
+        "tin_password",
+        re.compile(
+            rb"(?im)^[ \t]*\S+[ \t]+[\"']?([A-Za-z0-9][A-Za-z0-9._\-!#%^*+~]{7,})[\"']?(?:[ \t]+\S+)?[ \t]*\r?$"
+        ),
+        1,
+    ),
+    (
         # slrn NNTP passwords have no format prefix
         # of their own: the slrn reference manual
         # (verified 2026-12-13) documents the
@@ -6165,6 +6190,8 @@ def scan_bytes(
         if name == "senpai_password" and path != ".config/senpai/senpai.scfg":
             continue
         if name == "slrn_password" and path != ".slrnrc":
+            continue
+        if name == "tin_password" and path != ".newsauth":
             continue
         if name == "usql_dsn_password" and path != ".config/usql/config.yaml":
             continue
@@ -8993,6 +9020,29 @@ def iter_slrn_targets(home: Path):
     documentation-based.
     """
     candidate = home / ".slrnrc"
+    if candidate.is_file():
+        yield candidate
+
+
+def iter_tin_targets(home: Path):
+    """Yield the per-user tin NNTP authentication file.
+
+    Per the tin documentation (tin(1) / tin(5)
+    and the tin AUTHINFO authentication note,
+    verified 2026-12-13), tin reads ~/.newsauth
+    in the home directory, whose lines have the
+    shape `nntpserver password [user]`, so the
+    NNTP server password is held in cleartext as
+    the second field (tin warns when the file
+    permissions are not 0600 but still uses it).
+    No existing target reached this file. The
+    stored password is caught by the tin_password
+    pattern anchored on the line shape and
+    guarded to this path. No local .newsauth
+    existed on kohaku-01, so the fixture layout
+    is documentation-based.
+    """
+    candidate = home / ".newsauth"
     if candidate.is_file():
         yield candidate
 
@@ -15350,6 +15400,12 @@ def run(
             targets.extend(slrn_files)
         else:
             print("note: slrn config not found, skipped", file=sys.stderr)
+    if only in (None, "tin"):
+        tin_files = list(iter_tin_targets(home))
+        if tin_files:
+            targets.extend(tin_files)
+        else:
+            print("note: tin config not found, skipped", file=sys.stderr)
     if only in (None, "meli"):
         meli_files = list(iter_meli_targets(home))
         if meli_files:
@@ -16953,6 +17009,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("meli")
     only_argument.choices.append("senpai")
     only_argument.choices.append("slrn")
+    only_argument.choices.append("tin")
     only_argument.choices.append("httpie")
     only_argument.choices.append("pip")
     only_argument.choices.append("cloudflared")

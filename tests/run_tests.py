@@ -949,6 +949,40 @@ def test_slrn() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_tin() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        conf = home / ".newsauth"
+        conf.write_text(
+            "news.example.com " + DUMMIES["tin_password"] + " fixture\n"
+            "news2.example.com short\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "tin", "--json")
+        if result.returncode not in (0, 1):
+            check("--only tin accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "tin_password"]
+        check("tin detects the NNTP password value", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == ".newsauth" for f in matches))
+        check("tin values are masked",
+              DUMMIES["tin_password"] not in result.stdout)
+        check("tin pattern does not affect other targets",
+              "tin_password" not in trace_leftover.scan_bytes(
+                  b"news.example.com " + DUMMIES["tin_password"].encode() + b" fixture\n", ".codex/records.jsonl"))
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        conf.rename(home / ".newsauth.broken")
+        broken = run_cli(home, "--only", "tin", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking tin path removes the expected pair",
+              (before - after) == {(".newsauth", "tin_password")})
+        check("breaking tin path makes --only tin empty",
+              broken.returncode == 0 and not after)
+
+
 def test_httpie() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -1793,6 +1827,7 @@ def main() -> int:
     test_meli()
     test_senpai()
     test_slrn()
+    test_tin()
     test_remmina()
     test_httpie()
     test_toot()

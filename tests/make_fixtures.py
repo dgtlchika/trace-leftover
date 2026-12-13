@@ -54,6 +54,7 @@ DUMMIES: dict[str, str] = {
     "meli_server_password": "Ml" * 20,
     "senpai_password": "Sp" * 20,
     "slrn_password": "Sl" * 20,
+    "tin_password": "Tn" * 20,
     "httpie_session_authorization": "Basic " + "QWx" * 12,
     "cloudflared_tunnel_secret": "Q2" * 21 + "Q=",
     "remmina_password": "Rm" * 20,
@@ -2658,6 +2659,14 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "address irc.libera.chat\n"
         "nickname fixture\n"
         "password " + DUMMIES["senpai_password"] + "\n",
+        encoding="utf-8",
+    )
+    # --- tin (tin): ~/.newsauth
+    # Per the tin documentation, tin reads
+    # ~/.newsauth, whose lines hold the NNTP
+    # password in cleartext as the second field.
+    (root / ".newsauth").write_text(
+        "news.example.com " + DUMMIES["tin_password"] + " fixture\n",
         encoding="utf-8",
     )
     # --- slrn (slrn): ~/.slrnrc
@@ -6203,6 +6212,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.toml", "generic_assignment"),
     ("senpai.scfg", "senpai_password"),
     (".slrnrc", "slrn_password"),
+    (".newsauth", "tin_password"),
     ("senpai.scfg", "msmtp_password"),
     ("senpai.scfg", "mpop_password"),
     ("senpai.scfg", "fetchmail_password"),
