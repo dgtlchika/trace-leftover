@@ -6489,6 +6489,84 @@ KAFKACTL_VALUE = re.compile(
     rb"""^(?:"((?:\\.|[^"\\])*)"|'((?:''|[^'])*)'|([^#].*?))"""
     rb"""[ \t]*(?:[ \t]+#.*)?$"""
 )
+KAFKACTL_FLOW_TOKEN = re.compile(
+    rb"""(?P<space>\s+|\#[^\r\n]*)|"""
+    rb""""(?P<double>(?:\\.|[^"\\])*)"|'(?P<single>(?:''|[^'])*)'|"""
+    rb"""(?P<punct>[{}\[\],:])|"""
+    rb"""(?P<plain>(?:[^\s{}\[\],:'"]|:(?![\s{}\[\],]))+"""
+    rb"""(?:[ \t]+(?![#{}\[\],:])(?:[^\s{}\[\],:'"]|:(?![\s{}\[\],]))+)*)"""
+)
+
+
+def is_kafkactl_credential(parents: list[bytes], key: bytes) -> bool:
+    return (
+        len(parents) == 3 and parents[0] == b"contexts"
+        and ((parents[2] in (b"sasl", b"registry", b"schemaRegistry") and key == b"password")
+             or (parents[2] == b"tls" and key == b"certKeyPassphrase"))
+    ) or (
+        len(parents) == 4 and parents[0] == b"contexts"
+        and parents[2:] == [b"schemaRegistry", b"tls"]
+        and key == b"certKeyPassphrase"
+    )
+
+
+def iter_kafkactl_flow(data: bytes, parents: list[bytes]):
+    """Yield scalar credentials in a YAML flow mapping."""
+    tokens = [m for m in KAFKACTL_FLOW_TOKEN.finditer(data) if m.lastgroup != "space"]
+    pos = 0
+
+    def parse_mapping(path):
+        nonlocal pos
+        if pos >= len(tokens) or tokens[pos].group() != b"{":
+            raise ValueError
+        pos += 1
+        result = []
+        while pos < len(tokens) and tokens[pos].group() != b"}":
+            key = tokens[pos]
+            if key.lastgroup not in ("plain", "single", "double"):
+                raise ValueError
+            pos += 1
+            if pos >= len(tokens) or tokens[pos].group() != b":":
+                raise ValueError
+            pos += 1
+            name = key.group(key.lastgroup)
+            if pos < len(tokens) and tokens[pos].group() == b"{":
+                result.extend(parse_mapping(path + [name]))
+            elif pos < len(tokens) and tokens[pos].group() == b"[":
+                depth = 1
+                pos += 1
+                while pos < len(tokens) and depth:
+                    if tokens[pos].group() == b"[":
+                        depth += 1
+                    elif tokens[pos].group() == b"]":
+                        depth -= 1
+                    pos += 1
+                if depth:
+                    raise ValueError
+            elif pos < len(tokens) and tokens[pos].lastgroup in ("plain", "single", "double"):
+                value = tokens[pos]
+                secret = value.group(value.lastgroup)
+                if (is_kafkactl_credential(path, name) and secret
+                        and (value.lastgroup != "plain" or secret.lower() not in (b"null", b"~"))):
+                    result.append((value, value.lastgroup))
+                pos += 1
+            elif pos < len(tokens) and tokens[pos].group() in (b",", b"}"):
+                pass
+            else:
+                raise ValueError
+            if pos < len(tokens) and tokens[pos].group() == b",":
+                pos += 1
+            elif pos >= len(tokens) or tokens[pos].group() != b"}":
+                raise ValueError
+        if pos >= len(tokens):
+            raise ValueError
+        pos += 1
+        return result
+
+    try:
+        yield from parse_mapping(parents)
+    except ValueError:
+        return
 
 
 def iter_kafkactl_credentials(data: bytes):
@@ -6496,9 +6574,10 @@ def iter_kafkactl_credentials(data: bytes):
     stack: list[tuple[int, bytes]] = []
     block_indent = None
     block_credential = False
-    for line in data.splitlines():
+    lines = iter(data.splitlines())
+    for line in lines:
         stripped = line.lstrip(b" ")
-        if not stripped or stripped.startswith(b"#"):
+        if not stripped:
             continue
         indent = len(line) - len(stripped)
         if block_indent is not None:
@@ -6510,6 +6589,8 @@ def iter_kafkactl_credentials(data: bytes):
                         block_credential = False
                 continue
             block_indent = None
+        if stripped.startswith(b"#"):
+            continue
         match = KAFKACTL_LINE.match(line)
         if not match:
             continue
@@ -6518,25 +6599,35 @@ def iter_kafkactl_credentials(data: bytes):
         key = next(part for part in match.group(2, 3, 4) if part is not None).strip()
         value = match.group(5).strip()
         parents = [entry[1] for entry in stack]
-        credential = (
-            len(parents) == 3 and parents[0] == b"contexts"
-            and ((parents[2] in (b"sasl", b"registry", b"schemaRegistry") and key == b"password")
-                 or (parents[2] == b"tls" and key == b"certKeyPassphrase"))
-        ) or (
-            len(parents) == 4 and parents[0] == b"contexts"
-            and parents[2:] == [b"schemaRegistry", b"tls"]
-            and key == b"certKeyPassphrase"
-        )
+        credential = is_kafkactl_credential(parents, key)
         if re.fullmatch(rb"[|>][+-]?[1-9]?(?:[ \t]+#.*)?", value):
             block_indent, block_credential = indent, credential
+        elif value.startswith(b"{"):
+            flow_lines = [value]
+            depth = 0
+            while flow_lines:
+                depth += sum(1 if m.group() == b"{" else -1 if m.group() == b"}" else 0
+                             for m in KAFKACTL_FLOW_TOKEN.finditer(flow_lines[-1])
+                             if m.lastgroup == "punct")
+                if depth <= 0:
+                    break
+                try:
+                    flow_lines.append(next(lines))
+                except StopIteration:
+                    break
+            yield from iter_kafkactl_flow(b"\n".join(flow_lines), parents + [key])
         elif not value or value.startswith(b"#"):
             stack.append((indent, key))
         elif credential:
             scalar = KAFKACTL_VALUE.match(value)
             if scalar:
                 group = next(i for i in (1, 2, 3) if scalar.group(i) is not None)
-                secret = scalar.group(group).strip()
-                if secret and (group != 3 or secret.lower() not in (b"null", b"~")):
+                secret = scalar.group(group)
+                if group == 3:
+                    secret = secret.strip()
+                if secret and (group != 3 or (
+                    secret.lower() not in (b"null", b"~") and not secret.startswith((b"[", b"{"))
+                )):
                     yield scalar, group
 
 
