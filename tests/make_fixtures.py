@@ -76,6 +76,7 @@ DUMMIES: dict[str, str] = {
     "mongosh_uri_password": "Mo" * 20,
     "psql_uri_password": "Ps" * 20,
     "rediscli_auth_password": "Re" * 20,
+    "cvs_password": "Cv" * 20,
     "flexget_password": "Fg" * 20,
     "spotifyd_password": "Sp" * 20,
     "authinfo_password": "@Ai" * 8,
@@ -2916,6 +2917,21 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         'AUTH default '
         + DUMMIES["rediscli_auth_password"]
         + '\n',
+        encoding="utf-8",
+    )
+    # --- cvs (cvs): ~/.cvspass
+    # Per the CVS manual (1.11.23, section 2.9.3),
+    # `cvs login` permanently records the pserver
+    # password in $HOME/.cvspass, one repository per
+    # line, in a trivial encoding of the cleartext
+    # prefixed with the letter A. Both the current
+    # "/1 "-prefixed line format and the older format
+    # without the version prefix are planted.
+    (root / ".cvspass").write_text(
+        "/1 :pserver:fixtureuser@cvs.example.org:/usr/local/cvsroot A"
+        + DUMMIES["cvs_password"] + "\n"
+        ":pserver:fixtureuser@cvs.example.org:/usr/local/cvsroot A"
+        + DUMMIES["cvs_password"] + "\n",
         encoding="utf-8",
     )
     # --- flexget (flexget): ~/.flexget/config.yml and
@@ -6252,6 +6268,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("credentials", "rubygems_api_token"),
     ("NuGet.Config", "nuget_api_key"),
     ("credentials.toml", "generic_assignment"),
+    (".cvspass", "cvs_password"),
     ("config.yml", "generic_assignment"),
     ("config.toml", "stripe_secret_key"),
     (".sentryclirc", "sentry_auth_token"),

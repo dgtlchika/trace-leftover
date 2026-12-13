@@ -4687,6 +4687,37 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # CVS pserver passwords are stored by the
+        # client in ~/.cvspass. Per the CVS manual
+        # (Concurrent Versions System 1.11.23,
+        # section 2.9.3, verified 2026-12-13), after a
+        # successful `cvs login` the password is
+        # permanently recorded, by default in the file
+        # $HOME/.cvspass (the CVS_PASSFILE environment
+        # variable can override the location), one
+        # repository per line, in the form
+        # "/1 :pserver:user@host:/path A<scrambled>"
+        # (the "/1" version prefix is absent in the
+        # older format). The manual states the
+        # passwords are not stored in cleartext but in
+        # a trivial encoding of the cleartext that
+        # "will not prevent even a naive attacker from
+        # gaining the password" -- the scrambled value
+        # is prefixed with the letter A. This pattern
+        # is anchored on that exact line shape and
+        # captures the scrambled value without the A
+        # prefix; the scan_bytes path guard restricts
+        # it to the .cvspass path only. A
+        # pre-implementation probe confirmed that, with
+        # the existing path guards applied, no existing
+        # pattern fires on such a line under that path.
+        "cvs_password",
+        re.compile(
+            rb"(?m)^(?:/1 )?:pserver:[^ \t\r\n]+ A([!-~]{8,})\r?$"
+        ),
+        1,
+    ),
+    (
         # fdm passwords have no format prefix of their
         # own: the fdm(1) manual page (verified
         # 2026-12-13) names ~/.fdm.conf as the default
@@ -6363,6 +6394,8 @@ def scan_bytes(
         if name == "poezio_password" and path != ".config/poezio/poezio.cfg":
             continue
         if name == "rediscli_auth_password" and path != ".rediscli_history":
+            continue
+        if name == "cvs_password" and path != ".cvspass":
             continue
         if name == "fdm_password" and path != ".fdm.conf":
             continue
@@ -9652,6 +9685,32 @@ def iter_rediscli_targets(home: Path):
     layout is documentation-based.
     """
     candidate = home / ".rediscli_history"
+    if candidate.is_file():
+        yield candidate
+
+
+def iter_cvs_targets(home: Path):
+    """Yield the CVS password file.
+
+    Per the CVS manual (Concurrent Versions System
+    1.11.23, section 2.9.3, verified 2026-12-13),
+    after a successful `cvs login` the pserver
+    password is permanently recorded, by default in
+    $HOME/.cvspass (CVS_PASSFILE can override the
+    location; only the documented default path is
+    scanned). The passwords are held in a trivial
+    encoding of the cleartext that the manual itself
+    says will not prevent even a naive attacker from
+    gaining the password, so a leftover .cvspass is
+    effectively a plaintext password store. No
+    existing target reached this file. The scrambled
+    values are caught by the dedicated cvs_password
+    pattern, anchored on the documented line shape
+    and guarded to this path. No local .cvspass
+    existed on kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    candidate = home / ".cvspass"
     if candidate.is_file():
         yield candidate
 
@@ -15917,6 +15976,12 @@ def run(
             targets.extend(rediscli_files)
         else:
             print("note: redis-cli history not found, skipped", file=sys.stderr)
+    if only in (None, "cvs"):
+        cvs_files = list(iter_cvs_targets(home))
+        if cvs_files:
+            targets.extend(cvs_files)
+        else:
+            print("note: cvs password file not found, skipped", file=sys.stderr)
     if only in (None, "flexget"):
         flexget_files = list(iter_flexget_targets(home))
         if flexget_files:
@@ -17447,6 +17512,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("mongosh")
     only_argument.choices.append("psql")
     only_argument.choices.append("redis-cli")
+    only_argument.choices.append("cvs")
     only_argument.choices.append("flexget")
     only_argument.choices.append("spotifyd")
     parser.add_argument(

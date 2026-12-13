@@ -1757,6 +1757,39 @@ def test_rediscli() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_cvs() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        passfile = home / ".cvspass"
+        body = (
+            "/1 :pserver:fixtureuser@cvs.example.org:/usr/local/cvsroot A"
+            + DUMMIES["cvs_password"] + "\n"
+            ":pserver:fixtureuser@cvs.example.org:/usr/local/cvsroot A"
+            + DUMMIES["cvs_password"] + "\n"
+        )
+        passfile.write_text(body, encoding="utf-8")
+        result = run_cli(home, "--only", "cvs", "--json")
+        if result.returncode not in (0, 1):
+            check("--only cvs accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "cvs_password"]
+        check("cvs detects the scrambled passwords in both line formats",
+              result.returncode == 1 and len(matches) == 1
+              and matches[0]["count"] == 2
+              and Path(matches[0]["path"]).name == ".cvspass")
+        check("cvs values are masked", DUMMIES["cvs_password"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        passfile.rename(home / ".cvspass.broken")
+        broken = run_cli(home, "--only", "cvs", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking cvs path removes the expected pairs",
+              (before - after) == {(".cvspass", "cvs_password")})
+        check("breaking cvs path makes --only cvs empty",
+              broken.returncode == 0 and not after)
+
+
 def test_flexget() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -2145,6 +2178,7 @@ def main() -> int:
     test_mongosh()
     test_psql()
     test_rediscli()
+    test_cvs()
     test_flexget()
     test_spotifyd()
     test_legendary()
