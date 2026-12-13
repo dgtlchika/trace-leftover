@@ -22,6 +22,7 @@ In other words: "deleted" sessions can leave secrets behind. This tool exists to
 - **Remmina (remmina)** — scan top-level `~/.local/share/remmina/*.remmina` connection files for non-empty stored passwords, reported masked without decryption. *(Unreleased)*
 - **conda (conda)** — scan `~/.condarc` for channel URL path tokens and embedded userinfo passwords. *(Unreleased)*
 - **HTTPie (httpie)** — scan `~/.config/httpie/sessions/` for persisted `Authorization` header values in each host's `session.json`, with masked output. *(Unreleased)*
+- **xh (xh)** — scan named JSON sessions under `~/.config/xh/sessions/` for persisted authorization headers, authentication values and cookies, with masked output. *(Unreleased)*
 - **Kodi (kodi)** — scan `~/.kodi/userdata/passwords.xml` for passwords embedded in network source URLs. *(Unreleased)*
 - **toot (toot)** — scan `~/.config/toot/config.json` for plaintext Mastodon account `access_token` values. *(Unreleased)*
 - **cloudflared (cloudflared)** — scan top-level `~/.cloudflared/*.json` tunnel credential files for plaintext `TunnelSecret` values. *(Unreleased)*
