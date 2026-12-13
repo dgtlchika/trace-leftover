@@ -55,6 +55,7 @@ DUMMIES: dict[str, str] = {
     "senpai_password": "Sp" * 20,
     "slrn_password": "Sl" * 20,
     "tin_password": "Tn" * 20,
+    "pan_password": "Pn" * 20,
     "httpie_session_authorization": "Basic " + "QWx" * 12,
     "cloudflared_tunnel_secret": "Q2" * 21 + "Q=",
     "remmina_password": "Rm" * 20,
@@ -2659,6 +2660,17 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "address irc.libera.chat\n"
         "nickname fixture\n"
         "password " + DUMMIES["senpai_password"] + "\n",
+        encoding="utf-8",
+    )
+    # --- Pan (pan): ~/.pan2/servers.xml
+    # Per pan(1), PAN_HOME defaults to ~/.pan2
+    # and servers.xml holds the server password
+    # in a <password> element in cleartext.
+    pan_dir = root / ".pan2"
+    pan_dir.mkdir(parents=True, exist_ok=True)
+    (pan_dir / "servers.xml").write_text(
+        "<server><username>fixture</username><password>"
+        + DUMMIES["pan_password"] + "</password></server>\n",
         encoding="utf-8",
     )
     # --- tin (tin): ~/.newsauth
@@ -6213,6 +6225,10 @@ EXPECTED: set[tuple[str, str]] = {
     ("senpai.scfg", "senpai_password"),
     (".slrnrc", "slrn_password"),
     (".newsauth", "tin_password"),
+    ("servers.xml", "pan_password"),
+    ("servers.xml", "maven_settings_password"),
+    ("servers.xml", "clickhouse_password"),
+    ("servers.xml", "pidgin_password"),
     ("senpai.scfg", "msmtp_password"),
     ("senpai.scfg", "mpop_password"),
     ("senpai.scfg", "fetchmail_password"),

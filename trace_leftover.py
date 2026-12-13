@@ -4364,6 +4364,33 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Pan NNTP passwords: the pan(1) man page
+        # (verified 2026-12-13) documents PAN_HOME
+        # defaulting to $HOME/.pan2, and Pan stores
+        # each news server in .pan2/servers.xml,
+        # whose <password> element holds the server
+        # password in cleartext when the desktop
+        # keyring is not used (with keyring storage
+        # the element instead holds the placeholder
+        # HANDLED_BY_GNOME_KEYRING). This pattern is anchored
+        # on the <password> element shape (the
+        # capture needs at least eight password
+        # characters); the scan_bytes path guard
+        # restricts it to the documented
+        # .pan2/servers.xml path only. A
+        # pre-implementation probe confirmed the
+        # same line is also caught by the
+        # maven_settings_password,
+        # clickhouse_password and pidgin_password
+        # patterns once the file is scanned, so
+        # all four pairs are recorded as expected.
+        "pan_password",
+        re.compile(
+            rb"<password>([A-Za-z0-9][A-Za-z0-9._\-!#%^*+~]{7,})</password>"
+        ),
+        1,
+    ),
+    (
         # tin NNTP passwords have no format prefix
         # of their own: the tin documentation
         # (tin(1) / tin(5) and the tin AUTHINFO
@@ -6192,6 +6219,8 @@ def scan_bytes(
         if name == "slrn_password" and path != ".slrnrc":
             continue
         if name == "tin_password" and path != ".newsauth":
+            continue
+        if name == "pan_password" and path != ".pan2/servers.xml":
             continue
         if name == "usql_dsn_password" and path != ".config/usql/config.yaml":
             continue
@@ -9020,6 +9049,31 @@ def iter_slrn_targets(home: Path):
     documentation-based.
     """
     candidate = home / ".slrnrc"
+    if candidate.is_file():
+        yield candidate
+
+
+def iter_pan_targets(home: Path):
+    """Yield the per-user Pan news server file.
+
+    Per the pan(1) man page (verified
+    2026-12-13), Pan's user data directory
+    PAN_HOME defaults to $HOME/.pan2, and Pan
+    stores each news server in servers.xml in
+    that directory, whose <password> element
+    holds the server password in cleartext when
+    the desktop keyring is not used (with
+    keyring storage the element instead holds
+    the placeholder HANDLED_BY_GNOME_KEYRING).
+    No existing target reached this file. The
+    stored password is caught by the
+    pan_password pattern anchored on the
+    <password> element and guarded to this
+    path. No local .pan2/servers.xml existed on
+    kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    candidate = home / ".pan2" / "servers.xml"
     if candidate.is_file():
         yield candidate
 
@@ -15400,6 +15454,12 @@ def run(
             targets.extend(slrn_files)
         else:
             print("note: slrn config not found, skipped", file=sys.stderr)
+    if only in (None, "pan"):
+        pan_files = list(iter_pan_targets(home))
+        if pan_files:
+            targets.extend(pan_files)
+        else:
+            print("note: pan config not found, skipped", file=sys.stderr)
     if only in (None, "tin"):
         tin_files = list(iter_tin_targets(home))
         if tin_files:
@@ -17010,6 +17070,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("senpai")
     only_argument.choices.append("slrn")
     only_argument.choices.append("tin")
+    only_argument.choices.append("pan")
     only_argument.choices.append("httpie")
     only_argument.choices.append("pip")
     only_argument.choices.append("cloudflared")

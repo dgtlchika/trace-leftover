@@ -949,6 +949,43 @@ def test_slrn() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_pan() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        pan_dir = home / ".pan2"
+        pan_dir.mkdir(parents=True, exist_ok=True)
+        conf = pan_dir / "servers.xml"
+        conf.write_text(
+            "<server><username>fixture</username><password>"
+            + DUMMIES["pan_password"] + "</password></server>\n"
+            "<server><password>short</password></server>\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "pan", "--json")
+        if result.returncode not in (0, 1):
+            check("--only pan accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "pan_password"]
+        check("pan detects the NNTP password value", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == "servers.xml" for f in matches))
+        check("pan values are masked",
+              DUMMIES["pan_password"] not in result.stdout)
+        check("pan pattern does not affect other targets",
+              "pan_password" not in trace_leftover.scan_bytes(
+                  b"<password>" + DUMMIES["pan_password"].encode() + b"</password>", ".codex/records.jsonl"))
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        conf.rename(pan_dir / "servers.xml.broken")
+        broken = run_cli(home, "--only", "pan", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking pan path removes the expected pairs",
+              (before - after) == {("servers.xml", "pan_password"), ("servers.xml", "maven_settings_password"), ("servers.xml", "clickhouse_password"), ("servers.xml", "pidgin_password")})
+        check("breaking pan path makes --only pan empty",
+              broken.returncode == 0 and not after)
+
+
 def test_tin() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -1828,6 +1865,7 @@ def main() -> int:
     test_senpai()
     test_slrn()
     test_tin()
+    test_pan()
     test_remmina()
     test_httpie()
     test_toot()
