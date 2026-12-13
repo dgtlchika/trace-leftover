@@ -34,6 +34,9 @@ DUMMIES: dict[str, str] = {
     "mailrc_password": "Mr" * 12,
     "mailrc_machine_password": "Mm" * 12,
     "clash_proxy_password": "Cl" * 12,
+    "kafkactl_sasl_password": "Ks" * 12,
+    "kafkactl_tls_passphrase": "Kt" * 12,
+    "kafkactl_registry_password": "Kr" * 12,
     "cloudmonkey_apikey": "Ca" * 20,
     "cloudmonkey_secretkey": "Cs" * 20,
     "cloudmonkey_password": "Cw" * 12,
@@ -486,6 +489,22 @@ def _jsonl_line(text: str) -> str:
 
 def build_fixture_home(root: Path) -> dict[str, str]:
     """Create the fixture tree under `root`. Returns DUMMIES."""
+    kafkactl = root / ".config" / "kafkactl" / "config.yml"
+    kafkactl.parent.mkdir(parents=True)
+    kafkactl.write_text(
+        "contexts:\n"
+        "  local:\n"
+        "    brokers:\n"
+        "      - localhost:9092\n"
+        "  remote:\n"
+        "    sasl:\n"
+        "      password: " + DUMMIES["kafkactl_sasl_password"] + "\n"
+        "    tls:\n"
+        "      certKeyPassphrase: " + DUMMIES["kafkactl_tls_passphrase"] + "\n"
+        "    registry:\n"
+        "      password: " + DUMMIES["kafkactl_registry_password"] + "\n",
+        encoding="utf-8",
+    )
     # --- Codex: session rollout JSONL -------------------------------------
     codex_sessions = root / ".codex" / "sessions" / "2026" / "01" / "01"
     codex_sessions.mkdir(parents=True)
@@ -6338,6 +6357,7 @@ def build_fixture_home(root: Path) -> dict[str, str]:
 
 # Expected (file name, pattern) pairs the scanner must report.
 EXPECTED: set[tuple[str, str]] = {
+    ("config.yml", "kafkactl_credential"),
     ("config", "cloudmonkey_apikey"),
     ("config", "cloudmonkey_secretkey"),
     ("config", "cloudmonkey_password"),

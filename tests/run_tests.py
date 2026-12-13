@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -319,6 +320,88 @@ def test_pip() -> None:
                   broken.returncode == 1 and before - after == {(str(path), "pip_index_password")}
                   and not after - before)
             broken_path.rename(path)
+
+
+def test_kafkactl() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        build_fixture_home(home)
+        config = home / ".config" / "kafkactl" / "config.yml"
+        result = run_cli(home, "--only", "kafkactl", "--json")
+        if result.returncode not in (0, 1):
+            check("--only kafkactl accepts the selector", False, result.stderr)
+            return
+        matches = [f for f in json.loads(result.stdout)["findings"]
+                   if f["pattern"] == "kafkactl_credential"]
+        secrets = [DUMMIES["kafkactl_" + key] for key in
+                   ("sasl_password", "tls_passphrase", "registry_password")]
+        check("kafkactl detects all context credentials",
+              result.returncode == 1 and len(matches) == 1 and matches[0]["count"] == 3
+              and matches[0]["samples"] == [trace_leftover.mask(s.encode()) for s in secrets])
+        human = run_cli(home, "--only", "kafkactl")
+        check("kafkactl values are masked in JSON and human output",
+              all(s not in result.stdout and s not in human.stdout for s in secrets))
+        check("kafkactl pattern is path guarded",
+              "kafkactl_credential" not in trace_leftover.scan_bytes(
+                  config.read_bytes(), ".config/other/config.yml"))
+
+        content = (
+            "password: outside\ncontexts:\n"
+            "  anonymous:\n    brokers: [localhost:9092]\n"
+            "    sasl:\n      password: ''\n"
+            "  remote:\n"
+            "    sasl:\n      password: \"short#value\" # comment\n"
+            "    tls:\n      certKeyPassphrase: 'phrase with spaces'\n"
+            "    registry:\n      password: null\n"
+            "    schemaRegistry:\n      password: registry#value # comment\n"
+            "      tls:\n        certKeyPassphrase: >-\n          block-secret\n"
+            "    unrelated:\n      password: outside\n"
+            "    description: |\n      sasl:\n        password: decoy\n"
+            "other:\n  sasl:\n    password: outside\n"
+        ).encode()
+        values = [m.group(group) for m, group in trace_leftover.iter_kafkactl_credentials(content)]
+        check("kafkactl respects context paths, YAML scalars and empty values",
+              values == [b"short#value", b"phrase with spaces", b"registry#value", b"block-secret"])
+        flow = (
+            b"contexts: {remote: {brokers: [localhost:9092], sasl: {password: 'flow secret'},\n"
+            b"  tls: {certKeyPassphrase: \"flow#phrase\"}, registry: {password: flow-secret}}}\n"
+        )
+        values = [m.group(group) for m, group in trace_leftover.iter_kafkactl_credentials(flow)]
+        check("kafkactl detects nested and multiline flow mappings",
+              values == [b"flow secret", b"flow#phrase", b"flow-secret"])
+        config.write_bytes(content)
+        for alternate in (home / ".kafkactl" / "config.yml",
+                          home / "AppData" / "Roaming" / "kafkactl" / "config.yml"):
+            alternate.parent.mkdir(parents=True, exist_ok=True)
+            config.rename(alternate)
+            found = run_cli(home, "--only", "kafkactl", "--json")
+            check("kafkactl scans " + str(alternate.relative_to(home)),
+                  any(f["pattern"] == "kafkactl_credential" and f["count"] == 4
+                      for f in json.loads(found.stdout)["findings"]))
+            alternate.rename(config)
+        custom = home / "custom-appdata" / "kafkactl" / "config.yml"
+        custom.parent.mkdir(parents=True)
+        config.rename(custom)
+        old_appdata = os.environ.get("APPDATA")
+        try:
+            os.environ["APPDATA"] = str(custom.parent.parent)
+            found = run_cli(home, "--only", "kafkactl", "--json")
+            check("kafkactl scans custom APPDATA under the selected home",
+                  any(f["pattern"] == "kafkactl_credential" and f["count"] == 4
+                      for f in json.loads(found.stdout)["findings"]))
+        finally:
+            if old_appdata is None:
+                del os.environ["APPDATA"]
+            else:
+                os.environ["APPDATA"] = old_appdata
+        custom.unlink()
+        config.write_text(
+            "contexts:\n  anonymous:\n    sasl:\n      password: []\n"
+            "    registry:\n      password: {}\n", encoding="utf-8")
+        unrelated = home / ".codex" / "unrelated.yml"
+        unrelated.write_bytes(b"contexts:\n  x:\n    sasl:\n      password: " + secrets[0].encode() + b"\n")
+        check("kafkactl skips unrelated YAML files",
+              run_cli(home, "--only", "kafkactl", "--json").returncode == 0)
 
 
 def test_clash() -> None:
@@ -2924,6 +3007,7 @@ def test_opennebula() -> None:
 
 
 def main() -> int:
+    test_kafkactl()
     test_nix()
     test_semgrep()
     test_conda()
