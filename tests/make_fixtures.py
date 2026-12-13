@@ -52,6 +52,7 @@ DUMMIES: dict[str, str] = {
     "sq_dsn_password": "Sq" * 20,
     "usql_dsn_password": "Uq" * 20,
     "meli_server_password": "Ml" * 20,
+    "senpai_password": "Sp" * 20,
     "httpie_session_authorization": "Basic " + "QWx" * 12,
     "cloudflared_tunnel_secret": "Q2" * 21 + "Q=",
     "remmina_password": "Rm" * 20,
@@ -2644,6 +2645,18 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "server_hostname = \"imap.example.com\"\n"
         "server_username = \"fixture_user\"\n"
         "server_password = \"" + DUMMIES["meli_server_password"] + "\"\n",
+        encoding="utf-8",
+    )
+    # --- senpai (senpai): ~/.config/senpai/senpai.scfg
+    # Per senpai(5), senpai reads senpai.scfg in
+    # ~/.config/senpai, and the password directive
+    # holds the SASL password in cleartext.
+    senpai_dir = root / ".config" / "senpai"
+    senpai_dir.mkdir(parents=True, exist_ok=True)
+    (senpai_dir / "senpai.scfg").write_text(
+        "address irc.libera.chat\n"
+        "nickname fixture\n"
+        "password " + DUMMIES["senpai_password"] + "\n",
         encoding="utf-8",
     )
     httpie_sessions = root / ".config" / "httpie" / "sessions"
@@ -6179,6 +6192,11 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.yaml", "database_connection_url"),
     ("config.toml", "meli_server_password"),
     ("config.toml", "generic_assignment"),
+    ("senpai.scfg", "senpai_password"),
+    ("senpai.scfg", "msmtp_password"),
+    ("senpai.scfg", "mpop_password"),
+    ("senpai.scfg", "fetchmail_password"),
+    ("senpai.scfg", "sitecopy_password"),
     (".myclirc", "mycli_dsn_password"),
     (".myclirc", "database_connection_url"),
     ("config", "ytdlp_password"),

@@ -873,6 +873,48 @@ def test_meli() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_senpai() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        conf_dir = home / ".config" / "senpai"
+        conf_dir.mkdir(parents=True)
+        conf = conf_dir / "senpai.scfg"
+        conf.write_text(
+            "address irc.libera.chat\n"
+            "nickname fixture\n"
+            "password " + DUMMIES["senpai_password"] + "\n"
+            "password-cmd gopass show irc/fixture\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "senpai", "--json")
+        if result.returncode not in (0, 1):
+            check("--only senpai accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "senpai_password"]
+        check("senpai detects the SASL password value", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == "senpai.scfg" for f in matches))
+        check("senpai values are masked",
+              DUMMIES["senpai_password"] not in result.stdout)
+        check("senpai pattern does not affect other targets",
+              "senpai_password" not in trace_leftover.scan_bytes(
+                  b"password " + DUMMIES["senpai_password"].encode() + b"\n", ".codex/records.jsonl"))
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        conf.rename(conf_dir / "senpai.scfg.broken")
+        broken = run_cli(home, "--only", "senpai", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking senpai path removes the expected pairs",
+              (before - after) == {("senpai.scfg", "senpai_password"),
+                                   ("senpai.scfg", "msmtp_password"),
+                                   ("senpai.scfg", "mpop_password"),
+                                   ("senpai.scfg", "fetchmail_password"),
+                                   ("senpai.scfg", "sitecopy_password")})
+        check("breaking senpai path makes --only senpai empty",
+              broken.returncode == 0 and not after)
+
+
 def test_httpie() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -1715,6 +1757,7 @@ def main() -> int:
     test_sq()
     test_usql()
     test_meli()
+    test_senpai()
     test_remmina()
     test_httpie()
     test_toot()

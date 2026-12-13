@@ -4338,6 +4338,32 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # senpai SASL passwords have no format prefix
+        # of their own: the senpai documentation
+        # (senpai(5), verified 2026-12-13) documents a
+        # `password` directive holding the SASL
+        # authentication password, and describes
+        # `password-cmd` as the alternative to
+        # providing that password directly in
+        # plaintext, so the password sits in cleartext
+        # as the directive's value in the scfg config.
+        # This pattern is anchored on that directive
+        # line shape (the `password-cmd` line cannot
+        # match: a hyphen, not whitespace, follows the
+        # word `password`); the scan_bytes path guard
+        # restricts it to the documented senpai config
+        # path only. The same line is also caught by
+        # the msmtp_password, mpop_password,
+        # fetchmail_password and sitecopy_password
+        # patterns once the file is scanned (verified
+        # by a pre-implementation probe).
+        "senpai_password",
+        re.compile(
+            rb"(?im)^[ \t]*password[ \t]+[\"']?([A-Za-z0-9][A-Za-z0-9._\-!#%^*+~]{7,})[\"']?[ \t]*\r?$"
+        ),
+        1,
+    ),
+    (
         # MPD access passwords have no format prefix of
         # their own: the mpd.conf(5) manual (verified
         # 2026-12-13) shows the password parameter holds
@@ -6110,6 +6136,8 @@ def scan_bytes(
         if name == "sq_dsn_password" and path != ".config/sq/sq.yml":
             continue
         if name == "meli_server_password" and path != ".config/meli/config.toml":
+            continue
+        if name == "senpai_password" and path != ".config/senpai/senpai.scfg":
             continue
         if name == "usql_dsn_password" and path != ".config/usql/config.yaml":
             continue
@@ -8892,6 +8920,29 @@ def iter_meli_targets(home: Path):
     fixture layout is documentation-based.
     """
     candidate = home / ".config" / "meli" / "config.toml"
+    if candidate.is_file():
+        yield candidate
+
+
+def iter_senpai_targets(home: Path):
+    """Yield the per-user senpai configuration file.
+
+    Per the senpai documentation (senpai(1) and
+    senpai(5), verified 2026-12-13), senpai reads
+    an scfg config file at $XDG_CONFIG_HOME/senpai/
+    senpai.scfg (~/.config/senpai/senpai.scfg when
+    XDG_CONFIG_HOME is unset), and its `password`
+    directive holds the SASL authentication
+    password directly in plaintext (password-cmd is
+    the documented alternative). No existing target
+    reached this file. The stored password is
+    caught by the senpai_password pattern anchored
+    on the directive line and guarded to this
+    path. No local senpai config existed on
+    kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    candidate = home / ".config" / "senpai" / "senpai.scfg"
     if candidate.is_file():
         yield candidate
 
@@ -15237,6 +15288,12 @@ def run(
             targets.extend(usql_files)
         else:
             print("note: usql config not found, skipped", file=sys.stderr)
+    if only in (None, "senpai"):
+        senpai_files = list(iter_senpai_targets(home))
+        if senpai_files:
+            targets.extend(senpai_files)
+        else:
+            print("note: senpai config not found, skipped", file=sys.stderr)
     if only in (None, "meli"):
         meli_files = list(iter_meli_targets(home))
         if meli_files:
@@ -16838,6 +16895,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("sq")
     only_argument.choices.append("usql")
     only_argument.choices.append("meli")
+    only_argument.choices.append("senpai")
     only_argument.choices.append("httpie")
     only_argument.choices.append("pip")
     only_argument.choices.append("cloudflared")
