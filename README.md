@@ -19,6 +19,7 @@ In other words: "deleted" sessions can leave secrets behind. This tool exists to
 
 ## Scope
 
+- **Nix (nix)** — scan `~/.config/nix/nix.conf` for `access-tokens` host/token pairs, reporting hosts with masked tokens. *(Unreleased)*
 - **Remmina (remmina)** — scan top-level `~/.local/share/remmina/*.remmina` connection files for non-empty stored passwords, reported masked without decryption. *(Unreleased)*
 - **conda (conda)** — scan `~/.condarc` for channel URL path tokens and embedded userinfo passwords. *(Unreleased)*
 - **HTTPie (httpie)** — scan `~/.config/httpie/sessions/` for persisted `Authorization` header values in each host's `session.json`, with masked output. *(Unreleased)*
