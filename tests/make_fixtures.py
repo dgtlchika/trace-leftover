@@ -46,6 +46,7 @@ DUMMIES: dict[str, str] = {
     "twurl_secret": "Ss" * 25,
     "cmus_passwd": "Cm" * 20,
     "ytdlp_password": "Yd" * 20,
+    "mycli_dsn_password": "Mc" * 20,
     "httpie_session_authorization": "Basic " + "QWx" * 12,
     "cloudflared_tunnel_secret": "Q2" * 21 + "Q=",
     "remmina_password": "Rm" * 20,
@@ -2562,6 +2563,17 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (root / ".config" / "yt-dlp" / "config").write_text(
         "--ignore-errors\n"
         "--password " + DUMMIES["ytdlp_password"] + "\n",
+        encoding="utf-8",
+    )
+    # --- mycli (mycli): ~/.myclirc
+    # Per the mycli documentation, server connections
+    # can be stored as DSN aliases in the [alias_dsn]
+    # section of ~/.myclirc, in the form
+    # mysql://user:password@host:port/db, with the
+    # password in cleartext in the URL userinfo.
+    (root / ".myclirc").write_text(
+        "[alias_dsn]\n"
+        "fixturedb = mysql://fixture_user:" + DUMMIES["mycli_dsn_password"] + "@localhost:3306/fixturedb\n",
         encoding="utf-8",
     )
     httpie_sessions = root / ".config" / "httpie" / "sessions"
@@ -6087,6 +6099,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".ecmwfapirc", "ecmwfapi_key"),
     (".twurlrc", "twurl_credential"),
     (".twurlrc", "generic_assignment"),
+    (".myclirc", "mycli_dsn_password"),
+    (".myclirc", "database_connection_url"),
     ("config", "ytdlp_password"),
     ("config", "fetchmail_password"),
     ("rc", "cmus_passwd"),

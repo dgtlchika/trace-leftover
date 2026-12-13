@@ -4213,6 +4213,26 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # mycli DSN passwords have no format prefix of
+        # their own: the mycli documentation (mycli.net
+        # connection / configuration pages, verified
+        # 2026-12-13) documents that server connections
+        # can be stored as DSN aliases in the [alias_dsn]
+        # section of ~/.myclirc (or the XDG layout
+        # ~/.config/mycli/myclirc), in the form
+        # mysql://user:password@host:port/db, so the
+        # password sits in cleartext in the URL userinfo.
+        # This pattern is anchored on that DSN line
+        # shape; the scan_bytes path guard restricts it
+        # to the documented mycli configuration paths
+        # only.
+        "mycli_dsn_password",
+        re.compile(
+            rb"(?im)^[ \t]*[A-Za-z0-9_.-]+[ \t]*=[ \t]*(?:mysql|mariadb)(?:\+[A-Za-z0-9]+)?://[^:/@ \t]+:([A-Za-z0-9][A-Za-z0-9._\-!#%^*+~]{7,})@"
+        ),
+        1,
+    ),
+    (
         # MPD access passwords have no format prefix of
         # their own: the mpd.conf(5) manual (verified
         # 2026-12-13) shows the password parameter holds
@@ -5975,6 +5995,8 @@ def scan_bytes(
         if name == "cmus_passwd" and path not in (".config/cmus/rc", ".config/cmus/autosave"):
             continue
         if name == "ytdlp_password" and path not in (".config/yt-dlp/config", ".config/yt-dlp.conf", "yt-dlp.conf", "yt-dlp.conf.txt"):
+            continue
+        if name == "mycli_dsn_password" and path not in (".myclirc", ".config/mycli/myclirc"):
             continue
         if name == "httpie_session_authorization":
             parts = Path(path).parts
@@ -8622,6 +8644,32 @@ def iter_ytdlp_targets(home: Path):
         home / ".config" / "yt-dlp.conf",
         home / "yt-dlp.conf",
         home / "yt-dlp.conf.txt",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
+def iter_mycli_targets(home: Path):
+    """Yield the per-user mycli configuration files.
+
+    Per the mycli documentation (mycli.net
+    configuration / connection pages, verified
+    2026-12-13), user settings live in ~/.myclirc
+    (created on first launch; the XDG layout
+    ~/.config/mycli/myclirc is also read), and
+    server connections can be stored as DSN aliases
+    in its [alias_dsn] section in the form
+    mysql://user:password@host:port/db, holding the
+    database password in cleartext. No existing
+    target reached these files. The stored password
+    is caught by the mycli_dsn_password pattern
+    anchored on the DSN line and guarded to these
+    paths. No local myclirc existed on kohaku-01,
+    so the fixture layout is documentation-based.
+    """
+    for candidate in (
+        home / ".myclirc",
+        home / ".config" / "mycli" / "myclirc",
     ):
         if candidate.is_file():
             yield candidate
@@ -14938,6 +14986,12 @@ def run(
             targets.extend(twurl_files)
         else:
             print("note: twurl config not found, skipped", file=sys.stderr)
+    if only in (None, "mycli"):
+        mycli_files = list(iter_mycli_targets(home))
+        if mycli_files:
+            targets.extend(mycli_files)
+        else:
+            print("note: mycli config not found, skipped", file=sys.stderr)
     if only in (None, "yt-dlp"):
         ytdlp_files = list(iter_ytdlp_targets(home))
         if ytdlp_files:
@@ -16527,6 +16581,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("twurl")
     only_argument.choices.append("cmus")
     only_argument.choices.append("yt-dlp")
+    only_argument.choices.append("mycli")
     only_argument.choices.append("httpie")
     only_argument.choices.append("pip")
     only_argument.choices.append("cloudflared")

@@ -652,6 +652,41 @@ def test_ytdlp() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_mycli() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        conf = home / ".myclirc"
+        conf.write_text(
+            "[alias_dsn]\n"
+            "fixturedb = mysql://fixture_user:" + DUMMIES["mycli_dsn_password"] + "@localhost:3306/fixturedb\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "mycli", "--json")
+        if result.returncode not in (0, 1):
+            check("--only mycli accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "mycli_dsn_password"]
+        check("mycli detects the DSN password value", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == ".myclirc" for f in matches))
+        check("mycli values are masked",
+              DUMMIES["mycli_dsn_password"] not in result.stdout)
+        check("mycli pattern does not affect other targets",
+              "mycli_dsn_password" not in trace_leftover.scan_bytes(
+                  b"fixturedb = mysql://fixture_user:" + DUMMIES["mycli_dsn_password"].encode() + b"@localhost:3306/fixturedb\n", ".codex/records.jsonl"))
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        conf.rename(home / ".myclirc.broken")
+        broken = run_cli(home, "--only", "mycli", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking mycli path removes the expected pairs",
+              (before - after) == {(".myclirc", "mycli_dsn_password"),
+                                   (".myclirc", "database_connection_url")})
+        check("breaking mycli path makes --only mycli empty",
+              broken.returncode == 0 and not after)
+
+
 def test_httpie() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -1488,6 +1523,7 @@ def main() -> int:
     test_twurl()
     test_cmus()
     test_ytdlp()
+    test_mycli()
     test_remmina()
     test_httpie()
     test_toot()
