@@ -1940,6 +1940,42 @@ def test_mysql_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_pgservice() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfg = home / ".pg_service.conf"
+        cfg.write_text(
+            "[mydb]\n"
+            "host=db.example.com\n"
+            "dbname=appdb\n"
+            "user=dbuser\n"
+            "password=" + DUMMIES["pgservice_password"] + "\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "pgservice", "--json")
+        if result.returncode not in (0, 1):
+            check("--only pgservice accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "pgservice_password"]
+        check("pgservice detects the service password", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == ".pg_service.conf" for f in matches))
+        check("pgservice values are masked", DUMMIES["pgservice_password"] not in result.stdout)
+        check("pgservice pattern does not affect other targets",
+              "pgservice_password" not in trace_leftover.scan_bytes(
+                  b"password=" + DUMMIES["pgservice_password"].encode() + b"\n", ".codex/records.jsonl"))
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        cfg.rename(home / ".pg_service.conf.broken")
+        broken = run_cli(home, "--only", "pgservice", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking pgservice path removes the expected pairs",
+              (before - after) == {(".pg_service.conf", "pgservice_password"), (".pg_service.conf", "generic_assignment"), (".pg_service.conf", "gftp_password"), (".pg_service.conf", "profanity_password")})
+        check("breaking pgservice path makes --only pgservice empty",
+              broken.returncode == 0 and not after)
+
+
 def test_snowsql() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -2329,6 +2365,7 @@ def main() -> int:
     test_flexget()
     test_duckdb()
     test_mysql_history()
+    test_pgservice()
     test_snowsql()
     test_spotifyd()
     test_legendary()

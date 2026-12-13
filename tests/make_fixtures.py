@@ -185,6 +185,7 @@ DUMMIES: dict[str, str] = {
     "lacework_api_secret": "_" + "a1b2c3d4e5" * 4,
     "hashicorp_vault_token": "hvs." + "d4" * 16,
     "pgpass_password": "Qp" * 12,
+    "pgservice_password": "Pg" * 20,
     "git_credentials_password": "Gc" * 12,
     "maven_settings_password": "Mv" * 12,
     "travis_config_access_token": "Tv" * 11,
@@ -1653,6 +1654,21 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + "[profiles.fixture]\n"
         + 'PREFECT_API_URL = "https://api.prefect.cloud/api"\n'
         + 'PREFECT_API_KEY = "' + DUMMIES["prefect_api_key"] + '"\n',
+        encoding="utf-8",
+    )
+
+    # --- PostgreSQL pg_service (pgservice):
+    # ~/.pg_service.conf. libpq reads named connection
+    # services from this file as keyword=value lines,
+    # and the password keyword can store a connection
+    # password in plaintext (PostgreSQL libpq
+    # documentation).
+    (root / ".pg_service.conf").write_text(
+        "[mydb]\n"
+        "host=db.example.com\n"
+        "dbname=appdb\n"
+        "user=dbuser\n"
+        "password=" + DUMMIES["pgservice_password"] + "\n",
         encoding="utf-8",
     )
 
@@ -6305,6 +6321,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config", "openai_api_key"),
     ("config", "generic_assignment"),
     ("config", "jwt"),
+    (".pg_service.conf", "pgservice_password"),
     (".pgpass", "pgpass_password"),
     (".git-credentials", "git_credentials_password"),
     ("settings.xml", "maven_settings_password"),

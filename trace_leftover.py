@@ -3912,6 +3912,31 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # PostgreSQL's libpq connection service file
+        # (~/.pg_service.conf) holds named sets of
+        # libpq connection parameters, one keyword=value
+        # line per parameter, and `password` is one of
+        # the libpq keywords, so a service section can
+        # store a connection password in plaintext
+        # (PostgreSQL's official libpq documentation,
+        # verified 2026-12-13, notes the service file
+        # may contain a password keyword even though
+        # .pgpass is the recommended place). This
+        # pattern is anchored on that `password=`
+        # shape; the scan_bytes path guard restricts
+        # it to .pg_service.conf only. A
+        # pre-implementation probe confirmed the
+        # existing generic_assignment, gftp_password
+        # and profanity_password patterns also fire on
+        # such lines, so the expected pairs are
+        # honestly recorded as four.
+        "pgservice_password",
+        re.compile(
+            rb"(?im)^[ \t]*password[ \t]*=[ \t]*([A-Za-z0-9][A-Za-z0-9._\-!@#%^*+~]{7,})"
+        ),
+        1,
+    ),
+    (
         # PostgreSQL's libpq password file (~/.pgpass) stores one
         # connection per line as hostname:port:database:username:
         # password in plaintext. There is no assignment separator
@@ -6411,6 +6436,8 @@ def scan_bytes(
         if name == "twurl_credential" and path != ".twurlrc":
             continue
         if name == "mysql_identified_by" and path != ".mysql_history":
+            continue
+        if name == "pgservice_password" and path not in (".pg_service.conf", "AppData/Roaming/postgresql/.pg_service.conf"):
             continue
         if name == "snowsql_password" and path != ".snowsql/config":
             continue
@@ -12226,6 +12253,41 @@ def iter_subversion_targets(home: Path):
                     yield candidate
 
 
+def iter_pgservice_targets(home: Path):
+    """Yield the PostgreSQL libpq connection service file.
+
+    Per PostgreSQL's official libpq documentation
+    (verified 2026-12-13), the per-user connection
+    service file is ~/.pg_service.conf by default
+    (PGSERVICEFILE overrides it; on Windows the same
+    file is %APPDATA%\\postgresql\\.pg_service.conf).
+    It holds named services as [section] blocks of
+    keyword=value lines using libpq connection
+    keywords, and `password` is one of those
+    keywords, so a service section can store a
+    connection password in plaintext in that file
+    (the documentation recommends .pgpass instead,
+    but the keyword is valid there). The existing
+    pgpass target reads ~/.pgpass only, so no
+    existing target reached ~/.pg_service.conf. The
+    plaintext password is caught by the dedicated
+    pgservice_password pattern (guarded to this path
+    only); a pre-implementation probe confirmed the
+    existing generic_assignment, gftp_password and
+    profanity_password patterns also fire on such
+    lines. Only the documented default paths are
+    scanned. No local .pg_service.conf existed on
+    kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    for candidate in (
+        home / ".pg_service.conf",
+        home / "AppData" / "Roaming" / "postgresql" / ".pg_service.conf",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_pgpass_targets(home: Path):
     """Yield the PostgreSQL libpq password file in the home directory.
 
@@ -15892,6 +15954,12 @@ def run(
             targets.extend(argocd_files)
         else:
             print("note: argocd config not found, skipped", file=sys.stderr)
+    if only in (None, "pgservice"):
+        pgservice_files = list(iter_pgservice_targets(home))
+        if pgservice_files:
+            targets.extend(pgservice_files)
+        else:
+            print("note: pgservice file not found, skipped", file=sys.stderr)
     if only in (None, "pgpass"):
         pgpass_files = list(iter_pgpass_targets(home))
         if pgpass_files:
@@ -17727,6 +17795,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("flexget")
     only_argument.choices.append("duckdb")
     only_argument.choices.append("mysql-history")
+    only_argument.choices.append("pgservice")
     only_argument.choices.append("snowsql")
     only_argument.choices.append("spotifyd")
     parser.add_argument(
