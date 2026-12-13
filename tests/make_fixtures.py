@@ -2862,6 +2862,23 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     dbeaver = root / ".local" / "share" / "DBeaverData" / "workspace6" / "fixture" / ".dbeaver"
     dbeaver.mkdir(parents=True, exist_ok=True)
     (dbeaver / "credentials-config.json").write_bytes(DUMMIES["dbeaver_blob"].encode())
+    (dbeaver / "data-sources.json").write_text(json.dumps({
+        "folders": {},
+        "connections": {
+            "fixture-saved": {
+                "provider": "postgresql", "driver": "postgres-jdbc",
+                "name": "fixture-saved-connection", "save-password": True,
+                "configuration": {"host": "fixture.invalid", "port": "5432",
+                                  "database": "fixturedb", "user": "fixtureuser"},
+            },
+            "fixture-unsaved": {
+                "provider": "postgresql", "driver": "postgres-jdbc",
+                "name": "fixture-unsaved-connection", "save-password": False,
+                "configuration": {"host": "fixture.invalid", "port": "5432",
+                                  "database": "fixturedb", "user": "fixtureuser"},
+            },
+        },
+    }), encoding="utf-8")
 
     # --- sentinelhub (sentinelhub): ~/.config/sentinelhub/config.toml
     # Per the sentinelhub-py configuration documentation,
@@ -6729,6 +6746,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("fixture-tunnel.json", "cloudflared_tunnel_secret"),
     ("fixture.remmina", "remmina_password"),
     ("credentials-config.json", "dbeaver_credential_store"),
+    ("data-sources.json", "dbeaver_save_password"),
     ("config.toml", "sentinelhub_client_secret"),
     ("mpd.conf", "mpd_password"),
     ("config", "ncmpc_password"),

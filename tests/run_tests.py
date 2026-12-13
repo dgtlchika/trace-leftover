@@ -667,6 +667,60 @@ def test_dbeaver() -> None:
               missing.returncode == 0 and not json.loads(missing.stdout)["findings"])
 
 
+def test_dbeaver_data_sources() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp) / "home"
+        directory = (home / ".local" / "share" / "DBeaverData"
+                     / "workspace6" / "project" / ".dbeaver")
+        directory.mkdir(parents=True)
+        payload = {
+            "folders": {},
+            "connections": {
+                "a": {"name": "fixture-alpha-conn", "save-password": True,
+                      "configuration": {"host": "fixture.invalid", "user": "fixtureuser"}},
+                "b": {"name": "fixture-beta-conn", "save-password": True,
+                      "configuration": {"host": "fixture.invalid", "user": "fixtureuser"}},
+                "c": {"name": "fixture-gamma-conn", "save-password": False,
+                      "configuration": {"host": "fixture.invalid", "user": "fixtureuser"}},
+                "d": {"name": "fixture-delta-conn",
+                      "configuration": {"host": "fixture.invalid", "user": "fixtureuser"}},
+            },
+        }
+        target = directory / "data-sources.json"
+        target.write_text(json.dumps(payload), encoding="utf-8")
+        outside = home / "other" / ".dbeaver" / "data-sources.json"
+        outside.parent.mkdir(parents=True)
+        outside.write_text(json.dumps(payload), encoding="utf-8")
+
+        result = run_cli(home, "--only", "dbeaver", "--json")
+        findings = json.loads(result.stdout)["findings"] if result.returncode in (0, 1) else []
+        check("dbeaver counts save-password connections in workspace roots only",
+              result.returncode == 1 and len(findings) == 1
+              and Path(findings[0]["path"]) == target
+              and findings[0]["pattern"] == "dbeaver_save_password"
+              and findings[0]["count"] == 2 and findings[0]["samples"] == [])
+        human = run_cli(home, "--only", "dbeaver")
+        check("dbeaver never displays data-sources connection details",
+              "fixture-alpha-conn" not in result.stdout
+              and "fixture-alpha-conn" not in human.stdout
+              and "fixtureuser" not in result.stdout)
+        baseline = Path(tmp) / "baseline.json"
+        created = run_cli(home, "--only", "dbeaver", "--write-baseline", str(baseline))
+        suppressed = run_cli(home, "--only", "dbeaver", "--baseline", str(baseline), "--json")
+        check("dbeaver save-password findings participate in baselines",
+              created.returncode == 1 and suppressed.returncode == 0
+              and not json.loads(suppressed.stdout)["findings"])
+        target.write_text(json.dumps({"connections": {
+            "c": {"name": "fixture-gamma-conn", "save-password": False}}}), encoding="utf-8")
+        none_result = run_cli(home, "--only", "dbeaver", "--json")
+        check("dbeaver ignores data-sources without save-password connections",
+              none_result.returncode == 0 and not json.loads(none_result.stdout)["findings"])
+        target.write_bytes(b"{not json")
+        broken = run_cli(home, "--only", "dbeaver", "--json")
+        check("dbeaver ignores malformed data-sources.json",
+              broken.returncode == 0 and not json.loads(broken.stdout)["findings"])
+
+
 def test_remmina() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -3169,6 +3223,7 @@ def main() -> int:
     test_bip()
     test_remmina()
     test_dbeaver()
+    test_dbeaver_data_sources()
     test_httpie()
     test_xh()
     test_toot()

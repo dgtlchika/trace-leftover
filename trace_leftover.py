@@ -9893,7 +9893,14 @@ def iter_remmina_targets(home: Path):
 
 
 def iter_dbeaver_targets(home: Path):
-    """Yield credential stores in default DBeaver workspace projects."""
+    """Yield credential stores and data-source files in DBeaver workspaces.
+
+    Per the DBeaver data-sources.json reference (verified 2026-12-14),
+    each connection object in the sibling ``data-sources.json`` carries a
+    ``save-password`` boolean: when true, the connection's credentials are
+    stored in the workspace's encrypted credentials file. Both files live
+    in ``workspace6/<project>/.dbeaver`` under the DBeaverData roots.
+    """
     roots = [
         home / ".local" / "share" / "DBeaverData",
         home / "Library" / "DBeaverData",
@@ -9903,10 +9910,13 @@ def iter_dbeaver_targets(home: Path):
         roots.append(Path(os.environ["APPDATA"]) / "DBeaverData")
     seen: set[Path] = set()
     for root in roots:
-        for candidate in sorted((root / "workspace6").glob("*/.dbeaver/credentials-config.json")):
-            if candidate.is_file() and candidate not in seen:
-                seen.add(candidate)
-                yield candidate
+        project_dirs = sorted((root / "workspace6").glob("*/.dbeaver"))
+        for project_dir in project_dirs:
+            for name in ("credentials-config.json", "data-sources.json"):
+                candidate = project_dir / name
+                if candidate.is_file() and candidate not in seen:
+                    seen.add(candidate)
+                    yield candidate
 
 
 def iter_sentinelhub_targets(home: Path):
@@ -16180,6 +16190,31 @@ def scan_file(
         print(f"warning: could not read {path}: {exc}", file=sys.stderr)
         return {}, "read_error"
     if dbeaver:
+        if path.name == "data-sources.json":
+            # Report only how many connections store their password
+            # (save-password: true). Connection names, hosts and user
+            # names are never shown; nothing is decrypted.
+            try:
+                parsed = json.loads(data.decode("utf-8"))
+            except (UnicodeDecodeError, ValueError):
+                return {}, None
+            connections = parsed.get("connections") if isinstance(parsed, dict) else None
+            if not isinstance(connections, dict):
+                return {}, None
+            count = sum(
+                1
+                for connection in connections.values()
+                if isinstance(connection, dict) and connection.get("save-password") is True
+            )
+            if not count:
+                return {}, None
+            name = "dbeaver_save_password"
+            fingerprint = (relative_path, name, hashlib.sha256(data).hexdigest())
+            if recorded is not None:
+                recorded.add(fingerprint)
+            if baseline is not None and fingerprint in baseline:
+                return {}, None
+            return {name: {"count": count, "samples": []}}, None
         if not data:
             return {}, None
         name = "dbeaver_credential_store"
