@@ -71,6 +71,7 @@ In other words: "deleted" sessions can leave secrets behind. This tool exists to
 
 ## Scope
 
+- **DBeaver (dbeaver)** — report non-empty `credentials-config.json` stores in `DBeaverData/workspace6/<project>/.dbeaver` under the Linux, macOS and Windows user-data roots. Stores are opaque and may be empty or master-password protected; counts are per file, with no decryption or credential values shown. *(Unreleased)*
 - **kafkactl (kafkactl)** — scan per-user `config.yml` files for plaintext context SASL, TLS and Schema Registry credentials. *(Unreleased)*
 - **Nix (nix)** — scan `~/.config/nix/nix.conf` for `access-tokens` host/token pairs, reporting hosts with masked tokens. *(Unreleased)*
 - **OpenNebula CLI (opennebula)** — scan `~/.one/one_auth` for its plaintext `username:password` or `username:token` credential, reported masked. *(Unreleased)*

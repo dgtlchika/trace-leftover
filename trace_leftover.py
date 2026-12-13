@@ -9879,6 +9879,23 @@ def iter_remmina_targets(home: Path):
             yield candidate
 
 
+def iter_dbeaver_targets(home: Path):
+    """Yield credential stores in default DBeaver workspace projects."""
+    roots = [
+        home / ".local" / "share" / "DBeaverData",
+        home / "Library" / "DBeaverData",
+        home / "AppData" / "Roaming" / "DBeaverData",
+    ]
+    if os.name == "nt" and home.resolve() == Path.home().resolve() and os.environ.get("APPDATA"):
+        roots.append(Path(os.environ["APPDATA"]) / "DBeaverData")
+    seen: set[Path] = set()
+    for root in roots:
+        for candidate in sorted((root / "workspace6").glob("*/.dbeaver/credentials-config.json")):
+            if candidate.is_file() and candidate not in seen:
+                seen.add(candidate)
+                yield candidate
+
+
 def iter_sentinelhub_targets(home: Path):
     """Yield the per-user Sentinel Hub configuration file.
 
@@ -16101,6 +16118,7 @@ def scan_file(
     recorded: set[tuple[str, str, str]] | None = None,
     netrc: bool = False,
     kafkactl: bool = False,
+    dbeaver: bool = False,
 ) -> tuple[dict[str, dict], str | None]:
     try:
         size = path.stat().st_size
@@ -16114,6 +16132,16 @@ def scan_file(
     except OSError as exc:
         print(f"warning: could not read {path}: {exc}", file=sys.stderr)
         return {}, "read_error"
+    if dbeaver:
+        if not data:
+            return {}, None
+        name = "dbeaver_credential_store"
+        fingerprint = (relative_path, name, hashlib.sha256(data).hexdigest())
+        if recorded is not None:
+            recorded.add(fingerprint)
+        if baseline is not None and fingerprint in baseline:
+            return {}, None
+        return {name: {"count": 1, "samples": []}}, None
     return scan_bytes(data, relative_path, baseline, recorded, netrc, kafkactl), None
 
 
@@ -16989,6 +17017,13 @@ def run(
             targets.extend(remmina_files)
         else:
             print("note: remmina connections not found, skipped", file=sys.stderr)
+    dbeaver_files = []
+    if only in (None, "dbeaver"):
+        dbeaver_files = list(iter_dbeaver_targets(home))
+        if dbeaver_files:
+            targets.extend(dbeaver_files)
+        else:
+            print("note: DBeaver credential stores not found, skipped", file=sys.stderr)
     if only in (None, "sentinelhub"):
         sentinelhub_files = list(iter_sentinelhub_targets(home))
         if sentinelhub_files:
@@ -18564,7 +18599,7 @@ def run(
             relative_path = path.as_posix()
         per_pattern, skip_reason = scan_file(
             path, relative_path, baseline, recorded,
-            path in netrc_files, path in kafkactl_files,
+            path in netrc_files, path in kafkactl_files, path in dbeaver_files,
         )
         if skip_reason is not None:
             files_unscanned[skip_reason] += 1
@@ -18704,6 +18739,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("pip")
     only_argument.choices.append("cloudflared")
     only_argument.choices.append("remmina")
+    only_argument.choices.append("dbeaver")
     only_argument.choices.append("sentinelhub")
     only_argument.choices.append("mpd")
     only_argument.choices.append("ncmpc")

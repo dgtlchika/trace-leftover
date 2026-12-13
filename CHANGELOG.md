@@ -9,6 +9,7 @@ version tag is cut.
 
 ### Added
 
+- New scan target: DBeaver (`dbeaver`). Report non-empty workspace credential stores as potential exposures without decrypting them or showing their contents; counts represent files, not connections.
 - New scan target: kafkactl (`kafkactl`), reporting plaintext context SASL passwords, TLS key passphrases and registry passwords.
 - New scan target: xh (`xh`). Scan `~/.config/xh/sessions/<host>/<name>.json` for persisted authorization headers, authentication values and cookies, reported masked.
 

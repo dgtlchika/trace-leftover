@@ -615,6 +615,58 @@ def test_cdsapi() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_dbeaver() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp) / "home"
+        roots = (
+            home / ".local" / "share" / "DBeaverData",
+            home / "Library" / "DBeaverData",
+            home / "AppData" / "Roaming" / "DBeaverData",
+        )
+        secret = DUMMIES["dbeaver_blob"]
+        stores = []
+        for root in roots:
+            directory = root / "workspace6" / "project" / ".dbeaver"
+            directory.mkdir(parents=True)
+            store = directory / "credentials-config.json"
+            store.write_bytes(b"\x00\xff" + secret.encode())
+            stores.append(store)
+        outside = home / "other" / ".dbeaver" / "credentials-config.json"
+        outside.parent.mkdir(parents=True)
+        outside.write_bytes(secret.encode())
+        empty = roots[0] / "workspace6" / "empty" / ".dbeaver" / "credentials-config.json"
+        empty.parent.mkdir(parents=True)
+        empty.write_bytes(b"")
+        nested = roots[0] / "workspace6" / "project" / "nested" / ".dbeaver" / "credentials-config.json"
+        nested.parent.mkdir(parents=True)
+        nested.write_bytes(secret.encode())
+
+        result = run_cli(home, "--only", "dbeaver", "--json")
+        if result.returncode not in (0, 1):
+            check("--only dbeaver accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        check("dbeaver reports non-empty stores in each workspace root only",
+              result.returncode == 1 and len(findings) == 3
+              and {Path(f["path"]) for f in findings} == set(stores)
+              and all(f["pattern"] == "dbeaver_credential_store" and f["count"] == 1
+                      and f["samples"] == [] for f in findings))
+        human = run_cli(home, "--only", "dbeaver")
+        check("dbeaver never displays credential store bytes",
+              secret not in result.stdout and secret not in human.stdout)
+        baseline = Path(tmp) / "baseline.json"
+        created = run_cli(home, "--only", "dbeaver", "--write-baseline", str(baseline))
+        suppressed = run_cli(home, "--only", "dbeaver", "--baseline", str(baseline), "--json")
+        check("dbeaver stores participate in baselines",
+              created.returncode == 1 and secret not in baseline.read_text(encoding="utf-8")
+              and suppressed.returncode == 0 and not json.loads(suppressed.stdout)["findings"])
+        for store in stores:
+            store.unlink()
+        missing = run_cli(home, "--only", "dbeaver", "--json")
+        check("dbeaver ignores unrelated and empty files",
+              missing.returncode == 0 and not json.loads(missing.stdout)["findings"])
+
+
 def test_remmina() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -3035,6 +3087,7 @@ def main() -> int:
     test_pan()
     test_bip()
     test_remmina()
+    test_dbeaver()
     test_httpie()
     test_xh()
     test_toot()
