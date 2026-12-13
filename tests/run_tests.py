@@ -1227,6 +1227,43 @@ def test_sentinelhub() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_ncmpc() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".config" / "ncmpc"
+        cfgdir.mkdir(parents=True)
+        cfg = cfgdir / "config"
+        cfg.write_text(
+            "host = localhost\n"
+            "password = " + DUMMIES["ncmpc_password"] + "\n"
+            "password = short\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "ncmpc", "--json")
+        if result.returncode not in (0, 1):
+            check("--only ncmpc accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "ncmpc_password"]
+        check("ncmpc detects the MPD password", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == "config" for f in matches))
+        check("ncmpc values are masked", DUMMIES["ncmpc_password"] not in result.stdout)
+        check("ncmpc pattern does not affect other targets",
+              "ncmpc_password" not in trace_leftover.scan_bytes(
+                  b"password = " + DUMMIES["ncmpc_password"].encode(), ".codex/records.jsonl"))
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        cfg.rename(cfgdir / "config.broken")
+        broken = run_cli(home, "--only", "ncmpc", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking ncmpc path removes the expected pairs",
+              (before - after) == {("config", "ncmpc_password"),
+                                    ("config", "generic_assignment")})
+        check("breaking ncmpc path makes --only ncmpc empty",
+              broken.returncode == 0 and not after)
+
+
 def test_ncmpcpp() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -1914,6 +1951,7 @@ def main() -> int:
     test_toot()
     test_cloudflared()
     test_sentinelhub()
+    test_ncmpc()
     test_ncmpcpp()
     test_pianobar()
     test_vdirsyncer()

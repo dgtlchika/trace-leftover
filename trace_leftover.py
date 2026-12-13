@@ -4488,6 +4488,30 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # ncmpc MPD passwords have no format prefix of
+        # their own: the ncmpc(1) manual page (verified
+        # 2026-12-13) shows the client reads its user
+        # configuration file from
+        # $XDG_CONFIG_HOME/ncmpc/config (usually
+        # ~/.config/ncmpc/config; older versions used
+        # ~/.ncmpc/config), and the password option
+        # ("Use password when connecting") holds the
+        # MPD access password in cleartext there. This
+        # pattern is anchored on that exact password
+        # assignment line shape; the scan_bytes path
+        # guard restricts it to the two ncmpc config
+        # paths only. A pre-implementation probe
+        # confirmed the same line is also caught by
+        # the generic_assignment pattern once the file
+        # is scanned, so both pairs are recorded as
+        # expected in the dedicated test.
+        "ncmpc_password",
+        re.compile(
+            rb"(?im)^[ \t]*password[ \t]*=[ \t]*([A-Za-z0-9][A-Za-z0-9._\-!@#%^*+]{7,})[ \t]*\r?$"
+        ),
+        1,
+    ),
+    (
         # ncmpcpp MPD passwords have no format prefix of
         # their own: the ncmpcpp(1) manual page (verified
         # 2026-12-13) shows the client reads its settings
@@ -6264,6 +6288,8 @@ def scan_bytes(
         if name == "sentinelhub_client_secret" and path != ".config/sentinelhub/config.toml":
             continue
         if name == "mpd_password" and path not in (".config/mpd/mpd.conf", ".mpdconf", ".mpd/mpd.conf"):
+            continue
+        if name == "ncmpc_password" and path not in (".config/ncmpc/config", ".ncmpc/config"):
             continue
         if name == "ncmpcpp_mpd_password" and path not in (".config/ncmpcpp/config", ".ncmpcpp/config"):
             continue
@@ -9220,6 +9246,30 @@ def iter_mpd_targets(home: Path):
         home / ".config" / "mpd" / "mpd.conf",
         home / ".mpdconf",
         home / ".mpd" / "mpd.conf",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
+def iter_ncmpc_targets(home: Path):
+    """Yield the per-user ncmpc configuration files.
+
+    Per the ncmpc(1) manual page (verified 2026-12-13),
+    ncmpc reads its user configuration file from
+    $XDG_CONFIG_HOME/ncmpc/config (usually
+    ~/.config/ncmpc/config; older versions used
+    ~/.ncmpc/config), and the password option holds the
+    password used to connect to MPD in cleartext in that
+    file. No existing target reached either file. The
+    stored password is caught by the ncmpc_password
+    pattern anchored on the password assignment line and
+    guarded to these two paths. No local ncmpc config
+    existed on kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    for candidate in (
+        home / ".config" / "ncmpc" / "config",
+        home / ".ncmpc" / "config",
     ):
         if candidate.is_file():
             yield candidate
@@ -15577,6 +15627,12 @@ def run(
             targets.extend(mpd_files)
         else:
             print("note: mpd config not found, skipped", file=sys.stderr)
+    if only in (None, "ncmpc"):
+        ncmpc_files = list(iter_ncmpc_targets(home))
+        if ncmpc_files:
+            targets.extend(ncmpc_files)
+        else:
+            print("note: ncmpc config not found, skipped", file=sys.stderr)
     if only in (None, "ncmpcpp"):
         ncmpcpp_files = list(iter_ncmpcpp_targets(home))
         if ncmpcpp_files:
@@ -17141,6 +17197,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("remmina")
     only_argument.choices.append("sentinelhub")
     only_argument.choices.append("mpd")
+    only_argument.choices.append("ncmpc")
     only_argument.choices.append("ncmpcpp")
     only_argument.choices.append("pianobar")
     only_argument.choices.append("vdirsyncer")

@@ -62,6 +62,7 @@ DUMMIES: dict[str, str] = {
     "remmina_password": "Rm" * 20,
     "sentinelhub_client_secret": "Sh" * 20,
     "mpd_password": "Mp" * 20,
+    "ncmpc_password": "Np" * 20,
     "ncmpcpp_mpd_password": "Nc" * 20,
     "pianobar_password": "Pi" * 20,
     "vdirsyncer_password": "Vd" * 20,
@@ -2753,6 +2754,16 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (root / ".config" / "mpd" / "mpd.conf").write_text(
         'music_directory "~/music"\n'
         'password "' + DUMMIES["mpd_password"] + '@read,add,control,admin"\n',
+        encoding="utf-8",
+    )
+    # --- ncmpc (ncmpc): ~/.config/ncmpc/config
+    # Per the ncmpc(1) manual page, ncmpc reads
+    # $XDG_CONFIG_HOME/ncmpc/config and the password
+    # option holds the MPD password in cleartext.
+    (root / ".config" / "ncmpc").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "ncmpc" / "config").write_text(
+        "host = localhost\n"
+        "password = " + DUMMIES["ncmpc_password"] + "\n",
         encoding="utf-8",
     )
     # --- ncmpcpp (ncmpcpp): ~/.config/ncmpcpp/config
@@ -6265,6 +6276,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("fixture.remmina", "remmina_password"),
     ("config.toml", "sentinelhub_client_secret"),
     ("mpd.conf", "mpd_password"),
+    ("config", "ncmpc_password"),
     ("config", "ncmpcpp_mpd_password"),
     ("config", "pianobar_password"),
     ("config", "vdirsyncer_password"),
