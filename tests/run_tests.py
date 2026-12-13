@@ -1143,6 +1143,55 @@ def test_httpie() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_xh() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        build_fixture_home(home)
+        candidate = home / ".config" / "xh" / "sessions" / "api.example.com_443" / "named.json"
+        httpie = home / ".config" / "httpie" / "sessions" / "api.example.com" / "session.json"
+        names = {"xh_session_authorization", "xh_session_cookie", "xh_session_auth"}
+        result = run_cli(home, "--only", "xh", "--json")
+        if result.returncode not in (0, 1):
+            check("--only xh accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] in names]
+        check("xh detects named session credentials", result.returncode == 1
+              and {f["pattern"] for f in matches} == names
+              and all(f["path"] == str(candidate) and f["count"] == 1 for f in matches))
+        human = run_cli(home, "--only", "xh")
+        check("xh credentials are masked in JSON and human output",
+              all(DUMMIES[name] not in result.stdout + human.stdout for name in names)
+              and all(trace_leftover.mask(DUMMIES[name].encode()) in result.stdout for name in names))
+        check("xh and HTTPie patterns are isolated",
+              not (names & trace_leftover.scan_bytes(httpie.read_bytes(),
+                   ".config/httpie/sessions/api.example.com/session.json").keys())
+              and "httpie_session_authorization" not in trace_leftover.scan_bytes(
+                  candidate.read_bytes(), ".config/xh/sessions/api.example.com_443/named.json")
+              and not (names & trace_leftover.scan_bytes(candidate.read_bytes(), ".codex/records.jsonl").keys()))
+        check("xh selector scans only xh sessions",
+              all(f["path"] == str(candidate) for f in findings))
+
+        legacy = {
+            "headers": {"Authorization": DUMMIES["xh_session_authorization"]},
+            "cookies": {"session": {"value": DUMMIES["xh_session_cookie"]}},
+        }
+        legacy_data = json.dumps(legacy).encode()
+        check("xh detects legacy headers and cookies",
+              {"xh_session_authorization", "xh_session_cookie"} <=
+              trace_leftover.scan_bytes(legacy_data, ".config/xh/sessions/example/legacy.json").keys())
+        check("xh guards reject other paths and malformed JSON",
+              all(not (names & trace_leftover.scan_bytes(legacy_data, path).keys()) for path in (
+                  ".config/xh/session.json", ".config/xh/sessions/example/named.txt",
+                  ".config/xh/sessions/example/nested/named.json",
+                  ".config/xh/other/example/named.json"))
+              and not (names & trace_leftover.scan_bytes(b"{invalid", ".config/xh/sessions/example/named.json").keys()))
+        candidate.rename(candidate.with_suffix(".json.broken"))
+        broken = run_cli(home, "--only", "xh", "--json")
+        check("renaming xh session removes findings",
+              broken.returncode == 0 and not json.loads(broken.stdout)["findings"])
+
+
 def test_toot() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -2679,6 +2728,7 @@ def main() -> int:
     test_bip()
     test_remmina()
     test_httpie()
+    test_xh()
     test_toot()
     test_cloudflared()
     test_sentinelhub()
