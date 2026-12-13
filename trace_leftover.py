@@ -4171,6 +4171,27 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # cmus (the C* Music Player) remote-control
+        # passwords have no format prefix of their own:
+        # the cmus(1) manual page (verified 2026-12-13)
+        # names $XDG_CONFIG_HOME/cmus/rc as the static
+        # per-user configuration file and
+        # $XDG_CONFIG_HOME/cmus/autosave as the file cmus
+        # automatically writes on exit; both hold options
+        # as `set <option>=<value>` command lines, and the
+        # passwd option is documented as "Set the password
+        # for TCP/IP connections. Required if listening on
+        # host[:port]." This pattern is anchored on that
+        # exact `set passwd=` line shape; the scan_bytes
+        # path guard restricts it to the two cmus paths
+        # only.
+        "cmus_passwd",
+        re.compile(
+            rb"(?im)^[ \t]*set[ \t]+passwd[ \t]*=[ \t]*([A-Za-z0-9][A-Za-z0-9._\-!@#%^*+]{7,})[ \t]*\r?$"
+        ),
+        1,
+    ),
+    (
         # MPD access passwords have no format prefix of
         # their own: the mpd.conf(5) manual (verified
         # 2026-12-13) shows the password parameter holds
@@ -5929,6 +5950,8 @@ def scan_bytes(
         if name == "ecmwfapi_key" and path != ".ecmwfapirc":
             continue
         if name == "twurl_credential" and path != ".twurlrc":
+            continue
+        if name == "cmus_passwd" and path not in (".config/cmus/rc", ".config/cmus/autosave"):
             continue
         if name == "httpie_session_authorization":
             parts = Path(path).parts
@@ -8526,6 +8549,30 @@ def iter_twurl_targets(home: Path):
     candidate = home / ".twurlrc"
     if candidate.is_file():
         yield candidate
+
+
+def iter_cmus_targets(home: Path):
+    """Yield the per-user cmus configuration files.
+
+    Per the cmus(1) manual page (verified 2026-12-13),
+    cmus reads $XDG_CONFIG_HOME/cmus/autosave (the file
+    it automatically creates and overwrites on exit) and
+    then $XDG_CONFIG_HOME/cmus/rc (the static per-user
+    configuration file); both hold options as
+    `set <option>=<value>` command lines, and the passwd
+    option holds the password for TCP/IP remote control
+    in cleartext. No existing target reached these
+    files. The stored password is caught by the
+    cmus_passwd pattern anchored on the `set passwd=`
+    line and guarded to these two paths. No local cmus
+    configuration existed on kohaku-01, so the fixture
+    layout is documentation-based.
+    """
+    config = home / ".config" / "cmus"
+    for name in ("rc", "autosave"):
+        candidate = config / name
+        if candidate.is_file():
+            yield candidate
 
 
 def iter_httpie_targets(home: Path):
@@ -14839,6 +14886,12 @@ def run(
             targets.extend(twurl_files)
         else:
             print("note: twurl config not found, skipped", file=sys.stderr)
+    if only in (None, "cmus"):
+        cmus_files = list(iter_cmus_targets(home))
+        if cmus_files:
+            targets.extend(cmus_files)
+        else:
+            print("note: cmus config not found, skipped", file=sys.stderr)
     if only in (None, "httpie"):
         httpie_files = list(iter_httpie_targets(home))
         if httpie_files:
@@ -16414,6 +16467,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("cdsapi")
     only_argument.choices.append("ecmwfapi")
     only_argument.choices.append("twurl")
+    only_argument.choices.append("cmus")
     only_argument.choices.append("httpie")
     only_argument.choices.append("pip")
     only_argument.choices.append("cloudflared")

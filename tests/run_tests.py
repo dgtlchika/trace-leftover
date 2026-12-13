@@ -578,6 +578,43 @@ def test_twurl() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_cmus() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".config" / "cmus"
+        cfgdir.mkdir(parents=True)
+        rc = cfgdir / "rc"
+        rc.write_text(
+            "set listen=127.0.0.1\n"
+            "set passwd=" + DUMMIES["cmus_passwd"] + "\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "cmus", "--json")
+        if result.returncode not in (0, 1):
+            check("--only cmus accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "cmus_passwd"]
+        check("cmus detects the passwd value", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == "rc" for f in matches))
+        check("cmus values are masked",
+              DUMMIES["cmus_passwd"] not in result.stdout)
+        check("cmus pattern does not affect other targets",
+              "cmus_passwd" not in trace_leftover.scan_bytes(
+                  b"set passwd=" + DUMMIES["cmus_passwd"].encode() + b"\n", ".codex/records.jsonl"))
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        rc.rename(cfgdir / "rc.broken")
+        broken = run_cli(home, "--only", "cmus", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking cmus path removes the expected pairs",
+              (before - after) == {("rc", "cmus_passwd"),
+                                   ("rc", "generic_assignment")})
+        check("breaking cmus path makes --only cmus empty",
+              broken.returncode == 0 and not after)
+
+
 def test_httpie() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -1412,6 +1449,7 @@ def main() -> int:
     test_cdsapi()
     test_ecmwfapi()
     test_twurl()
+    test_cmus()
     test_remmina()
     test_httpie()
     test_toot()

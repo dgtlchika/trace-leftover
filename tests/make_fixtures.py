@@ -44,6 +44,7 @@ DUMMIES: dict[str, str] = {
     "twurl_consumer_secret": "Cs" * 25,
     "twurl_token": "1234567890-" + "Tw" * 20,
     "twurl_secret": "Ss" * 25,
+    "cmus_passwd": "Cm" * 20,
     "httpie_session_authorization": "Basic " + "QWx" * 12,
     "cloudflared_tunnel_secret": "Q2" * 21 + "Q=",
     "remmina_password": "Rm" * 20,
@@ -2536,6 +2537,18 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "- " + DUMMIES["twurl_consumer_key"] + "\n"
         "configuration:\n"
         "  default_command: account\n",
+        encoding="utf-8",
+    )
+    # --- cmus (cmus): ~/.config/cmus/rc
+    # Per the cmus(1) manual page, the static per-user
+    # configuration file is $XDG_CONFIG_HOME/cmus/rc and
+    # options are held as `set <option>=<value>` lines;
+    # the passwd option is the TCP/IP remote-control
+    # password in cleartext.
+    (root / ".config" / "cmus").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "cmus" / "rc").write_text(
+        "set listen=127.0.0.1\n"
+        "set passwd=" + DUMMIES["cmus_passwd"] + "\n",
         encoding="utf-8",
     )
     httpie_sessions = root / ".config" / "httpie" / "sessions"
@@ -6061,6 +6074,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".ecmwfapirc", "ecmwfapi_key"),
     (".twurlrc", "twurl_credential"),
     (".twurlrc", "generic_assignment"),
+    ("rc", "cmus_passwd"),
+    ("rc", "generic_assignment"),
     ("session.json", "httpie_session_authorization"),
     ("fixture-tunnel.json", "cloudflared_tunnel_secret"),
     ("fixture.remmina", "remmina_password"),
