@@ -110,6 +110,7 @@ DUMMIES: dict[str, str] = {
     "sqlline_history_password": "Sq" * 20,
     "cypher_shell_history_password": "Cy" * 20,
     "vsql_history_password": "Vs" * 20,
+    "cockroach_history_password": "Cr" * 20,
     "sabnzbd_api_key": "5ab" + "cd" * 14 + "e",
     "nzbget_password": "Nz" * 12,
     "sonarr_api_key": "a1" * 16,
@@ -3127,6 +3128,19 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (root / ".vsql_history").write_text(
         "CREATE USER fixture IDENTIFIED BY '"
         + DUMMIES["vsql_history_password"]
+        + "';\n"
+        "SELECT 42;\n",
+        encoding="utf-8",
+    )
+    # --- cockroach-history (cockroach-history): ~/.cockroachsql_history
+    # Per the CockroachDB source and cockroach sql
+    # documentation, interactive command history is
+    # saved to ~/.cockroachsql_history, and
+    # CREATE USER ... WITH PASSWORD statements typed
+    # in a session leave the password there.
+    (root / ".cockroachsql_history").write_text(
+        "CREATE USER fixture WITH PASSWORD '"
+        + DUMMIES["cockroach_history_password"]
         + "';\n"
         "SELECT 42;\n",
         encoding="utf-8",
@@ -6569,6 +6583,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".mariadb_history", "mysql_identified_by"),
     (".clickhouse-client-history", "mysql_identified_by"),
     (".vsql_history", "mysql_identified_by"),
+    (".cockroachsql_history", "cqlsh_with_password"),
+    (".cockroachsql_history", "fetchmail_password"),
     ("cqlsh_history", "cqlsh_with_password"),
     ("cqlsh_history", "generic_assignment"),
     ("history", "beeline_connect_password"),

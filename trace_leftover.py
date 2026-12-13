@@ -6551,7 +6551,7 @@ def scan_bytes(
             continue
         if name == "snowsql_password" and path != ".snowsql/config":
             continue
-        if name == "cqlsh_with_password" and path != ".cassandra/cqlsh_history":
+        if name == "cqlsh_with_password" and path not in (".cassandra/cqlsh_history", ".cockroachsql_history"):
             continue
         if name == "beeline_connect_password" and path != ".beeline/history":
             continue
@@ -10302,6 +10302,40 @@ def iter_vsql_history_targets(home: Path):
     ):
         if candidate.is_file():
             yield candidate
+
+
+def iter_cockroach_history_targets(home: Path):
+    """Yield the CockroachDB SQL shell command history file.
+
+    Per the CockroachDB source (pkg/cli/clisqlshell/sql.go,
+    verified 2026-12-14 via gh code search), the SQL shell
+    history file defaults to ~/.cockroachsql_history
+    (cmdHistFile = envutil.EnvOrDefaultString(
+    "COCKROACH_SQL_CLI_HISTORY", ".cockroachsql_history")),
+    and the cockroach sql documentation says command
+    history becomes active in interactive terminal
+    sessions. The history saves executed lines, so a
+    statement typed in a session such as CREATE USER name
+    WITH PASSWORD 'password' (the shape documented in the
+    CockroachDB CREATE USER reference, with the password
+    as a plaintext string literal; ALTER USER uses the
+    same WITH PASSWORD shape) leaves the account password
+    in plaintext in that file. No existing target reached
+    that path, and a pre-implementation probe confirmed
+    the dedicated cqlsh_with_password pattern was guarded
+    away from it (only the fetchmail_password pattern,
+    whose password-keyword shape also matches the line,
+    fired there). This target reuses the dedicated
+    cqlsh_with_password pattern, whose regex already
+    covers the WITH PASSWORD '...' shape, with its
+    scan_bytes guard extended to .cockroachsql_history.
+    Only the documented default history path is scanned.
+    No local .cockroachsql_history existed on kohaku-01,
+    so the fixture layout is documentation-based.
+    """
+    candidate = home / ".cockroachsql_history"
+    if candidate.is_file():
+        yield candidate
 
 
 def iter_spotifyd_targets(home: Path):
@@ -16649,6 +16683,12 @@ def run(
             targets.extend(vsql_history_files)
         else:
             print("note: vsql history not found, skipped", file=sys.stderr)
+    if only in (None, "cockroach-history"):
+        cockroach_history_files = list(iter_cockroach_history_targets(home))
+        if cockroach_history_files:
+            targets.extend(cockroach_history_files)
+        else:
+            print("note: cockroach history not found, skipped", file=sys.stderr)
     if only in (None, "spotifyd"):
         spotifyd_files = list(iter_spotifyd_targets(home))
         if spotifyd_files:
@@ -18187,6 +18227,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("sqlline-history")
     only_argument.choices.append("cypher-shell-history")
     only_argument.choices.append("vsql-history")
+    only_argument.choices.append("cockroach-history")
     only_argument.choices.append("spotifyd")
     parser.add_argument(
         "--json",
