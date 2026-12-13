@@ -799,6 +799,43 @@ def test_sq() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_usql() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        conf_dir = home / ".config" / "usql"
+        conf_dir.mkdir(parents=True)
+        conf = conf_dir / "config.yaml"
+        conf.write_text(
+            "connections:\n"
+            "    fixturepg: postgres://fixture_user:" + DUMMIES["usql_dsn_password"] + "@localhost:5432/fixturedb\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "usql", "--json")
+        if result.returncode not in (0, 1):
+            check("--only usql accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "usql_dsn_password"]
+        check("usql detects the DSN password value", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == "config.yaml" for f in matches))
+        check("usql values are masked",
+              DUMMIES["usql_dsn_password"] not in result.stdout)
+        check("usql pattern does not affect other targets",
+              "usql_dsn_password" not in trace_leftover.scan_bytes(
+                  b"    fixturepg: postgres://fixture_user:" + DUMMIES["usql_dsn_password"].encode() + b"@localhost:5432/fixturedb\n", ".codex/records.jsonl"))
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        conf.rename(conf_dir / "config.yaml.broken")
+        broken = run_cli(home, "--only", "usql", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking usql path removes the expected pairs",
+              (before - after) == {("config.yaml", "usql_dsn_password"),
+                                   ("config.yaml", "database_connection_url")})
+        check("breaking usql path makes --only usql empty",
+              broken.returncode == 0 and not after)
+
+
 def test_httpie() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -1639,6 +1676,7 @@ def main() -> int:
     test_pgcli()
     test_harlequin()
     test_sq()
+    test_usql()
     test_remmina()
     test_httpie()
     test_toot()

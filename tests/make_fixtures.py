@@ -50,6 +50,7 @@ DUMMIES: dict[str, str] = {
     "pgcli_dsn_password": "Pg" * 20,
     "harlequin_password": "Hq" * 20,
     "sq_dsn_password": "Sq" * 20,
+    "usql_dsn_password": "Uq" * 20,
     "httpie_session_authorization": "Basic " + "QWx" * 12,
     "cloudflared_tunnel_secret": "Q2" * 21 + "Q=",
     "remmina_password": "Rm" * 20,
@@ -2615,6 +2616,18 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "    - handle: \"@fixturepg\"\n"
         "      driver: postgres\n"
         "      location: postgres://fixture_user:" + DUMMIES["sq_dsn_password"] + "@localhost:5432/fixturedb\n",
+        encoding="utf-8",
+    )
+    # --- usql (usql): ~/.config/usql/config.yaml
+    # Per the usql documentation, usql reads config.yaml
+    # in ~/.config/usql on Linux, and named connections
+    # can be DSN strings with a password in the URL
+    # userinfo.
+    usql_dir = root / ".config" / "usql"
+    usql_dir.mkdir(parents=True, exist_ok=True)
+    (usql_dir / "config.yaml").write_text(
+        "connections:\n"
+        "    fixturepg: postgres://fixture_user:" + DUMMIES["usql_dsn_password"] + "@localhost:5432/fixturedb\n",
         encoding="utf-8",
     )
     httpie_sessions = root / ".config" / "httpie" / "sessions"
@@ -6146,6 +6159,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("config", "database_connection_url"),
     ("sq.yml", "sq_dsn_password"),
     ("sq.yml", "database_connection_url"),
+    ("config.yaml", "usql_dsn_password"),
+    ("config.yaml", "database_connection_url"),
     (".myclirc", "mycli_dsn_password"),
     (".myclirc", "database_connection_url"),
     ("config", "ytdlp_password"),

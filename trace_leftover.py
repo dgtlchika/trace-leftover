@@ -4293,6 +4293,29 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # usql connection DSN passwords have no format
+        # prefix of their own: the usql documentation
+        # (github.com/xo/usql README, Configuration /
+        # connections section, verified 2026-12-13)
+        # documents that usql reads a YAML config file at
+        # ~/.config/usql/config.yaml on Linux and that
+        # named connections under `connections:` can be a
+        # DSN string such as
+        # postgres://user:password@host/db (or a map with
+        # a `url:` DSN, or a plain `password:` field), so
+        # the password sits in cleartext in the URL
+        # userinfo. This pattern is anchored on that
+        # connection-entry line shape; the scan_bytes path
+        # guard restricts it to the documented usql config
+        # path only. The line is also caught by
+        # database_connection_url once the file is scanned.
+        "usql_dsn_password",
+        re.compile(
+            rb"(?im)^[ \t]*(?:[A-Za-z0-9_.\-]+|url)[ \t]*:[ \t]*[\"']?(?:postgres(?:ql)?|mysql|mariadb|sqlserver|mssql|couchbase|oracle)(?:\+[A-Za-z0-9]+)?://[^:/@ \t\"']+:([A-Za-z0-9][A-Za-z0-9._\-!#%^*+~]{7,})@"
+        ),
+        1,
+    ),
+    (
         # MPD access passwords have no format prefix of
         # their own: the mpd.conf(5) manual (verified
         # 2026-12-13) shows the password parameter holds
@@ -6063,6 +6086,8 @@ def scan_bytes(
         if name == "harlequin_password" and path != ".harlequin.toml":
             continue
         if name == "sq_dsn_password" and path != ".config/sq/sq.yml":
+            continue
+        if name == "usql_dsn_password" and path != ".config/usql/config.yaml":
             continue
         if name == "httpie_session_authorization":
             parts = Path(path).parts
@@ -8800,6 +8825,28 @@ def iter_sq_targets(home: Path):
     documentation-based.
     """
     candidate = home / ".config" / "sq" / "sq.yml"
+    if candidate.is_file():
+        yield candidate
+
+
+def iter_usql_targets(home: Path):
+    """Yield the per-user usql configuration file.
+
+    Per the usql documentation (github.com/xo/usql
+    README, Configuration section, verified
+    2026-12-13), usql reads a YAML config file at
+    ~/.config/usql/config.yaml on Linux (when
+    XDG_CONFIG_HOME is unset), and named connections
+    under `connections:` can be DSN strings holding a
+    password in cleartext in the URL userinfo. No
+    existing target reached this file. The stored
+    password is caught by the usql_dsn_password
+    pattern anchored on the connection-entry line and
+    guarded to this path. No local usql config existed
+    on kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    candidate = home / ".config" / "usql" / "config.yaml"
     if candidate.is_file():
         yield candidate
 
@@ -15139,6 +15186,12 @@ def run(
             targets.extend(sq_files)
         else:
             print("note: sq config not found, skipped", file=sys.stderr)
+    if only in (None, "usql"):
+        usql_files = list(iter_usql_targets(home))
+        if usql_files:
+            targets.extend(usql_files)
+        else:
+            print("note: usql config not found, skipped", file=sys.stderr)
     if only in (None, "yt-dlp"):
         ytdlp_files = list(iter_ytdlp_targets(home))
         if ytdlp_files:
@@ -16732,6 +16785,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("pgcli")
     only_argument.choices.append("harlequin")
     only_argument.choices.append("sq")
+    only_argument.choices.append("usql")
     only_argument.choices.append("httpie")
     only_argument.choices.append("pip")
     only_argument.choices.append("cloudflared")
