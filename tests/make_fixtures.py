@@ -40,6 +40,10 @@ DUMMIES: dict[str, str] = {
     "pip_extra_index_password": "Px" * 12,
     "cdsapi_key": "123456:" + "Cd" * 20,
     "ecmwfapi_key": "Ec" * 20,
+    "twurl_consumer_key": "AbCdEfGhIjKlMnOpQrStUvWx",
+    "twurl_consumer_secret": "Cs" * 25,
+    "twurl_token": "1234567890-" + "Tw" * 20,
+    "twurl_secret": "Ss" * 25,
     "httpie_session_authorization": "Basic " + "QWx" * 12,
     "cloudflared_tunnel_secret": "Q2" * 21 + "Q=",
     "remmina_password": "Rm" * 20,
@@ -2512,6 +2516,26 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         '    "key"   : "' + DUMMIES["ecmwfapi_key"] + '",\n'
         '    "email" : "fixture@example.com"\n'
         "}\n",
+        encoding="utf-8",
+    )
+    # --- twurl (twurl): ~/.twurlrc
+    # Per the twurl README, twurl stores access token
+    # information in ~/.twurlrc, whose YAML profiles hold
+    # consumer_secret, token and secret values in
+    # cleartext.
+    (root / ".twurlrc").write_text(
+        "---\n"
+        "profiles:\n"
+        "  fixtureuser:\n"
+        "    " + DUMMIES["twurl_consumer_key"] + ":\n"
+        "      consumer_secret: " + DUMMIES["twurl_consumer_secret"] + "\n"
+        "      token: " + DUMMIES["twurl_token"] + "\n"
+        "      secret: " + DUMMIES["twurl_secret"] + "\n"
+        "default_profile:\n"
+        "- fixtureuser\n"
+        "- " + DUMMIES["twurl_consumer_key"] + "\n"
+        "configuration:\n"
+        "  default_command: account\n",
         encoding="utf-8",
     )
     httpie_sessions = root / ".config" / "httpie" / "sessions"
@@ -6035,6 +6059,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("pip.conf", "pip_index_password"),
     (".cdsapirc", "cdsapi_key"),
     (".ecmwfapirc", "ecmwfapi_key"),
+    (".twurlrc", "twurl_credential"),
+    (".twurlrc", "generic_assignment"),
     ("session.json", "httpie_session_authorization"),
     ("fixture-tunnel.json", "cloudflared_tunnel_secret"),
     ("fixture.remmina", "remmina_password"),

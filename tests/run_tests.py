@@ -532,6 +532,52 @@ def test_ecmwfapi() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_twurl() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        twurlrc = home / ".twurlrc"
+        twurlrc.write_text(
+            "---\n"
+            "profiles:\n"
+            "  fixtureuser:\n"
+            "    " + DUMMIES["twurl_consumer_key"] + ":\n"
+            "      consumer_secret: " + DUMMIES["twurl_consumer_secret"] + "\n"
+            "      token: " + DUMMIES["twurl_token"] + "\n"
+            "      secret: " + DUMMIES["twurl_secret"] + "\n"
+            "default_profile:\n"
+            "- fixtureuser\n"
+            "- " + DUMMIES["twurl_consumer_key"] + "\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "twurl", "--json")
+        if result.returncode not in (0, 1):
+            check("--only twurl accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "twurl_credential"]
+        check("twurl detects the credential values", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 3
+              and all(Path(f["path"]).name == ".twurlrc" for f in matches))
+        check("twurl values are masked",
+              DUMMIES["twurl_consumer_secret"] not in result.stdout
+              and DUMMIES["twurl_token"] not in result.stdout
+              and DUMMIES["twurl_secret"] not in result.stdout)
+        check("twurl pattern does not affect other targets",
+              "twurl_credential" not in trace_leftover.scan_bytes(
+                  b"consumer_secret: " + DUMMIES["twurl_consumer_secret"].encode() + b"\n", ".codex/records.jsonl"))
+
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        twurlrc.rename(home / ".twurlrc.broken")
+        broken = run_cli(home, "--only", "twurl", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking twurl path removes the expected pairs",
+              (before - after) == {(".twurlrc", "twurl_credential"),
+                                   (".twurlrc", "generic_assignment")})
+        check("breaking twurl path makes --only twurl empty",
+              broken.returncode == 0 and not after)
+
+
 def test_httpie() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -1365,6 +1411,7 @@ def main() -> int:
     test_kodi()
     test_cdsapi()
     test_ecmwfapi()
+    test_twurl()
     test_remmina()
     test_httpie()
     test_toot()

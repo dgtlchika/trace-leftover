@@ -4151,6 +4151,26 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # twurl (the Twitter/X API command-line client)
+        # stores OAuth credentials in cleartext in
+        # ~/.twurlrc: per the twurl README (verified
+        # 2026-12-13), the first authorization stores the
+        # access token information in its .twurlrc file,
+        # whose YAML profiles hold consumer_secret, token
+        # and secret values for each authorized account.
+        # Those lines are also caught by generic_assignment
+        # once the file is scanned; this dedicated pattern
+        # is anchored on the exact YAML credential line
+        # shapes so the target is explicitly identified,
+        # and the scan_bytes path guard restricts it to
+        # .twurlrc files only.
+        "twurl_credential",
+        re.compile(
+            rb"(?im)^[ \t]*(?:consumer_secret|token|secret)[ \t]*:[ \t]*([A-Za-z0-9][A-Za-z0-9._\-]{15,})[ \t]*\r?$"
+        ),
+        1,
+    ),
+    (
         # MPD access passwords have no format prefix of
         # their own: the mpd.conf(5) manual (verified
         # 2026-12-13) shows the password parameter holds
@@ -5907,6 +5927,8 @@ def scan_bytes(
         if name == "cdsapi_key" and path != ".cdsapirc":
             continue
         if name == "ecmwfapi_key" and path != ".ecmwfapirc":
+            continue
+        if name == "twurl_credential" and path != ".twurlrc":
             continue
         if name == "httpie_session_authorization":
             parts = Path(path).parts
@@ -8482,6 +8504,26 @@ def iter_ecmwfapi_targets(home: Path):
     so the fixture layout is documentation-based.
     """
     candidate = home / ".ecmwfapirc"
+    if candidate.is_file():
+        yield candidate
+
+
+def iter_twurl_targets(home: Path):
+    """Yield the per-user twurl configuration file.
+
+    Per the twurl README (verified 2026-12-13), twurl
+    stores the access token information from the first
+    authorization in ~/.twurlrc, whose YAML profiles hold
+    consumer_secret, token and secret values in cleartext
+    for each authorized account. No existing target
+    reached this file. The stored credentials are caught
+    by the twurl_credential pattern anchored on those
+    YAML lines and guarded to this exact path (the same
+    lines are also caught by generic_assignment). No local
+    .twurlrc existed on kohaku-01, so the fixture layout
+    is documentation-based.
+    """
+    candidate = home / ".twurlrc"
     if candidate.is_file():
         yield candidate
 
@@ -14791,6 +14833,12 @@ def run(
             targets.extend(ecmwfapi_files)
         else:
             print("note: ecmwfapi config not found, skipped", file=sys.stderr)
+    if only in (None, "twurl"):
+        twurl_files = list(iter_twurl_targets(home))
+        if twurl_files:
+            targets.extend(twurl_files)
+        else:
+            print("note: twurl config not found, skipped", file=sys.stderr)
     if only in (None, "httpie"):
         httpie_files = list(iter_httpie_targets(home))
         if httpie_files:
@@ -16365,6 +16413,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("conda")
     only_argument.choices.append("cdsapi")
     only_argument.choices.append("ecmwfapi")
+    only_argument.choices.append("twurl")
     only_argument.choices.append("httpie")
     only_argument.choices.append("pip")
     only_argument.choices.append("cloudflared")
