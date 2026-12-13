@@ -4020,6 +4020,11 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         2,
     ),
     (
+        "opennebula_auth_secret",
+        re.compile(rb"\A[^:\s\r\n]+:([^\s\r\n]+)\r?\n?\Z"),
+        1,
+    ),
+    (
         # msmtp passwords have no prefix or format of their
         # own: the msmtp manual (marlam.de, verified
         # 2026-12-11) documents the `password` command of the
@@ -6629,6 +6634,8 @@ def scan_bytes(
             continue
         if name == "authinfo_password" and path != ".authinfo":
             continue
+        if name == "opennebula_auth_secret" and path != ".one/one_auth":
+            continue
         samples: list[str] = []
         seen: set[str] = set()
         count = 0
@@ -7707,6 +7714,13 @@ def iter_openstack_targets(home: Path):
     config_file = home / ".config" / "openstack" / "clouds.yaml"
     if config_file.is_file():
         yield config_file
+
+
+def iter_opennebula_targets(home: Path):
+    """Yield the OpenNebula CLI's plaintext auth file."""
+    auth_file = home / ".one" / "one_auth"
+    if auth_file.is_file():
+        yield auth_file
 
 
 def iter_npm_targets(home: Path):
@@ -15937,6 +15951,12 @@ def run(
             targets.extend(openstack_files)
         else:
             print("note: openstack clouds.yaml not found, skipped", file=sys.stderr)
+    if only in (None, "opennebula"):
+        opennebula_files = list(iter_opennebula_targets(home))
+        if opennebula_files:
+            targets.extend(opennebula_files)
+        else:
+            print("note: OpenNebula one_auth file not found, skipped", file=sys.stderr)
     if only in (None, "npm"):
         npm_files = list(iter_npm_targets(home))
         if npm_files:
@@ -18276,6 +18296,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("cockroach-history")
     only_argument.choices.append("mysqlsh-history")
     only_argument.choices.append("spotifyd")
+    only_argument.choices.append("opennebula")
     parser.add_argument(
         "--json",
         action="store_true",
