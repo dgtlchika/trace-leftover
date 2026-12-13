@@ -10216,6 +10216,33 @@ def iter_mongosh_targets(home: Path):
         yield candidate
 
 
+def iter_python_history_targets(home: Path):
+    """Yield the Python interactive interpreter history file.
+
+    Per the Python documentation for the site and
+    readline modules (verified 2026-12-14), when
+    Python is run in interactive mode the default
+    readline configuration uses ~/.python_history
+    as the history save file, and interactive lines
+    are stored there verbatim. A connection string
+    with an embedded password typed at the REPL --
+    psycopg2.connect('postgres://user:password@host/db')
+    -- or an API key assigned to a variable therefore
+    leaves the credential in plaintext in that file.
+    No existing target reached ~/.python_history. A
+    pre-implementation probe confirmed the existing
+    database_connection_url and generic_assignment
+    patterns are the ones that fire on such lines.
+    Only the documented default history path is
+    scanned. No local .python_history existed on
+    kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    candidate = home / ".python_history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_psql_targets(home: Path):
     """Yield the psql command history file.
 
@@ -17122,6 +17149,12 @@ def run(
             targets.extend(mongosh_files)
         else:
             print("note: mongosh history not found, skipped", file=sys.stderr)
+    if only in (None, "python-history"):
+        python_history_files = list(iter_python_history_targets(home))
+        if python_history_files:
+            targets.extend(python_history_files)
+        else:
+            print("note: python history not found, skipped", file=sys.stderr)
     if only in (None, "psql"):
         psql_files = list(iter_psql_targets(home))
         if psql_files:
@@ -18779,6 +18812,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("sublime-music")
     only_argument.choices.append("mopidy")
     only_argument.choices.append("mongosh")
+    only_argument.choices.append("python-history")
     only_argument.choices.append("psql")
     only_argument.choices.append("redis-cli")
     only_argument.choices.append("bazaar")

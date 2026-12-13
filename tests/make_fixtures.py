@@ -89,6 +89,8 @@ DUMMIES: dict[str, str] = {
     "mopidy_password": "Mo" * 20,
     "mongosh_uri_password": "Mo" * 20,
     "psql_uri_password": "Ps" * 20,
+    "python_history_uri_password": "Py" * 20,
+    "python_history_api_key": "Ph" * 20,
     "rediscli_auth_password": "Re" * 20,
     "bazaar_password": "Bz" * 20,
     "cvs_password": "Cv" * 20,
@@ -3003,6 +3005,23 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         'Mongo("mongodb://tracefixture:'
         + DUMMIES["mongosh_uri_password"]
         + '@db.example.invalid:27017/app")\n',
+        encoding="utf-8",
+    )
+    # --- python-history (python-history): ~/.python_history
+    # Per the Python site/readline documentation,
+    # the interactive interpreter saves its history
+    # to ~/.python_history by default and lines are
+    # stored verbatim, so a connection string or an
+    # API key assignment typed at the REPL leaves
+    # the credential in plaintext there.
+    (root / ".python_history").write_text(
+        "conn = psycopg2.connect('postgres://tracefixture:"
+        + DUMMIES["python_history_uri_password"]
+        + "@db.example.invalid:5432/app')\n"
+        "API_KEY = '"
+        + DUMMIES["python_history_api_key"]
+        + "'\n"
+        "print(42)\n",
         encoding="utf-8",
     )
     # --- psql (psql): ~/.psql_history
@@ -6724,6 +6743,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.json", "sublime_music_plaintext_secret"),
     ("mopidy.conf", "mopidy_password"),
     ("mongosh_repl_history", "database_connection_url"),
+    (".python_history", "database_connection_url"),
+    (".python_history", "generic_assignment"),
     (".psql_history", "database_connection_url"),
     (".rediscli_history", "rediscli_auth_password"),
     ("config.yml", "generic_assignment"),

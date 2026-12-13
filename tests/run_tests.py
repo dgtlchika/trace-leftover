@@ -1965,6 +1965,47 @@ def test_mongosh() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_python_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        hist = home / ".python_history"
+        hist.write_text(
+            "conn = psycopg2.connect('postgres://tracefixture:"
+            + DUMMIES["python_history_uri_password"]
+            + "@db.example.invalid:5432/app')\n"
+            "API_KEY = '"
+            + DUMMIES["python_history_api_key"]
+            + "'\n"
+            "print(42)\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "python-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only python-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "database_connection_url"]
+        check("python-history detects the connection-string password", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == ".python_history" for f in matches))
+        keys = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("python-history detects the API key assignment",
+              len(keys) == 1 and keys[0]["count"] == 1)
+        check("python-history values are masked",
+              DUMMIES["python_history_uri_password"] not in result.stdout
+              and DUMMIES["python_history_api_key"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(home / ".python_history.broken")
+        broken = run_cli(home, "--only", "python-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking python-history path removes the expected pairs",
+              (before - after) == {(".python_history", "database_connection_url"),
+                                   (".python_history", "generic_assignment")})
+        check("breaking python-history path makes --only python-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_psql() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -3145,6 +3186,7 @@ def main() -> int:
     test_mpd()
     test_mopidy()
     test_mongosh()
+    test_python_history()
     test_psql()
     test_rediscli()
     test_bazaar()
