@@ -6,6 +6,58 @@ AI coding agents keep full session records on your disk — prompts, tool calls,
 
 **trace-leftover scans those records and shows you what is left behind — masked, offline, and read-only.**
 
+## Quick start
+
+Requires Python 3.9 or later. Standard library only — no dependencies, no network access.
+
+```bash
+pip install git+https://github.com/dgtlchika/trace-leftover
+trace-leftover
+```
+
+Or run the single file directly, no install:
+
+```bash
+python3 trace_leftover.py
+```
+
+By default this scans your Codex CLI, Claude Code and Gemini CLI records (`~/.codex`, `~/.claude`, `~/.gemini`). Add `--json` for machine-readable output, `--only codex` (or `claude` / `gemini`) to narrow the scan, or `--home /path/to/home` to scan a different home directory. See [Usage](#usage) for the full options, including baselines that report only new findings.
+
+## What a scan looks like
+
+Real output from running the scanner against a throwaway fixture home (dummy values planted with the help of `tests/make_fixtures.py`, the same dummy set the test suite uses):
+
+```text
+$ python3 trace_leftover.py --home /tmp/readme-demo --only codex
+Summary: 8 secret-like leftover(s) in 2 file(s). (2 files scanned; 0 oversized, 0 unreadable files not scanned)
+
+/tmp/readme-demo/.codex/auth.json
+  [generic_assignment] x1: sk-A…AA (len 51)
+  [openai_api_key] x1: sk-A…AA (len 51)
+
+/tmp/readme-demo/.codex/sessions/2026/01/01/rollout-demo.jsonl
+  [anthropic_api_key] x1: sk-a…BB (len 47)
+  [aws_access_key_id] x1: AKIA…EE (len 20)
+  [database_connection_url] x1: post…@d (len 40)
+  [generic_assignment] x1: ghp_…CC (len 40)
+  [github_token_classic] x1: ghp_…CC (len 40)
+  [openai_api_key] x1: sk-A…AA (len 51)
+
+8 secret-like leftover(s) in 2 file(s). (2 files scanned; 0 oversized, 0 unreadable files not scanned)
+Values are masked. This tool is read-only and never modifies the files above.
+```
+
+Each finding names the file, what kind of secret it looks like, and a masked sample (first 4 + last 2 characters) — enough to recognise which key it is, never the full value.
+
+## What it can find
+
+- **AI agent records** — Codex CLI, Claude Code, Gemini CLI, Antigravity CLI, Grok Build, Cursor and more: session transcripts, SQLite databases (including WAL files), `auth.json` credential stores, shell snapshots, logs and backups.
+- **CLI credential stores** — the plaintext config files and token caches of everyday tools: AWS CLI, Azure CLI, Kubernetes kubeconfig, GitHub CLI, and many cloud CLIs.
+- **Client history files** — database and shell clients whose history or config can keep passwords and connection URLs in plaintext: psql, MySQL Shell, mongosh, redis-cli, and others.
+- **350+ secret formats by pattern** — OpenAI, Anthropic, GitHub, AWS, Slack, Stripe, GitLab, Hugging Face, database connection URLs with embedded passwords, private key blocks, and many more.
+
+The full per-target list is in [Scope](#scope) below.
+
 ## Why this exists
 
 On 2026-11-29, I measured this on two machines (a Linux VM running Codex CLI 0.164.0-alpha.9, and a Windows PC running Codex CLI 0.172.0) with dummy marker strings:
@@ -19,9 +71,15 @@ In other words: "deleted" sessions can leave secrets behind. This tool exists to
 
 ## Scope
 
+- **DBeaver (dbeaver)** — report non-empty `credentials-config.json` stores in `DBeaverData/workspace6/<project>/.dbeaver` under the Linux, macOS and Windows user-data roots. Stores are opaque and may be empty or master-password protected; counts are per file, with no decryption or credential values shown. *(Unreleased)*
+- **kafkactl (kafkactl)** — scan per-user `config.yml` files for plaintext context SASL, TLS and Schema Registry credentials. *(Unreleased)*
+- **Nix (nix)** — scan `~/.config/nix/nix.conf` for `access-tokens` host/token pairs, reporting hosts with masked tokens. *(Unreleased)*
+- **OpenNebula CLI (opennebula)** — scan `~/.one/one_auth` for its plaintext `username:password` or `username:token` credential, reported masked. *(Unreleased)*
+- **Semgrep (semgrep)** — scan `~/.semgrep/settings.yml` and `~/.semgrep/guardian.yml` for stored API and OAuth tokens. *(Unreleased)*
 - **Remmina (remmina)** — scan top-level `~/.local/share/remmina/*.remmina` connection files for non-empty stored passwords, reported masked without decryption. *(Unreleased)*
 - **conda (conda)** — scan `~/.condarc` for channel URL path tokens and embedded userinfo passwords. *(Unreleased)*
 - **HTTPie (httpie)** — scan `~/.config/httpie/sessions/` for persisted `Authorization` header values in each host's `session.json`, with masked output. *(Unreleased)*
+- **xh (xh)** — scan named JSON sessions under `~/.config/xh/sessions/` for persisted authorization headers, authentication values and cookies, with masked output. *(Unreleased)*
 - **Kodi (kodi)** — scan `~/.kodi/userdata/passwords.xml` for passwords embedded in network source URLs. *(Unreleased)*
 - **toot (toot)** — scan `~/.config/toot/config.json` for plaintext Mastodon account `access_token` values. *(Unreleased)*
 - **cloudflared (cloudflared)** — scan top-level `~/.cloudflared/*.json` tunnel credential files for plaintext `TunnelSecret` values. *(Unreleased)*
@@ -38,6 +96,7 @@ In other words: "deleted" sessions can leave secrets behind. This tool exists to
 - **Kilo Code** — scan the data directory `~/.local/share/kilo` (top-level databases and text records, including `auth.json`, the plaintext provider credential store written by `/connect`, and `kilo.db`, the SQLite session/message store; plus `log/` and `storage/`) and the global config under `~/.config/kilo` (`kilo.json` / `kilo.jsonc`, whose provider and MCP entries can carry plaintext API keys, plus the legacy `opencode.json` name read in this directory). `worktree/` (agent worktrees of project code) stays out of scope. *(Unreleased)*
 - **Augment Code (Auggie CLI)** — scan `~/.augment`: the top-level records, including `settings.json` (user settings whose `mcpServers` entries can carry plaintext secrets in `env` blocks and remote-server headers) and `session.json` (the authentication session store written by `auggie login`, holding the access token), plus the saved-session and task-state subtrees under the same directory. The `rules/`, `commands/` and `skills/` definition trees stay out of scope. *(Unreleased)*
 - **Modal** — scan `~/.modal.toml`, the Modal CLI's plaintext credential file in the home root (workspace `token_id` / `token_secret` entries), which no other target reaches. *(Unreleased)*
+- **CloudMonkey** — scan `~/.cloudmonkey/config` and legacy `~/.cloudmonkey_config` for plaintext profile API keys, secret keys, and passwords. *(Unreleased)*
 - **OpenCommit** — scan `~/.opencommit`, the OpenCommit (`oco`) CLI's plaintext config file in the home root (the `OCO_API_KEY` entry written by `oco config set`), which no other target reaches. *(Unreleased)*
 - **aicommits** — scan `~/.aicommits`, the aicommits CLI's plaintext config file in the home root (the `OPENAI_API_KEY` entry written by `aicommits config set`), which no other target reaches. *(Unreleased)*
 - **aicommit2** — scan aicommit2's plaintext INI config files (the legacy `~/.aicommit2` in the home root and the XDG `~/.config/aicommit2/config.ini`, whose per-provider sections hold a `key` entry) and its log store under `~/.aicommit2_log`, which no other target reaches. *(Unreleased)*
@@ -196,6 +255,7 @@ In other words: "deleted" sessions can leave secrets behind. This tool exists to
 - **DuckDB CLI (duckdb)** — scan `~/.duckdb_history`, the command-history file named in DuckDB's official CLI documentation among the files the CLI reads and writes in the user's home directory, so an `ATTACH 'postgres://user:password@host/db' ... (TYPE postgres)` line leaves the connection password in plaintext (caught by the existing database connection URL pattern). *(Unreleased)*
 - **MySQL client history (mysql-history)** — scan `~/.mysql_history`, the history file MySQL's official client logging documentation says the mysql client writes interactively executed statements to by default on Unix, warning that statements containing passwords may be written to it; a `CREATE USER ... IDENTIFIED BY 'password'` line leaves the account password in plaintext (caught by the dedicated `mysql_identified_by` pattern, guarded to this path only). *(Unreleased)*
 - **SnowSQL (snowsql)** — scan `~/.snowsql/config`, the configuration file Snowflake's official SnowSQL documentation places in `~/.snowsql/` by default, where the `password` option in the `[connections]` section stores the connection password in plaintext (caught by the dedicated `snowsql_password` pattern, guarded to this path only; the existing generic assignment pattern also fires on the same line. The separate `snowflake` target covers `~/.snowflake/` only). *(Unreleased)*
+- **SnowSQL history (snowsql-history)** — scan `~/.snowsql/history`, the interactive command-line history file the SnowSQL documentation names `history` and locates in `~/.snowsql/`; a `CREATE USER name PASSWORD = 'password'` statement (the shape Snowflake's CREATE USER reference documents, with the password as a quoted string literal; ALTER USER uses the same `PASSWORD =` shape) typed in an interactive session therefore leaves the account password in plaintext there (caught by the dedicated `snowsql_user_password` pattern, guarded to this path only; the existing generic assignment pattern also fires on the same line. The separate `snowsql` target covers `~/.snowsql/config` only). *(Unreleased)*
 - **MariaDB client history (mariadb-history)** — scan `~/.mariadb_history`, the history file the MariaDB client manual (mariadb(1)) says the mariadb client writes executed statements to by default on Unix, warning that statements containing passwords may be written to it; a `CREATE USER ... IDENTIFIED BY 'password'` line leaves the account password in plaintext (caught by the `mysql_identified_by` pattern, whose path guard is extended to this path. The separate `mysql-history` target covers `~/.mysql_history` only). *(Unreleased)*
 - **Cassandra cqlsh history (cqlsh-history)** — scan `~/.cassandra/cqlsh_history`, the history file the DataStax / Apache Cassandra cqlsh documentation says cqlsh appends its command history to in plaintext, exactly as entered, by default; a `CREATE ROLE ... WITH PASSWORD = 'password'` statement typed in a session leaves the account password in plaintext there (caught by the dedicated `cqlsh_with_password` pattern, guarded to this path only; the existing generic assignment pattern also fires on the same line. The separate `cassandra` target covers `~/.cassandra/cqlshrc` only). *(Unreleased)*
 - **Neo4j Cypher Shell history (cypher-shell-history)** — scan `~/.neo4j/.cypher_shell_history` (and the older `~/.cypher_shell_history`), the default statement-history files of Neo4j's cypher-shell (per the Neo4j Operations Manual, history is saved to `<user home>/.neo4j/.cypher_shell_history` by default); a `CREATE USER name SET PASSWORD '...'` or `ALTER USER name SET PASSWORD '...'` statement (the shapes the Cypher Manual documents, with the password as a plaintext string literal) typed in an interactive session therefore leaves the account password in plaintext there (caught by the dedicated `cypher_shell_set_password` pattern, guarded to these paths only; a pre-implementation probe confirmed the same lines are also caught by the `fetchmail_password` pattern, so the expected pairs are honestly recorded as two). *(Unreleased)*
@@ -206,6 +266,7 @@ In other words: "deleted" sessions can leave secrets behind. This tool exists to
 - **Vertica vsql history (vsql-history)** — scan `~/.vsql_history` (and the older `~/.vsql_hist`), the history files the Vertica vsql documentation says command history is automatically saved to when vsql exits; a `CREATE USER name IDENTIFIED BY 'password'` statement (the shape the Vertica CREATE USER reference documents, with the password as a plaintext string literal) typed in an interactive session therefore leaves the account password in plaintext there (caught by the `mysql_identified_by` pattern, whose path guard is extended to these paths. The separate `mysql-history` / `mariadb-history` / `clickhouse-history` targets cover their own history files only). *(Unreleased)*
 - **CockroachDB SQL shell history (cockroach-history)** — scan `~/.cockroachsql_history`, the history file the CockroachDB source (`pkg/cli/clisqlshell/sql.go`, overridable via `COCKROACH_SQL_CLI_HISTORY`) defaults to for interactive `cockroach sql` sessions; a `CREATE USER name WITH PASSWORD 'password'` statement (the shape the CockroachDB CREATE USER reference documents, with the password as a plaintext string literal; ALTER USER uses the same shape) typed in an interactive session therefore leaves the account password in plaintext there (caught by the `cqlsh_with_password` pattern, whose path guard is extended to this path, and by the `fetchmail_password` pattern, whose password-keyword shape also matches the line. The separate `cqlsh-history` target covers the Cassandra cqlsh history file only). *(Unreleased)*
 - **MySQL Shell history (mysqlsh-history)** — scan `~/.mysqlsh/history.sql` (and the legacy single `~/.mysqlsh/history`), the SQL-mode history files under the MySQL Shell user configuration path (`~/.mysqlsh/` on Unix, per the MySQL Shell documentation; the history is split by language into history.sql / history.js / history.py); a `CREATE USER name IDENTIFIED BY 'password'` statement (the shape the MySQL CREATE USER reference documents, with the password as a plaintext string literal) typed in a SQL-mode session therefore leaves the account password in plaintext there (caught by the `mysql_identified_by` pattern, whose path guard is extended to these paths. The separate `mysql-history` target covers the classic mysql client's `~/.mysql_history` only). *(Unreleased)*
+- **InfluxDB 1.x CLI history (influx-history)** — scan `~/.influx_history`, the file the InfluxDB 1 influx CLI documentation says stores the last 1,000 commands in the user's home directory; a `CREATE USER name WITH PASSWORD 'password'` statement (the shape the InfluxDB authentication documentation documents, with the password as a single-quoted plaintext string) typed in an interactive session therefore leaves the account password in plaintext there (caught by the `cqlsh_with_password` pattern, whose path guard is extended to this path, and by the `fetchmail_password` pattern, whose password-keyword shape also matches the line. The separate `influxdb` target covers the InfluxDB v2 CLI configs file `~/.influxdbv2/configs` only). *(Unreleased)*
 - **Spotifyd (spotifyd)** — scan `~/.config/spotifyd/spotifyd.conf`, the configuration file whose `[global]` section holds the Spotify account `password` in cleartext (per the spotifyd configuration documentation; `use_keyring` / `password_cmd` configurations store nothing in the file). *(Unreleased)*
 - **Sentinel Hub (sentinelhub)** — scan `~/.config/sentinelhub/config.toml`, the TOML configuration file whose profile sections hold the `sh_client_secret` OAuth client secret in cleartext (per the sentinelhub-py configuration documentation). *(Unreleased)*
 - **authinfo (authinfo)** — scan `~/.authinfo` for plaintext passwords in Emacs/Gnus `machine` entries. Encrypted `~/.authinfo.gpg` is not scanned. *(Unreleased)*

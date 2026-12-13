@@ -34,6 +34,21 @@ from pathlib import Path
 # --------------------------------------------------------------------------
 PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
     (
+        "cloudmonkey_apikey",
+        re.compile(rb"(?im)^[ \t]*apikey[ \t]*=[ \t]*([^\s](?:[^\r\n]*[^\s])?)[ \t]*\r?$"),
+        1,
+    ),
+    (
+        "cloudmonkey_secretkey",
+        re.compile(rb"(?im)^[ \t]*secretkey[ \t]*=[ \t]*([^\s](?:[^\r\n]*[^\s])?)[ \t]*\r?$"),
+        1,
+    ),
+    (
+        "cloudmonkey_password",
+        re.compile(rb"(?im)^[ \t]*password[ \t]*=[ \t]*([^\s](?:[^\r\n]*[^\s])?)[ \t]*\r?$"),
+        1,
+    ),
+    (
         "anthropic_api_key",
         re.compile(rb"sk-ant-[A-Za-z0-9_\-]{20,}"),
         0,
@@ -4020,6 +4035,11 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         2,
     ),
     (
+        "opennebula_auth_secret",
+        re.compile(rb"\A[^:\s\r\n]+:([^\s\r\n]+)\r?\n?\Z"),
+        1,
+    ),
+    (
         # msmtp passwords have no prefix or format of their
         # own: the msmtp manual (marlam.de, verified
         # 2026-12-11) documents the `password` command of the
@@ -4196,6 +4216,20 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        "semgrep_api_token",
+        re.compile(
+            rb"""(?im)^[ \t]*api_token[ \t]*:[ \t]*(?!(?:null|~)(?:[ \t]*(?:\#.*)?\r?$))(["']?)([^ \t\r\n"'#](?:[^\r\n]*?[^ \t\r\n"'])??)\1[ \t]*(?:[ \t]+\#.*)?\r?$"""
+        ),
+        2,
+    ),
+    (
+        "semgrep_guardian_oauth_token",
+        re.compile(
+            rb"""(?im)^[ \t]*(?:access_token|refresh_token|id_token|oauth_token)[ \t]*:[ \t]*(?!(?:null|~)(?:[ \t]*(?:\#.*)?\r?$))(["']?)([^ \t\r\n"'#](?:[^\r\n]*?[^ \t\r\n"'])??)\1[ \t]*(?:[ \t]+\#.*)?\r?$"""
+        ),
+        2,
+    ),
+    (
         # MySQL client history passwords have no format
         # prefix of their own: MySQL's official mysql
         # client logging documentation (verified
@@ -4338,6 +4372,33 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
             rb"[ \t]*(?:\#.*)?\r?$"
         ),
         2,
+    ),
+    (
+        # Snowflake user-management passwords typed in
+        # SnowSQL have no format prefix of their own:
+        # Snowflake's official CREATE USER documentation
+        # (verified 2026-12-14) documents CREATE USER
+        # name PASSWORD = '<string>', with the password
+        # enclosed in single or double quotes (ALTER
+        # USER ... SET PASSWORD = '<string>' uses the
+        # same shape), and the SnowSQL documentation
+        # names the interactive command-line history
+        # file "history", located in ~/.snowsql/, so a
+        # user-management statement typed in an
+        # interactive session leaves the account
+        # password in plaintext in that file. This
+        # pattern is anchored on the CREATE/ALTER USER
+        # ... PASSWORD = '...' shape; the scan_bytes
+        # path guard restricts it to .snowsql/history
+        # only. A pre-implementation probe confirmed
+        # the existing generic_assignment pattern also
+        # fires on such lines, so the expected pairs
+        # are honestly recorded as two.
+        "snowsql_user_password",
+        re.compile(
+            rb"(?i)\b(?:CREATE|ALTER)[ \t]+(?:OR[ \t]+REPLACE[ \t]+)?USER\b[^;\n]*?\bPASSWORD[ \t]*=[ \t]*'([A-Za-z0-9][A-Za-z0-9._\-!@#%^*+~]{7,})'"
+        ),
+        1,
     ),
     (
         # SnowSQL connection passwords have no format
@@ -6458,6 +6519,16 @@ CONDARC_CHANNEL_SECRET_PATTERNS = (
     ),
 )
 
+NIX_ACCESS_TOKENS_LINE = re.compile(rb"^[ \t]*access-tokens[ \t]*=[ \t]*([^#\r\n]*)", re.MULTILINE)
+NIX_ACCESS_TOKEN = re.compile(rb"(?:^|[ \t])([^ \t=#]+)=([^ \t#]+)(?=[ \t]|$)")
+
+
+def iter_nix_access_tokens(data: bytes):
+    for line in NIX_ACCESS_TOKENS_LINE.finditer(data):
+        for match in NIX_ACCESS_TOKEN.finditer(line.group(1)):
+            yield match, 2
+
+
 CLASH_PASSWORD = re.compile(
     rb"""(?:^[ \t]*(?:-[ \t]+)?|[{,][ \t]*)(?:password|"password"|'password')[ \t]*:[ \t]*"""
     rb"""(?:"((?:\\.|[^"\\\r\n])+)"|'((?:''|[^'\r\n])+)'|([^ \t\r\n#'"\[\]{},][^\r\n,}\]]*?))"""
@@ -6493,6 +6564,155 @@ def iter_clash_proxy_passwords(data: bytes):
                     yield match, match.lastindex
 
 
+KAFKACTL_LINE = re.compile(
+    rb"""^( *)(?:"([^"\r\n]+)"|'([^'\r\n]+)'|([^:#\s][^:]*?)):[ \t]*(.*)$"""
+)
+KAFKACTL_VALUE = re.compile(
+    rb"""^(?:"((?:\\.|[^"\\])*)"|'((?:''|[^'])*)'|([^#].*?))"""
+    rb"""[ \t]*(?:[ \t]+#.*)?$"""
+)
+KAFKACTL_FLOW_TOKEN = re.compile(
+    rb"""(?P<space>\s+|\#[^\r\n]*)|"""
+    rb""""(?P<double>(?:\\.|[^"\\])*)"|'(?P<single>(?:''|[^'])*)'|"""
+    rb"""(?P<punct>[{}\[\],:])|"""
+    rb"""(?P<plain>(?:[^\s{}\[\],:'"]|:(?![\s{}\[\],]))+"""
+    rb"""(?:[ \t]+(?![#{}\[\],:])(?:[^\s{}\[\],:'"]|:(?![\s{}\[\],]))+)*)"""
+)
+
+
+def is_kafkactl_credential(parents: list[bytes], key: bytes) -> bool:
+    return (
+        len(parents) == 3 and parents[0] == b"contexts"
+        and ((parents[2] in (b"sasl", b"registry", b"schemaRegistry") and key == b"password")
+             or (parents[2] == b"tls" and key == b"certKeyPassphrase"))
+    ) or (
+        len(parents) == 4 and parents[0] == b"contexts"
+        and parents[2:] == [b"schemaRegistry", b"tls"]
+        and key == b"certKeyPassphrase"
+    )
+
+
+def iter_kafkactl_flow(data: bytes, parents: list[bytes]):
+    """Yield scalar credentials in a YAML flow mapping."""
+    tokens = [m for m in KAFKACTL_FLOW_TOKEN.finditer(data) if m.lastgroup != "space"]
+    pos = 0
+
+    def parse_mapping(path):
+        nonlocal pos
+        if pos >= len(tokens) or tokens[pos].group() != b"{":
+            raise ValueError
+        pos += 1
+        result = []
+        while pos < len(tokens) and tokens[pos].group() != b"}":
+            key = tokens[pos]
+            if key.lastgroup not in ("plain", "single", "double"):
+                raise ValueError
+            pos += 1
+            if pos >= len(tokens) or tokens[pos].group() != b":":
+                raise ValueError
+            pos += 1
+            name = key.group(key.lastgroup)
+            if pos < len(tokens) and tokens[pos].group() == b"{":
+                result.extend(parse_mapping(path + [name]))
+            elif pos < len(tokens) and tokens[pos].group() == b"[":
+                depth = 1
+                pos += 1
+                while pos < len(tokens) and depth:
+                    if tokens[pos].group() == b"[":
+                        depth += 1
+                    elif tokens[pos].group() == b"]":
+                        depth -= 1
+                    pos += 1
+                if depth:
+                    raise ValueError
+            elif pos < len(tokens) and tokens[pos].lastgroup in ("plain", "single", "double"):
+                value = tokens[pos]
+                secret = value.group(value.lastgroup)
+                if (is_kafkactl_credential(path, name) and secret
+                        and (value.lastgroup != "plain" or secret.lower() not in (b"null", b"~"))):
+                    result.append((value, value.lastgroup))
+                pos += 1
+            elif pos < len(tokens) and tokens[pos].group() in (b",", b"}"):
+                pass
+            else:
+                raise ValueError
+            if pos < len(tokens) and tokens[pos].group() == b",":
+                pos += 1
+            elif pos >= len(tokens) or tokens[pos].group() != b"}":
+                raise ValueError
+        if pos >= len(tokens):
+            raise ValueError
+        pos += 1
+        return result
+
+    try:
+        yield from parse_mapping(parents)
+    except ValueError:
+        return
+
+
+def iter_kafkactl_credentials(data: bytes):
+    """Yield scalar credentials under contexts, preserving the YAML nesting."""
+    stack: list[tuple[int, bytes]] = []
+    block_indent = None
+    block_credential = False
+    lines = iter(data.splitlines())
+    for line in lines:
+        stripped = line.lstrip(b" ")
+        if not stripped:
+            continue
+        indent = len(line) - len(stripped)
+        if block_indent is not None:
+            if indent > block_indent:
+                if block_credential:
+                    value = re.match(rb"^ *(.*\S)", line)
+                    if value:
+                        yield value, 1
+                        block_credential = False
+                continue
+            block_indent = None
+        if stripped.startswith(b"#"):
+            continue
+        match = KAFKACTL_LINE.match(line)
+        if not match:
+            continue
+        while stack and stack[-1][0] >= indent:
+            stack.pop()
+        key = next(part for part in match.group(2, 3, 4) if part is not None).strip()
+        value = match.group(5).strip()
+        parents = [entry[1] for entry in stack]
+        credential = is_kafkactl_credential(parents, key)
+        if re.fullmatch(rb"[|>][+-]?[1-9]?(?:[ \t]+#.*)?", value):
+            block_indent, block_credential = indent, credential
+        elif value.startswith(b"{"):
+            flow_lines = [value]
+            depth = 0
+            while flow_lines:
+                depth += sum(1 if m.group() == b"{" else -1 if m.group() == b"}" else 0
+                             for m in KAFKACTL_FLOW_TOKEN.finditer(flow_lines[-1])
+                             if m.lastgroup == "punct")
+                if depth <= 0:
+                    break
+                try:
+                    flow_lines.append(next(lines))
+                except StopIteration:
+                    break
+            yield from iter_kafkactl_flow(b"\n".join(flow_lines), parents + [key])
+        elif not value or value.startswith(b"#"):
+            stack.append((indent, key))
+        elif credential:
+            scalar = KAFKACTL_VALUE.match(value)
+            if scalar:
+                group = next(i for i in (1, 2, 3) if scalar.group(i) is not None)
+                secret = scalar.group(group)
+                if group == 3:
+                    secret = secret.strip()
+                if secret and (group != 3 or (
+                    secret.lower() not in (b"null", b"~") and not secret.startswith((b"[", b"{"))
+                )):
+                    yield scalar, group
+
+
 def mask(value: bytes) -> str:
     """Mask a secret value: keep first 4 and last 2 chars only."""
     try:
@@ -6504,12 +6724,47 @@ def mask(value: bytes) -> str:
     return f"{text[:4]}…{text[-2:]} (len {len(text)})"
 
 
+def iter_xh_session_values(data: bytes):
+    """Yield credential values from current and legacy xh session JSON."""
+    try:
+        session = json.loads(data)
+    except (ValueError, UnicodeDecodeError, RecursionError):
+        return
+    if not isinstance(session, dict):
+        return
+    headers = session.get("headers")
+    if isinstance(headers, dict):
+        headers = headers.items()
+    elif isinstance(headers, list):
+        headers = ((item.get("name"), item.get("value"))
+                   for item in headers if isinstance(item, dict))
+    else:
+        headers = ()
+    for name, value in headers:
+        if isinstance(name, str) and name.lower() == "authorization" and isinstance(value, str) and value:
+            yield "xh_session_authorization", value
+
+    cookies = session.get("cookies")
+    if isinstance(cookies, dict):
+        cookies = cookies.values()
+    elif not isinstance(cookies, list):
+        cookies = ()
+    for cookie in cookies:
+        if isinstance(cookie, dict) and isinstance(cookie.get("value"), str) and cookie["value"]:
+            yield "xh_session_cookie", cookie["value"]
+
+    auth = session.get("auth")
+    if isinstance(auth, dict) and isinstance(auth.get("raw_auth"), str) and auth["raw_auth"]:
+        yield "xh_session_auth", auth["raw_auth"]
+
+
 def scan_bytes(
     data: bytes,
     path: str = "",
     baseline: set[tuple[str, str, str]] | None = None,
     recorded: set[tuple[str, str, str]] | None = None,
     netrc: bool = False,
+    kafkactl: bool = False,
 ) -> dict[str, dict]:
     """Return {pattern_name: {"count": int, "samples": [masked, ...]}}."""
     found: dict[str, dict] = {}
@@ -6518,6 +6773,9 @@ def scan_bytes(
         patterns.append(("netrc_password", iter_netrc_passwords(data), None))
     if path == ".config/clash/config.yaml":
         patterns.append(("clash_proxy_password", iter_clash_proxy_passwords(data), None))
+    if kafkactl or path in (".config/kafkactl/config.yml", ".kafkactl/config.yml",
+                           "AppData/Roaming/kafkactl/config.yml"):
+        patterns.append(("kafkactl_credential", iter_kafkactl_credentials(data), None))
     if path == ".condarc":
         patterns.append((
             "condarc_channel_secret",
@@ -6525,7 +6783,23 @@ def scan_bytes(
              for match in regex.finditer(data)),
             None,
         ))
+    parts = Path(path).parts
+    if len(parts) == 5 and parts[:3] == (".config", "xh", "sessions") and parts[-1].endswith(".json"):
+        xh_values: dict[str, list[str]] = {}
+        for name, value in iter_xh_session_values(data):
+            xh_values.setdefault(name, []).append(value)
+        for name, values in xh_values.items():
+            patterns.append((
+                name,
+                (match for value in values
+                 for match in re.finditer(rb"([\s\S]+)", value.encode("utf-8", errors="replace"))),
+                1,
+            ))
+    if path == ".config/nix/nix.conf":
+        patterns.append(("nix_access_token", iter_nix_access_tokens(data), None))
     for name, matches, group in patterns:
+        if name in ("cloudmonkey_apikey", "cloudmonkey_secretkey", "cloudmonkey_password") and path not in (".cloudmonkey/config", ".cloudmonkey_config"):
+            continue
         if name == "obs_stream_key":
             parts = Path(path).parts
             if not (parts[-1:] == ("service.json",) and
@@ -6556,13 +6830,19 @@ def scan_bytes(
             continue
         if name == "twurl_credential" and path != ".twurlrc":
             continue
+        if name == "semgrep_api_token" and path != ".semgrep/settings.yml":
+            continue
+        if name == "semgrep_guardian_oauth_token" and path != ".semgrep/guardian.yml":
+            continue
         if name == "mysql_identified_by" and path not in (".mysql_history", ".mariadb_history", ".clickhouse-client-history", ".vsql_history", ".vsql_hist", ".mysqlsh/history.sql", ".mysqlsh/history"):
             continue
         if name == "pgservice_password" and path not in (".pg_service.conf", "AppData/Roaming/postgresql/.pg_service.conf"):
             continue
         if name == "snowsql_password" and path != ".snowsql/config":
             continue
-        if name == "cqlsh_with_password" and path not in (".cassandra/cqlsh_history", ".cockroachsql_history"):
+        if name == "snowsql_user_password" and path != ".snowsql/history":
+            continue
+        if name == "cqlsh_with_password" and path not in (".cassandra/cqlsh_history", ".cockroachsql_history", ".influx_history"):
             continue
         if name == "beeline_connect_password" and path != ".beeline/history":
             continue
@@ -6642,6 +6922,8 @@ def scan_bytes(
             continue
         if name == "authinfo_password" and path != ".authinfo":
             continue
+        if name == "opennebula_auth_secret" and path != ".one/one_auth":
+            continue
         samples: list[str] = []
         seen: set[str] = set()
         count = 0
@@ -6655,6 +6937,8 @@ def scan_bytes(
                     continue
             count += 1
             masked = mask(m.group(value_group))
+            if name == "nix_access_token":
+                masked = m.group(1).decode("ascii", errors="replace") + "=" + masked
             if masked not in seen and len(samples) < MAX_SAMPLES_PER_PATTERN:
                 seen.add(masked)
                 samples.append(masked)
@@ -7312,6 +7596,25 @@ def iter_railway_targets(home: Path):
             yield config_file
 
 
+def iter_kafkactl_targets(home: Path):
+    """Yield the documented per-user kafkactl configuration files."""
+    paths = [
+        home / ".config" / "kafkactl" / "config.yml",
+        home / ".kafkactl" / "config.yml",
+        home / "AppData" / "Roaming" / "kafkactl" / "config.yml",
+    ]
+    appdata = os.environ.get("APPDATA")
+    if appdata:
+        appdata_path = Path(appdata)
+        if appdata_path.is_absolute() and (
+            home == Path.home() or home in appdata_path.parents
+        ):
+            paths.append(appdata_path / "kafkactl" / "config.yml")
+    for path in dict.fromkeys(paths):
+        if path.is_file():
+            yield path
+
+
 def iter_flyctl_targets(home: Path):
     """Yield flyctl's config file holding the access token.
 
@@ -7722,6 +8025,13 @@ def iter_openstack_targets(home: Path):
         yield config_file
 
 
+def iter_opennebula_targets(home: Path):
+    """Yield the OpenNebula CLI's plaintext auth file."""
+    auth_file = home / ".one" / "one_auth"
+    if auth_file.is_file():
+        yield auth_file
+
+
 def iter_npm_targets(home: Path):
     """Yield the per-user npm config file ~/.npmrc.
 
@@ -7930,6 +8240,14 @@ def iter_hub_cli_targets(home: Path):
     candidate = home / ".config" / "hub"
     if candidate.is_file():
         yield candidate
+
+
+def iter_semgrep_targets(home: Path):
+    """Yield the Semgrep CLI and Guardian credential files."""
+    for name in ("settings.yml", "guardian.yml"):
+        candidate = home / ".semgrep" / name
+        if candidate.is_file():
+            yield candidate
 
 
 def iter_snyk_targets(home: Path):
@@ -9147,6 +9465,13 @@ def iter_conda_targets(home: Path):
         yield candidate
 
 
+def iter_nix_targets(home: Path):
+    """Yield the per-user Nix configuration file."""
+    candidate = home / ".config" / "nix" / "nix.conf"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_cdsapi_targets(home: Path):
     """Yield the per-user Copernicus CDS API configuration file.
 
@@ -9545,6 +9870,14 @@ def iter_httpie_targets(home: Path):
             yield path
 
 
+def iter_xh_targets(home: Path):
+    """Yield named xh session JSON files."""
+    sessions = home / ".config" / "xh" / "sessions"
+    for path in _iter_tree(sessions):
+        if len(path.relative_to(sessions).parts) == 2 and path.suffix == ".json":
+            yield path
+
+
 def iter_cloudflared_targets(home: Path):
     """Yield top-level cloudflared tunnel credential JSON files."""
     for candidate in (home / ".cloudflared").glob("*.json"):
@@ -9557,6 +9890,23 @@ def iter_remmina_targets(home: Path):
     for candidate in sorted((home / ".local" / "share" / "remmina").glob("*.remmina")):
         if candidate.is_file():
             yield candidate
+
+
+def iter_dbeaver_targets(home: Path):
+    """Yield credential stores in default DBeaver workspace projects."""
+    roots = [
+        home / ".local" / "share" / "DBeaverData",
+        home / "Library" / "DBeaverData",
+        home / "AppData" / "Roaming" / "DBeaverData",
+    ]
+    if os.name == "nt" and home.resolve() == Path.home().resolve() and os.environ.get("APPDATA"):
+        roots.append(Path(os.environ["APPDATA"]) / "DBeaverData")
+    seen: set[Path] = set()
+    for root in roots:
+        for candidate in sorted((root / "workspace6").glob("*/.dbeaver/credentials-config.json")):
+            if candidate.is_file() and candidate not in seen:
+                seen.add(candidate)
+                yield candidate
 
 
 def iter_sentinelhub_targets(home: Path):
@@ -10094,6 +10444,36 @@ def iter_snowsql_targets(home: Path):
         yield candidate
 
 
+def iter_snowsql_history_targets(home: Path):
+    """Yield the SnowSQL interactive history file.
+
+    Per the SnowSQL documentation (verified
+    2026-12-14), the interactive command line history
+    file is named history and is located in
+    ~/.snowsql/, and Snowflake's official CREATE USER
+    documentation documents CREATE USER name
+    PASSWORD = '<string>' with the password enclosed
+    in single or double quotes (ALTER USER ... SET
+    PASSWORD = '<string>' uses the same shape), so a
+    user-management statement typed in an interactive
+    SnowSQL session leaves the account password in
+    plaintext in that history file. The existing
+    snowsql target reads ~/.snowsql/config only, so
+    no existing target reached ~/.snowsql/history.
+    The plaintext password is caught by the dedicated
+    snowsql_user_password pattern (guarded to this
+    path only); a pre-implementation probe confirmed
+    the existing generic_assignment pattern also
+    fires on such lines. Only the documented default
+    path is scanned. No local .snowsql existed on
+    kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    candidate = home / ".snowsql" / "history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_mariadb_history_targets(home: Path):
     """Yield the MariaDB client command history file.
 
@@ -10396,6 +10776,41 @@ def iter_mysqlsh_history_targets(home: Path):
     ):
         if candidate.is_file():
             yield candidate
+
+
+def iter_influx_history_targets(home: Path):
+    """Yield the InfluxDB 1.x CLI (influx) command history file.
+
+    Per the InfluxDB 1 documentation for the influx
+    CLI (verified 2026-12-14), influx stores the last
+    1,000 commands in the user's home directory in
+    .influx_history, and the InfluxDB authentication
+    documentation documents CREATE USER name WITH
+    PASSWORD 'password' (with ALL PRIVILEGES for
+    admins; SET PASSWORD FOR name = 'password' is
+    the password-change form), with the password as
+    a single-quoted plaintext string, so a
+    user-management statement typed in an interactive
+    session leaves the account password in plaintext
+    in that history file. The existing influxdb
+    target reads ~/.influxdbv2/configs only, so no
+    existing target reached ~/.influx_history. A
+    pre-implementation probe confirmed the dedicated
+    cqlsh_with_password pattern was guarded away
+    from this path (only the fetchmail_password
+    pattern, whose password-keyword shape also
+    matches the line, fired there). This target
+    reuses the dedicated cqlsh_with_password
+    pattern, whose regex already covers the
+    WITH PASSWORD '...' shape, with its scan_bytes
+    guard extended to .influx_history. Only the
+    documented default history path is scanned. No
+    local .influx_history existed on kohaku-01, so
+    the fixture layout is documentation-based.
+    """
+    candidate = home / ".influx_history"
+    if candidate.is_file():
+        yield candidate
 
 
 def iter_spotifyd_targets(home: Path):
@@ -12863,6 +13278,13 @@ def iter_pulumi_targets(home: Path):
     cred_file = home / ".pulumi" / "credentials.json"
     if cred_file.is_file():
         yield cred_file
+
+
+def iter_cloudmonkey_targets(home: Path):
+    """Yield CloudMonkey's current and legacy plaintext configuration files."""
+    for candidate in (home / ".cloudmonkey" / "config", home / ".cloudmonkey_config"):
+        if candidate.is_file():
+            yield candidate
 
 
 def iter_doctl_targets(home: Path):
@@ -15715,6 +16137,8 @@ def scan_file(
     baseline: set[tuple[str, str, str]] | None = None,
     recorded: set[tuple[str, str, str]] | None = None,
     netrc: bool = False,
+    kafkactl: bool = False,
+    dbeaver: bool = False,
 ) -> tuple[dict[str, dict], str | None]:
     try:
         size = path.stat().st_size
@@ -15728,7 +16152,17 @@ def scan_file(
     except OSError as exc:
         print(f"warning: could not read {path}: {exc}", file=sys.stderr)
         return {}, "read_error"
-    return scan_bytes(data, relative_path, baseline, recorded, netrc), None
+    if dbeaver:
+        if not data:
+            return {}, None
+        name = "dbeaver_credential_store"
+        fingerprint = (relative_path, name, hashlib.sha256(data).hexdigest())
+        if recorded is not None:
+            recorded.add(fingerprint)
+        if baseline is not None and fingerprint in baseline:
+            return {}, None
+        return {name: {"count": 1, "samples": []}}, None
+    return scan_bytes(data, relative_path, baseline, recorded, netrc, kafkactl), None
 
 
 def run(
@@ -15855,6 +16289,10 @@ def run(
             targets.extend(railway_files)
         else:
             print("note: railway config.json not found, skipped", file=sys.stderr)
+    kafkactl_files = []
+    if only in (None, "kafkactl"):
+        kafkactl_files = list(iter_kafkactl_targets(home))
+        targets.extend(kafkactl_files)
     if only in (None, "flyctl"):
         flyctl_files = list(iter_flyctl_targets(home))
         if flyctl_files:
@@ -15957,6 +16395,12 @@ def run(
             targets.extend(openstack_files)
         else:
             print("note: openstack clouds.yaml not found, skipped", file=sys.stderr)
+    if only in (None, "opennebula"):
+        opennebula_files = list(iter_opennebula_targets(home))
+        if opennebula_files:
+            targets.extend(opennebula_files)
+        else:
+            print("note: OpenNebula one_auth file not found, skipped", file=sys.stderr)
     if only in (None, "npm"):
         npm_files = list(iter_npm_targets(home))
         if npm_files:
@@ -16023,6 +16467,12 @@ def run(
             targets.extend(hub_cli_files)
         else:
             print("note: hub config file not found, skipped", file=sys.stderr)
+    if only in (None, "semgrep"):
+        semgrep_files = list(iter_semgrep_targets(home))
+        if semgrep_files:
+            targets.extend(semgrep_files)
+        else:
+            print("note: semgrep credential files not found, skipped", file=sys.stderr)
     if only in (None, "snyk"):
         snyk_files = list(iter_snyk_targets(home))
         if snyk_files:
@@ -16449,6 +16899,12 @@ def run(
             targets.extend(conda_files)
         else:
             print("note: conda config not found, skipped", file=sys.stderr)
+    if only in (None, "nix"):
+        nix_files = list(iter_nix_targets(home))
+        if nix_files:
+            targets.extend(nix_files)
+        else:
+            print("note: nix config not found, skipped", file=sys.stderr)
     if only in (None, "pip"):
         pip_files = list(iter_pip_targets(home))
         if pip_files:
@@ -16563,6 +17019,12 @@ def run(
             targets.extend(httpie_files)
         else:
             print("note: HTTPie sessions not found, skipped", file=sys.stderr)
+    if only in (None, "xh"):
+        xh_files = list(iter_xh_targets(home))
+        if xh_files:
+            targets.extend(xh_files)
+        else:
+            print("note: xh sessions not found, skipped", file=sys.stderr)
     if only in (None, "cloudflared"):
         cloudflared_files = list(iter_cloudflared_targets(home))
         if cloudflared_files:
@@ -16575,6 +17037,13 @@ def run(
             targets.extend(remmina_files)
         else:
             print("note: remmina connections not found, skipped", file=sys.stderr)
+    dbeaver_files = []
+    if only in (None, "dbeaver"):
+        dbeaver_files = list(iter_dbeaver_targets(home))
+        if dbeaver_files:
+            targets.extend(dbeaver_files)
+        else:
+            print("note: DBeaver credential stores not found, skipped", file=sys.stderr)
     if only in (None, "sentinelhub"):
         sentinelhub_files = list(iter_sentinelhub_targets(home))
         if sentinelhub_files:
@@ -16701,6 +17170,12 @@ def run(
             targets.extend(snowsql_files)
         else:
             print("note: snowsql config not found, skipped", file=sys.stderr)
+    if only in (None, "snowsql-history"):
+        snowsql_history_files = list(iter_snowsql_history_targets(home))
+        if snowsql_history_files:
+            targets.extend(snowsql_history_files)
+        else:
+            print("note: snowsql history not found, skipped", file=sys.stderr)
     if only in (None, "mariadb-history"):
         mariadb_history_files = list(iter_mariadb_history_targets(home))
         if mariadb_history_files:
@@ -16761,6 +17236,12 @@ def run(
             targets.extend(mysqlsh_history_files)
         else:
             print("note: mysqlsh history not found, skipped", file=sys.stderr)
+    if only in (None, "influx-history"):
+        influx_history_files = list(iter_influx_history_targets(home))
+        if influx_history_files:
+            targets.extend(influx_history_files)
+        else:
+            print("note: influx history not found, skipped", file=sys.stderr)
     if only in (None, "spotifyd"):
         spotifyd_files = list(iter_spotifyd_targets(home))
         if spotifyd_files:
@@ -17253,6 +17734,12 @@ def run(
             targets.extend(pulumi_files)
         else:
             print("note: ~/.pulumi/credentials.json not found, skipped", file=sys.stderr)
+    if only in (None, "cloudmonkey"):
+        cloudmonkey_files = list(iter_cloudmonkey_targets(home))
+        if cloudmonkey_files:
+            targets.extend(cloudmonkey_files)
+        else:
+            print("note: cloudmonkey config not found, skipped", file=sys.stderr)
     if only in (None, "doctl"):
         doctl_files = list(iter_doctl_targets(home))
         if doctl_files:
@@ -18132,9 +18619,13 @@ def run(
             print(f"note: {mem0_dir} not found, skipped", file=sys.stderr)
 
     for path in targets:
+        try:
+            relative_path = path.relative_to(home).as_posix()
+        except ValueError:
+            relative_path = path.as_posix()
         per_pattern, skip_reason = scan_file(
-            path, path.relative_to(home).as_posix(), baseline, recorded,
-            path in netrc_files,
+            path, relative_path, baseline, recorded,
+            path in netrc_files, path in kafkactl_files, path in dbeaver_files,
         )
         if skip_reason is not None:
             files_unscanned[skip_reason] += 1
@@ -18236,10 +18727,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     only_argument = parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "aerc", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr", "readarr", "mylar3", "whisparr", "lazylibrarian", "headphones", "sickchill", "couchpotato", "medusa", "plex", "navidrome", "nzbhydra", "autobrr", "notifiarr", "glances", "komga", "listenarr", "jellyseerr", "kavita", "overseerr", "gallerydl", "authinfo", "newsboat", "himalaya", "signal", "borgmatic", "bitcoin", "akamai"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "cloudmonkey", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "aerc", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr", "readarr", "mylar3", "whisparr", "lazylibrarian", "headphones", "sickchill", "couchpotato", "medusa", "plex", "navidrome", "nzbhydra", "autobrr", "notifiarr", "glances", "komga", "listenarr", "jellyseerr", "kavita", "overseerr", "gallerydl", "authinfo", "newsboat", "himalaya", "signal", "borgmatic", "bitcoin", "akamai"],
         default=None,
         help="Scan only one agent's records.",
     )
+    only_argument.choices.append("semgrep")
     only_argument.choices.append("toot")
     only_argument.choices.append("legendary")
     only_argument.choices.append("obsstudio")
@@ -18247,8 +18739,10 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("netrc")
     only_argument.choices.append("mailrc")
     only_argument.choices.append("clash")
+    only_argument.choices.append("kafkactl")
     only_argument.choices.append("kodi")
     only_argument.choices.append("conda")
+    only_argument.choices.append("nix")
     only_argument.choices.append("cdsapi")
     only_argument.choices.append("ecmwfapi")
     only_argument.choices.append("twurl")
@@ -18267,9 +18761,11 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("pan")
     only_argument.choices.append("bip")
     only_argument.choices.append("httpie")
+    only_argument.choices.append("xh")
     only_argument.choices.append("pip")
     only_argument.choices.append("cloudflared")
     only_argument.choices.append("remmina")
+    only_argument.choices.append("dbeaver")
     only_argument.choices.append("sentinelhub")
     only_argument.choices.append("mpd")
     only_argument.choices.append("ncmpc")
@@ -18292,6 +18788,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("mysql-history")
     only_argument.choices.append("pgservice")
     only_argument.choices.append("snowsql")
+    only_argument.choices.append("snowsql-history")
     only_argument.choices.append("mariadb-history")
     only_argument.choices.append("clickhouse-history")
     only_argument.choices.append("cqlsh-history")
@@ -18302,7 +18799,9 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("vsql-history")
     only_argument.choices.append("cockroach-history")
     only_argument.choices.append("mysqlsh-history")
+    only_argument.choices.append("influx-history")
     only_argument.choices.append("spotifyd")
+    only_argument.choices.append("opennebula")
     parser.add_argument(
         "--json",
         action="store_true",

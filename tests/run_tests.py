@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -142,6 +143,50 @@ def test_pattern_summary() -> None:
         empty = run_cli(home, "--only", "codex", "--baseline", str(baseline))
         check("no pattern summary when there are no findings",
               empty.returncode == 0 and "Findings by pattern:" not in empty.stdout)
+
+
+def test_nix() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        build_fixture_home(home)
+        nix = home / ".config" / "nix"
+        candidate = nix / "nix.conf"
+        token = DUMMIES["nix_token"]
+        content = (
+            "# access-tokens = ignored.example=" + token + "\n"
+            "other-setting = ignored.example=" + token + "\n"
+            "access-tokens = github.com=" + token
+            + " gitlab.example=PAT:" + token
+            + "\tgitlab.com=OAuth2:" + token + " # ignored.example=" + token + "\n"
+            "access-tokens = short.example=x empty.example= malformed\n"
+        )
+        candidate.write_text(content, encoding="utf-8")
+        (nix / "nix.conf.backup").write_text(content, encoding="utf-8")
+        selected = run_cli(home, "--only", "nix", "--json")
+        human = run_cli(home, "--only", "nix")
+        findings = json.loads(selected.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "nix_access_token"]
+        check("nix detects all host tokens", selected.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 4
+              and set(matches[0]["samples"]) == {
+                  "github.com=" + trace_leftover.mask(token.encode()),
+                  "gitlab.example=" + trace_leftover.mask(("PAT:" + token).encode()),
+                  "gitlab.com=" + trace_leftover.mask(("OAuth2:" + token).encode()),
+              })
+        check("nix masks short tokens",
+              trace_leftover.scan_bytes(b"access-tokens = short.example=x\n", ".config/nix/nix.conf")
+              ["nix_access_token"]["samples"] == ["short.example=****"])
+        check("nix masks token values in JSON and human output",
+              token not in selected.stdout and token not in human.stdout)
+        check("nix selector scans only the target", all(
+              Path(f["path"]) == candidate for f in findings))
+        check("nix pattern is path guarded", all(
+              "nix_access_token" not in trace_leftover.scan_bytes(content.encode(), path)
+              for path in (".codex/records.jsonl", ".config/nix/nix.conf.backup",
+                           "other/.config/nix/nix.conf", ".config/other/nix.conf")))
+        clean = run_cli(home / "nix-clean", "--only", "nix", "--json")
+        check("nix config without access-tokens is clean",
+              clean.returncode == 0 and json.loads(clean.stdout)["findings"] == [])
 
 
 def test_conda() -> None:
@@ -277,6 +322,88 @@ def test_pip() -> None:
             broken_path.rename(path)
 
 
+def test_kafkactl() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        build_fixture_home(home)
+        config = home / ".config" / "kafkactl" / "config.yml"
+        result = run_cli(home, "--only", "kafkactl", "--json")
+        if result.returncode not in (0, 1):
+            check("--only kafkactl accepts the selector", False, result.stderr)
+            return
+        matches = [f for f in json.loads(result.stdout)["findings"]
+                   if f["pattern"] == "kafkactl_credential"]
+        secrets = [DUMMIES["kafkactl_" + key] for key in
+                   ("sasl_password", "tls_passphrase", "registry_password")]
+        check("kafkactl detects all context credentials",
+              result.returncode == 1 and len(matches) == 1 and matches[0]["count"] == 3
+              and matches[0]["samples"] == [trace_leftover.mask(s.encode()) for s in secrets])
+        human = run_cli(home, "--only", "kafkactl")
+        check("kafkactl values are masked in JSON and human output",
+              all(s not in result.stdout and s not in human.stdout for s in secrets))
+        check("kafkactl pattern is path guarded",
+              "kafkactl_credential" not in trace_leftover.scan_bytes(
+                  config.read_bytes(), ".config/other/config.yml"))
+
+        content = (
+            "password: outside\ncontexts:\n"
+            "  anonymous:\n    brokers: [localhost:9092]\n"
+            "    sasl:\n      password: ''\n"
+            "  remote:\n"
+            "    sasl:\n      password: \"short#value\" # comment\n"
+            "    tls:\n      certKeyPassphrase: 'phrase with spaces'\n"
+            "    registry:\n      password: null\n"
+            "    schemaRegistry:\n      password: registry#value # comment\n"
+            "      tls:\n        certKeyPassphrase: >-\n          block-secret\n"
+            "    unrelated:\n      password: outside\n"
+            "    description: |\n      sasl:\n        password: decoy\n"
+            "other:\n  sasl:\n    password: outside\n"
+        ).encode()
+        values = [m.group(group) for m, group in trace_leftover.iter_kafkactl_credentials(content)]
+        check("kafkactl respects context paths, YAML scalars and empty values",
+              values == [b"short#value", b"phrase with spaces", b"registry#value", b"block-secret"])
+        flow = (
+            b"contexts: {remote: {brokers: [localhost:9092], sasl: {password: 'flow secret'},\n"
+            b"  tls: {certKeyPassphrase: \"flow#phrase\"}, registry: {password: flow-secret}}}\n"
+        )
+        values = [m.group(group) for m, group in trace_leftover.iter_kafkactl_credentials(flow)]
+        check("kafkactl detects nested and multiline flow mappings",
+              values == [b"flow secret", b"flow#phrase", b"flow-secret"])
+        config.write_bytes(content)
+        for alternate in (home / ".kafkactl" / "config.yml",
+                          home / "AppData" / "Roaming" / "kafkactl" / "config.yml"):
+            alternate.parent.mkdir(parents=True, exist_ok=True)
+            config.rename(alternate)
+            found = run_cli(home, "--only", "kafkactl", "--json")
+            check("kafkactl scans " + str(alternate.relative_to(home)),
+                  any(f["pattern"] == "kafkactl_credential" and f["count"] == 4
+                      for f in json.loads(found.stdout)["findings"]))
+            alternate.rename(config)
+        custom = home / "custom-appdata" / "kafkactl" / "config.yml"
+        custom.parent.mkdir(parents=True)
+        config.rename(custom)
+        old_appdata = os.environ.get("APPDATA")
+        try:
+            os.environ["APPDATA"] = str(custom.parent.parent)
+            found = run_cli(home, "--only", "kafkactl", "--json")
+            check("kafkactl scans custom APPDATA under the selected home",
+                  any(f["pattern"] == "kafkactl_credential" and f["count"] == 4
+                      for f in json.loads(found.stdout)["findings"]))
+        finally:
+            if old_appdata is None:
+                del os.environ["APPDATA"]
+            else:
+                os.environ["APPDATA"] = old_appdata
+        custom.unlink()
+        config.write_text(
+            "contexts:\n  anonymous:\n    sasl:\n      password: []\n"
+            "    registry:\n      password: {}\n", encoding="utf-8")
+        unrelated = home / ".codex" / "unrelated.yml"
+        unrelated.write_bytes(b"contexts:\n  x:\n    sasl:\n      password: " + secrets[0].encode() + b"\n")
+        check("kafkactl skips unrelated YAML files",
+              run_cli(home, "--only", "kafkactl", "--json").returncode == 0)
+
+
 def test_clash() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -409,6 +536,50 @@ def test_kodi() -> None:
               clean.returncode == 0 and not json.loads(clean.stdout)["findings"])
 
 
+def test_semgrep() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        build_fixture_home(home)
+        secrets = (DUMMIES["semgrep_api_token"], DUMMIES["semgrep_guardian_token"])
+        result = run_cli(home, "--only", "semgrep", "--json")
+        if result.returncode not in (0, 1):
+            check("--only semgrep accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        pairs = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        check("semgrep detects both credential files", result.returncode == 1
+              and {("settings.yml", "semgrep_api_token"),
+                   ("guardian.yml", "semgrep_guardian_oauth_token")} <= pairs
+              and all(Path(f["path"]).parent.name == ".semgrep" for f in findings))
+        human = run_cli(home, "--only", "semgrep")
+        check("semgrep values are masked in JSON and human output",
+              all(secret not in result.stdout and secret not in human.stdout for secret in secrets)
+              and all(trace_leftover.mask(secret.encode()) in result.stdout for secret in secrets))
+        for field in ("access_token", "refresh_token", "id_token", "oauth_token"):
+            data = f'  {field}: "{secrets[1]}" # comment\n'.encode()
+            match = trace_leftover.scan_bytes(data, ".semgrep/guardian.yml")
+            check(f"semgrep guardian detects {field}",
+                  match.get("semgrep_guardian_oauth_token", {}).get("samples")
+                  == [trace_leftover.mask(secrets[1].encode())])
+        for field, pattern, path in (
+            ("api_token", "semgrep_api_token", ".semgrep/settings.yml"),
+            ("access_token", "semgrep_guardian_oauth_token", ".semgrep/guardian.yml"),
+        ):
+            for value in ("", "''", '""', "null", "~", "# comment"):
+                check(f"semgrep ignores empty {field}: {value!r}",
+                      pattern not in trace_leftover.scan_bytes(f"{field}: {value}\n".encode(), path))
+            data = f"{field}: {secrets[0]}\n".encode()
+            other = ".semgrep/guardian.yml" if field == "api_token" else ".semgrep/settings.yml"
+            check(f"semgrep {field} pattern is restricted to its file",
+                  all(pattern not in trace_leftover.scan_bytes(data, p)
+                      for p in (other, ".codex/records.jsonl", ".other/settings.yml")))
+        for name in ("settings.yml", "guardian.yml"):
+            (home / ".semgrep" / name).rename(home / ".semgrep" / (name + ".broken"))
+        missing = run_cli(home, "--only", "semgrep", "--json")
+        check("semgrep ignores renamed credential files",
+              missing.returncode == 0 and not json.loads(missing.stdout)["findings"])
+
+
 def test_cdsapi() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -442,6 +613,58 @@ def test_cdsapi() -> None:
               (before - after) == {(".cdsapirc", "cdsapi_key")})
         check("breaking cdsapi path makes --only cdsapi empty",
               broken.returncode == 0 and not after)
+
+
+def test_dbeaver() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp) / "home"
+        roots = (
+            home / ".local" / "share" / "DBeaverData",
+            home / "Library" / "DBeaverData",
+            home / "AppData" / "Roaming" / "DBeaverData",
+        )
+        secret = DUMMIES["dbeaver_blob"]
+        stores = []
+        for root in roots:
+            directory = root / "workspace6" / "project" / ".dbeaver"
+            directory.mkdir(parents=True)
+            store = directory / "credentials-config.json"
+            store.write_bytes(b"\x00\xff" + secret.encode())
+            stores.append(store)
+        outside = home / "other" / ".dbeaver" / "credentials-config.json"
+        outside.parent.mkdir(parents=True)
+        outside.write_bytes(secret.encode())
+        empty = roots[0] / "workspace6" / "empty" / ".dbeaver" / "credentials-config.json"
+        empty.parent.mkdir(parents=True)
+        empty.write_bytes(b"")
+        nested = roots[0] / "workspace6" / "project" / "nested" / ".dbeaver" / "credentials-config.json"
+        nested.parent.mkdir(parents=True)
+        nested.write_bytes(secret.encode())
+
+        result = run_cli(home, "--only", "dbeaver", "--json")
+        if result.returncode not in (0, 1):
+            check("--only dbeaver accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        check("dbeaver reports non-empty stores in each workspace root only",
+              result.returncode == 1 and len(findings) == 3
+              and {Path(f["path"]) for f in findings} == set(stores)
+              and all(f["pattern"] == "dbeaver_credential_store" and f["count"] == 1
+                      and f["samples"] == [] for f in findings))
+        human = run_cli(home, "--only", "dbeaver")
+        check("dbeaver never displays credential store bytes",
+              secret not in result.stdout and secret not in human.stdout)
+        baseline = Path(tmp) / "baseline.json"
+        created = run_cli(home, "--only", "dbeaver", "--write-baseline", str(baseline))
+        suppressed = run_cli(home, "--only", "dbeaver", "--baseline", str(baseline), "--json")
+        check("dbeaver stores participate in baselines",
+              created.returncode == 1 and secret not in baseline.read_text(encoding="utf-8")
+              and suppressed.returncode == 0 and not json.loads(suppressed.stdout)["findings"])
+        for store in stores:
+            store.unlink()
+        missing = run_cli(home, "--only", "dbeaver", "--json")
+        check("dbeaver ignores unrelated and empty files",
+              missing.returncode == 0 and not json.loads(missing.stdout)["findings"])
 
 
 def test_remmina() -> None:
@@ -1141,6 +1364,55 @@ def test_httpie() -> None:
               (before - after) == {expected})
         check("breaking HTTPie path makes --only httpie empty",
               broken.returncode == 0 and not after)
+
+
+def test_xh() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        build_fixture_home(home)
+        candidate = home / ".config" / "xh" / "sessions" / "api.example.com_443" / "named.json"
+        httpie = home / ".config" / "httpie" / "sessions" / "api.example.com" / "session.json"
+        names = {"xh_session_authorization", "xh_session_cookie", "xh_session_auth"}
+        result = run_cli(home, "--only", "xh", "--json")
+        if result.returncode not in (0, 1):
+            check("--only xh accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] in names]
+        check("xh detects named session credentials", result.returncode == 1
+              and {f["pattern"] for f in matches} == names
+              and all(f["path"] == str(candidate) and f["count"] == 1 for f in matches))
+        human = run_cli(home, "--only", "xh")
+        check("xh credentials are masked in JSON and human output",
+              all(DUMMIES[name] not in result.stdout + human.stdout for name in names)
+              and all(trace_leftover.mask(DUMMIES[name].encode()) in result.stdout for name in names))
+        check("xh and HTTPie patterns are isolated",
+              not (names & trace_leftover.scan_bytes(httpie.read_bytes(),
+                   ".config/httpie/sessions/api.example.com/session.json").keys())
+              and "httpie_session_authorization" not in trace_leftover.scan_bytes(
+                  candidate.read_bytes(), ".config/xh/sessions/api.example.com_443/named.json")
+              and not (names & trace_leftover.scan_bytes(candidate.read_bytes(), ".codex/records.jsonl").keys()))
+        check("xh selector scans only xh sessions",
+              all(f["path"] == str(candidate) for f in findings))
+
+        legacy = {
+            "headers": {"Authorization": DUMMIES["xh_session_authorization"]},
+            "cookies": {"session": {"value": DUMMIES["xh_session_cookie"]}},
+        }
+        legacy_data = json.dumps(legacy).encode()
+        check("xh detects legacy headers and cookies",
+              {"xh_session_authorization", "xh_session_cookie"} <=
+              trace_leftover.scan_bytes(legacy_data, ".config/xh/sessions/example/legacy.json").keys())
+        check("xh guards reject other paths and malformed JSON",
+              all(not (names & trace_leftover.scan_bytes(legacy_data, path).keys()) for path in (
+                  ".config/xh/session.json", ".config/xh/sessions/example/named.txt",
+                  ".config/xh/sessions/example/nested/named.json",
+                  ".config/xh/other/example/named.json"))
+              and not (names & trace_leftover.scan_bytes(b"{invalid", ".config/xh/sessions/example/named.json").keys()))
+        candidate.rename(candidate.with_suffix(".json.broken"))
+        broken = run_cli(home, "--only", "xh", "--json")
+        check("renaming xh session removes findings",
+              broken.returncode == 0 and not json.loads(broken.stdout)["findings"])
 
 
 def test_toot() -> None:
@@ -2391,6 +2663,81 @@ def test_mysqlsh_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_snowsql_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        histdir = home / ".snowsql"
+        histdir.mkdir()
+        hist = histdir / "history"
+        hist.write_text(
+            "CREATE USER fixture PASSWORD = '"
+            + DUMMIES["snowsql_history_password"]
+            + "';\n"
+            "SELECT 42;\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "snowsql-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only snowsql-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "snowsql_user_password"]
+        check("snowsql-history detects the CREATE USER password", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == "history" for f in matches))
+        check("snowsql-history values are masked", DUMMIES["snowsql_history_password"] not in result.stdout)
+        check("snowsql-history pattern does not affect other targets",
+              "snowsql_user_password" not in trace_leftover.scan_bytes(
+                  b"CREATE USER fixture PASSWORD = '"
+                  + DUMMIES["snowsql_history_password"].encode() + b"';\n", ".codex/records.jsonl"))
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(histdir / "history.broken")
+        broken = run_cli(home, "--only", "snowsql-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking snowsql-history path removes the expected pairs",
+              (before - after) == {("history", "snowsql_user_password"), ("history", "generic_assignment")})
+        check("breaking snowsql-history path makes --only snowsql-history empty",
+              broken.returncode == 0 and not after)
+
+
+def test_influx_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        hist = home / ".influx_history"
+        hist.write_text(
+            "CREATE USER fixture WITH PASSWORD '"
+            + DUMMIES["influx_history_password"]
+            + "' WITH ALL PRIVILEGES\n"
+            "SELECT 42;\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "influx-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only influx-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "cqlsh_with_password"]
+        check("influx-history detects the WITH PASSWORD password", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == ".influx_history" for f in matches))
+        check("influx-history values are masked", DUMMIES["influx_history_password"] not in result.stdout)
+        check("influx-history pattern does not affect other targets",
+              "cqlsh_with_password" not in trace_leftover.scan_bytes(
+                  b"CREATE USER fixture WITH PASSWORD '"
+                  + DUMMIES["influx_history_password"].encode() + b"' WITH ALL PRIVILEGES\n", ".codex/records.jsonl"))
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(home / ".influx_history.broken")
+        broken = run_cli(home, "--only", "influx-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking influx-history path removes the expected pairs",
+              (before - after) == {(".influx_history", "cqlsh_with_password"),
+                                   (".influx_history", "fetchmail_password")})
+        check("breaking influx-history path makes --only influx-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_spotifyd() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -2692,7 +3039,69 @@ def test_netrc() -> None:
             trace_leftover.iter_netrc_targets = original
 
 
+def test_cloudmonkey() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        build_fixture_home(home)
+        config = home / ".cloudmonkey" / "config"
+        legacy = home / ".cloudmonkey_config"
+        legacy.write_text(config.read_text(encoding="utf-8"), encoding="utf-8")
+        result = run_cli(home, "--only", "cloudmonkey", "--json")
+        if result.returncode not in (0, 1):
+            check("--only cloudmonkey accepts the selector", False, result.stderr)
+            return
+        patterns = {f"cloudmonkey_{key}" for key in ("apikey", "secretkey", "password")}
+        findings = [f for f in json.loads(result.stdout)["findings"] if f["pattern"] in patterns]
+        check("cloudmonkey detects each credential once in both config files",
+              result.returncode == 1 and len(findings) == 6
+              and {(Path(f["path"]), f["pattern"]) for f in findings}
+              == {(path, pattern) for path in (config, legacy) for pattern in patterns}
+              and all(f["count"] == 1 for f in findings))
+        human = run_cli(home, "--only", "cloudmonkey")
+        check("cloudmonkey values are masked in JSON and human output",
+              all(DUMMIES[pattern] not in result.stdout + human.stdout for pattern in patterns)
+              and all(f["samples"] == [trace_leftover.mask(DUMMIES[f["pattern"]].encode())]
+                      for f in findings))
+        data = config.read_bytes()
+        check("cloudmonkey patterns are restricted to exact config paths",
+              all(not (patterns & trace_leftover.scan_bytes(data, path).keys())
+                  for path in (".config/other/config.ini", ".cloudmonkey/config.ini",
+                               "other/.cloudmonkey/config", ".cloudmonkey_config.bak")))
+        config.write_text("[empty]\napikey = \nsecretkey =\t\npassword =\n", encoding="utf-8")
+        legacy.unlink()
+        empty = run_cli(home, "--only", "cloudmonkey", "--json")
+        check("cloudmonkey empty defaults do not fire",
+              empty.returncode == 0 and not json.loads(empty.stdout)["findings"])
+
+
+def test_opennebula() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        auth_file = home / ".one" / "one_auth"
+        auth_file.parent.mkdir()
+        secret = DUMMIES["opennebula_auth_secret"]
+        auth_file.write_text("fixtureuser:" + secret + "\n", encoding="utf-8")
+
+        result = run_cli(home, "--only", "opennebula", "--json")
+        payload = json.loads(result.stdout)
+        matches = [f for f in payload["findings"]
+                   if f["pattern"] == "opennebula_auth_secret"]
+        check("OpenNebula selector detects the one_auth secret",
+              result.returncode == 1 and len(matches) == 1
+              and matches[0]["count"] == 1 and Path(matches[0]["path"]) == auth_file)
+        check("OpenNebula auth values are masked",
+              secret not in result.stdout
+              and matches[0]["samples"] == [trace_leftover.mask(secret.encode())])
+        check("OpenNebula pattern ignores identical entries in other files",
+              all("opennebula_auth_secret" not in trace_leftover.scan_bytes(
+                  ("fixtureuser:" + secret + "\n").encode(), path)
+                  for path in (".config/one_auth", ".one/credentials")))
+
+
 def main() -> int:
+    test_kafkactl()
+    test_nix()
+    test_semgrep()
     test_conda()
     test_baseline()
     test_pattern_summary()
@@ -2718,7 +3127,9 @@ def main() -> int:
     test_pan()
     test_bip()
     test_remmina()
+    test_dbeaver()
     test_httpie()
+    test_xh()
     test_toot()
     test_cloudflared()
     test_sentinelhub()
@@ -2743,6 +3154,7 @@ def main() -> int:
     test_mysql_history()
     test_pgservice()
     test_snowsql()
+    test_snowsql_history()
     test_mariadb_history()
     test_clickhouse_history()
     test_cqlsh_history()
@@ -2753,6 +3165,7 @@ def main() -> int:
     test_vsql_history()
     test_cockroach_history()
     test_mysqlsh_history()
+    test_influx_history()
     test_spotifyd()
     test_legendary()
     test_bitcoin()
@@ -2760,6 +3173,8 @@ def main() -> int:
     test_obsstudio()
     test_authinfo_pattern()
     test_netrc()
+    test_opennebula()
+    test_cloudmonkey()
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp) / "home"
         home.mkdir()
