@@ -4201,6 +4201,20 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        "semgrep_api_token",
+        re.compile(
+            rb"""(?im)^[ \t]*api_token[ \t]*:[ \t]*(?!(?:null|~)(?:[ \t]*(?:\#.*)?\r?$))(["']?)([^ \t\r\n"'#](?:[^\r\n]*?[^ \t\r\n"'])??)\1[ \t]*(?:[ \t]+\#.*)?\r?$"""
+        ),
+        2,
+    ),
+    (
+        "semgrep_guardian_oauth_token",
+        re.compile(
+            rb"""(?im)^[ \t]*(?:access_token|refresh_token|id_token|oauth_token)[ \t]*:[ \t]*(?!(?:null|~)(?:[ \t]*(?:\#.*)?\r?$))(["']?)([^ \t\r\n"'#](?:[^\r\n]*?[^ \t\r\n"'])??)\1[ \t]*(?:[ \t]+\#.*)?\r?$"""
+        ),
+        2,
+    ),
+    (
         # MySQL client history passwords have no format
         # prefix of their own: MySQL's official mysql
         # client logging documentation (verified
@@ -4330,6 +4344,33 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         "beeline_connect_password",
         re.compile(
             rb"(?im)^[ \t]*!connect[ \t]+jdbc:[^ \t]+[ \t]+[^ \t]+[ \t]+([A-Za-z0-9][A-Za-z0-9._\-!@#%^*+~]{7,})"
+        ),
+        1,
+    ),
+    (
+        # Snowflake user-management passwords typed in
+        # SnowSQL have no format prefix of their own:
+        # Snowflake's official CREATE USER documentation
+        # (verified 2026-12-14) documents CREATE USER
+        # name PASSWORD = '<string>', with the password
+        # enclosed in single or double quotes (ALTER
+        # USER ... SET PASSWORD = '<string>' uses the
+        # same shape), and the SnowSQL documentation
+        # names the interactive command-line history
+        # file "history", located in ~/.snowsql/, so a
+        # user-management statement typed in an
+        # interactive session leaves the account
+        # password in plaintext in that file. This
+        # pattern is anchored on the CREATE/ALTER USER
+        # ... PASSWORD = '...' shape; the scan_bytes
+        # path guard restricts it to .snowsql/history
+        # only. A pre-implementation probe confirmed
+        # the existing generic_assignment pattern also
+        # fires on such lines, so the expected pairs
+        # are honestly recorded as two.
+        "snowsql_user_password",
+        re.compile(
+            rb"(?i)\b(?:CREATE|ALTER)[ \t]+(?:OR[ \t]+REPLACE[ \t]+)?USER\b[^;\n]*?\bPASSWORD[ \t]*=[ \t]*'([A-Za-z0-9][A-Za-z0-9._\-!@#%^*+~]{7,})'"
         ),
         1,
     ),
@@ -6550,13 +6591,19 @@ def scan_bytes(
             continue
         if name == "twurl_credential" and path != ".twurlrc":
             continue
+        if name == "semgrep_api_token" and path != ".semgrep/settings.yml":
+            continue
+        if name == "semgrep_guardian_oauth_token" and path != ".semgrep/guardian.yml":
+            continue
         if name == "mysql_identified_by" and path not in (".mysql_history", ".mariadb_history", ".clickhouse-client-history", ".vsql_history", ".vsql_hist", ".mysqlsh/history.sql", ".mysqlsh/history"):
             continue
         if name == "pgservice_password" and path not in (".pg_service.conf", "AppData/Roaming/postgresql/.pg_service.conf"):
             continue
         if name == "snowsql_password" and path != ".snowsql/config":
             continue
-        if name == "cqlsh_with_password" and path not in (".cassandra/cqlsh_history", ".cockroachsql_history"):
+        if name == "snowsql_user_password" and path != ".snowsql/history":
+            continue
+        if name == "cqlsh_with_password" and path not in (".cassandra/cqlsh_history", ".cockroachsql_history", ".influx_history"):
             continue
         if name == "beeline_connect_password" and path != ".beeline/history":
             continue
@@ -7931,6 +7978,14 @@ def iter_hub_cli_targets(home: Path):
     candidate = home / ".config" / "hub"
     if candidate.is_file():
         yield candidate
+
+
+def iter_semgrep_targets(home: Path):
+    """Yield the Semgrep CLI and Guardian credential files."""
+    for name in ("settings.yml", "guardian.yml"):
+        candidate = home / ".semgrep" / name
+        if candidate.is_file():
+            yield candidate
 
 
 def iter_snyk_targets(home: Path):
@@ -10095,6 +10150,36 @@ def iter_snowsql_targets(home: Path):
         yield candidate
 
 
+def iter_snowsql_history_targets(home: Path):
+    """Yield the SnowSQL interactive history file.
+
+    Per the SnowSQL documentation (verified
+    2026-12-14), the interactive command line history
+    file is named history and is located in
+    ~/.snowsql/, and Snowflake's official CREATE USER
+    documentation documents CREATE USER name
+    PASSWORD = '<string>' with the password enclosed
+    in single or double quotes (ALTER USER ... SET
+    PASSWORD = '<string>' uses the same shape), so a
+    user-management statement typed in an interactive
+    SnowSQL session leaves the account password in
+    plaintext in that history file. The existing
+    snowsql target reads ~/.snowsql/config only, so
+    no existing target reached ~/.snowsql/history.
+    The plaintext password is caught by the dedicated
+    snowsql_user_password pattern (guarded to this
+    path only); a pre-implementation probe confirmed
+    the existing generic_assignment pattern also
+    fires on such lines. Only the documented default
+    path is scanned. No local .snowsql existed on
+    kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    candidate = home / ".snowsql" / "history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_mariadb_history_targets(home: Path):
     """Yield the MariaDB client command history file.
 
@@ -10390,6 +10475,41 @@ def iter_mysqlsh_history_targets(home: Path):
     ):
         if candidate.is_file():
             yield candidate
+
+
+def iter_influx_history_targets(home: Path):
+    """Yield the InfluxDB 1.x CLI (influx) command history file.
+
+    Per the InfluxDB 1 documentation for the influx
+    CLI (verified 2026-12-14), influx stores the last
+    1,000 commands in the user's home directory in
+    .influx_history, and the InfluxDB authentication
+    documentation documents CREATE USER name WITH
+    PASSWORD 'password' (with ALL PRIVILEGES for
+    admins; SET PASSWORD FOR name = 'password' is
+    the password-change form), with the password as
+    a single-quoted plaintext string, so a
+    user-management statement typed in an interactive
+    session leaves the account password in plaintext
+    in that history file. The existing influxdb
+    target reads ~/.influxdbv2/configs only, so no
+    existing target reached ~/.influx_history. A
+    pre-implementation probe confirmed the dedicated
+    cqlsh_with_password pattern was guarded away
+    from this path (only the fetchmail_password
+    pattern, whose password-keyword shape also
+    matches the line, fired there). This target
+    reuses the dedicated cqlsh_with_password
+    pattern, whose regex already covers the
+    WITH PASSWORD '...' shape, with its scan_bytes
+    guard extended to .influx_history. Only the
+    documented default history path is scanned. No
+    local .influx_history existed on kohaku-01, so
+    the fixture layout is documentation-based.
+    """
+    candidate = home / ".influx_history"
+    if candidate.is_file():
+        yield candidate
 
 
 def iter_spotifyd_targets(home: Path):
@@ -16023,6 +16143,12 @@ def run(
             targets.extend(hub_cli_files)
         else:
             print("note: hub config file not found, skipped", file=sys.stderr)
+    if only in (None, "semgrep"):
+        semgrep_files = list(iter_semgrep_targets(home))
+        if semgrep_files:
+            targets.extend(semgrep_files)
+        else:
+            print("note: semgrep credential files not found, skipped", file=sys.stderr)
     if only in (None, "snyk"):
         snyk_files = list(iter_snyk_targets(home))
         if snyk_files:
@@ -16701,6 +16827,12 @@ def run(
             targets.extend(snowsql_files)
         else:
             print("note: snowsql config not found, skipped", file=sys.stderr)
+    if only in (None, "snowsql-history"):
+        snowsql_history_files = list(iter_snowsql_history_targets(home))
+        if snowsql_history_files:
+            targets.extend(snowsql_history_files)
+        else:
+            print("note: snowsql history not found, skipped", file=sys.stderr)
     if only in (None, "mariadb-history"):
         mariadb_history_files = list(iter_mariadb_history_targets(home))
         if mariadb_history_files:
@@ -16755,6 +16887,12 @@ def run(
             targets.extend(mysqlsh_history_files)
         else:
             print("note: mysqlsh history not found, skipped", file=sys.stderr)
+    if only in (None, "influx-history"):
+        influx_history_files = list(iter_influx_history_targets(home))
+        if influx_history_files:
+            targets.extend(influx_history_files)
+        else:
+            print("note: influx history not found, skipped", file=sys.stderr)
     if only in (None, "spotifyd"):
         spotifyd_files = list(iter_spotifyd_targets(home))
         if spotifyd_files:
@@ -18234,6 +18372,7 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Scan only one agent's records.",
     )
+    only_argument.choices.append("semgrep")
     only_argument.choices.append("toot")
     only_argument.choices.append("legendary")
     only_argument.choices.append("obsstudio")
@@ -18286,6 +18425,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("mysql-history")
     only_argument.choices.append("pgservice")
     only_argument.choices.append("snowsql")
+    only_argument.choices.append("snowsql-history")
     only_argument.choices.append("mariadb-history")
     only_argument.choices.append("clickhouse-history")
     only_argument.choices.append("cqlsh-history")
@@ -18295,6 +18435,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("vsql-history")
     only_argument.choices.append("cockroach-history")
     only_argument.choices.append("mysqlsh-history")
+    only_argument.choices.append("influx-history")
     only_argument.choices.append("spotifyd")
     only_argument.choices.append("opennebula")
     parser.add_argument(

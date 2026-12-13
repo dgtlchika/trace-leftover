@@ -40,6 +40,8 @@ DUMMIES: dict[str, str] = {
     "pip_index_password": "Pi" * 12,
     "pip_extra_index_password": "Px" * 12,
     "cdsapi_key": "123456:" + "Cd" * 20,
+    "semgrep_api_token": "ab" * 32,
+    "semgrep_guardian_token": "Gd" * 24,
     "ecmwfapi_key": "Ec" * 20,
     "twurl_consumer_key": "AbCdEfGhIjKlMnOpQrStUvWx",
     "twurl_consumer_secret": "Cs" * 25,
@@ -103,6 +105,7 @@ DUMMIES: dict[str, str] = {
     "deluge_password": "Dl" * 12,
     "duckdb_uri_password": "Dk" * 20,
     "snowsql_password": "Sn" * 20,
+    "snowsql_history_password": "Sw" * 20,
     "mysql_history_password": "Mh" * 20,
     "mariadb_history_password": "Ma" * 20,
     "clickhouse_history_password": "Ch" * 20,
@@ -112,6 +115,7 @@ DUMMIES: dict[str, str] = {
     "cypher_shell_history_password": "Cy" * 20,
     "vsql_history_password": "Vs" * 20,
     "cockroach_history_password": "Cr" * 20,
+    "influx_history_password": "Ix" * 20,
     "mysqlsh_history_password": "Ms" * 20,
     "sabnzbd_api_key": "5ab" + "cd" * 14 + "e",
     "nzbget_password": "Nz" * 12,
@@ -1964,6 +1968,16 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Semgrep CLI and Guardian: ~/.semgrep/*.yml
+    semgrep_dir = root / ".semgrep"
+    semgrep_dir.mkdir(parents=True, exist_ok=True)
+    (semgrep_dir / "settings.yml").write_text(
+        "api_token: " + DUMMIES["semgrep_api_token"] + "\n", encoding="utf-8"
+    )
+    (semgrep_dir / "guardian.yml").write_text(
+        "access_token: " + DUMMIES["semgrep_guardian_token"] + "\n", encoding="utf-8"
+    )
+
     # --- Snyk CLI (snyk): ~/.config/configstore/snyk.json
     # After `snyk auth`, the CLI stores the API token in
     # plaintext as the "api" value of this configstore file.
@@ -3052,6 +3066,20 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + "\n",
         encoding="utf-8",
     )
+    # --- snowsql-history (snowsql-history): ~/.snowsql/history
+    # Per the SnowSQL documentation, the interactive
+    # command line history file is named history and is
+    # located in ~/.snowsql/, and CREATE USER ... PASSWORD
+    # = '...' statements typed in a session leave the
+    # password there in plaintext.
+    (root / ".snowsql").mkdir(parents=True, exist_ok=True)
+    (root / ".snowsql" / "history").write_text(
+        "CREATE USER fixture PASSWORD = '"
+        + DUMMIES["snowsql_history_password"]
+        + "';\n"
+        "SELECT 42;\n",
+        encoding="utf-8",
+    )
     # --- mariadb-history (mariadb-history): ~/.mariadb_history
     # Per the MariaDB client manual, on Unix the client
     # writes executed statements to ~/.mariadb_history by
@@ -3164,6 +3192,19 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "CREATE USER fixture IDENTIFIED BY '"
         + DUMMIES["mysqlsh_history_password"]
         + "';\n"
+        "SELECT 42;\n",
+        encoding="utf-8",
+    )
+    # --- influx-history (influx-history): ~/.influx_history
+    # Per the InfluxDB 1 influx CLI documentation,
+    # the CLI stores the last 1,000 commands in
+    # ~/.influx_history, and CREATE USER ... WITH
+    # PASSWORD statements typed in a session leave
+    # the password there in plaintext.
+    (root / ".influx_history").write_text(
+        "CREATE USER fixture WITH PASSWORD '"
+        + DUMMIES["influx_history_password"]
+        + "' WITH ALL PRIVILEGES\n"
         "SELECT 42;\n",
         encoding="utf-8",
     )
@@ -6495,6 +6536,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("token", "jwt"),
     ("cli.yml", "circleci_personal_api_token"),
     ("snyk.json", "snyk_config_api_token"),
+    ("settings.yml", "semgrep_api_token"),
+    ("guardian.yml", "semgrep_guardian_oauth_token"),
     ("ngrok.yml", "ngrok_authtoken"),
     (".doppler.yaml", "doppler_token"),
     ("access-token", "planetscale_token"),
@@ -6606,6 +6649,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".clickhouse-client-history", "mysql_identified_by"),
     (".vsql_history", "mysql_identified_by"),
     (".cockroachsql_history", "cqlsh_with_password"),
+    (".influx_history", "cqlsh_with_password"),
+    (".influx_history", "fetchmail_password"),
     (".cockroachsql_history", "fetchmail_password"),
     ("history.sql", "mysql_identified_by"),
     ("cqlsh_history", "cqlsh_with_password"),
@@ -6615,6 +6660,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".cypher_shell_history", "cypher_shell_set_password"),
     (".cypher_shell_history", "fetchmail_password"),
     ("config", "snowsql_password"),
+    ("history", "snowsql_user_password"),
+    ("history", "generic_assignment"),
     ("spotifyd.conf", "spotifyd_password"),
     (".authinfo", "authinfo_password"),
     ("one_auth", "opennebula_auth_secret"),
