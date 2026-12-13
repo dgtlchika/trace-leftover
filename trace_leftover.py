@@ -4233,6 +4233,24 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # pgcli DSN passwords have no format prefix of
+        # their own: the pgcli configuration documentation
+        # (pgcli.com/config, verified 2026-12-13) documents
+        # that user settings live in ~/.config/pgcli/config
+        # and that server connections can be stored as DSN
+        # aliases in its [alias_dsn] section in the form
+        # postgresql://user:password@host:port/db, so the
+        # password sits in cleartext in the URL userinfo.
+        # This pattern is anchored on that DSN line
+        # shape; the scan_bytes path guard restricts it
+        # to the documented pgcli configuration path only.
+        "pgcli_dsn_password",
+        re.compile(
+            rb"(?im)^[ \t]*[A-Za-z0-9_.-]+[ \t]*=[ \t]*(?:postgresql|postgres)(?:\+[A-Za-z0-9]+)?://[^:/@ \t]+:([A-Za-z0-9][A-Za-z0-9._\-!#%^*+~]{7,})@"
+        ),
+        1,
+    ),
+    (
         # MPD access passwords have no format prefix of
         # their own: the mpd.conf(5) manual (verified
         # 2026-12-13) shows the password parameter holds
@@ -5997,6 +6015,8 @@ def scan_bytes(
         if name == "ytdlp_password" and path not in (".config/yt-dlp/config", ".config/yt-dlp.conf", "yt-dlp.conf", "yt-dlp.conf.txt"):
             continue
         if name == "mycli_dsn_password" and path not in (".myclirc", ".config/mycli/myclirc"):
+            continue
+        if name == "pgcli_dsn_password" and path != ".config/pgcli/config":
             continue
         if name == "httpie_session_authorization":
             parts = Path(path).parts
@@ -8673,6 +8693,28 @@ def iter_mycli_targets(home: Path):
     ):
         if candidate.is_file():
             yield candidate
+
+
+def iter_pgcli_targets(home: Path):
+    """Yield the per-user pgcli configuration file.
+
+    Per the pgcli configuration documentation
+    (pgcli.com/config, verified 2026-12-13), user
+    settings live in ~/.config/pgcli/config (created
+    on first launch), and server connections can be
+    stored as DSN aliases in its [alias_dsn] section
+    in the form postgresql://user:password@host:port/db,
+    holding the database password in cleartext. No
+    existing target reached this file. The stored
+    password is caught by the pgcli_dsn_password
+    pattern anchored on the DSN line and guarded to
+    this path. No local pgcli config existed on
+    kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    candidate = home / ".config" / "pgcli" / "config"
+    if candidate.is_file():
+        yield candidate
 
 
 def iter_httpie_targets(home: Path):
@@ -14992,6 +15034,12 @@ def run(
             targets.extend(mycli_files)
         else:
             print("note: mycli config not found, skipped", file=sys.stderr)
+    if only in (None, "pgcli"):
+        pgcli_files = list(iter_pgcli_targets(home))
+        if pgcli_files:
+            targets.extend(pgcli_files)
+        else:
+            print("note: pgcli config not found, skipped", file=sys.stderr)
     if only in (None, "yt-dlp"):
         ytdlp_files = list(iter_ytdlp_targets(home))
         if ytdlp_files:
@@ -16582,6 +16630,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("cmus")
     only_argument.choices.append("yt-dlp")
     only_argument.choices.append("mycli")
+    only_argument.choices.append("pgcli")
     only_argument.choices.append("httpie")
     only_argument.choices.append("pip")
     only_argument.choices.append("cloudflared")

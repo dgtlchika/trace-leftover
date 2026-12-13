@@ -687,6 +687,43 @@ def test_mycli() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_pgcli() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        conf_dir = home / ".config" / "pgcli"
+        conf_dir.mkdir(parents=True)
+        conf = conf_dir / "config"
+        conf.write_text(
+            "[alias_dsn]\n"
+            "fixturedb = postgresql://fixture_user:" + DUMMIES["pgcli_dsn_password"] + "@localhost:5432/fixturedb\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "pgcli", "--json")
+        if result.returncode not in (0, 1):
+            check("--only pgcli accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "pgcli_dsn_password"]
+        check("pgcli detects the DSN password value", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == "config" for f in matches))
+        check("pgcli values are masked",
+              DUMMIES["pgcli_dsn_password"] not in result.stdout)
+        check("pgcli pattern does not affect other targets",
+              "pgcli_dsn_password" not in trace_leftover.scan_bytes(
+                  b"fixturedb = postgresql://fixture_user:" + DUMMIES["pgcli_dsn_password"].encode() + b"@localhost:5432/fixturedb\n", ".codex/records.jsonl"))
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        conf.rename(conf_dir / "config.broken")
+        broken = run_cli(home, "--only", "pgcli", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking pgcli path removes the expected pairs",
+              (before - after) == {("config", "pgcli_dsn_password"),
+                                   ("config", "database_connection_url")})
+        check("breaking pgcli path makes --only pgcli empty",
+              broken.returncode == 0 and not after)
+
+
 def test_httpie() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -1524,6 +1561,7 @@ def main() -> int:
     test_cmus()
     test_ytdlp()
     test_mycli()
+    test_pgcli()
     test_remmina()
     test_httpie()
     test_toot()

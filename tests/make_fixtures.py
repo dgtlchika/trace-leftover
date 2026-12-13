@@ -47,6 +47,7 @@ DUMMIES: dict[str, str] = {
     "cmus_passwd": "Cm" * 20,
     "ytdlp_password": "Yd" * 20,
     "mycli_dsn_password": "Mc" * 20,
+    "pgcli_dsn_password": "Pg" * 20,
     "httpie_session_authorization": "Basic " + "QWx" * 12,
     "cloudflared_tunnel_secret": "Q2" * 21 + "Q=",
     "remmina_password": "Rm" * 20,
@@ -2574,6 +2575,19 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (root / ".myclirc").write_text(
         "[alias_dsn]\n"
         "fixturedb = mysql://fixture_user:" + DUMMIES["mycli_dsn_password"] + "@localhost:3306/fixturedb\n",
+        encoding="utf-8",
+    )
+    # --- pgcli (pgcli): ~/.config/pgcli/config
+    # Per the pgcli configuration documentation, server
+    # connections can be stored as DSN aliases in the
+    # [alias_dsn] section of ~/.config/pgcli/config, in
+    # the form postgresql://user:password@host:port/db,
+    # with the password in cleartext in the URL userinfo.
+    pgcli_dir = root / ".config" / "pgcli"
+    pgcli_dir.mkdir(parents=True, exist_ok=True)
+    (pgcli_dir / "config").write_text(
+        "[alias_dsn]\n"
+        "fixturedb = postgresql://fixture_user:" + DUMMIES["pgcli_dsn_password"] + "@localhost:5432/fixturedb\n",
         encoding="utf-8",
     )
     httpie_sessions = root / ".config" / "httpie" / "sessions"
@@ -6099,6 +6113,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".ecmwfapirc", "ecmwfapi_key"),
     (".twurlrc", "twurl_credential"),
     (".twurlrc", "generic_assignment"),
+    ("config", "pgcli_dsn_password"),
+    ("config", "database_connection_url"),
     (".myclirc", "mycli_dsn_password"),
     (".myclirc", "database_connection_url"),
     ("config", "ytdlp_password"),
