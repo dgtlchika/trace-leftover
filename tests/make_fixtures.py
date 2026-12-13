@@ -111,6 +111,7 @@ DUMMIES: dict[str, str] = {
     "cypher_shell_history_password": "Cy" * 20,
     "vsql_history_password": "Vs" * 20,
     "cockroach_history_password": "Cr" * 20,
+    "mysqlsh_history_password": "Ms" * 20,
     "sabnzbd_api_key": "5ab" + "cd" * 14 + "e",
     "nzbget_password": "Nz" * 12,
     "sonarr_api_key": "a1" * 16,
@@ -3141,6 +3142,19 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (root / ".cockroachsql_history").write_text(
         "CREATE USER fixture WITH PASSWORD '"
         + DUMMIES["cockroach_history_password"]
+        + "';\n"
+        "SELECT 42;\n",
+        encoding="utf-8",
+    )
+    # --- mysqlsh-history (mysqlsh-history): ~/.mysqlsh/history.sql
+    # Per the MySQL Shell documentation, the Shell history
+    # is kept under ~/.mysqlsh/ split by language, and
+    # CREATE USER ... IDENTIFIED BY statements typed in a
+    # SQL-mode session leave the password in history.sql.
+    (root / ".mysqlsh").mkdir(parents=True, exist_ok=True)
+    (root / ".mysqlsh" / "history.sql").write_text(
+        "CREATE USER fixture IDENTIFIED BY '"
+        + DUMMIES["mysqlsh_history_password"]
         + "';\n"
         "SELECT 42;\n",
         encoding="utf-8",
@@ -6585,6 +6599,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".vsql_history", "mysql_identified_by"),
     (".cockroachsql_history", "cqlsh_with_password"),
     (".cockroachsql_history", "fetchmail_password"),
+    ("history.sql", "mysql_identified_by"),
     ("cqlsh_history", "cqlsh_with_password"),
     ("cqlsh_history", "generic_assignment"),
     ("history", "beeline_connect_password"),

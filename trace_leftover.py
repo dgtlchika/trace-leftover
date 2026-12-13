@@ -6545,7 +6545,7 @@ def scan_bytes(
             continue
         if name == "twurl_credential" and path != ".twurlrc":
             continue
-        if name == "mysql_identified_by" and path not in (".mysql_history", ".mariadb_history", ".clickhouse-client-history", ".vsql_history", ".vsql_hist"):
+        if name == "mysql_identified_by" and path not in (".mysql_history", ".mariadb_history", ".clickhouse-client-history", ".vsql_history", ".vsql_hist", ".mysqlsh/history.sql", ".mysqlsh/history"):
             continue
         if name == "pgservice_password" and path not in (".pg_service.conf", "AppData/Roaming/postgresql/.pg_service.conf"):
             continue
@@ -10336,6 +10336,46 @@ def iter_cockroach_history_targets(home: Path):
     candidate = home / ".cockroachsql_history"
     if candidate.is_file():
         yield candidate
+
+
+def iter_mysqlsh_history_targets(home: Path):
+    """Yield the MySQL Shell SQL-mode history files.
+
+    Per the MySQL Shell release notes and configuration
+    documentation (verified 2026-12-14), the user
+    configuration path defaults to ~/.mysqlsh/ on Unix and
+    holds the Shell history file; the history is split by
+    language into history.sql / history.js / history.py
+    (older descriptions name a single "history" file), and
+    when history autosave is enabled the entered statements
+    persist there across sessions. SQL-mode statements are
+    saved to history.sql, so a statement typed in a session
+    such as CREATE USER name IDENTIFIED BY 'password' (the
+    shape documented in the MySQL CREATE USER reference,
+    with the password as a plaintext string literal; ALTER
+    USER uses the same IDENTIFIED BY shape) leaves the
+    account password in plaintext in that file. The
+    existing mysql-history target reads ~/.mysql_history
+    only, so no existing target reached the MySQL Shell
+    history paths, and a pre-implementation probe confirmed
+    no pattern fires on IDENTIFIED BY lines at those paths
+    (the mysql_identified_by guard admitted the earlier
+    history paths only). This target reuses the dedicated
+    mysql_identified_by pattern, whose regex already
+    covers the IDENTIFIED BY '...' shape, with its
+    scan_bytes guard extended to .mysqlsh/history.sql and
+    .mysqlsh/history. Only the documented SQL history
+    paths are scanned (history.js / history.py hold
+    JavaScript / Python mode input, not SQL statements).
+    No local .mysqlsh existed on kohaku-01, so the fixture
+    layout is documentation-based.
+    """
+    for candidate in (
+        home / ".mysqlsh" / "history.sql",
+        home / ".mysqlsh" / "history",
+    ):
+        if candidate.is_file():
+            yield candidate
 
 
 def iter_spotifyd_targets(home: Path):
@@ -16689,6 +16729,12 @@ def run(
             targets.extend(cockroach_history_files)
         else:
             print("note: cockroach history not found, skipped", file=sys.stderr)
+    if only in (None, "mysqlsh-history"):
+        mysqlsh_history_files = list(iter_mysqlsh_history_targets(home))
+        if mysqlsh_history_files:
+            targets.extend(mysqlsh_history_files)
+        else:
+            print("note: mysqlsh history not found, skipped", file=sys.stderr)
     if only in (None, "spotifyd"):
         spotifyd_files = list(iter_spotifyd_targets(home))
         if spotifyd_files:
@@ -18228,6 +18274,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("cypher-shell-history")
     only_argument.choices.append("vsql-history")
     only_argument.choices.append("cockroach-history")
+    only_argument.choices.append("mysqlsh-history")
     only_argument.choices.append("spotifyd")
     parser.add_argument(
         "--json",
