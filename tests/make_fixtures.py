@@ -103,6 +103,7 @@ DUMMIES: dict[str, str] = {
     "duckdb_uri_password": "Dk" * 20,
     "snowsql_password": "Sn" * 20,
     "mysql_history_password": "Mh" * 20,
+    "mariadb_history_password": "Ma" * 20,
     "sabnzbd_api_key": "5ab" + "cd" * 14 + "e",
     "nzbget_password": "Nz" * 12,
     "sonarr_api_key": "a1" * 16,
@@ -3033,6 +3034,18 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "password = "
         + DUMMIES["snowsql_password"]
         + "\n",
+        encoding="utf-8",
+    )
+    # --- mariadb-history (mariadb-history): ~/.mariadb_history
+    # Per the MariaDB client manual, on Unix the client
+    # writes executed statements to ~/.mariadb_history by
+    # default, and statements containing passwords may be
+    # written to it.
+    (root / ".mariadb_history").write_text(
+        "CREATE USER 'fixture'@'localhost' IDENTIFIED BY '"
+        + DUMMIES["mariadb_history_password"]
+        + "';\n"
+        "SELECT 42;\n",
         encoding="utf-8",
     )
     # --- spotifyd (spotifyd): ~/.config/spotifyd/spotifyd.conf
@@ -6470,6 +6483,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.yml", "generic_assignment"),
     (".duckdb_history", "database_connection_url"),
     (".mysql_history", "mysql_identified_by"),
+    (".mariadb_history", "mysql_identified_by"),
     ("config", "snowsql_password"),
     ("spotifyd.conf", "spotifyd_password"),
     (".authinfo", "authinfo_password"),

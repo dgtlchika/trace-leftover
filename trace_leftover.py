@@ -6435,7 +6435,7 @@ def scan_bytes(
             continue
         if name == "twurl_credential" and path != ".twurlrc":
             continue
-        if name == "mysql_identified_by" and path != ".mysql_history":
+        if name == "mysql_identified_by" and path not in (".mysql_history", ".mariadb_history"):
             continue
         if name == "pgservice_password" and path not in (".pg_service.conf", "AppData/Roaming/postgresql/.pg_service.conf"):
             continue
@@ -9959,6 +9959,40 @@ def iter_snowsql_targets(home: Path):
     documentation-based.
     """
     candidate = home / ".snowsql" / "config"
+    if candidate.is_file():
+        yield candidate
+
+
+def iter_mariadb_history_targets(home: Path):
+    """Yield the MariaDB client command history file.
+
+    Per the MariaDB client manual (mariadb(1), verified
+    2026-12-13), on Unix the mariadb client writes a
+    record of executed statements to a history file
+    named .mariadb_history in the user's home directory
+    by default (MARIADB_HISTFILE can override it; for
+    backwards compatibility .mysql_history is used only
+    when .mariadb_history is missing), and the manual
+    warns that the file should be protected with a
+    restrictive access mode because sensitive
+    information might be written to it, such as the text
+    of SQL statements that contain passwords. The
+    canonical such statement is CREATE USER / ALTER
+    USER ... IDENTIFIED BY 'password', which leaves the
+    account password in plaintext in that file. The
+    existing mysql-history target reads ~/.mysql_history
+    only, so no existing target reached
+    ~/.mariadb_history, and a pre-implementation probe
+    confirmed no pattern fires on IDENTIFIED BY lines at
+    that path (the mysql_identified_by guard admitted
+    .mysql_history only). This target reuses the
+    dedicated mysql_identified_by pattern with its
+    scan_bytes guard extended to .mariadb_history.
+    Only the documented default path is scanned. No
+    local .mariadb_history existed on kohaku-01, so the
+    fixture layout is documentation-based.
+    """
+    candidate = home / ".mariadb_history"
     if candidate.is_file():
         yield candidate
 
@@ -16266,6 +16300,12 @@ def run(
             targets.extend(snowsql_files)
         else:
             print("note: snowsql config not found, skipped", file=sys.stderr)
+    if only in (None, "mariadb-history"):
+        mariadb_history_files = list(iter_mariadb_history_targets(home))
+        if mariadb_history_files:
+            targets.extend(mariadb_history_files)
+        else:
+            print("note: mariadb history not found, skipped", file=sys.stderr)
     if only in (None, "spotifyd"):
         spotifyd_files = list(iter_spotifyd_targets(home))
         if spotifyd_files:
@@ -17797,6 +17837,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("mysql-history")
     only_argument.choices.append("pgservice")
     only_argument.choices.append("snowsql")
+    only_argument.choices.append("mariadb-history")
     only_argument.choices.append("spotifyd")
     parser.add_argument(
         "--json",
