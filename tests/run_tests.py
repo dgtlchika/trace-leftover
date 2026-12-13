@@ -1904,6 +1904,42 @@ def test_duckdb() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_mysql_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        hist = home / ".mysql_history"
+        hist.write_text(
+            "CREATE USER 'fixture'@'localhost' IDENTIFIED BY '"
+            + DUMMIES["mysql_history_password"]
+            + "';\n"
+            "SELECT 42;\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "mysql-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only mysql-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "mysql_identified_by"]
+        check("mysql-history detects the IDENTIFIED BY password", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == ".mysql_history" for f in matches))
+        check("mysql-history values are masked", DUMMIES["mysql_history_password"] not in result.stdout)
+        check("mysql-history pattern does not affect other targets",
+              "mysql_identified_by" not in trace_leftover.scan_bytes(
+                  b"CREATE USER 'x'@'localhost' IDENTIFIED BY '"
+                  + DUMMIES["mysql_history_password"].encode() + b"';\n", ".codex/records.jsonl"))
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(home / ".mysql_history.broken")
+        broken = run_cli(home, "--only", "mysql-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking mysql-history path removes the expected pairs",
+              (before - after) == {(".mysql_history", "mysql_identified_by")})
+        check("breaking mysql-history path makes --only mysql-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_spotifyd() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -2253,6 +2289,7 @@ def main() -> int:
     test_cvs()
     test_flexget()
     test_duckdb()
+    test_mysql_history()
     test_spotifyd()
     test_legendary()
     test_bitcoin()

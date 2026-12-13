@@ -101,6 +101,7 @@ DUMMIES: dict[str, str] = {
     "davfs2_password": "Dv" * 12,
     "deluge_password": "Dl" * 12,
     "duckdb_uri_password": "Dk" * 20,
+    "mysql_history_password": "Mh" * 20,
     "sabnzbd_api_key": "5ab" + "cd" * 14 + "e",
     "nzbget_password": "Nz" * 12,
     "sonarr_api_key": "a1" * 16,
@@ -2985,6 +2986,19 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "ATTACH 'postgres://fixtureuser:"
         + DUMMIES["duckdb_uri_password"]
         + "@host.example.org:5432/db' AS pg (TYPE postgres);\n"
+        "SELECT 42;\n",
+        encoding="utf-8",
+    )
+    # --- mysql-history (mysql-history): ~/.mysql_history
+    # Per MySQL's official mysql client logging
+    # documentation, on Unix the client writes
+    # interactively executed statements to
+    # ~/.mysql_history by default, and statements
+    # containing passwords may be written to it.
+    (root / ".mysql_history").write_text(
+        "CREATE USER 'fixture'@'localhost' IDENTIFIED BY '"
+        + DUMMIES["mysql_history_password"]
+        + "';\n"
         "SELECT 42;\n",
         encoding="utf-8",
     )
@@ -6421,6 +6435,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".rediscli_history", "rediscli_auth_password"),
     ("config.yml", "generic_assignment"),
     (".duckdb_history", "database_connection_url"),
+    (".mysql_history", "mysql_identified_by"),
     ("spotifyd.conf", "spotifyd_password"),
     (".authinfo", "authinfo_password"),
     (".muttrc", "mutt_password"),

@@ -4171,6 +4171,29 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # MySQL client history passwords have no format
+        # prefix of their own: MySQL's official mysql
+        # client logging documentation (verified
+        # 2026-12-13) states that on Unix the client
+        # writes interactively executed statements to
+        # ~/.mysql_history by default and warns that the
+        # file should be protected because statements
+        # containing passwords may be written to it. The
+        # canonical such statement is CREATE USER /
+        # ALTER USER ... IDENTIFIED BY 'password' (or
+        # IDENTIFIED WITH <plugin> BY 'password'). This
+        # pattern is anchored on that IDENTIFIED BY
+        # shape; the scan_bytes path guard restricts it
+        # to .mysql_history only. A pre-implementation
+        # probe confirmed no existing pattern fires on
+        # such lines.
+        "mysql_identified_by",
+        re.compile(
+            rb"(?im)\bIDENTIFIED(?:[ \t]+WITH[ \t]+[A-Za-z0-9_]+)?[ \t]+BY[ \t]+'([A-Za-z0-9][A-Za-z0-9._\-!@#%^*+~]{7,})'"
+        ),
+        1,
+    ),
+    (
         # cmus (the C* Music Player) remote-control
         # passwords have no format prefix of their own:
         # the cmus(1) manual page (verified 2026-12-13)
@@ -6365,6 +6388,8 @@ def scan_bytes(
         if name == "ecmwfapi_key" and path != ".ecmwfapirc":
             continue
         if name == "twurl_credential" and path != ".twurlrc":
+            continue
+        if name == "mysql_identified_by" and path != ".mysql_history":
             continue
         if name == "cmus_passwd" and path not in (".config/cmus/rc", ".config/cmus/autosave"):
             continue
@@ -9825,6 +9850,36 @@ def iter_duckdb_targets(home: Path):
     documentation-based.
     """
     candidate = home / ".duckdb_history"
+    if candidate.is_file():
+        yield candidate
+
+
+def iter_mysql_history_targets(home: Path):
+    """Yield the MySQL client command history file.
+
+    Per MySQL's official mysql client logging
+    documentation (verified 2026-12-13), on Unix the
+    mysql client writes statements executed
+    interactively to a history file named
+    .mysql_history in the user's home directory by
+    default (MYSQL_HISTFILE can override it), and the
+    documentation warns that the file should be
+    protected with a restrictive access mode because
+    sensitive information might be written to it, such
+    as the text of SQL statements that contain
+    passwords. The canonical such statement is
+    CREATE USER / ALTER USER ... IDENTIFIED BY
+    'password', which leaves the account password in
+    plaintext in that file. No existing target reached
+    it, and a pre-implementation probe confirmed no
+    existing pattern fires on IDENTIFIED BY lines, so
+    the dedicated mysql_identified_by pattern (guarded
+    to this path only) catches them. Only the
+    documented default path is scanned. No local
+    .mysql_history existed on kohaku-01, so the fixture
+    layout is documentation-based.
+    """
+    candidate = home / ".mysql_history"
     if candidate.is_file():
         yield candidate
 
@@ -16079,6 +16134,12 @@ def run(
             targets.extend(duckdb_files)
         else:
             print("note: duckdb history not found, skipped", file=sys.stderr)
+    if only in (None, "mysql-history"):
+        mysql_history_files = list(iter_mysql_history_targets(home))
+        if mysql_history_files:
+            targets.extend(mysql_history_files)
+        else:
+            print("note: mysql history not found, skipped", file=sys.stderr)
     if only in (None, "spotifyd"):
         spotifyd_files = list(iter_spotifyd_targets(home))
         if spotifyd_files:
@@ -17607,6 +17668,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("cvs")
     only_argument.choices.append("flexget")
     only_argument.choices.append("duckdb")
+    only_argument.choices.append("mysql-history")
     only_argument.choices.append("spotifyd")
     parser.add_argument(
         "--json",
