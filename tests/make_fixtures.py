@@ -106,6 +106,7 @@ DUMMIES: dict[str, str] = {
     "mariadb_history_password": "Ma" * 20,
     "clickhouse_history_password": "Ch" * 20,
     "cqlsh_history_password": "Cq" * 20,
+    "beeline_history_password": "Be" * 20,
     "sabnzbd_api_key": "5ab" + "cd" * 14 + "e",
     "nzbget_password": "Nz" * 12,
     "sonarr_api_key": "a1" * 16,
@@ -3075,6 +3076,18 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + DUMMIES["cqlsh_history_password"]
         + "' AND LOGIN = true;\n"
         "SELECT * FROM system.local;\n",
+        encoding="utf-8",
+    )
+    # --- beeline-history (beeline-history): ~/.beeline/history
+    # Per Apache Hive issue HIVE-13091, the Beeline
+    # client logs the username and password from a
+    # !connect command into ~/.beeline/history.
+    (root / ".beeline").mkdir(parents=True, exist_ok=True)
+    (root / ".beeline" / "history").write_text(
+        "!connect jdbc:hive2://localhost:10000 fixture "
+        + DUMMIES["beeline_history_password"]
+        + "\n"
+        "show tables;\n",
         encoding="utf-8",
     )
     # --- spotifyd (spotifyd): ~/.config/spotifyd/spotifyd.conf
@@ -6516,6 +6529,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".clickhouse-client-history", "mysql_identified_by"),
     ("cqlsh_history", "cqlsh_with_password"),
     ("cqlsh_history", "generic_assignment"),
+    ("history", "beeline_connect_password"),
     ("config", "snowsql_password"),
     ("spotifyd.conf", "spotifyd_password"),
     (".authinfo", "authinfo_password"),

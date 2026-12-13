@@ -2125,6 +2125,44 @@ def test_cqlsh_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_beeline_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        histdir = home / ".beeline"
+        histdir.mkdir(parents=True)
+        hist = histdir / "history"
+        hist.write_text(
+            "!connect jdbc:hive2://localhost:10000 fixture "
+            + DUMMIES["beeline_history_password"]
+            + "\n"
+            "show tables;\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "beeline-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only beeline-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "beeline_connect_password"]
+        check("beeline-history detects the !connect password", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == "history" for f in matches))
+        check("beeline-history values are masked", DUMMIES["beeline_history_password"] not in result.stdout)
+        check("beeline-history pattern does not affect other targets",
+              "beeline_connect_password" not in trace_leftover.scan_bytes(
+                  b"!connect jdbc:hive2://localhost:10000 fixture "
+                  + DUMMIES["beeline_history_password"].encode() + b"\n", ".codex/records.jsonl"))
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(histdir / "history.broken")
+        broken = run_cli(home, "--only", "beeline-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking beeline-history path removes the expected pairs",
+              (before - after) == {("history", "beeline_connect_password")})
+        check("breaking beeline-history path makes --only beeline-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_spotifyd() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -2480,6 +2518,7 @@ def main() -> int:
     test_mariadb_history()
     test_clickhouse_history()
     test_cqlsh_history()
+    test_beeline_history()
     test_spotifyd()
     test_legendary()
     test_bitcoin()

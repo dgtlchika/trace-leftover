@@ -4246,6 +4246,31 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Beeline connect passwords have no format
+        # prefix of their own: Apache Hive issue
+        # HIVE-13091 (verified 2026-12-14) records that
+        # the Beeline client logs the username and
+        # password from a connect command into the
+        # Beeline history file, usually found at
+        # ~/.beeline/history. The canonical such command
+        # is !connect jdbc:hive2://host:port/db username
+        # password, as shown in the Apache Hive
+        # HiveServer2 Clients documentation (verified
+        # 2026-12-14), where the password is the third
+        # whitespace-separated argument after the JDBC
+        # URL. This pattern is anchored on that
+        # !connect jdbc: shape; the scan_bytes path
+        # guard restricts it to .beeline/history only.
+        # A pre-implementation probe confirmed no
+        # existing pattern fires on such lines, so the
+        # expected pair is honestly recorded as one.
+        "beeline_connect_password",
+        re.compile(
+            rb"(?im)^[ \t]*!connect[ \t]+jdbc:[^ \t]+[ \t]+[^ \t]+[ \t]+([A-Za-z0-9][A-Za-z0-9._\-!@#%^*+~]{7,})"
+        ),
+        1,
+    ),
+    (
         # SnowSQL connection passwords have no format
         # prefix of their own: Snowflake's official
         # SnowSQL documentation (verified 2026-12-13)
@@ -6469,6 +6494,8 @@ def scan_bytes(
         if name == "snowsql_password" and path != ".snowsql/config":
             continue
         if name == "cqlsh_with_password" and path != ".cassandra/cqlsh_history":
+            continue
+        if name == "beeline_connect_password" and path != ".beeline/history":
             continue
         if name == "cmus_passwd" and path not in (".config/cmus/rc", ".config/cmus/autosave"):
             continue
@@ -10091,6 +10118,33 @@ def iter_cqlsh_history_targets(home: Path):
     documentation-based.
     """
     candidate = home / ".cassandra" / "cqlsh_history"
+    if candidate.is_file():
+        yield candidate
+
+
+def iter_beeline_history_targets(home: Path):
+    """Yield the Apache Hive Beeline command history file.
+
+    Per Apache Hive issue HIVE-13091 (verified
+    2026-12-14), the Beeline client logs the username
+    and password from a connect command into the
+    Beeline history file, usually found at
+    ~/.beeline/history. The Apache Hive HiveServer2
+    Clients documentation (verified 2026-12-14) shows
+    the canonical command shape: !connect
+    jdbc:hive2://host:port/db username password (an
+    optional driver class name may follow). A connect
+    typed in a session therefore leaves the account
+    password in plaintext in that file. No existing
+    target reached ~/.beeline/history. The password
+    is caught by the dedicated
+    beeline_connect_password pattern (guarded to this
+    path only); a pre-implementation probe confirmed
+    no existing pattern fires on such lines. No local
+    .beeline directory existed on kohaku-01, so the
+    fixture layout is documentation-based.
+    """
+    candidate = home / ".beeline" / "history"
     if candidate.is_file():
         yield candidate
 
@@ -16416,6 +16470,12 @@ def run(
             targets.extend(cqlsh_history_files)
         else:
             print("note: cqlsh history not found, skipped", file=sys.stderr)
+    if only in (None, "beeline-history"):
+        beeline_history_files = list(iter_beeline_history_targets(home))
+        if beeline_history_files:
+            targets.extend(beeline_history_files)
+        else:
+            print("note: beeline history not found, skipped", file=sys.stderr)
     if only in (None, "spotifyd"):
         spotifyd_files = list(iter_spotifyd_targets(home))
         if spotifyd_files:
@@ -17950,6 +18010,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("mariadb-history")
     only_argument.choices.append("clickhouse-history")
     only_argument.choices.append("cqlsh-history")
+    only_argument.choices.append("beeline-history")
     only_argument.choices.append("spotifyd")
     parser.add_argument(
         "--json",
