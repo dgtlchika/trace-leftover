@@ -4271,6 +4271,28 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # sq source DSN passwords have no format prefix of
+        # their own: the sq documentation (sq.io/docs/source
+        # and sq.io/docs/config, verified 2026-12-13)
+        # documents that sq stores its main config in a
+        # sq.yml file in its config dir (~/.config/sq on
+        # Linux) and that a source's `location` can be a
+        # database connection string such as
+        # postgres://user:password@host/db, so the password
+        # sits in cleartext in the URL userinfo (secret
+        # placeholders such as ${keyring:...} are an opt-in
+        # alternative). This pattern is anchored on that
+        # `location:` line shape; the scan_bytes path guard
+        # restricts it to the documented sq config path
+        # only. The line is also caught by
+        # database_connection_url once the file is scanned.
+        "sq_dsn_password",
+        re.compile(
+            rb"(?im)^[ \t]*location[ \t]*:[ \t]*(?:postgres(?:ql)?|mysql|mariadb|sqlserver|mssql)(?:\+[A-Za-z0-9]+)?://[^:/@ \t]+:([A-Za-z0-9][A-Za-z0-9._\-!#%^*+~]{7,})@"
+        ),
+        1,
+    ),
+    (
         # MPD access passwords have no format prefix of
         # their own: the mpd.conf(5) manual (verified
         # 2026-12-13) shows the password parameter holds
@@ -6039,6 +6061,8 @@ def scan_bytes(
         if name == "pgcli_dsn_password" and path != ".config/pgcli/config":
             continue
         if name == "harlequin_password" and path != ".harlequin.toml":
+            continue
+        if name == "sq_dsn_password" and path != ".config/sq/sq.yml":
             continue
         if name == "httpie_session_authorization":
             parts = Path(path).parts
@@ -8755,6 +8779,27 @@ def iter_harlequin_targets(home: Path):
     is documentation-based.
     """
     candidate = home / ".harlequin.toml"
+    if candidate.is_file():
+        yield candidate
+
+
+def iter_sq_targets(home: Path):
+    """Yield the per-user sq configuration file.
+
+    Per the sq documentation (sq.io/docs/config,
+    verified 2026-12-13), sq stores its main config in
+    a sq.yml file in its config dir, which is
+    ~/.config/sq on Linux, and per sq.io/docs/source a
+    source's location can be a database connection
+    string holding a password in cleartext in the URL
+    userinfo. No existing target reached this file.
+    The stored password is caught by the sq_dsn_password
+    pattern anchored on the `location:` line and guarded
+    to this path. No local sq config existed on
+    kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    candidate = home / ".config" / "sq" / "sq.yml"
     if candidate.is_file():
         yield candidate
 
@@ -15088,6 +15133,12 @@ def run(
             targets.extend(harlequin_files)
         else:
             print("note: harlequin config not found, skipped", file=sys.stderr)
+    if only in (None, "sq"):
+        sq_files = list(iter_sq_targets(home))
+        if sq_files:
+            targets.extend(sq_files)
+        else:
+            print("note: sq config not found, skipped", file=sys.stderr)
     if only in (None, "yt-dlp"):
         ytdlp_files = list(iter_ytdlp_targets(home))
         if ytdlp_files:
@@ -16680,6 +16731,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("mycli")
     only_argument.choices.append("pgcli")
     only_argument.choices.append("harlequin")
+    only_argument.choices.append("sq")
     only_argument.choices.append("httpie")
     only_argument.choices.append("pip")
     only_argument.choices.append("cloudflared")

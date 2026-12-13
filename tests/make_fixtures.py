@@ -49,6 +49,7 @@ DUMMIES: dict[str, str] = {
     "mycli_dsn_password": "Mc" * 20,
     "pgcli_dsn_password": "Pg" * 20,
     "harlequin_password": "Hq" * 20,
+    "sq_dsn_password": "Sq" * 20,
     "httpie_session_authorization": "Basic " + "QWx" * 12,
     "cloudflared_tunnel_secret": "Q2" * 21 + "Q=",
     "remmina_password": "Rm" * 20,
@@ -2600,6 +2601,20 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "[profiles.fixturepg]\n"
         "adapter = \"postgres\"\n"
         "password = \"" + DUMMIES["harlequin_password"] + "\"\n",
+        encoding="utf-8",
+    )
+    # --- sq (sq): ~/.config/sq/sq.yml
+    # Per the sq documentation, sq stores its main config
+    # in sq.yml in its config dir (~/.config/sq on Linux),
+    # and a source's location can be a database connection
+    # string with a password in the URL userinfo.
+    sq_dir = root / ".config" / "sq"
+    sq_dir.mkdir(parents=True, exist_ok=True)
+    (sq_dir / "sq.yml").write_text(
+        "sources:\n"
+        "    - handle: \"@fixturepg\"\n"
+        "      driver: postgres\n"
+        "      location: postgres://fixture_user:" + DUMMIES["sq_dsn_password"] + "@localhost:5432/fixturedb\n",
         encoding="utf-8",
     )
     httpie_sessions = root / ".config" / "httpie" / "sessions"
@@ -6129,6 +6144,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".harlequin.toml", "generic_assignment"),
     ("config", "pgcli_dsn_password"),
     ("config", "database_connection_url"),
+    ("sq.yml", "sq_dsn_password"),
+    ("sq.yml", "database_connection_url"),
     (".myclirc", "mycli_dsn_password"),
     (".myclirc", "database_connection_url"),
     ("config", "ytdlp_password"),

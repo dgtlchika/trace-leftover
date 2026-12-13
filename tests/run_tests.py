@@ -760,6 +760,45 @@ def test_harlequin() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_sq() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        conf_dir = home / ".config" / "sq"
+        conf_dir.mkdir(parents=True)
+        conf = conf_dir / "sq.yml"
+        conf.write_text(
+            "sources:\n"
+            "    - handle: \"@fixturepg\"\n"
+            "      driver: postgres\n"
+            "      location: postgres://fixture_user:" + DUMMIES["sq_dsn_password"] + "@localhost:5432/fixturedb\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "sq", "--json")
+        if result.returncode not in (0, 1):
+            check("--only sq accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "sq_dsn_password"]
+        check("sq detects the DSN password value", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == "sq.yml" for f in matches))
+        check("sq values are masked",
+              DUMMIES["sq_dsn_password"] not in result.stdout)
+        check("sq pattern does not affect other targets",
+              "sq_dsn_password" not in trace_leftover.scan_bytes(
+                  b"      location: postgres://fixture_user:" + DUMMIES["sq_dsn_password"].encode() + b"@localhost:5432/fixturedb\n", ".codex/records.jsonl"))
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        conf.rename(conf_dir / "sq.yml.broken")
+        broken = run_cli(home, "--only", "sq", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking sq path removes the expected pairs",
+              (before - after) == {("sq.yml", "sq_dsn_password"),
+                                   ("sq.yml", "database_connection_url")})
+        check("breaking sq path makes --only sq empty",
+              broken.returncode == 0 and not after)
+
+
 def test_httpie() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -1599,6 +1638,7 @@ def main() -> int:
     test_mycli()
     test_pgcli()
     test_harlequin()
+    test_sq()
     test_remmina()
     test_httpie()
     test_toot()
