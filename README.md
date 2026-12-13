@@ -6,6 +6,58 @@ AI coding agents keep full session records on your disk — prompts, tool calls,
 
 **trace-leftover scans those records and shows you what is left behind — masked, offline, and read-only.**
 
+## Quick start
+
+Requires Python 3.9 or later. Standard library only — no dependencies, no network access.
+
+```bash
+pip install git+https://github.com/dgtlchika/trace-leftover
+trace-leftover
+```
+
+Or run the single file directly, no install:
+
+```bash
+python3 trace_leftover.py
+```
+
+By default this scans your Codex CLI, Claude Code and Gemini CLI records (`~/.codex`, `~/.claude`, `~/.gemini`). Add `--json` for machine-readable output, `--only codex` (or `claude` / `gemini`) to narrow the scan, or `--home /path/to/home` to scan a different home directory. See [Usage](#usage) for the full options, including baselines that report only new findings.
+
+## What a scan looks like
+
+Real output from running the scanner against a throwaway fixture home (dummy values planted with the help of `tests/make_fixtures.py`, the same dummy set the test suite uses):
+
+```text
+$ python3 trace_leftover.py --home /tmp/readme-demo --only codex
+Summary: 8 secret-like leftover(s) in 2 file(s). (2 files scanned; 0 oversized, 0 unreadable files not scanned)
+
+/tmp/readme-demo/.codex/auth.json
+  [generic_assignment] x1: sk-A…AA (len 51)
+  [openai_api_key] x1: sk-A…AA (len 51)
+
+/tmp/readme-demo/.codex/sessions/2026/01/01/rollout-demo.jsonl
+  [anthropic_api_key] x1: sk-a…BB (len 47)
+  [aws_access_key_id] x1: AKIA…EE (len 20)
+  [database_connection_url] x1: post…@d (len 40)
+  [generic_assignment] x1: ghp_…CC (len 40)
+  [github_token_classic] x1: ghp_…CC (len 40)
+  [openai_api_key] x1: sk-A…AA (len 51)
+
+8 secret-like leftover(s) in 2 file(s). (2 files scanned; 0 oversized, 0 unreadable files not scanned)
+Values are masked. This tool is read-only and never modifies the files above.
+```
+
+Each finding names the file, what kind of secret it looks like, and a masked sample (first 4 + last 2 characters) — enough to recognise which key it is, never the full value.
+
+## What it can find
+
+- **AI agent records** — Codex CLI, Claude Code, Gemini CLI, Antigravity CLI, Grok Build, Cursor and more: session transcripts, SQLite databases (including WAL files), `auth.json` credential stores, shell snapshots, logs and backups.
+- **CLI credential stores** — the plaintext config files and token caches of everyday tools: AWS CLI, Azure CLI, Kubernetes kubeconfig, GitHub CLI, and many cloud CLIs.
+- **Client history files** — database and shell clients whose history or config can keep passwords and connection URLs in plaintext: psql, MySQL Shell, mongosh, redis-cli, and others.
+- **350+ secret formats by pattern** — OpenAI, Anthropic, GitHub, AWS, Slack, Stripe, GitLab, Hugging Face, database connection URLs with embedded passwords, private key blocks, and many more.
+
+The full per-target list is in [Scope](#scope) below.
+
 ## Why this exists
 
 On 2026-11-29, I measured this on two machines (a Linux VM running Codex CLI 0.164.0-alpha.9, and a Windows PC running Codex CLI 0.172.0) with dummy marker strings:
