@@ -6564,6 +6564,40 @@ def mask(value: bytes) -> str:
     return f"{text[:4]}…{text[-2:]} (len {len(text)})"
 
 
+def iter_xh_session_values(data: bytes):
+    """Yield credential values from current and legacy xh session JSON."""
+    try:
+        session = json.loads(data)
+    except (ValueError, UnicodeDecodeError, RecursionError):
+        return
+    if not isinstance(session, dict):
+        return
+    headers = session.get("headers")
+    if isinstance(headers, dict):
+        headers = headers.items()
+    elif isinstance(headers, list):
+        headers = ((item.get("name"), item.get("value"))
+                   for item in headers if isinstance(item, dict))
+    else:
+        headers = ()
+    for name, value in headers:
+        if isinstance(name, str) and name.lower() == "authorization" and isinstance(value, str) and value:
+            yield "xh_session_authorization", value
+
+    cookies = session.get("cookies")
+    if isinstance(cookies, dict):
+        cookies = cookies.values()
+    elif not isinstance(cookies, list):
+        cookies = ()
+    for cookie in cookies:
+        if isinstance(cookie, dict) and isinstance(cookie.get("value"), str) and cookie["value"]:
+            yield "xh_session_cookie", cookie["value"]
+
+    auth = session.get("auth")
+    if isinstance(auth, dict) and isinstance(auth.get("raw_auth"), str) and auth["raw_auth"]:
+        yield "xh_session_auth", auth["raw_auth"]
+
+
 def scan_bytes(
     data: bytes,
     path: str = "",
@@ -6585,6 +6619,18 @@ def scan_bytes(
              for match in regex.finditer(data)),
             None,
         ))
+    parts = Path(path).parts
+    if len(parts) == 5 and parts[:3] == (".config", "xh", "sessions") and parts[-1].endswith(".json"):
+        xh_values: dict[str, list[str]] = {}
+        for name, value in iter_xh_session_values(data):
+            xh_values.setdefault(name, []).append(value)
+        for name, values in xh_values.items():
+            patterns.append((
+                name,
+                (match for value in values
+                 for match in re.finditer(rb"([\s\S]+)", value.encode("utf-8", errors="replace"))),
+                1,
+            ))
     if path == ".config/nix/nix.conf":
         patterns.append(("nix_access_token", iter_nix_access_tokens(data), None))
     for name, matches, group in patterns:
@@ -9636,6 +9682,14 @@ def iter_httpie_targets(home: Path):
     sessions = home / ".config" / "httpie" / "sessions"
     for path in _iter_tree(sessions):
         if path.name == "session.json":
+            yield path
+
+
+def iter_xh_targets(home: Path):
+    """Yield named xh session JSON files."""
+    sessions = home / ".config" / "xh" / "sessions"
+    for path in _iter_tree(sessions):
+        if len(path.relative_to(sessions).parts) == 2 and path.suffix == ".json":
             yield path
 
 
@@ -16740,6 +16794,12 @@ def run(
             targets.extend(httpie_files)
         else:
             print("note: HTTPie sessions not found, skipped", file=sys.stderr)
+    if only in (None, "xh"):
+        xh_files = list(iter_xh_targets(home))
+        if xh_files:
+            targets.extend(xh_files)
+        else:
+            print("note: xh sessions not found, skipped", file=sys.stderr)
     if only in (None, "cloudflared"):
         cloudflared_files = list(iter_cloudflared_targets(home))
         if cloudflared_files:
@@ -18458,6 +18518,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("pan")
     only_argument.choices.append("bip")
     only_argument.choices.append("httpie")
+    only_argument.choices.append("xh")
     only_argument.choices.append("pip")
     only_argument.choices.append("cloudflared")
     only_argument.choices.append("remmina")

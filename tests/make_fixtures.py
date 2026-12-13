@@ -66,6 +66,9 @@ DUMMIES: dict[str, str] = {
     "pan_password": "Pn" * 20,
     "bip_password": "Bp" * 20,
     "httpie_session_authorization": "Basic " + "QWx" * 12,
+    "xh_session_authorization": "Bearer " + "Xh" * 20,
+    "xh_session_cookie": "Xc" * 20,
+    "xh_session_auth": "Xa" * 20,
     "cloudflared_tunnel_secret": "Q2" * 21 + "Q=",
     "remmina_password": "Rm" * 20,
     "sentinelhub_client_secret": "Sh" * 20,
@@ -2810,6 +2813,13 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     httpie_without_auth.parent.mkdir(parents=True, exist_ok=True)
     httpie_without_auth.write_text(json.dumps({
         "headers": {"Accept": "application/json"},
+    }), encoding="utf-8")
+    xh_session = root / ".config" / "xh" / "sessions" / "api.example.com_443" / "named.json"
+    xh_session.parent.mkdir(parents=True, exist_ok=True)
+    xh_session.write_text(json.dumps({
+        "auth": {"type": "bearer", "raw_auth": DUMMIES["xh_session_auth"]},
+        "headers": [{"name": "authorization", "value": DUMMIES["xh_session_authorization"]}],
+        "cookies": [{"name": "session", "value": DUMMIES["xh_session_cookie"]}],
     }), encoding="utf-8")
     cloudflared = root / ".cloudflared"
     cloudflared.mkdir()
@@ -6653,6 +6663,9 @@ EXPECTED: set[tuple[str, str]] = {
     ("rc", "cmus_passwd"),
     ("rc", "generic_assignment"),
     ("session.json", "httpie_session_authorization"),
+    ("named.json", "xh_session_authorization"),
+    ("named.json", "xh_session_cookie"),
+    ("named.json", "xh_session_auth"),
     ("fixture-tunnel.json", "cloudflared_tunnel_secret"),
     ("fixture.remmina", "remmina_password"),
     ("config.toml", "sentinelhub_client_secret"),
