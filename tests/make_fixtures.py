@@ -40,6 +40,7 @@ DUMMIES: dict[str, str] = {
     "kodi_source_password": "Kd" * 12,
     "conda_token": "Ct" * 12,
     "conda_password": "Cp" * 12,
+    "nix_token": "Nx" * 20,
     "pip_index_password": "Pi" * 12,
     "pip_extra_index_password": "Px" * 12,
     "cdsapi_key": "123456:" + "Cd" * 20,
@@ -2569,6 +2570,16 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "channel_alias: https://conda.example.com/channels\n",
         encoding="utf-8",
     )
+    nix = root / ".config" / "nix"
+    nix.mkdir(parents=True, exist_ok=True)
+    (nix / "nix.conf").write_text(
+        "experimental-features = nix-command flakes\n"
+        "access-tokens = github.com=" + DUMMIES["nix_token"] + "\n",
+        encoding="utf-8",
+    )
+    clean_nix = root / "nix-clean" / ".config" / "nix"
+    clean_nix.mkdir(parents=True, exist_ok=True)
+    (clean_nix / "nix.conf").write_text("experimental-features = nix-command flakes\n", encoding="utf-8")
     for directory, option, secret in (
         (root / ".config" / "pip", "index-url", DUMMIES["pip_index_password"]),
         (root / ".pip", "extra-index-url", DUMMIES["pip_extra_index_password"]),
@@ -6604,6 +6615,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.yaml", "clash_proxy_password"),
     ("passwords.xml", "kodi_source_password"),
     (".condarc", "condarc_channel_secret"),
+    ("nix.conf", "nix_access_token"),
     ("pip.conf", "pip_index_password"),
     (".cdsapirc", "cdsapi_key"),
     (".ecmwfapirc", "ecmwfapi_key"),

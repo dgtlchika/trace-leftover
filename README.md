@@ -71,6 +71,7 @@ In other words: "deleted" sessions can leave secrets behind. This tool exists to
 
 ## Scope
 
+- **Nix (nix)** — scan `~/.config/nix/nix.conf` for `access-tokens` host/token pairs, reporting hosts with masked tokens. *(Unreleased)*
 - **OpenNebula CLI (opennebula)** — scan `~/.one/one_auth` for its plaintext `username:password` or `username:token` credential, reported masked. *(Unreleased)*
 - **Semgrep (semgrep)** — scan `~/.semgrep/settings.yml` and `~/.semgrep/guardian.yml` for stored API and OAuth tokens. *(Unreleased)*
 - **Remmina (remmina)** — scan top-level `~/.local/share/remmina/*.remmina` connection files for non-empty stored passwords, reported masked without decryption. *(Unreleased)*

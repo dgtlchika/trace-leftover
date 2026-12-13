@@ -144,6 +144,50 @@ def test_pattern_summary() -> None:
               empty.returncode == 0 and "Findings by pattern:" not in empty.stdout)
 
 
+def test_nix() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        build_fixture_home(home)
+        nix = home / ".config" / "nix"
+        candidate = nix / "nix.conf"
+        token = DUMMIES["nix_token"]
+        content = (
+            "# access-tokens = ignored.example=" + token + "\n"
+            "other-setting = ignored.example=" + token + "\n"
+            "access-tokens = github.com=" + token
+            + " gitlab.example=PAT:" + token
+            + "\tgitlab.com=OAuth2:" + token + " # ignored.example=" + token + "\n"
+            "access-tokens = short.example=x empty.example= malformed\n"
+        )
+        candidate.write_text(content, encoding="utf-8")
+        (nix / "nix.conf.backup").write_text(content, encoding="utf-8")
+        selected = run_cli(home, "--only", "nix", "--json")
+        human = run_cli(home, "--only", "nix")
+        findings = json.loads(selected.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "nix_access_token"]
+        check("nix detects all host tokens", selected.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 4
+              and set(matches[0]["samples"]) == {
+                  "github.com=" + trace_leftover.mask(token.encode()),
+                  "gitlab.example=" + trace_leftover.mask(("PAT:" + token).encode()),
+                  "gitlab.com=" + trace_leftover.mask(("OAuth2:" + token).encode()),
+              })
+        check("nix masks short tokens",
+              trace_leftover.scan_bytes(b"access-tokens = short.example=x\n", ".config/nix/nix.conf")
+              ["nix_access_token"]["samples"] == ["short.example=****"])
+        check("nix masks token values in JSON and human output",
+              token not in selected.stdout and token not in human.stdout)
+        check("nix selector scans only the target", all(
+              Path(f["path"]) == candidate for f in findings))
+        check("nix pattern is path guarded", all(
+              "nix_access_token" not in trace_leftover.scan_bytes(content.encode(), path)
+              for path in (".codex/records.jsonl", ".config/nix/nix.conf.backup",
+                           "other/.config/nix/nix.conf", ".config/other/nix.conf")))
+        clean = run_cli(home / "nix-clean", "--only", "nix", "--json")
+        check("nix config without access-tokens is clean",
+              clean.returncode == 0 and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_conda() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -2831,6 +2875,7 @@ def test_opennebula() -> None:
 
 
 def main() -> int:
+    test_nix()
     test_semgrep()
     test_conda()
     test_baseline()

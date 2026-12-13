@@ -6508,6 +6508,16 @@ CONDARC_CHANNEL_SECRET_PATTERNS = (
     ),
 )
 
+NIX_ACCESS_TOKENS_LINE = re.compile(rb"^[ \t]*access-tokens[ \t]*=[ \t]*([^#\r\n]*)", re.MULTILINE)
+NIX_ACCESS_TOKEN = re.compile(rb"(?:^|[ \t])([^ \t=#]+)=([^ \t#]+)(?=[ \t]|$)")
+
+
+def iter_nix_access_tokens(data: bytes):
+    for line in NIX_ACCESS_TOKENS_LINE.finditer(data):
+        for match in NIX_ACCESS_TOKEN.finditer(line.group(1)):
+            yield match, 2
+
+
 CLASH_PASSWORD = re.compile(
     rb"""(?:^[ \t]*(?:-[ \t]+)?|[{,][ \t]*)(?:password|"password"|'password')[ \t]*:[ \t]*"""
     rb"""(?:"((?:\\.|[^"\\\r\n])+)"|'((?:''|[^'\r\n])+)'|([^ \t\r\n#'"\[\]{},][^\r\n,}\]]*?))"""
@@ -6575,6 +6585,8 @@ def scan_bytes(
              for match in regex.finditer(data)),
             None,
         ))
+    if path == ".config/nix/nix.conf":
+        patterns.append(("nix_access_token", iter_nix_access_tokens(data), None))
     for name, matches, group in patterns:
         if name in ("cloudmonkey_apikey", "cloudmonkey_secretkey", "cloudmonkey_password") and path not in (".cloudmonkey/config", ".cloudmonkey_config"):
             continue
@@ -6713,6 +6725,8 @@ def scan_bytes(
                     continue
             count += 1
             masked = mask(m.group(value_group))
+            if name == "nix_access_token":
+                masked = m.group(1).decode("ascii", errors="replace") + "=" + masked
             if masked not in seen and len(samples) < MAX_SAMPLES_PER_PATTERN:
                 seen.add(masked)
                 samples.append(masked)
@@ -9216,6 +9230,13 @@ def iter_kodi_targets(home: Path):
 def iter_conda_targets(home: Path):
     """Yield the per-user conda configuration file."""
     candidate = home / ".condarc"
+    if candidate.is_file():
+        yield candidate
+
+
+def iter_nix_targets(home: Path):
+    """Yield the per-user Nix configuration file."""
+    candidate = home / ".config" / "nix" / "nix.conf"
     if candidate.is_file():
         yield candidate
 
@@ -16599,6 +16620,12 @@ def run(
             targets.extend(conda_files)
         else:
             print("note: conda config not found, skipped", file=sys.stderr)
+    if only in (None, "nix"):
+        nix_files = list(iter_nix_targets(home))
+        if nix_files:
+            targets.extend(nix_files)
+        else:
+            print("note: nix config not found, skipped", file=sys.stderr)
     if only in (None, "pip"):
         pip_files = list(iter_pip_targets(home))
         if pip_files:
@@ -18412,6 +18439,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("clash")
     only_argument.choices.append("kodi")
     only_argument.choices.append("conda")
+    only_argument.choices.append("nix")
     only_argument.choices.append("cdsapi")
     only_argument.choices.append("ecmwfapi")
     only_argument.choices.append("twurl")

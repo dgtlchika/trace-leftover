@@ -9,6 +9,7 @@ version tag is cut.
 
 ### Added
 
+- New scan target: Nix (`nix`), detecting masked `access-tokens` in `~/.config/nix/nix.conf`.
 - New scan target: CloudMonkey (`cloudmonkey`), detecting non-empty profile API keys, secret keys, and passwords in its current and legacy config files.
 - New scan target: OpenNebula CLI (`opennebula`). Scan `~/.one/one_auth` for its single-line plaintext username/password or username/token credential, reported masked; matching is restricted to that path.
 - Scan Semgrep CLI and Guardian credential files for masked API and OAuth tokens (`--only semgrep`).
