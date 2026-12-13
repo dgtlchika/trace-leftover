@@ -76,6 +76,7 @@ DUMMIES: dict[str, str] = {
     "mongosh_uri_password": "Mo" * 20,
     "psql_uri_password": "Ps" * 20,
     "rediscli_auth_password": "Re" * 20,
+    "bazaar_password": "Bz" * 20,
     "cvs_password": "Cv" * 20,
     "flexget_password": "Fg" * 20,
     "spotifyd_password": "Sp" * 20,
@@ -2917,6 +2918,20 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         'AUTH default '
         + DUMMIES["rediscli_auth_password"]
         + '\n',
+        encoding="utf-8",
+    )
+    # --- bazaar (bazaar): ~/.bazaar/authentication.conf
+    # Per the Bazaar documentation, authentication.conf
+    # describes credential information for remote
+    # servers and a section may define a password entry
+    # stored in plaintext by default.
+    (root / ".bazaar").mkdir(parents=True, exist_ok=True)
+    (root / ".bazaar" / "authentication.conf").write_text(
+        "[myprojects]\n"
+        "scheme=ftp\n"
+        "host=host.example.org\n"
+        "user=fixtureuser\n"
+        "password=" + DUMMIES["bazaar_password"] + "\n",
         encoding="utf-8",
     )
     # --- cvs (cvs): ~/.cvspass
@@ -6268,6 +6283,10 @@ EXPECTED: set[tuple[str, str]] = {
     ("credentials", "rubygems_api_token"),
     ("NuGet.Config", "nuget_api_key"),
     ("credentials.toml", "generic_assignment"),
+    ("authentication.conf", "bazaar_password"),
+    ("authentication.conf", "generic_assignment"),
+    ("authentication.conf", "gftp_password"),
+    ("authentication.conf", "profanity_password"),
     (".cvspass", "cvs_password"),
     ("config.yml", "generic_assignment"),
     ("config.toml", "stripe_secret_key"),

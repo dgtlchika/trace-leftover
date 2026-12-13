@@ -4718,6 +4718,33 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Bazaar (bzr) server passwords are stored in
+        # ~/.bazaar/authentication.conf. Per the Bazaar
+        # documentation (Authentication Settings /
+        # Configuration Settings, verified 2026-12-13),
+        # configuration files live in $HOME/.bazaar and
+        # authentication.conf describes credential
+        # information for remote servers: each section
+        # describes one authentication definition and
+        # may define a "password" entry, whose
+        # password_encoding defaults to plaintext when
+        # the field is absent. This pattern is anchored
+        # on the documented "password=" assignment line
+        # shape; the scan_bytes path guard restricts it
+        # to the .bazaar/authentication.conf path only.
+        # A pre-implementation probe confirmed that,
+        # with the existing path guards applied, the
+        # same line is also caught under that path by
+        # generic_assignment, gftp_password and
+        # profanity_password, and those co-captures are
+        # recorded honestly in the fixture expectations.
+        "bazaar_password",
+        re.compile(
+            rb"(?m)^password=([!-~]{8,})\r?$"
+        ),
+        1,
+    ),
+    (
         # fdm passwords have no format prefix of their
         # own: the fdm(1) manual page (verified
         # 2026-12-13) names ~/.fdm.conf as the default
@@ -6396,6 +6423,8 @@ def scan_bytes(
         if name == "rediscli_auth_password" and path != ".rediscli_history":
             continue
         if name == "cvs_password" and path != ".cvspass":
+            continue
+        if name == "bazaar_password" and path != ".bazaar/authentication.conf":
             continue
         if name == "fdm_password" and path != ".fdm.conf":
             continue
@@ -9685,6 +9714,29 @@ def iter_rediscli_targets(home: Path):
     layout is documentation-based.
     """
     candidate = home / ".rediscli_history"
+    if candidate.is_file():
+        yield candidate
+
+
+def iter_bazaar_targets(home: Path):
+    """Yield the Bazaar authentication file.
+
+    Per the Bazaar documentation (verified
+    2026-12-13), configuration files are located in
+    $HOME/.bazaar and authentication.conf describes
+    credential information for remote servers: each
+    section describes one authentication definition
+    and may define a password entry, stored in
+    plaintext by default (password_encoding defaults
+    to plaintext when absent). No existing target
+    reached this file. The passwords are caught by
+    the dedicated bazaar_password pattern, anchored
+    on the documented assignment line shape and
+    guarded to this path. No local authentication.conf
+    existed on kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    candidate = home / ".bazaar" / "authentication.conf"
     if candidate.is_file():
         yield candidate
 
@@ -15976,6 +16028,12 @@ def run(
             targets.extend(rediscli_files)
         else:
             print("note: redis-cli history not found, skipped", file=sys.stderr)
+    if only in (None, "bazaar"):
+        bazaar_files = list(iter_bazaar_targets(home))
+        if bazaar_files:
+            targets.extend(bazaar_files)
+        else:
+            print("note: bazaar authentication file not found, skipped", file=sys.stderr)
     if only in (None, "cvs"):
         cvs_files = list(iter_cvs_targets(home))
         if cvs_files:
@@ -17512,6 +17570,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("mongosh")
     only_argument.choices.append("psql")
     only_argument.choices.append("redis-cli")
+    only_argument.choices.append("bazaar")
     only_argument.choices.append("cvs")
     only_argument.choices.append("flexget")
     only_argument.choices.append("spotifyd")

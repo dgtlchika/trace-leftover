@@ -1757,6 +1757,45 @@ def test_rediscli() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_bazaar() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".bazaar"
+        cfgdir.mkdir(parents=True)
+        authfile = cfgdir / "authentication.conf"
+        body = (
+            "[myprojects]\n"
+            "scheme=ftp\n"
+            "host=host.example.org\n"
+            "user=fixtureuser\n"
+            "password=" + DUMMIES["bazaar_password"] + "\n"
+        )
+        authfile.write_text(body, encoding="utf-8")
+        result = run_cli(home, "--only", "bazaar", "--json")
+        if result.returncode not in (0, 1):
+            check("--only bazaar accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "bazaar_password"]
+        check("bazaar detects the plaintext password",
+              result.returncode == 1 and len(matches) == 1
+              and matches[0]["count"] == 1
+              and Path(matches[0]["path"]).name == "authentication.conf")
+        check("bazaar values are masked", DUMMIES["bazaar_password"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        authfile.rename(cfgdir / "authentication.conf.broken")
+        broken = run_cli(home, "--only", "bazaar", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking bazaar path removes the expected pairs",
+              (before - after) == {("authentication.conf", "bazaar_password"),
+                                   ("authentication.conf", "generic_assignment"),
+                                   ("authentication.conf", "gftp_password"),
+                                   ("authentication.conf", "profanity_password")})
+        check("breaking bazaar path makes --only bazaar empty",
+              broken.returncode == 0 and not after)
+
+
 def test_cvs() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -2178,6 +2217,7 @@ def main() -> int:
     test_mongosh()
     test_psql()
     test_rediscli()
+    test_bazaar()
     test_cvs()
     test_flexget()
     test_spotifyd()
