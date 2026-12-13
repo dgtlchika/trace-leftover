@@ -915,6 +915,40 @@ def test_senpai() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_slrn() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        conf = home / ".slrnrc"
+        conf.write_text(
+            "nnrpaccess news.example.com fixture " + DUMMIES["slrn_password"] + "\n"
+            "nnrpaccess news.example.com fixture \"\"\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "slrn", "--json")
+        if result.returncode not in (0, 1):
+            check("--only slrn accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "slrn_password"]
+        check("slrn detects the NNTP password value", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == ".slrnrc" for f in matches))
+        check("slrn values are masked",
+              DUMMIES["slrn_password"] not in result.stdout)
+        check("slrn pattern does not affect other targets",
+              "slrn_password" not in trace_leftover.scan_bytes(
+                  b"nnrpaccess news.example.com fixture " + DUMMIES["slrn_password"].encode() + b"\n", ".codex/records.jsonl"))
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        conf.rename(home / ".slrnrc.broken")
+        broken = run_cli(home, "--only", "slrn", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking slrn path removes the expected pair",
+              (before - after) == {(".slrnrc", "slrn_password")})
+        check("breaking slrn path makes --only slrn empty",
+              broken.returncode == 0 and not after)
+
+
 def test_httpie() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -1758,6 +1792,7 @@ def main() -> int:
     test_usql()
     test_meli()
     test_senpai()
+    test_slrn()
     test_remmina()
     test_httpie()
     test_toot()

@@ -53,6 +53,7 @@ DUMMIES: dict[str, str] = {
     "usql_dsn_password": "Uq" * 20,
     "meli_server_password": "Ml" * 20,
     "senpai_password": "Sp" * 20,
+    "slrn_password": "Sl" * 20,
     "httpie_session_authorization": "Basic " + "QWx" * 12,
     "cloudflared_tunnel_secret": "Q2" * 21 + "Q=",
     "remmina_password": "Rm" * 20,
@@ -2657,6 +2658,14 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "address irc.libera.chat\n"
         "nickname fixture\n"
         "password " + DUMMIES["senpai_password"] + "\n",
+        encoding="utf-8",
+    )
+    # --- slrn (slrn): ~/.slrnrc
+    # Per the slrn reference manual, slrn reads
+    # ~/.slrnrc, and the nnrpaccess command holds
+    # the NNTP password in cleartext.
+    (root / ".slrnrc").write_text(
+        "nnrpaccess news.example.com fixture " + DUMMIES["slrn_password"] + "\n",
         encoding="utf-8",
     )
     httpie_sessions = root / ".config" / "httpie" / "sessions"
@@ -6193,6 +6202,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.toml", "meli_server_password"),
     ("config.toml", "generic_assignment"),
     ("senpai.scfg", "senpai_password"),
+    (".slrnrc", "slrn_password"),
     ("senpai.scfg", "msmtp_password"),
     ("senpai.scfg", "mpop_password"),
     ("senpai.scfg", "fetchmail_password"),

@@ -4364,6 +4364,31 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # slrn NNTP passwords have no format prefix
+        # of their own: the slrn reference manual
+        # (verified 2026-12-13) documents the
+        # `nnrpaccess host username password` command
+        # in the personal configuration file
+        # ~/.slrnrc, and warns that the password is
+        # left written on disk unless it is set to an
+        # empty string so slrn prompts for it instead,
+        # so a non-empty password sits in cleartext as
+        # the third argument of the command. This
+        # pattern is anchored on that command line
+        # shape (an empty quoted password cannot
+        # match: the capture needs at least eight
+        # password characters); the scan_bytes path
+        # guard restricts it to the documented slrn
+        # config path only. A pre-implementation probe
+        # confirmed no existing pattern catches this
+        # line once the file is scanned.
+        "slrn_password",
+        re.compile(
+            rb"(?im)^[ \t]*nnrpaccess[ \t]+\S+[ \t]+\S+[ \t]+[\"']?([A-Za-z0-9][A-Za-z0-9._\-!#%^*+~]{7,})[\"']?[ \t]*\r?$"
+        ),
+        1,
+    ),
+    (
         # MPD access passwords have no format prefix of
         # their own: the mpd.conf(5) manual (verified
         # 2026-12-13) shows the password parameter holds
@@ -6138,6 +6163,8 @@ def scan_bytes(
         if name == "meli_server_password" and path != ".config/meli/config.toml":
             continue
         if name == "senpai_password" and path != ".config/senpai/senpai.scfg":
+            continue
+        if name == "slrn_password" and path != ".slrnrc":
             continue
         if name == "usql_dsn_password" and path != ".config/usql/config.yaml":
             continue
@@ -8943,6 +8970,29 @@ def iter_senpai_targets(home: Path):
     documentation-based.
     """
     candidate = home / ".config" / "senpai" / "senpai.scfg"
+    if candidate.is_file():
+        yield candidate
+
+
+def iter_slrn_targets(home: Path):
+    """Yield the per-user slrn configuration file.
+
+    Per the slrn reference manual (verified
+    2026-12-13), slrn's personal configuration
+    file is ~/.slrnrc in the home directory, and
+    its `nnrpaccess host username password`
+    command holds the NNTP server password in
+    cleartext (the manual warns the password is
+    left written on disk unless it is set to an
+    empty string so slrn prompts instead). No
+    existing target reached this file. The stored
+    password is caught by the slrn_password
+    pattern anchored on the command line and
+    guarded to this path. No local .slrnrc existed
+    on kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    candidate = home / ".slrnrc"
     if candidate.is_file():
         yield candidate
 
@@ -15294,6 +15344,12 @@ def run(
             targets.extend(senpai_files)
         else:
             print("note: senpai config not found, skipped", file=sys.stderr)
+    if only in (None, "slrn"):
+        slrn_files = list(iter_slrn_targets(home))
+        if slrn_files:
+            targets.extend(slrn_files)
+        else:
+            print("note: slrn config not found, skipped", file=sys.stderr)
     if only in (None, "meli"):
         meli_files = list(iter_meli_targets(home))
         if meli_files:
@@ -16896,6 +16952,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("usql")
     only_argument.choices.append("meli")
     only_argument.choices.append("senpai")
+    only_argument.choices.append("slrn")
     only_argument.choices.append("httpie")
     only_argument.choices.append("pip")
     only_argument.choices.append("cloudflared")
