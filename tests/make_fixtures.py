@@ -45,6 +45,7 @@ DUMMIES: dict[str, str] = {
     "twurl_token": "1234567890-" + "Tw" * 20,
     "twurl_secret": "Ss" * 25,
     "cmus_passwd": "Cm" * 20,
+    "ytdlp_password": "Yd" * 20,
     "httpie_session_authorization": "Basic " + "QWx" * 12,
     "cloudflared_tunnel_secret": "Q2" * 21 + "Q=",
     "remmina_password": "Rm" * 20,
@@ -2549,6 +2550,18 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (root / ".config" / "cmus" / "rc").write_text(
         "set listen=127.0.0.1\n"
         "set passwd=" + DUMMIES["cmus_passwd"] + "\n",
+        encoding="utf-8",
+    )
+    # --- yt-dlp (yt-dlp): ~/.config/yt-dlp/config
+    # Per the yt-dlp README CONFIGURATION section, the
+    # recommended per-user configuration file is
+    # $XDG_CONFIG_HOME/yt-dlp/config and any command-line
+    # option may be placed in it, one option per line;
+    # --password is the account password in cleartext.
+    (root / ".config" / "yt-dlp").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "yt-dlp" / "config").write_text(
+        "--ignore-errors\n"
+        "--password " + DUMMIES["ytdlp_password"] + "\n",
         encoding="utf-8",
     )
     httpie_sessions = root / ".config" / "httpie" / "sessions"
@@ -6074,6 +6087,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".ecmwfapirc", "ecmwfapi_key"),
     (".twurlrc", "twurl_credential"),
     (".twurlrc", "generic_assignment"),
+    ("config", "ytdlp_password"),
+    ("config", "fetchmail_password"),
     ("rc", "cmus_passwd"),
     ("rc", "generic_assignment"),
     ("session.json", "httpie_session_authorization"),

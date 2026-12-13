@@ -615,6 +615,43 @@ def test_cmus() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_ytdlp() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".config" / "yt-dlp"
+        cfgdir.mkdir(parents=True)
+        conf = cfgdir / "config"
+        conf.write_text(
+            "--ignore-errors\n"
+            "--password " + DUMMIES["ytdlp_password"] + "\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "yt-dlp", "--json")
+        if result.returncode not in (0, 1):
+            check("--only yt-dlp accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "ytdlp_password"]
+        check("yt-dlp detects the password value", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == "config" for f in matches))
+        check("yt-dlp values are masked",
+              DUMMIES["ytdlp_password"] not in result.stdout)
+        check("yt-dlp pattern does not affect other targets",
+              "ytdlp_password" not in trace_leftover.scan_bytes(
+                  b"--password " + DUMMIES["ytdlp_password"].encode() + b"\n", ".codex/records.jsonl"))
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        conf.rename(cfgdir / "config.broken")
+        broken = run_cli(home, "--only", "yt-dlp", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking yt-dlp path removes the expected pairs",
+              (before - after) == {("config", "ytdlp_password"),
+                                   ("config", "fetchmail_password")})
+        check("breaking yt-dlp path makes --only yt-dlp empty",
+              broken.returncode == 0 and not after)
+
+
 def test_httpie() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -1450,6 +1487,7 @@ def main() -> int:
     test_ecmwfapi()
     test_twurl()
     test_cmus()
+    test_ytdlp()
     test_remmina()
     test_httpie()
     test_toot()

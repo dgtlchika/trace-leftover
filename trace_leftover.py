@@ -4192,6 +4192,27 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # yt-dlp password options have no format prefix
+        # of their own: the yt-dlp README (verified
+        # 2026-12-13) documents that any command-line
+        # option may be placed in a configuration file,
+        # one option per line, and its Authentication
+        # Options include -p/--password (account
+        # password), --video-password (video password)
+        # and --ap-password (Adobe Pass password), so a
+        # config file can hold those passwords in
+        # cleartext as `--password <value>` lines. This
+        # pattern is anchored on those exact option line
+        # shapes (space or `=` separator); the scan_bytes
+        # path guard restricts it to the documented
+        # per-user yt-dlp configuration paths only.
+        "ytdlp_password",
+        re.compile(
+            rb"(?im)^[ \t]*(?:--password|--video-password|--ap-password|-p)[ \t=]+([A-Za-z0-9][A-Za-z0-9._\-!@#%^*+]{7,})[ \t]*\r?$"
+        ),
+        1,
+    ),
+    (
         # MPD access passwords have no format prefix of
         # their own: the mpd.conf(5) manual (verified
         # 2026-12-13) shows the password parameter holds
@@ -5952,6 +5973,8 @@ def scan_bytes(
         if name == "twurl_credential" and path != ".twurlrc":
             continue
         if name == "cmus_passwd" and path not in (".config/cmus/rc", ".config/cmus/autosave"):
+            continue
+        if name == "ytdlp_password" and path not in (".config/yt-dlp/config", ".config/yt-dlp.conf", "yt-dlp.conf", "yt-dlp.conf.txt"):
             continue
         if name == "httpie_session_authorization":
             parts = Path(path).parts
@@ -8571,6 +8594,35 @@ def iter_cmus_targets(home: Path):
     config = home / ".config" / "cmus"
     for name in ("rc", "autosave"):
         candidate = config / name
+        if candidate.is_file():
+            yield candidate
+
+
+def iter_ytdlp_targets(home: Path):
+    """Yield the per-user yt-dlp configuration files.
+
+    Per the yt-dlp README CONFIGURATION section
+    (verified 2026-12-13), the per-user configuration
+    files are $XDG_CONFIG_HOME/yt-dlp/config
+    (recommended on Linux/macOS), $XDG_CONFIG_HOME/yt-dlp.conf,
+    ~/yt-dlp.conf and ~/yt-dlp.conf.txt, and any
+    command-line option may be placed in them, one
+    option per line -- including the Authentication
+    Options -p/--password, --video-password and
+    --ap-password, whose values are passwords in
+    cleartext. No existing target reached these files.
+    The stored passwords are caught by the
+    ytdlp_password pattern anchored on those option
+    lines and guarded to these paths. No local yt-dlp
+    configuration existed on kohaku-01, so the fixture
+    layout is documentation-based.
+    """
+    for candidate in (
+        home / ".config" / "yt-dlp" / "config",
+        home / ".config" / "yt-dlp.conf",
+        home / "yt-dlp.conf",
+        home / "yt-dlp.conf.txt",
+    ):
         if candidate.is_file():
             yield candidate
 
@@ -14886,6 +14938,12 @@ def run(
             targets.extend(twurl_files)
         else:
             print("note: twurl config not found, skipped", file=sys.stderr)
+    if only in (None, "yt-dlp"):
+        ytdlp_files = list(iter_ytdlp_targets(home))
+        if ytdlp_files:
+            targets.extend(ytdlp_files)
+        else:
+            print("note: yt-dlp config not found, skipped", file=sys.stderr)
     if only in (None, "cmus"):
         cmus_files = list(iter_cmus_targets(home))
         if cmus_files:
@@ -16468,6 +16526,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("ecmwfapi")
     only_argument.choices.append("twurl")
     only_argument.choices.append("cmus")
+    only_argument.choices.append("yt-dlp")
     only_argument.choices.append("httpie")
     only_argument.choices.append("pip")
     only_argument.choices.append("cloudflared")
