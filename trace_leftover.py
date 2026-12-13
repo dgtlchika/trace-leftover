@@ -9656,6 +9656,41 @@ def iter_rediscli_targets(home: Path):
         yield candidate
 
 
+def iter_flexget_targets(home: Path):
+    """Yield the FlexGet configuration files.
+
+    Per the FlexGet documentation (flexget.com /
+    PyPI project page, verified 2026-12-13),
+    FlexGet reads a YAML configuration file named
+    config.yml from ~/.flexget (the classic
+    location) or ~/.config/flexget (the XDG
+    location). Download and site plugins take
+    their service credentials directly in that
+    file -- for example the transmission plugin's
+    username / password pair, the deluge /
+    rtorrent / qbittorrent plugin passwords, and
+    the web_server web_ui password -- so service
+    passwords are stored in plain text there. No
+    existing target reached either file. The
+    password values are caught by the existing
+    generic_assignment pattern; a
+    pre-implementation probe confirmed that,
+    after the path guards of the dedicated
+    patterns are applied, generic_assignment is
+    the only pattern that fires on such a line
+    under either config.yml path. Only the two
+    documented default paths are scanned. No
+    local FlexGet config existed on kohaku-01,
+    so the fixture layout is documentation-based.
+    """
+    for candidate in (
+        home / ".flexget" / "config.yml",
+        home / ".config" / "flexget" / "config.yml",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_spotifyd_targets(home: Path):
     """Yield the per-user spotifyd configuration file.
 
@@ -15882,6 +15917,12 @@ def run(
             targets.extend(rediscli_files)
         else:
             print("note: redis-cli history not found, skipped", file=sys.stderr)
+    if only in (None, "flexget"):
+        flexget_files = list(iter_flexget_targets(home))
+        if flexget_files:
+            targets.extend(flexget_files)
+        else:
+            print("note: flexget config not found, skipped", file=sys.stderr)
     if only in (None, "spotifyd"):
         spotifyd_files = list(iter_spotifyd_targets(home))
         if spotifyd_files:
@@ -17406,6 +17447,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("mongosh")
     only_argument.choices.append("psql")
     only_argument.choices.append("redis-cli")
+    only_argument.choices.append("flexget")
     only_argument.choices.append("spotifyd")
     parser.add_argument(
         "--json",

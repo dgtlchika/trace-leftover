@@ -76,6 +76,7 @@ DUMMIES: dict[str, str] = {
     "mongosh_uri_password": "Mo" * 20,
     "psql_uri_password": "Ps" * 20,
     "rediscli_auth_password": "Re" * 20,
+    "flexget_password": "Fg" * 20,
     "spotifyd_password": "Sp" * 20,
     "authinfo_password": "@Ai" * 8,
     "mutt_password": "Mu" * 12,
@@ -2915,6 +2916,31 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         'AUTH default '
         + DUMMIES["rediscli_auth_password"]
         + '\n',
+        encoding="utf-8",
+    )
+    # --- flexget (flexget): ~/.flexget/config.yml and
+    # ~/.config/flexget/config.yml
+    # Per the FlexGet documentation, FlexGet reads
+    # its YAML config from ~/.flexget/config.yml or
+    # ~/.config/flexget/config.yml, and download
+    # plugins take their service passwords (here
+    # the transmission plugin password) in plain
+    # text in that file.
+    _flexget_body = (
+        "tasks:\n"
+        "  tv_task:\n"
+        "    transmission:\n"
+        "      username: fixtureuser\n"
+        "      password: " + DUMMIES["flexget_password"] + "\n"
+    )
+    (root / ".flexget").mkdir(parents=True, exist_ok=True)
+    (root / ".flexget" / "config.yml").write_text(
+        _flexget_body,
+        encoding="utf-8",
+    )
+    (root / ".config" / "flexget").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "flexget" / "config.yml").write_text(
+        _flexget_body,
         encoding="utf-8",
     )
     # --- spotifyd (spotifyd): ~/.config/spotifyd/spotifyd.conf
@@ -6343,6 +6369,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("mongosh_repl_history", "database_connection_url"),
     (".psql_history", "database_connection_url"),
     (".rediscli_history", "rediscli_auth_password"),
+    ("config.yml", "generic_assignment"),
     ("spotifyd.conf", "spotifyd_password"),
     (".authinfo", "authinfo_password"),
     (".muttrc", "mutt_password"),

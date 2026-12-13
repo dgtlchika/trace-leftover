@@ -1757,6 +1757,49 @@ def test_rediscli() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_flexget() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".flexget"
+        cfgdir.mkdir(parents=True)
+        cfg = cfgdir / "config.yml"
+        body = (
+            "tasks:\n"
+            "  tv_task:\n"
+            "    transmission:\n"
+            "      username: fixtureuser\n"
+            "      password: " + DUMMIES["flexget_password"] + "\n"
+        )
+        cfg.write_text(body, encoding="utf-8")
+        result = run_cli(home, "--only", "flexget", "--json")
+        if result.returncode not in (0, 1):
+            check("--only flexget accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("flexget detects the plugin password", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == "config.yml" for f in matches))
+        check("flexget values are masked", DUMMIES["flexget_password"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        cfg.rename(cfgdir / "config.yml.broken")
+        broken = run_cli(home, "--only", "flexget", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking flexget path removes the expected pairs",
+              (before - after) == {("config.yml", "generic_assignment")})
+        check("breaking flexget path makes --only flexget empty",
+              broken.returncode == 0 and not after)
+        xdgdir = home / ".config" / "flexget"
+        xdgdir.mkdir(parents=True)
+        (xdgdir / "config.yml").write_text(body, encoding="utf-8")
+        xdg = run_cli(home, "--only", "flexget", "--json")
+        xdg_findings = json.loads(xdg.stdout)["findings"]
+        check("flexget detects the password in the XDG config path",
+              xdg.returncode == 1
+              and any(f["pattern"] == "generic_assignment" for f in xdg_findings))
+
+
 def test_spotifyd() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -2102,6 +2145,7 @@ def main() -> int:
     test_mongosh()
     test_psql()
     test_rediscli()
+    test_flexget()
     test_spotifyd()
     test_legendary()
     test_bitcoin()
