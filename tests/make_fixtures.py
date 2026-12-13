@@ -73,6 +73,7 @@ DUMMIES: dict[str, str] = {
     "fdm_password": "Fd" * 20,
     "sublime_music_plaintext_secret": "Su" * 20,
     "mopidy_password": "Mo" * 20,
+    "mongosh_uri_password": "Mo" * 20,
     "spotifyd_password": "Sp" * 20,
     "authinfo_password": "@Ai" * 8,
     "mutt_password": "Mu" * 12,
@@ -2874,6 +2875,19 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "username = fixtureuser\n"
         "password = " + DUMMIES["mopidy_password"] + "\n"
         "bitrate = 320\n",
+        encoding="utf-8",
+    )
+    # --- mongosh (mongosh): ~/.mongodb/mongosh/mongosh_repl_history
+    # Per MongoDB's official mongosh documentation,
+    # the shell persists typed commands verbatim to
+    # ~/.mongodb/mongosh/mongosh_repl_history, so a
+    # Mongo("mongodb://user:password@host") line
+    # leaves the password in plaintext there.
+    (root / ".mongodb" / "mongosh").mkdir(parents=True, exist_ok=True)
+    (root / ".mongodb" / "mongosh" / "mongosh_repl_history").write_text(
+        'Mongo("mongodb://tracefixture:'
+        + DUMMIES["mongosh_uri_password"]
+        + '@db.example.invalid:27017/app")\n',
         encoding="utf-8",
     )
     # --- spotifyd (spotifyd): ~/.config/spotifyd/spotifyd.conf
@@ -6299,6 +6313,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".fdm.conf", "fetchmail_password"),
     ("config.json", "sublime_music_plaintext_secret"),
     ("mopidy.conf", "mopidy_password"),
+    ("mongosh_repl_history", "database_connection_url"),
     ("spotifyd.conf", "spotifyd_password"),
     (".authinfo", "authinfo_password"),
     (".muttrc", "mutt_password"),

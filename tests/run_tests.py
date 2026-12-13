@@ -1659,6 +1659,40 @@ def test_mopidy() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_mongosh() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".mongodb" / "mongosh"
+        cfgdir.mkdir(parents=True)
+        hist = cfgdir / "mongosh_repl_history"
+        hist.write_text(
+            'Mongo("mongodb://tracefixture:'
+            + DUMMIES["mongosh_uri_password"]
+            + '@db.example.invalid:27017/app")\n'
+            "db.runCommand({ping: 1})\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "mongosh", "--json")
+        if result.returncode not in (0, 1):
+            check("--only mongosh accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "database_connection_url"]
+        check("mongosh detects the connection-string password", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == "mongosh_repl_history" for f in matches))
+        check("mongosh values are masked", DUMMIES["mongosh_uri_password"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(cfgdir / "mongosh_repl_history.broken")
+        broken = run_cli(home, "--only", "mongosh", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking mongosh path removes the expected pairs",
+              (before - after) == {("mongosh_repl_history", "database_connection_url")})
+        check("breaking mongosh path makes --only mongosh empty",
+              broken.returncode == 0 and not after)
+
+
 def test_spotifyd() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -2001,6 +2035,7 @@ def main() -> int:
     test_sublime_music()
     test_mpd()
     test_mopidy()
+    test_mongosh()
     test_spotifyd()
     test_legendary()
     test_bitcoin()

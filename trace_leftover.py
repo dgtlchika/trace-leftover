@@ -9542,6 +9542,34 @@ def iter_mopidy_targets(home: Path):
         yield candidate
 
 
+def iter_mongosh_targets(home: Path):
+    """Yield the MongoDB Shell (mongosh) command history file.
+
+    Per MongoDB's official mongosh documentation
+    (verified 2026-12-13), the shell persists every
+    command the user types to
+    ~/.mongodb/mongosh/mongosh_repl_history on macOS
+    and Linux. Commands are stored verbatim, so a
+    connection made inside the shell with an embedded
+    credential -- Mongo("mongodb://user:password@host")
+    or connect("mongodb+srv://user:password@host") --
+    leaves the password in plaintext in that file. No
+    existing target reached it. The embedded password
+    is caught by the existing database_connection_url
+    pattern; a pre-implementation probe confirmed that
+    pattern is the only one that fires on such a line.
+    The per-session <LogID>_log files are left out of
+    scope: mongosh redacts credentials in its logs, so
+    only the history file is a documented plaintext
+    leftover. No local mongosh history existed on
+    kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    candidate = home / ".mongodb" / "mongosh" / "mongosh_repl_history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_spotifyd_targets(home: Path):
     """Yield the per-user spotifyd configuration file.
 
@@ -15750,6 +15778,12 @@ def run(
             targets.extend(mopidy_files)
         else:
             print("note: mopidy config not found, skipped", file=sys.stderr)
+    if only in (None, "mongosh"):
+        mongosh_files = list(iter_mongosh_targets(home))
+        if mongosh_files:
+            targets.extend(mongosh_files)
+        else:
+            print("note: mongosh history not found, skipped", file=sys.stderr)
     if only in (None, "spotifyd"):
         spotifyd_files = list(iter_spotifyd_targets(home))
         if spotifyd_files:
@@ -17271,6 +17305,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("fdm")
     only_argument.choices.append("sublime-music")
     only_argument.choices.append("mopidy")
+    only_argument.choices.append("mongosh")
     only_argument.choices.append("spotifyd")
     parser.add_argument(
         "--json",
