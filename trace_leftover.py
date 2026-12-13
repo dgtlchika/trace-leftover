@@ -4661,6 +4661,32 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # redis-cli AUTH passwords have no format
+        # prefix of their own: the official Redis CLI
+        # documentation (verified 2026-12-13) says the
+        # interactive command history is preserved
+        # between restarts in ~/.rediscli_history
+        # (REDISCLI_HISTFILE can override it), and
+        # commands are stored verbatim, so an AUTH
+        # command typed in the session -- AUTH
+        # [username] password -- leaves the server
+        # password in plain text in that file. This
+        # pattern is anchored on the AUTH command at
+        # line start and captures only the final
+        # (password) argument, whether or not a
+        # username argument precedes it; the
+        # scan_bytes path guard restricts it to the
+        # .rediscli_history path only. A
+        # pre-implementation probe confirmed no
+        # existing pattern fires on such a line under
+        # that path.
+        "rediscli_auth_password",
+        re.compile(
+            rb"(?im)^AUTH[ \t]+(?:[^ \t]+[ \t]+)?([A-Za-z0-9][A-Za-z0-9._\-!@#%^*+]{7,})[ \t]*\r?$"
+        ),
+        1,
+    ),
+    (
         # fdm passwords have no format prefix of their
         # own: the fdm(1) manual page (verified
         # 2026-12-13) names ~/.fdm.conf as the default
@@ -6335,6 +6361,8 @@ def scan_bytes(
         if name == "taskd_credentials_key" and path != ".taskrc":
             continue
         if name == "poezio_password" and path != ".config/poezio/poezio.cfg":
+            continue
+        if name == "rediscli_auth_password" and path != ".rediscli_history":
             continue
         if name == "fdm_password" and path != ".fdm.conf":
             continue
@@ -9595,6 +9623,35 @@ def iter_psql_targets(home: Path):
     the fixture layout is documentation-based.
     """
     candidate = home / ".psql_history"
+    if candidate.is_file():
+        yield candidate
+
+
+def iter_rediscli_targets(home: Path):
+    """Yield the redis-cli command history file.
+
+    Per the official Redis CLI documentation
+    (verified 2026-12-13), the history of commands
+    typed in interactive mode is preserved between
+    restarts of the CLI in a file named
+    .rediscli_history inside the user home
+    directory (the REDISCLI_HISTFILE environment
+    variable can use a different filename, and
+    /dev/null disables it). Commands are stored
+    verbatim, so an AUTH command typed in the
+    session -- AUTH [username] password -- leaves
+    the server password in plain text in that
+    file. No existing target reached it. The
+    password is caught by the dedicated
+    rediscli_auth_password pattern, guarded to
+    this path; a pre-implementation probe
+    confirmed no existing pattern fires on such a
+    line under this path. Only the documented
+    default path is scanned. No local redis-cli
+    history existed on kohaku-01, so the fixture
+    layout is documentation-based.
+    """
+    candidate = home / ".rediscli_history"
     if candidate.is_file():
         yield candidate
 
@@ -15819,6 +15876,12 @@ def run(
             targets.extend(psql_files)
         else:
             print("note: psql history not found, skipped", file=sys.stderr)
+    if only in (None, "redis-cli"):
+        rediscli_files = list(iter_rediscli_targets(home))
+        if rediscli_files:
+            targets.extend(rediscli_files)
+        else:
+            print("note: redis-cli history not found, skipped", file=sys.stderr)
     if only in (None, "spotifyd"):
         spotifyd_files = list(iter_spotifyd_targets(home))
         if spotifyd_files:
@@ -17342,6 +17405,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("mopidy")
     only_argument.choices.append("mongosh")
     only_argument.choices.append("psql")
+    only_argument.choices.append("redis-cli")
     only_argument.choices.append("spotifyd")
     parser.add_argument(
         "--json",

@@ -75,6 +75,7 @@ DUMMIES: dict[str, str] = {
     "mopidy_password": "Mo" * 20,
     "mongosh_uri_password": "Mo" * 20,
     "psql_uri_password": "Ps" * 20,
+    "rediscli_auth_password": "Re" * 20,
     "spotifyd_password": "Sp" * 20,
     "authinfo_password": "@Ai" * 8,
     "mutt_password": "Mu" * 12,
@@ -2902,6 +2903,18 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         '\\connect postgresql://tracefixture:'
         + DUMMIES["psql_uri_password"]
         + '@db.example.invalid:5432/app\n',
+        encoding="utf-8",
+    )
+    # --- redis-cli (redis-cli): ~/.rediscli_history
+    # Per the official Redis CLI documentation, the
+    # interactive command history is preserved in
+    # ~/.rediscli_history and commands are stored
+    # verbatim, so an AUTH line leaves the server
+    # password in plain text there.
+    (root / ".rediscli_history").write_text(
+        'AUTH default '
+        + DUMMIES["rediscli_auth_password"]
+        + '\n',
         encoding="utf-8",
     )
     # --- spotifyd (spotifyd): ~/.config/spotifyd/spotifyd.conf
@@ -6329,6 +6342,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("mopidy.conf", "mopidy_password"),
     ("mongosh_repl_history", "database_connection_url"),
     (".psql_history", "database_connection_url"),
+    (".rediscli_history", "rediscli_auth_password"),
     ("spotifyd.conf", "spotifyd_password"),
     (".authinfo", "authinfo_password"),
     (".muttrc", "mutt_password"),

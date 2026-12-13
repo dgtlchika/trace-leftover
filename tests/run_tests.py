@@ -1725,6 +1725,38 @@ def test_psql() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_rediscli() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        hist = home / ".rediscli_history"
+        hist.write_text(
+            'AUTH default '
+            + DUMMIES["rediscli_auth_password"]
+            + '\n'
+            "PING\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "redis-cli", "--json")
+        if result.returncode not in (0, 1):
+            check("--only redis-cli accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "rediscli_auth_password"]
+        check("redis-cli detects the AUTH password", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == ".rediscli_history" for f in matches))
+        check("redis-cli values are masked", DUMMIES["rediscli_auth_password"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(home / ".rediscli_history.broken")
+        broken = run_cli(home, "--only", "redis-cli", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking redis-cli path removes the expected pairs",
+              (before - after) == {(".rediscli_history", "rediscli_auth_password")})
+        check("breaking redis-cli path makes --only redis-cli empty",
+              broken.returncode == 0 and not after)
+
+
 def test_spotifyd() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -2069,6 +2101,7 @@ def main() -> int:
     test_mopidy()
     test_mongosh()
     test_psql()
+    test_rediscli()
     test_spotifyd()
     test_legendary()
     test_bitcoin()
