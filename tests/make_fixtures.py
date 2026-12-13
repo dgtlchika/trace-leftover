@@ -28,11 +28,15 @@ DUMMIES: dict[str, str] = {
     "generic_password": "J" * 24,
     "netrc_password": "Nr" * 12,
     "netrc_default_password": "Nd" * 12,
+    "opennebula_auth_secret": "On" * 20,
     "msmtp_password": "Ms" * 12,
     "fetchmail_password": "Fm" * 12,
     "mailrc_password": "Mr" * 12,
     "mailrc_machine_password": "Mm" * 12,
     "clash_proxy_password": "Cl" * 12,
+    "cloudmonkey_apikey": "Ca" * 20,
+    "cloudmonkey_secretkey": "Cs" * 20,
+    "cloudmonkey_password": "Cw" * 12,
     "kodi_source_password": "Kd" * 12,
     "conda_token": "Ct" * 12,
     "conda_password": "Cp" * 12,
@@ -40,6 +44,8 @@ DUMMIES: dict[str, str] = {
     "pip_index_password": "Pi" * 12,
     "pip_extra_index_password": "Px" * 12,
     "cdsapi_key": "123456:" + "Cd" * 20,
+    "semgrep_api_token": "ab" * 32,
+    "semgrep_guardian_token": "Gd" * 24,
     "ecmwfapi_key": "Ec" * 20,
     "twurl_consumer_key": "AbCdEfGhIjKlMnOpQrStUvWx",
     "twurl_consumer_secret": "Cs" * 25,
@@ -103,6 +109,7 @@ DUMMIES: dict[str, str] = {
     "deluge_password": "Dl" * 12,
     "duckdb_uri_password": "Dk" * 20,
     "snowsql_password": "Sn" * 20,
+    "snowsql_history_password": "Sw" * 20,
     "mysql_history_password": "Mh" * 20,
     "mariadb_history_password": "Ma" * 20,
     "clickhouse_history_password": "Ch" * 20,
@@ -112,6 +119,7 @@ DUMMIES: dict[str, str] = {
     "cypher_shell_history_password": "Cy" * 20,
     "vsql_history_password": "Vs" * 20,
     "cockroach_history_password": "Cr" * 20,
+    "influx_history_password": "Ix" * 20,
     "mysqlsh_history_password": "Ms" * 20,
     "sabnzbd_api_key": "5ab" + "cd" * 14 + "e",
     "nzbget_password": "Nz" * 12,
@@ -1426,6 +1434,13 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- OpenNebula CLI: ~/.one/one_auth
+    (root / ".one").mkdir(parents=True, exist_ok=True)
+    (root / ".one" / "one_auth").write_text(
+        "fixtureuser:" + DUMMIES["opennebula_auth_secret"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- npm (npm): ~/.npmrc
     # npm's per-user config file; the registry-scoped
     # _authToken line holds the authentication token in
@@ -1955,6 +1970,16 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "  oauth_token: " + DUMMIES["github_token_oauth"] + "\n"
         "  protocol: https\n",
         encoding="utf-8",
+    )
+
+    # --- Semgrep CLI and Guardian: ~/.semgrep/*.yml
+    semgrep_dir = root / ".semgrep"
+    semgrep_dir.mkdir(parents=True, exist_ok=True)
+    (semgrep_dir / "settings.yml").write_text(
+        "api_token: " + DUMMIES["semgrep_api_token"] + "\n", encoding="utf-8"
+    )
+    (semgrep_dir / "guardian.yml").write_text(
+        "access_token: " + DUMMIES["semgrep_guardian_token"] + "\n", encoding="utf-8"
     )
 
     # --- Snyk CLI (snyk): ~/.config/configstore/snyk.json
@@ -2502,6 +2527,17 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "  set smtp-auth-password" + "=\"" + DUMMIES["mailrc_password"] + "\"\n"
         "}\n"
         "machine mail.example.com login fixture password " + DUMMIES["mailrc_machine_password"] + "\n",
+        encoding="utf-8",
+    )
+
+    cloudmonkey_dir = root / ".cloudmonkey"
+    cloudmonkey_dir.mkdir(parents=True, exist_ok=True)
+    (cloudmonkey_dir / "config").write_text(
+        "[server]\n"
+        "apikey = " + DUMMIES["cloudmonkey_apikey"] + "\n"
+        "secretkey = " + DUMMIES["cloudmonkey_secretkey"] + "\n"
+        "password = " + DUMMIES["cloudmonkey_password"] + "\n"
+        "[empty]\napikey =\nsecretkey = \npassword = \n",
         encoding="utf-8",
     )
 
@@ -3055,6 +3091,20 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + "\n",
         encoding="utf-8",
     )
+    # --- snowsql-history (snowsql-history): ~/.snowsql/history
+    # Per the SnowSQL documentation, the interactive
+    # command line history file is named history and is
+    # located in ~/.snowsql/, and CREATE USER ... PASSWORD
+    # = '...' statements typed in a session leave the
+    # password there in plaintext.
+    (root / ".snowsql").mkdir(parents=True, exist_ok=True)
+    (root / ".snowsql" / "history").write_text(
+        "CREATE USER fixture PASSWORD = '"
+        + DUMMIES["snowsql_history_password"]
+        + "';\n"
+        "SELECT 42;\n",
+        encoding="utf-8",
+    )
     # --- mariadb-history (mariadb-history): ~/.mariadb_history
     # Per the MariaDB client manual, on Unix the client
     # writes executed statements to ~/.mariadb_history by
@@ -3167,6 +3217,19 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "CREATE USER fixture IDENTIFIED BY '"
         + DUMMIES["mysqlsh_history_password"]
         + "';\n"
+        "SELECT 42;\n",
+        encoding="utf-8",
+    )
+    # --- influx-history (influx-history): ~/.influx_history
+    # Per the InfluxDB 1 influx CLI documentation,
+    # the CLI stores the last 1,000 commands in
+    # ~/.influx_history, and CREATE USER ... WITH
+    # PASSWORD statements typed in a session leave
+    # the password there in plaintext.
+    (root / ".influx_history").write_text(
+        "CREATE USER fixture WITH PASSWORD '"
+        + DUMMIES["influx_history_password"]
+        + "' WITH ALL PRIVILEGES\n"
         "SELECT 42;\n",
         encoding="utf-8",
     )
@@ -6265,6 +6328,9 @@ def build_fixture_home(root: Path) -> dict[str, str]:
 
 # Expected (file name, pattern) pairs the scanner must report.
 EXPECTED: set[tuple[str, str]] = {
+    ("config", "cloudmonkey_apikey"),
+    ("config", "cloudmonkey_secretkey"),
+    ("config", "cloudmonkey_password"),
     ("rollout-fixture.jsonl", "openai_api_key"),
     ("rollout-fixture.jsonl", "anthropic_api_key"),
     ("rollout-fixture.jsonl", "github_token_classic"),
@@ -6498,6 +6564,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("token", "jwt"),
     ("cli.yml", "circleci_personal_api_token"),
     ("snyk.json", "snyk_config_api_token"),
+    ("settings.yml", "semgrep_api_token"),
+    ("guardian.yml", "semgrep_guardian_oauth_token"),
     ("ngrok.yml", "ngrok_authtoken"),
     (".doppler.yaml", "doppler_token"),
     ("access-token", "planetscale_token"),
@@ -6610,6 +6678,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".clickhouse-client-history", "mysql_identified_by"),
     (".vsql_history", "mysql_identified_by"),
     (".cockroachsql_history", "cqlsh_with_password"),
+    (".influx_history", "cqlsh_with_password"),
+    (".influx_history", "fetchmail_password"),
     (".cockroachsql_history", "fetchmail_password"),
     ("history.sql", "mysql_identified_by"),
     ("cqlsh_history", "cqlsh_with_password"),
@@ -6619,8 +6689,11 @@ EXPECTED: set[tuple[str, str]] = {
     (".cypher_shell_history", "cypher_shell_set_password"),
     (".cypher_shell_history", "fetchmail_password"),
     ("config", "snowsql_password"),
+    ("history", "snowsql_user_password"),
+    ("history", "generic_assignment"),
     ("spotifyd.conf", "spotifyd_password"),
     (".authinfo", "authinfo_password"),
+    ("one_auth", "opennebula_auth_secret"),
     (".muttrc", "mutt_password"),
     ("neomuttrc", "neomutt_pass"),
     (".neomuttrc", "neomutt_pass"),
