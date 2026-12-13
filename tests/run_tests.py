@@ -2652,7 +2652,43 @@ def test_netrc() -> None:
             trace_leftover.iter_netrc_targets = original
 
 
+def test_cloudmonkey() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        build_fixture_home(home)
+        config = home / ".cloudmonkey" / "config"
+        legacy = home / ".cloudmonkey_config"
+        legacy.write_text(config.read_text(encoding="utf-8"), encoding="utf-8")
+        result = run_cli(home, "--only", "cloudmonkey", "--json")
+        if result.returncode not in (0, 1):
+            check("--only cloudmonkey accepts the selector", False, result.stderr)
+            return
+        patterns = {f"cloudmonkey_{key}" for key in ("apikey", "secretkey", "password")}
+        findings = [f for f in json.loads(result.stdout)["findings"] if f["pattern"] in patterns]
+        check("cloudmonkey detects each credential once in both config files",
+              result.returncode == 1 and len(findings) == 6
+              and {(Path(f["path"]), f["pattern"]) for f in findings}
+              == {(path, pattern) for path in (config, legacy) for pattern in patterns}
+              and all(f["count"] == 1 for f in findings))
+        human = run_cli(home, "--only", "cloudmonkey")
+        check("cloudmonkey values are masked in JSON and human output",
+              all(DUMMIES[pattern] not in result.stdout + human.stdout for pattern in patterns)
+              and all(f["samples"] == [trace_leftover.mask(DUMMIES[f["pattern"]].encode())]
+                      for f in findings))
+        data = config.read_bytes()
+        check("cloudmonkey patterns are restricted to exact config paths",
+              all(not (patterns & trace_leftover.scan_bytes(data, path).keys())
+                  for path in (".config/other/config.ini", ".cloudmonkey/config.ini",
+                               "other/.cloudmonkey/config", ".cloudmonkey_config.bak")))
+        config.write_text("[empty]\napikey = \nsecretkey =\t\npassword =\n", encoding="utf-8")
+        legacy.unlink()
+        empty = run_cli(home, "--only", "cloudmonkey", "--json")
+        check("cloudmonkey empty defaults do not fire",
+              empty.returncode == 0 and not json.loads(empty.stdout)["findings"])
+
+
 def main() -> int:
+    test_cloudmonkey()
     test_conda()
     test_baseline()
     test_pattern_summary()
