@@ -61,6 +61,7 @@ DUMMIES: dict[str, str] = {
     "httpie_session_authorization": "Basic " + "QWx" * 12,
     "cloudflared_tunnel_secret": "Q2" * 21 + "Q=",
     "remmina_password": "Rm" * 20,
+    "dbeaver_blob": "Db" * 24,
     "sentinelhub_client_secret": "Sh" * 20,
     "mpd_password": "Mp" * 20,
     "ncmpc_password": "Np" * 20,
@@ -2778,6 +2779,10 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "[remmina]\npassword=" + DUMMIES["remmina_password"] + "\n", encoding="utf-8"
     )
     (remmina / "empty.remmina").write_text("[remmina]\npassword=\n", encoding="utf-8")
+
+    dbeaver = root / ".local" / "share" / "DBeaverData" / "workspace6" / "fixture" / ".dbeaver"
+    dbeaver.mkdir(parents=True, exist_ok=True)
+    (dbeaver / "credentials-config.json").write_bytes(DUMMIES["dbeaver_blob"].encode())
 
     # --- sentinelhub (sentinelhub): ~/.config/sentinelhub/config.toml
     # Per the sentinelhub-py configuration documentation,
@@ -6575,6 +6580,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("session.json", "httpie_session_authorization"),
     ("fixture-tunnel.json", "cloudflared_tunnel_secret"),
     ("fixture.remmina", "remmina_password"),
+    ("credentials-config.json", "dbeaver_credential_store"),
     ("config.toml", "sentinelhub_client_secret"),
     ("mpd.conf", "mpd_password"),
     ("config", "ncmpc_password"),
