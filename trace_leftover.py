@@ -6580,7 +6580,7 @@ def scan_bytes(
             continue
         if name == "snowsql_user_password" and path != ".snowsql/history":
             continue
-        if name == "cqlsh_with_password" and path not in (".cassandra/cqlsh_history", ".cockroachsql_history"):
+        if name == "cqlsh_with_password" and path not in (".cassandra/cqlsh_history", ".cockroachsql_history", ".influx_history"):
             continue
         if name == "beeline_connect_password" and path != ".beeline/history":
             continue
@@ -10435,6 +10435,41 @@ def iter_mysqlsh_history_targets(home: Path):
     ):
         if candidate.is_file():
             yield candidate
+
+
+def iter_influx_history_targets(home: Path):
+    """Yield the InfluxDB 1.x CLI (influx) command history file.
+
+    Per the InfluxDB 1 documentation for the influx
+    CLI (verified 2026-12-14), influx stores the last
+    1,000 commands in the user's home directory in
+    .influx_history, and the InfluxDB authentication
+    documentation documents CREATE USER name WITH
+    PASSWORD 'password' (with ALL PRIVILEGES for
+    admins; SET PASSWORD FOR name = 'password' is
+    the password-change form), with the password as
+    a single-quoted plaintext string, so a
+    user-management statement typed in an interactive
+    session leaves the account password in plaintext
+    in that history file. The existing influxdb
+    target reads ~/.influxdbv2/configs only, so no
+    existing target reached ~/.influx_history. A
+    pre-implementation probe confirmed the dedicated
+    cqlsh_with_password pattern was guarded away
+    from this path (only the fetchmail_password
+    pattern, whose password-keyword shape also
+    matches the line, fired there). This target
+    reuses the dedicated cqlsh_with_password
+    pattern, whose regex already covers the
+    WITH PASSWORD '...' shape, with its scan_bytes
+    guard extended to .influx_history. Only the
+    documented default history path is scanned. No
+    local .influx_history existed on kohaku-01, so
+    the fixture layout is documentation-based.
+    """
+    candidate = home / ".influx_history"
+    if candidate.is_file():
+        yield candidate
 
 
 def iter_spotifyd_targets(home: Path):
@@ -16800,6 +16835,12 @@ def run(
             targets.extend(mysqlsh_history_files)
         else:
             print("note: mysqlsh history not found, skipped", file=sys.stderr)
+    if only in (None, "influx-history"):
+        influx_history_files = list(iter_influx_history_targets(home))
+        if influx_history_files:
+            targets.extend(influx_history_files)
+        else:
+            print("note: influx history not found, skipped", file=sys.stderr)
     if only in (None, "spotifyd"):
         spotifyd_files = list(iter_spotifyd_targets(home))
         if spotifyd_files:
@@ -18341,6 +18382,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("vsql-history")
     only_argument.choices.append("cockroach-history")
     only_argument.choices.append("mysqlsh-history")
+    only_argument.choices.append("influx-history")
     only_argument.choices.append("spotifyd")
     parser.add_argument(
         "--json",

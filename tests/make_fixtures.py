@@ -112,6 +112,7 @@ DUMMIES: dict[str, str] = {
     "cypher_shell_history_password": "Cy" * 20,
     "vsql_history_password": "Vs" * 20,
     "cockroach_history_password": "Cr" * 20,
+    "influx_history_password": "Ix" * 20,
     "mysqlsh_history_password": "Ms" * 20,
     "sabnzbd_api_key": "5ab" + "cd" * 14 + "e",
     "nzbget_password": "Nz" * 12,
@@ -3171,6 +3172,19 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "CREATE USER fixture IDENTIFIED BY '"
         + DUMMIES["mysqlsh_history_password"]
         + "';\n"
+        "SELECT 42;\n",
+        encoding="utf-8",
+    )
+    # --- influx-history (influx-history): ~/.influx_history
+    # Per the InfluxDB 1 influx CLI documentation,
+    # the CLI stores the last 1,000 commands in
+    # ~/.influx_history, and CREATE USER ... WITH
+    # PASSWORD statements typed in a session leave
+    # the password there in plaintext.
+    (root / ".influx_history").write_text(
+        "CREATE USER fixture WITH PASSWORD '"
+        + DUMMIES["influx_history_password"]
+        + "' WITH ALL PRIVILEGES\n"
         "SELECT 42;\n",
         encoding="utf-8",
     )
@@ -6613,6 +6627,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".clickhouse-client-history", "mysql_identified_by"),
     (".vsql_history", "mysql_identified_by"),
     (".cockroachsql_history", "cqlsh_with_password"),
+    (".influx_history", "cqlsh_with_password"),
+    (".influx_history", "fetchmail_password"),
     (".cockroachsql_history", "fetchmail_password"),
     ("history.sql", "mysql_identified_by"),
     ("cqlsh_history", "cqlsh_with_password"),

@@ -2389,6 +2389,43 @@ def test_snowsql_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_influx_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        hist = home / ".influx_history"
+        hist.write_text(
+            "CREATE USER fixture WITH PASSWORD '"
+            + DUMMIES["influx_history_password"]
+            + "' WITH ALL PRIVILEGES\n"
+            "SELECT 42;\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "influx-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only influx-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "cqlsh_with_password"]
+        check("influx-history detects the WITH PASSWORD password", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == ".influx_history" for f in matches))
+        check("influx-history values are masked", DUMMIES["influx_history_password"] not in result.stdout)
+        check("influx-history pattern does not affect other targets",
+              "cqlsh_with_password" not in trace_leftover.scan_bytes(
+                  b"CREATE USER fixture WITH PASSWORD '"
+                  + DUMMIES["influx_history_password"].encode() + b"' WITH ALL PRIVILEGES\n", ".codex/records.jsonl"))
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(home / ".influx_history.broken")
+        broken = run_cli(home, "--only", "influx-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking influx-history path removes the expected pairs",
+              (before - after) == {(".influx_history", "cqlsh_with_password"),
+                                   (".influx_history", "fetchmail_password")})
+        check("breaking influx-history path makes --only influx-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_spotifyd() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -2751,6 +2788,7 @@ def main() -> int:
     test_vsql_history()
     test_cockroach_history()
     test_mysqlsh_history()
+    test_influx_history()
     test_spotifyd()
     test_legendary()
     test_bitcoin()
