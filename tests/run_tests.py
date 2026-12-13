@@ -2771,6 +2771,30 @@ def test_netrc() -> None:
             trace_leftover.iter_netrc_targets = original
 
 
+def test_opennebula() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        auth_file = home / ".one" / "one_auth"
+        auth_file.parent.mkdir()
+        secret = DUMMIES["opennebula_auth_secret"]
+        auth_file.write_text("fixtureuser:" + secret + "\n", encoding="utf-8")
+
+        result = run_cli(home, "--only", "opennebula", "--json")
+        payload = json.loads(result.stdout)
+        matches = [f for f in payload["findings"]
+                   if f["pattern"] == "opennebula_auth_secret"]
+        check("OpenNebula selector detects the one_auth secret",
+              result.returncode == 1 and len(matches) == 1
+              and matches[0]["count"] == 1 and Path(matches[0]["path"]) == auth_file)
+        check("OpenNebula auth values are masked",
+              secret not in result.stdout
+              and matches[0]["samples"] == [trace_leftover.mask(secret.encode())])
+        check("OpenNebula pattern ignores identical entries in other files",
+              all("opennebula_auth_secret" not in trace_leftover.scan_bytes(
+                  ("fixtureuser:" + secret + "\n").encode(), path)
+                  for path in (".config/one_auth", ".one/credentials")))
+
+
 def main() -> int:
     test_semgrep()
     test_conda()
@@ -2841,6 +2865,7 @@ def main() -> int:
     test_obsstudio()
     test_authinfo_pattern()
     test_netrc()
+    test_opennebula()
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp) / "home"
         home.mkdir()

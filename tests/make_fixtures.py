@@ -28,6 +28,7 @@ DUMMIES: dict[str, str] = {
     "generic_password": "J" * 24,
     "netrc_password": "Nr" * 12,
     "netrc_default_password": "Nd" * 12,
+    "opennebula_auth_secret": "On" * 20,
     "msmtp_password": "Ms" * 12,
     "fetchmail_password": "Fm" * 12,
     "mailrc_password": "Mr" * 12,
@@ -1426,6 +1427,13 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "      password: " + DUMMIES["generic_assignment"] + "\n"
         "      project_name: fixture\n"
         "    region_name: RegionOne\n",
+        encoding="utf-8",
+    )
+
+    # --- OpenNebula CLI: ~/.one/one_auth
+    (root / ".one").mkdir(parents=True, exist_ok=True)
+    (root / ".one" / "one_auth").write_text(
+        "fixtureuser:" + DUMMIES["opennebula_auth_secret"] + "\n",
         encoding="utf-8",
     )
 
@@ -6656,6 +6664,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("history", "generic_assignment"),
     ("spotifyd.conf", "spotifyd_password"),
     (".authinfo", "authinfo_password"),
+    ("one_auth", "opennebula_auth_secret"),
     (".muttrc", "mutt_password"),
     ("neomuttrc", "neomutt_pass"),
     (".neomuttrc", "neomutt_pass"),
