@@ -409,6 +409,50 @@ def test_kodi() -> None:
               clean.returncode == 0 and not json.loads(clean.stdout)["findings"])
 
 
+def test_semgrep() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        build_fixture_home(home)
+        secrets = (DUMMIES["semgrep_api_token"], DUMMIES["semgrep_guardian_token"])
+        result = run_cli(home, "--only", "semgrep", "--json")
+        if result.returncode not in (0, 1):
+            check("--only semgrep accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        pairs = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        check("semgrep detects both credential files", result.returncode == 1
+              and {("settings.yml", "semgrep_api_token"),
+                   ("guardian.yml", "semgrep_guardian_oauth_token")} <= pairs
+              and all(Path(f["path"]).parent.name == ".semgrep" for f in findings))
+        human = run_cli(home, "--only", "semgrep")
+        check("semgrep values are masked in JSON and human output",
+              all(secret not in result.stdout and secret not in human.stdout for secret in secrets)
+              and all(trace_leftover.mask(secret.encode()) in result.stdout for secret in secrets))
+        for field in ("access_token", "refresh_token", "id_token", "oauth_token"):
+            data = f'  {field}: "{secrets[1]}" # comment\n'.encode()
+            match = trace_leftover.scan_bytes(data, ".semgrep/guardian.yml")
+            check(f"semgrep guardian detects {field}",
+                  match.get("semgrep_guardian_oauth_token", {}).get("samples")
+                  == [trace_leftover.mask(secrets[1].encode())])
+        for field, pattern, path in (
+            ("api_token", "semgrep_api_token", ".semgrep/settings.yml"),
+            ("access_token", "semgrep_guardian_oauth_token", ".semgrep/guardian.yml"),
+        ):
+            for value in ("", "''", '""', "null", "~", "# comment"):
+                check(f"semgrep ignores empty {field}: {value!r}",
+                      pattern not in trace_leftover.scan_bytes(f"{field}: {value}\n".encode(), path))
+            data = f"{field}: {secrets[0]}\n".encode()
+            other = ".semgrep/guardian.yml" if field == "api_token" else ".semgrep/settings.yml"
+            check(f"semgrep {field} pattern is restricted to its file",
+                  all(pattern not in trace_leftover.scan_bytes(data, p)
+                      for p in (other, ".codex/records.jsonl", ".other/settings.yml")))
+        for name in ("settings.yml", "guardian.yml"):
+            (home / ".semgrep" / name).rename(home / ".semgrep" / (name + ".broken"))
+        missing = run_cli(home, "--only", "semgrep", "--json")
+        check("semgrep ignores renamed credential files",
+              missing.returncode == 0 and not json.loads(missing.stdout)["findings"])
+
+
 def test_cdsapi() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -2728,6 +2772,7 @@ def test_netrc() -> None:
 
 
 def main() -> int:
+    test_semgrep()
     test_conda()
     test_baseline()
     test_pattern_summary()

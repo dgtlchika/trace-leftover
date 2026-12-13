@@ -39,6 +39,8 @@ DUMMIES: dict[str, str] = {
     "pip_index_password": "Pi" * 12,
     "pip_extra_index_password": "Px" * 12,
     "cdsapi_key": "123456:" + "Cd" * 20,
+    "semgrep_api_token": "ab" * 32,
+    "semgrep_guardian_token": "Gd" * 24,
     "ecmwfapi_key": "Ec" * 20,
     "twurl_consumer_key": "AbCdEfGhIjKlMnOpQrStUvWx",
     "twurl_consumer_secret": "Cs" * 25,
@@ -1956,6 +1958,16 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "  oauth_token: " + DUMMIES["github_token_oauth"] + "\n"
         "  protocol: https\n",
         encoding="utf-8",
+    )
+
+    # --- Semgrep CLI and Guardian: ~/.semgrep/*.yml
+    semgrep_dir = root / ".semgrep"
+    semgrep_dir.mkdir(parents=True, exist_ok=True)
+    (semgrep_dir / "settings.yml").write_text(
+        "api_token: " + DUMMIES["semgrep_api_token"] + "\n", encoding="utf-8"
+    )
+    (semgrep_dir / "guardian.yml").write_text(
+        "access_token: " + DUMMIES["semgrep_guardian_token"] + "\n", encoding="utf-8"
     )
 
     # --- Snyk CLI (snyk): ~/.config/configstore/snyk.json
@@ -6516,6 +6528,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("token", "jwt"),
     ("cli.yml", "circleci_personal_api_token"),
     ("snyk.json", "snyk_config_api_token"),
+    ("settings.yml", "semgrep_api_token"),
+    ("guardian.yml", "semgrep_guardian_oauth_token"),
     ("ngrok.yml", "ngrok_authtoken"),
     (".doppler.yaml", "doppler_token"),
     ("access-token", "planetscale_token"),

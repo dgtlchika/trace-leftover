@@ -4196,6 +4196,20 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        "semgrep_api_token",
+        re.compile(
+            rb"""(?im)^[ \t]*api_token[ \t]*:[ \t]*(?!(?:null|~)(?:[ \t]*(?:\#.*)?\r?$))(["']?)([^ \t\r\n"'#](?:[^\r\n]*?[^ \t\r\n"'])??)\1[ \t]*(?:[ \t]+\#.*)?\r?$"""
+        ),
+        2,
+    ),
+    (
+        "semgrep_guardian_oauth_token",
+        re.compile(
+            rb"""(?im)^[ \t]*(?:access_token|refresh_token|id_token|oauth_token)[ \t]*:[ \t]*(?!(?:null|~)(?:[ \t]*(?:\#.*)?\r?$))(["']?)([^ \t\r\n"'#](?:[^\r\n]*?[^ \t\r\n"'])??)\1[ \t]*(?:[ \t]+\#.*)?\r?$"""
+        ),
+        2,
+    ),
+    (
         # MySQL client history passwords have no format
         # prefix of their own: MySQL's official mysql
         # client logging documentation (verified
@@ -6572,6 +6586,10 @@ def scan_bytes(
             continue
         if name == "twurl_credential" and path != ".twurlrc":
             continue
+        if name == "semgrep_api_token" and path != ".semgrep/settings.yml":
+            continue
+        if name == "semgrep_guardian_oauth_token" and path != ".semgrep/guardian.yml":
+            continue
         if name == "mysql_identified_by" and path not in (".mysql_history", ".mariadb_history", ".clickhouse-client-history", ".vsql_history", ".vsql_hist", ".mysqlsh/history.sql", ".mysqlsh/history"):
             continue
         if name == "pgservice_password" and path not in (".pg_service.conf", "AppData/Roaming/postgresql/.pg_service.conf"):
@@ -7946,6 +7964,14 @@ def iter_hub_cli_targets(home: Path):
     candidate = home / ".config" / "hub"
     if candidate.is_file():
         yield candidate
+
+
+def iter_semgrep_targets(home: Path):
+    """Yield the Semgrep CLI and Guardian credential files."""
+    for name in ("settings.yml", "guardian.yml"):
+        candidate = home / ".semgrep" / name
+        if candidate.is_file():
+            yield candidate
 
 
 def iter_snyk_targets(home: Path):
@@ -16097,6 +16123,12 @@ def run(
             targets.extend(hub_cli_files)
         else:
             print("note: hub config file not found, skipped", file=sys.stderr)
+    if only in (None, "semgrep"):
+        semgrep_files = list(iter_semgrep_targets(home))
+        if semgrep_files:
+            targets.extend(semgrep_files)
+        else:
+            print("note: semgrep credential files not found, skipped", file=sys.stderr)
     if only in (None, "snyk"):
         snyk_files = list(iter_snyk_targets(home))
         if snyk_files:
@@ -18320,6 +18352,7 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Scan only one agent's records.",
     )
+    only_argument.choices.append("semgrep")
     only_argument.choices.append("toot")
     only_argument.choices.append("legendary")
     only_argument.choices.append("obsstudio")
