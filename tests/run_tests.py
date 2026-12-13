@@ -2087,6 +2087,44 @@ def test_clickhouse_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_cqlsh_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        histdir = home / ".cassandra"
+        histdir.mkdir(parents=True)
+        hist = histdir / "cqlsh_history"
+        hist.write_text(
+            "CREATE ROLE fixture WITH PASSWORD = '"
+            + DUMMIES["cqlsh_history_password"]
+            + "' AND LOGIN = true;\n"
+            "SELECT * FROM system.local;\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "cqlsh-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only cqlsh-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "cqlsh_with_password"]
+        check("cqlsh-history detects the WITH PASSWORD password", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == "cqlsh_history" for f in matches))
+        check("cqlsh-history values are masked", DUMMIES["cqlsh_history_password"] not in result.stdout)
+        check("cqlsh-history pattern does not affect other targets",
+              "cqlsh_with_password" not in trace_leftover.scan_bytes(
+                  b"CREATE ROLE fixture WITH PASSWORD = '"
+                  + DUMMIES["cqlsh_history_password"].encode() + b"' AND LOGIN = true;\n", ".codex/records.jsonl"))
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(histdir / "cqlsh_history.broken")
+        broken = run_cli(home, "--only", "cqlsh-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking cqlsh-history path removes the expected pairs",
+              (before - after) == {("cqlsh_history", "cqlsh_with_password"), ("cqlsh_history", "generic_assignment")})
+        check("breaking cqlsh-history path makes --only cqlsh-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_spotifyd() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -2441,6 +2479,7 @@ def main() -> int:
     test_snowsql()
     test_mariadb_history()
     test_clickhouse_history()
+    test_cqlsh_history()
     test_spotifyd()
     test_legendary()
     test_bitcoin()

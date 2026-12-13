@@ -4219,6 +4219,33 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # cqlsh history passwords have no format prefix
+        # of their own: the DataStax / Apache Cassandra
+        # cqlsh documentation (verified 2026-12-14) says
+        # that when a cqlsh session exits, the command
+        # history is appended in plaintext, exactly as
+        # entered, to ~/.cassandra/cqlsh_history by
+        # default, and warns that credentials can be
+        # stored in that file. The canonical such
+        # statements are CREATE ROLE / ALTER ROLE ...
+        # WITH PASSWORD = 'password' and the legacy
+        # CREATE USER ... WITH PASSWORD 'password'
+        # (Apache Cassandra CREATE ROLE documentation,
+        # verified 2026-12-14). This pattern is anchored
+        # on that WITH PASSWORD shape; the scan_bytes
+        # path guard restricts it to
+        # .cassandra/cqlsh_history only. A
+        # pre-implementation probe confirmed the existing
+        # generic_assignment pattern also fires on the
+        # WITH PASSWORD = form, so the expected pairs
+        # are honestly recorded as two.
+        "cqlsh_with_password",
+        re.compile(
+            rb"(?im)\bWITH[ \t]+PASSWORD[ \t]*=?[ \t]*'([A-Za-z0-9][A-Za-z0-9._\-!@#%^*+~]{7,})'"
+        ),
+        1,
+    ),
+    (
         # SnowSQL connection passwords have no format
         # prefix of their own: Snowflake's official
         # SnowSQL documentation (verified 2026-12-13)
@@ -6440,6 +6467,8 @@ def scan_bytes(
         if name == "pgservice_password" and path not in (".pg_service.conf", "AppData/Roaming/postgresql/.pg_service.conf"):
             continue
         if name == "snowsql_password" and path != ".snowsql/config":
+            continue
+        if name == "cqlsh_with_password" and path != ".cassandra/cqlsh_history":
             continue
         if name == "cmus_passwd" and path not in (".config/cmus/rc", ".config/cmus/autosave"):
             continue
@@ -10028,6 +10057,40 @@ def iter_clickhouse_history_targets(home: Path):
     the fixture layout is documentation-based.
     """
     candidate = home / ".clickhouse-client-history"
+    if candidate.is_file():
+        yield candidate
+
+
+def iter_cqlsh_history_targets(home: Path):
+    """Yield the Cassandra cqlsh command history file.
+
+    Per the DataStax / Apache Cassandra cqlsh
+    documentation (verified 2026-12-14), when a cqlsh
+    session exits, the command history is appended to
+    ~/.cassandra/cqlsh_history by default (the
+    CQL_HISTORY environment variable can relocate it;
+    only the documented default path is scanned), and
+    the history is stored in plaintext exactly as
+    entered, including arguments that might contain
+    sensitive values. A statement typed in a session
+    such as CREATE ROLE ... WITH PASSWORD = 'password'
+    AND LOGIN = true (or the legacy CREATE USER ...
+    WITH PASSWORD 'password' form, both in the Apache
+    Cassandra CREATE ROLE documentation, verified
+    2026-12-14) therefore leaves the account password
+    in plaintext in that file. The existing cassandra
+    target reads ~/.cassandra/cqlshrc only, so no
+    existing target reached
+    ~/.cassandra/cqlsh_history. The password is caught
+    by the dedicated cqlsh_with_password pattern
+    (guarded to this path only); a pre-implementation
+    probe confirmed the existing generic_assignment
+    pattern also fires on the WITH PASSWORD = form.
+    No local .cassandra directory existed on
+    kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    candidate = home / ".cassandra" / "cqlsh_history"
     if candidate.is_file():
         yield candidate
 
@@ -16347,6 +16410,12 @@ def run(
             targets.extend(clickhouse_history_files)
         else:
             print("note: clickhouse client history not found, skipped", file=sys.stderr)
+    if only in (None, "cqlsh-history"):
+        cqlsh_history_files = list(iter_cqlsh_history_targets(home))
+        if cqlsh_history_files:
+            targets.extend(cqlsh_history_files)
+        else:
+            print("note: cqlsh history not found, skipped", file=sys.stderr)
     if only in (None, "spotifyd"):
         spotifyd_files = list(iter_spotifyd_targets(home))
         if spotifyd_files:
@@ -17880,6 +17949,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("snowsql")
     only_argument.choices.append("mariadb-history")
     only_argument.choices.append("clickhouse-history")
+    only_argument.choices.append("cqlsh-history")
     only_argument.choices.append("spotifyd")
     parser.add_argument(
         "--json",

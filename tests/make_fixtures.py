@@ -105,6 +105,7 @@ DUMMIES: dict[str, str] = {
     "mysql_history_password": "Mh" * 20,
     "mariadb_history_password": "Ma" * 20,
     "clickhouse_history_password": "Ch" * 20,
+    "cqlsh_history_password": "Cq" * 20,
     "sabnzbd_api_key": "5ab" + "cd" * 14 + "e",
     "nzbget_password": "Nz" * 12,
     "sonarr_api_key": "a1" * 16,
@@ -3059,6 +3060,21 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + DUMMIES["clickhouse_history_password"]
         + "';\n"
         "SELECT 42;\n",
+        encoding="utf-8",
+    )
+    # --- cqlsh-history (cqlsh-history): ~/.cassandra/cqlsh_history
+    # Per the DataStax / Apache Cassandra cqlsh
+    # documentation, the client appends its command
+    # history in plaintext to ~/.cassandra/cqlsh_history
+    # by default, and CREATE ROLE ... WITH PASSWORD =
+    # statements typed in a session leave the password
+    # there.
+    (root / ".cassandra").mkdir(parents=True, exist_ok=True)
+    (root / ".cassandra" / "cqlsh_history").write_text(
+        "CREATE ROLE fixture WITH PASSWORD = '"
+        + DUMMIES["cqlsh_history_password"]
+        + "' AND LOGIN = true;\n"
+        "SELECT * FROM system.local;\n",
         encoding="utf-8",
     )
     # --- spotifyd (spotifyd): ~/.config/spotifyd/spotifyd.conf
@@ -6498,6 +6514,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".mysql_history", "mysql_identified_by"),
     (".mariadb_history", "mysql_identified_by"),
     (".clickhouse-client-history", "mysql_identified_by"),
+    ("cqlsh_history", "cqlsh_with_password"),
+    ("cqlsh_history", "generic_assignment"),
     ("config", "snowsql_password"),
     ("spotifyd.conf", "spotifyd_password"),
     (".authinfo", "authinfo_password"),
