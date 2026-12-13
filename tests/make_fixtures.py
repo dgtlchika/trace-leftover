@@ -109,6 +109,7 @@ DUMMIES: dict[str, str] = {
     "beeline_history_password": "Be" * 20,
     "sqlline_history_password": "Sq" * 20,
     "cypher_shell_history_password": "Cy" * 20,
+    "vsql_history_password": "Vs" * 20,
     "sabnzbd_api_key": "5ab" + "cd" * 14 + "e",
     "nzbget_password": "Nz" * 12,
     "sonarr_api_key": "a1" * 16,
@@ -3116,6 +3117,18 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + DUMMIES["beeline_history_password"]
         + "\n"
         "show tables;\n",
+        encoding="utf-8",
+    )
+    # --- vsql-history (vsql-history): ~/.vsql_history
+    # Per the Vertica vsql documentation, command history
+    # is automatically saved to ~/.vsql_history, and
+    # CREATE USER ... IDENTIFIED BY statements typed in a
+    # session leave the password there.
+    (root / ".vsql_history").write_text(
+        "CREATE USER fixture IDENTIFIED BY '"
+        + DUMMIES["vsql_history_password"]
+        + "';\n"
+        "SELECT 42;\n",
         encoding="utf-8",
     )
     # --- spotifyd (spotifyd): ~/.config/spotifyd/spotifyd.conf
@@ -6555,6 +6568,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".mysql_history", "mysql_identified_by"),
     (".mariadb_history", "mysql_identified_by"),
     (".clickhouse-client-history", "mysql_identified_by"),
+    (".vsql_history", "mysql_identified_by"),
     ("cqlsh_history", "cqlsh_with_password"),
     ("cqlsh_history", "generic_assignment"),
     ("history", "beeline_connect_password"),

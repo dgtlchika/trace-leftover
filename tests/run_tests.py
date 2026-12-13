@@ -2240,6 +2240,42 @@ def test_beeline_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_vsql_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        hist = home / ".vsql_history"
+        hist.write_text(
+            "CREATE USER fixture IDENTIFIED BY '"
+            + DUMMIES["vsql_history_password"]
+            + "';\n"
+            "SELECT 42;\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "vsql-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only vsql-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "mysql_identified_by"]
+        check("vsql-history detects the IDENTIFIED BY password", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == ".vsql_history" for f in matches))
+        check("vsql-history values are masked", DUMMIES["vsql_history_password"] not in result.stdout)
+        check("vsql-history pattern does not affect other targets",
+              "mysql_identified_by" not in trace_leftover.scan_bytes(
+                  b"CREATE USER fixture IDENTIFIED BY '"
+                  + DUMMIES["vsql_history_password"].encode() + b"';\n", ".codex/records.jsonl"))
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(home / ".vsql_history.broken")
+        broken = run_cli(home, "--only", "vsql-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking vsql-history path removes the expected pairs",
+              (before - after) == {(".vsql_history", "mysql_identified_by")})
+        check("breaking vsql-history path makes --only vsql-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_spotifyd() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -2598,6 +2634,7 @@ def main() -> int:
     test_beeline_history()
     test_sqlline_history()
     test_cypher_shell_history()
+    test_vsql_history()
     test_spotifyd()
     test_legendary()
     test_bitcoin()

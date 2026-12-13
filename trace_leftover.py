@@ -6545,7 +6545,7 @@ def scan_bytes(
             continue
         if name == "twurl_credential" and path != ".twurlrc":
             continue
-        if name == "mysql_identified_by" and path not in (".mysql_history", ".mariadb_history", ".clickhouse-client-history"):
+        if name == "mysql_identified_by" and path not in (".mysql_history", ".mariadb_history", ".clickhouse-client-history", ".vsql_history", ".vsql_hist"):
             continue
         if name == "pgservice_password" and path not in (".pg_service.conf", "AppData/Roaming/postgresql/.pg_service.conf"):
             continue
@@ -10265,6 +10265,43 @@ def iter_beeline_history_targets(home: Path):
     candidate = home / ".beeline" / "history"
     if candidate.is_file():
         yield candidate
+
+
+def iter_vsql_history_targets(home: Path):
+    """Yield the Vertica vsql command history files.
+
+    Per the Vertica vsql Command Line Editing documentation
+    (verified 2026-12-14), command history is automatically
+    saved in ~/.vsql_history when vsql exits and is reloaded
+    when vsql starts; older Vertica documentation names the
+    history file ~/.vsql_hist, so both locations are yielded.
+    The history saves executed lines, so a statement typed in
+    a session such as CREATE USER name IDENTIFIED BY
+    'password' (the shape documented in the Vertica CREATE
+    USER reference, with the password as a plaintext string
+    literal; ALTER USER uses the same IDENTIFIED BY shape)
+    leaves the account password in plaintext in that file.
+    The existing mysql-history / mariadb-history /
+    clickhouse-history targets read their own history files
+    only, so no existing target reached either vsql history
+    path, and a pre-implementation probe confirmed no
+    pattern fires on IDENTIFIED BY lines at those paths
+    (the mysql_identified_by guard admitted the three
+    earlier history paths only). This target reuses the
+    dedicated mysql_identified_by pattern, whose regex
+    already covers the IDENTIFIED BY '...' shape, with its
+    scan_bytes guard extended to .vsql_history and
+    .vsql_hist. Only the documented history paths are
+    scanned. No local .vsql_history or .vsql_hist existed
+    on kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    for candidate in (
+        home / ".vsql_history",
+        home / ".vsql_hist",
+    ):
+        if candidate.is_file():
+            yield candidate
 
 
 def iter_spotifyd_targets(home: Path):
@@ -16606,6 +16643,12 @@ def run(
             targets.extend(cypher_shell_history_files)
         else:
             print("note: cypher shell history not found, skipped", file=sys.stderr)
+    if only in (None, "vsql-history"):
+        vsql_history_files = list(iter_vsql_history_targets(home))
+        if vsql_history_files:
+            targets.extend(vsql_history_files)
+        else:
+            print("note: vsql history not found, skipped", file=sys.stderr)
     if only in (None, "spotifyd"):
         spotifyd_files = list(iter_spotifyd_targets(home))
         if spotifyd_files:
@@ -18143,6 +18186,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("beeline-history")
     only_argument.choices.append("sqlline-history")
     only_argument.choices.append("cypher-shell-history")
+    only_argument.choices.append("vsql-history")
     only_argument.choices.append("spotifyd")
     parser.add_argument(
         "--json",
