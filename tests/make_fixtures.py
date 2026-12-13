@@ -101,6 +101,7 @@ DUMMIES: dict[str, str] = {
     "davfs2_password": "Dv" * 12,
     "deluge_password": "Dl" * 12,
     "duckdb_uri_password": "Dk" * 20,
+    "snowsql_password": "Sn" * 20,
     "mysql_history_password": "Mh" * 20,
     "sabnzbd_api_key": "5ab" + "cd" * 14 + "e",
     "nzbget_password": "Nz" * 12,
@@ -3000,6 +3001,22 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + DUMMIES["mysql_history_password"]
         + "';\n"
         "SELECT 42;\n",
+        encoding="utf-8",
+    )
+    # --- snowsql (snowsql): ~/.snowsql/config
+    # Per Snowflake's official SnowSQL documentation,
+    # the config file lives by default in ~/.snowsql/
+    # and the password option in the [connections]
+    # section stores the connection password in
+    # plaintext.
+    (root / ".snowsql").mkdir(parents=True, exist_ok=True)
+    (root / ".snowsql" / "config").write_text(
+        "[connections]\n"
+        "accountname = fixture\n"
+        "username = fixture\n"
+        "password = "
+        + DUMMIES["snowsql_password"]
+        + "\n",
         encoding="utf-8",
     )
     # --- spotifyd (spotifyd): ~/.config/spotifyd/spotifyd.conf
@@ -6436,6 +6453,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.yml", "generic_assignment"),
     (".duckdb_history", "database_connection_url"),
     (".mysql_history", "mysql_identified_by"),
+    ("config", "snowsql_password"),
     ("spotifyd.conf", "spotifyd_password"),
     (".authinfo", "authinfo_password"),
     (".muttrc", "mutt_password"),

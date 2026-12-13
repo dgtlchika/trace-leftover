@@ -1940,6 +1940,45 @@ def test_mysql_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_snowsql() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".snowsql"
+        cfgdir.mkdir(parents=True)
+        cfg = cfgdir / "config"
+        cfg.write_text(
+            "[connections]\n"
+            "accountname = fixture\n"
+            "username = fixture\n"
+            "password = "
+            + DUMMIES["snowsql_password"]
+            + "\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "snowsql", "--json")
+        if result.returncode not in (0, 1):
+            check("--only snowsql accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "snowsql_password"]
+        check("snowsql detects the config password", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == "config" for f in matches))
+        check("snowsql values are masked", DUMMIES["snowsql_password"] not in result.stdout)
+        check("snowsql pattern does not affect other targets",
+              "snowsql_password" not in trace_leftover.scan_bytes(
+                  b"password = " + DUMMIES["snowsql_password"].encode() + b"\n", ".codex/records.jsonl"))
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        cfg.rename(cfgdir / "config.broken")
+        broken = run_cli(home, "--only", "snowsql", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking snowsql path removes the expected pairs",
+              (before - after) == {("config", "snowsql_password"), ("config", "generic_assignment")})
+        check("breaking snowsql path makes --only snowsql empty",
+              broken.returncode == 0 and not after)
+
+
 def test_spotifyd() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -2290,6 +2329,7 @@ def main() -> int:
     test_flexget()
     test_duckdb()
     test_mysql_history()
+    test_snowsql()
     test_spotifyd()
     test_legendary()
     test_bitcoin()

@@ -4194,6 +4194,27 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # SnowSQL connection passwords have no format
+        # prefix of their own: Snowflake's official
+        # SnowSQL documentation (verified 2026-12-13)
+        # says the password for a connection can be
+        # defined in the SnowSQL configuration file
+        # (~/.snowsql/config) using the `password`
+        # option in the [connections] section, stored
+        # in plaintext. This pattern is anchored on
+        # that INI `password =` shape; the scan_bytes
+        # path guard restricts it to .snowsql/config
+        # only. A pre-implementation probe confirmed
+        # the existing generic_assignment pattern also
+        # fires on such lines, so the expected pairs
+        # are honestly recorded as two.
+        "snowsql_password",
+        re.compile(
+            rb"(?im)^[ \t]*password[ \t]*=[ \t]*([A-Za-z0-9][A-Za-z0-9._\-!@#%^*+~]{7,})"
+        ),
+        1,
+    ),
+    (
         # cmus (the C* Music Player) remote-control
         # passwords have no format prefix of their own:
         # the cmus(1) manual page (verified 2026-12-13)
@@ -6390,6 +6411,8 @@ def scan_bytes(
         if name == "twurl_credential" and path != ".twurlrc":
             continue
         if name == "mysql_identified_by" and path != ".mysql_history":
+            continue
+        if name == "snowsql_password" and path != ".snowsql/config":
             continue
         if name == "cmus_passwd" and path not in (".config/cmus/rc", ".config/cmus/autosave"):
             continue
@@ -9880,6 +9903,35 @@ def iter_mysql_history_targets(home: Path):
     layout is documentation-based.
     """
     candidate = home / ".mysql_history"
+    if candidate.is_file():
+        yield candidate
+
+
+def iter_snowsql_targets(home: Path):
+    """Yield the SnowSQL configuration file.
+
+    Per Snowflake's official SnowSQL documentation
+    (verified 2026-12-13), the SnowSQL configuration
+    file is named config and lives by default in
+    ~/.snowsql/ on Linux/macOS, and the password for
+    a connection can be defined in that file using
+    the `password` option in the [connections]
+    section (or a named [connections.<name>]
+    section). The password is stored in that file in
+    plaintext. The existing snowflake target reads
+    ~/.snowflake/connections.toml and
+    ~/.snowflake/config.toml only, so no existing
+    target reached ~/.snowsql/config. The plaintext
+    password is caught by the dedicated
+    snowsql_password pattern (guarded to this path
+    only); a pre-implementation probe confirmed the
+    existing generic_assignment pattern also fires
+    on such lines. Only the documented
+    default path is scanned. No local .snowsql
+    existed on kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    candidate = home / ".snowsql" / "config"
     if candidate.is_file():
         yield candidate
 
@@ -16140,6 +16192,12 @@ def run(
             targets.extend(mysql_history_files)
         else:
             print("note: mysql history not found, skipped", file=sys.stderr)
+    if only in (None, "snowsql"):
+        snowsql_files = list(iter_snowsql_targets(home))
+        if snowsql_files:
+            targets.extend(snowsql_files)
+        else:
+            print("note: snowsql config not found, skipped", file=sys.stderr)
     if only in (None, "spotifyd"):
         spotifyd_files = list(iter_spotifyd_targets(home))
         if spotifyd_files:
@@ -17669,6 +17727,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("flexget")
     only_argument.choices.append("duckdb")
     only_argument.choices.append("mysql-history")
+    only_argument.choices.append("snowsql")
     only_argument.choices.append("spotifyd")
     parser.add_argument(
         "--json",
