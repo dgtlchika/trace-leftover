@@ -4460,6 +4460,42 @@ def test_hasura() -> None:
               and not json.loads(empty.stdout)["findings"])
 
 
+def test_okteto() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        okteto_dir = home / ".okteto" / "context"
+        okteto_dir.mkdir(parents=True)
+        (okteto_dir / "config.json").write_text(
+            "{\n"
+            + '  "contexts": [\n'
+            + '    {\n'
+            + '      "name": "https://okteto.example.com",\n'
+            + '      "namespace": "user",\n'
+            + '      "token": "' + DUMMIES["generic_assignment"] + '",\n'
+            + '      "isOkteto": true\n'
+            + '    }\n'
+            + '  ],\n'
+            + '  "current-context": "https://okteto.example.com"\n'
+            + "}\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "okteto", "--json")
+        if result.returncode not in (0, 1):
+            check("--only okteto accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        creds = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("okteto detects the token in ~/.okteto/context/config.json",
+              result.returncode == 1 and len(creds) == 1
+              and sum(c["count"] for c in creds) == 1)
+        check("okteto values are masked",
+              DUMMIES["generic_assignment"] not in result.stdout)
+        (okteto_dir / "config.json").rename(okteto_dir / "config.json.broken")
+        empty = run_cli(home, "--only", "okteto", "--json")
+        check("breaking the okteto path makes --only okteto empty",
+              empty.returncode == 0
+              and not json.loads(empty.stdout)["findings"])
+
+
 def main() -> int:
     test_kafkactl()
     test_nix()
@@ -4526,6 +4562,7 @@ def main() -> int:
     test_dockercfg()
     test_bunfig()
     test_hasura()
+    test_okteto()
     test_ivy_credentials()
     test_leiningen()
     test_ansible()

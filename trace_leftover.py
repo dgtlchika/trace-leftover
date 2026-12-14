@@ -13757,6 +13757,31 @@ def iter_hasura_targets(home: Path):
         yield candidate
 
 
+
+def iter_okteto_targets(home: Path):
+    """Yield the Okteto CLI context store file.
+
+    Per Okteto's Setup documentation (okteto.com/docs,
+    verified 2026-12-15), the Okteto CLI stores its
+    contexts in the ~/.okteto/context folder, in a
+    file named config.json (~/.okteto/context/config.json):
+    the downloadable context file is moved there and
+    replaces the stored contexts. A context is created
+    with `okteto context use <url> --token <token>`,
+    and the stored context carries that Personal Access
+    Token in plaintext JSON (the token field). No
+    existing target reached ~/.okteto, so a token saved
+    in the context store was never scanned. The token
+    value is caught by the existing generic_assignment
+    pattern. No local .okteto directory existed on
+    kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    candidate = home / ".okteto" / "context" / "config.json"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_podman_targets(home: Path):
     """Yield the Podman / containers auth file under the home directory.
 
@@ -17944,6 +17969,12 @@ def run(
             targets.extend(hasura_files)
         else:
             print("note: hasura file not found, skipped", file=sys.stderr)
+    if only in (None, "okteto"):
+        okteto_files = list(iter_okteto_targets(home))
+        if okteto_files:
+            targets.extend(okteto_files)
+        else:
+            print("note: okteto file not found, skipped", file=sys.stderr)
     if only in (None, "podman"):
         podman_files = list(iter_podman_targets(home))
         if podman_files:
@@ -20036,6 +20067,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("dockercfg")
     only_argument.choices.append("bunfig")
     only_argument.choices.append("hasura")
+    only_argument.choices.append("okteto")
     only_argument.choices.append("cloudflared")
     only_argument.choices.append("remmina")
     only_argument.choices.append("dbeaver")

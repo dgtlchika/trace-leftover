@@ -2008,6 +2008,27 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- okteto (okteto): ~/.okteto/context/config.json
+    # The Okteto CLI context store file, whose per-context
+    # token field holds the Personal Access Token written
+    # by `okteto context use --token` in plaintext JSON.
+    okteto_dir = root / ".okteto" / "context"
+    okteto_dir.mkdir(parents=True, exist_ok=True)
+    (okteto_dir / "config.json").write_text(
+        "{\n"
+        + '  "contexts": [\n'
+        + '    {\n'
+        + '      "name": "https://okteto.example.com",\n'
+        + '      "namespace": "user",\n'
+        + '      "token": "' + DUMMIES["generic_assignment"] + '",\n'
+        + '      "isOkteto": true\n'
+        + '    }\n'
+        + '  ],\n'
+        + '  "current-context": "https://okteto.example.com"\n'
+        + "}\n",
+        encoding="utf-8",
+    )
+
     # --- Snowflake (snowflake):
     # ~/.snowflake/connections.toml. Named connections
     # may hold the account password in this file in
