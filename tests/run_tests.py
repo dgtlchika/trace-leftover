@@ -4103,6 +4103,40 @@ def test_guile_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_pgcli_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        histdir = home / ".config" / "pgcli"
+        histdir.mkdir(parents=True)
+        hist = histdir / "history"
+        hist.write_text(
+            "ALTER USER app WITH PASSWORD '" + DUMMIES["pgcli_history_password"] + "';\n"
+            "SELECT 1;\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "pgcli-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only pgcli-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "fetchmail_password"]
+        check("pgcli-history detects the password value in the history file",
+              result.returncode == 1 and len(matches) == 1
+              and matches[0]["count"] == 1
+              and Path(matches[0]["path"]).name == "history"
+              and Path(matches[0]["path"]).parent.name == "pgcli")
+        check("pgcli-history values are masked", DUMMIES["pgcli_history_password"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(histdir / "history.broken")
+        broken = run_cli(home, "--only", "pgcli-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking pgcli-history path removes the expected pair",
+              (before - after) == {("history", "fetchmail_password")})
+        check("breaking pgcli-history path makes --only pgcli-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_mysqlsh_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -4840,6 +4874,7 @@ def main() -> int:
     test_clj_history()
     test_utop_history()
     test_guile_history()
+    test_pgcli_history()
     test_mysqlsh_history()
     test_influx_history()
     test_spotifyd()

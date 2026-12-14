@@ -182,6 +182,7 @@ DUMMIES: dict[str, str] = {
     "clj_history_password": "Cj" * 20,
     "utop_history_password": "Ut" * 20,
     "guile_history_password": "Gu" * 20,
+    "pgcli_history_password": "Pg" * 20,
     "influx_history_password": "Ix" * 20,
     "mysqlsh_history_password": "Ms" * 20,
     "sabnzbd_api_key": "5ab" + "cd" * 14 + "e",
@@ -4053,6 +4054,18 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "(define greeting \"hello\")\n",
         encoding="utf-8",
     )
+    # --- pgcli-history (pgcli-history): ~/.config/pgcli/history
+    # Per the pgcli configuration documentation, the
+    # default history_file location on Unix/Linux is
+    # ~/.config/pgcli/history; an ALTER USER ... WITH
+    # PASSWORD statement typed in a session leaves the
+    # password there.
+    (root / ".config" / "pgcli").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "pgcli" / "history").write_text(
+        "ALTER USER app WITH PASSWORD '" + DUMMIES["pgcli_history_password"] + "';\n"
+        "SELECT 1;\n",
+        encoding="utf-8",
+    )
     # --- mysqlsh-history (mysqlsh-history): ~/.mysqlsh/history.sql
     # Per the MySQL Shell documentation, the Shell history
     # is kept under ~/.mysqlsh/ split by language, and
@@ -7620,6 +7633,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".clj_history", "fetchmail_password"),
     (".utop-history", "generic_assignment"),
     (".guile_history", "fetchmail_password"),
+    ("history", "fetchmail_password"),
     ("utop-history", "generic_assignment"),
     ("history.sql", "mysql_identified_by"),
     ("cqlsh_history", "cqlsh_with_password"),

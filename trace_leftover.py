@@ -11861,6 +11861,39 @@ def iter_guile_history_targets(home: Path):
         yield candidate
 
 
+
+def iter_pgcli_history_targets(home: Path):
+    """Yield the pgcli command history file.
+
+    Per the pgcli configuration documentation
+    (pgcli.com/config, verified 2026-12-15), the
+    history_file setting names where pgcli keeps its
+    interactive query history, and its documented
+    default location on Unix/Linux is
+    ~/.config/pgcli/history (the sample config shows
+    ``history_file = default`` resolving to that path).
+    The file saves the queries entered in the REPL
+    verbatim, so a statement typed in a session such as
+    ALTER USER app WITH PASSWORD '...' -- the shape of
+    an ad-hoc credential change typed at the prompt --
+    leaves that password in plaintext in the history
+    file. The existing pgcli target only reaches the
+    config file at ~/.config/pgcli/config, not this
+    history file in the same directory. A
+    pre-implementation probe confirmed the existing
+    fetchmail_password pattern fires on such a line at
+    that path (1 hit), so no dedicated pattern was
+    added. Only the documented default history path is
+    scanned (a user-configured history_file override
+    is out of scope). No local pgcli history existed
+    on kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    candidate = home / ".config" / "pgcli" / "history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_mysqlsh_history_targets(home: Path):
     """Yield the MySQL Shell SQL-mode history files.
 
@@ -18786,6 +18819,12 @@ def run(
             targets.extend(guile_history_files)
         else:
             print("note: guile history not found, skipped", file=sys.stderr)
+    if only in (None, "pgcli-history"):
+        pgcli_history_files = list(iter_pgcli_history_targets(home))
+        if pgcli_history_files:
+            targets.extend(pgcli_history_files)
+        else:
+            print("note: pgcli history not found, skipped", file=sys.stderr)
     if only in (None, "mysqlsh-history"):
         mysqlsh_history_files = list(iter_mysqlsh_history_targets(home))
         if mysqlsh_history_files:
@@ -20389,6 +20428,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("clj-history")
     only_argument.choices.append("utop-history")
     only_argument.choices.append("guile-history")
+    only_argument.choices.append("pgcli-history")
     only_argument.choices.append("mysqlsh-history")
     only_argument.choices.append("influx-history")
     only_argument.choices.append("spotifyd")
