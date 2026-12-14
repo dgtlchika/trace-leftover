@@ -88,6 +88,7 @@ DUMMIES: dict[str, str] = {
     "sublime_music_plaintext_secret": "Su" * 20,
     "mopidy_password": "Mo" * 20,
     "mongosh_uri_password": "Mo" * 20,
+    "dbshell_uri_password": "Db" * 20,
     "psql_uri_password": "Ps" * 20,
     "irb_history_uri_password": "Rb" * 20,
     "irb_history_api_key": "Rk" * 20,
@@ -3313,6 +3314,18 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (root / ".mongodb" / "mongosh" / "mongosh_repl_history").write_text(
         'Mongo("mongodb://tracefixture:'
         + DUMMIES["mongosh_uri_password"]
+        + '@db.example.invalid:27017/app")\n',
+        encoding="utf-8",
+    )
+    # --- dbshell-history (dbshell-history): ~/.dbshell
+    # Per MongoDB's mongo shell documentation,
+    # command history for the legacy mongo shell is
+    # stored in ~/.dbshell, so a
+    # Mongo("mongodb://user:password@host") line
+    # leaves the password in plaintext there.
+    (root / ".dbshell").write_text(
+        'Mongo("mongodb://tracefixture:'
+        + DUMMIES["dbshell_uri_password"]
         + '@db.example.invalid:27017/app")\n',
         encoding="utf-8",
     )
@@ -7600,6 +7613,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.json", "sublime_music_plaintext_secret"),
     ("mopidy.conf", "mopidy_password"),
     ("mongosh_repl_history", "database_connection_url"),
+    (".dbshell", "database_connection_url"),
     (".python_history", "database_connection_url"),
     (".python_history", "generic_assignment"),
     (".node_repl_history", "database_connection_url"),

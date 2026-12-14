@@ -2019,6 +2019,38 @@ def test_mongosh() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_dbshell_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        hist = home / ".dbshell"
+        hist.write_text(
+            'Mongo("mongodb://tracefixture:'
+            + DUMMIES["dbshell_uri_password"]
+            + '@db.example.invalid:27017/app")\n'
+            "db.runCommand({ping: 1})\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "dbshell-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only dbshell-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "database_connection_url"]
+        check("dbshell-history detects the connection-string password", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == ".dbshell" for f in matches))
+        check("dbshell-history values are masked", DUMMIES["dbshell_uri_password"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(home / ".dbshell.broken")
+        broken = run_cli(home, "--only", "dbshell-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking dbshell-history path removes the expected pairs",
+              (before - after) == {(".dbshell", "database_connection_url")})
+        check("breaking dbshell-history path makes --only dbshell-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_python_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -4918,6 +4950,7 @@ def main() -> int:
     test_mpd()
     test_mopidy()
     test_mongosh()
+    test_dbshell_history()
     test_python_history()
     test_node_history()
     test_pry_history()

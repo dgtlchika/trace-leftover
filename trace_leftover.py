@@ -10546,6 +10546,37 @@ def iter_mongosh_targets(home: Path):
         yield candidate
 
 
+def iter_dbshell_history_targets(home: Path):
+    """Yield the legacy mongo shell command history file.
+
+    Per MongoDB's mongo shell documentation (the
+    mongo Shell Quick Reference in the MongoDB
+    manual, verified 2026-12-15), command history
+    for the legacy mongo shell is stored in the
+    ~/.dbshell file. Commands are stored verbatim,
+    so a connection made inside the shell with an
+    embedded credential -- Mongo("mongodb://user:
+    password@host") or connect("mongodb+srv://
+    user:password@host") -- leaves the password in
+    plaintext in that file. No existing target
+    reached it (the mongosh target reads the
+    distinct ~/.mongodb/mongosh/mongosh_repl_history
+    file of the newer shell). The embedded password
+    is caught by the existing
+    database_connection_url pattern; a
+    pre-implementation probe confirmed that pattern
+    fires on both the Mongo() and connect() lines at
+    this path (the db.auth("user", "password")
+    argument form is not matched by any existing
+    pattern and is out of scope). No local .dbshell
+    existed on kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    candidate = home / ".dbshell"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_python_history_targets(home: Path):
     """Yield the Python interactive interpreter history file.
 
@@ -18649,6 +18680,12 @@ def run(
             targets.extend(mongosh_files)
         else:
             print("note: mongosh history not found, skipped", file=sys.stderr)
+    if only in (None, "dbshell-history"):
+        dbshell_history_files = list(iter_dbshell_history_targets(home))
+        if dbshell_history_files:
+            targets.extend(dbshell_history_files)
+        else:
+            print("note: dbshell history not found, skipped", file=sys.stderr)
     if only in (None, "python-history"):
         python_history_files = list(iter_python_history_targets(home))
         if python_history_files:
@@ -20500,6 +20537,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("sublime-music")
     only_argument.choices.append("mopidy")
     only_argument.choices.append("mongosh")
+    only_argument.choices.append("dbshell-history")
     only_argument.choices.append("python-history")
     only_argument.choices.append("node-history")
     only_argument.choices.append("irb-history")
