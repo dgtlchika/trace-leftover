@@ -1994,6 +1994,20 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- hasura (hasura): ~/.hasura/config.json
+    # The Hasura CLI global configuration file, whose
+    # access_token field holds the Hasura Cloud access
+    # token written by the login flow in plaintext JSON.
+    hasura_dir = root / ".hasura"
+    hasura_dir.mkdir(parents=True, exist_ok=True)
+    (hasura_dir / "config.json").write_text(
+        "{\n"
+        + '  "uuid": "00000000-0000-0000-0000-000000000000",\n'
+        + '  "access_token": "' + DUMMIES["generic_assignment"] + '"\n'
+        + "}\n",
+        encoding="utf-8",
+    )
+
     # --- Snowflake (snowflake):
     # ~/.snowflake/connections.toml. Named connections
     # may hold the account password in this file in

@@ -13731,6 +13731,32 @@ def iter_bunfig_targets(home: Path):
             yield candidate
 
 
+
+def iter_hasura_targets(home: Path):
+    """Yield the Hasura CLI global configuration file.
+
+    Per the Hasura CLI v2 source (pkg.go.dev,
+    github.com/hasura/graphql-engine/cli/v2, verified
+    2026-12-15), the CLI's global configuration lives
+    in GlobalConfigDirName ".hasura" under the home
+    directory, in GlobalConfigFileName "config.json"
+    (~/.hasura/config.json). The GlobalConfig object
+    stored there is what the cloud login flow writes,
+    and it carries the Hasura Cloud access token in
+    plaintext JSON (the access_token field). No
+    existing target reached ~/.hasura (project-local
+    config.yaml files are out of scope), so a cloud
+    access token saved by the login flow was never
+    scanned. The token value is caught by the existing
+    generic_assignment pattern. No local .hasura
+    directory existed on kohaku-01, so the fixture
+    layout is documentation-based.
+    """
+    candidate = home / ".hasura" / "config.json"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_podman_targets(home: Path):
     """Yield the Podman / containers auth file under the home directory.
 
@@ -17912,6 +17938,12 @@ def run(
             targets.extend(bunfig_files)
         else:
             print("note: bunfig file not found, skipped", file=sys.stderr)
+    if only in (None, "hasura"):
+        hasura_files = list(iter_hasura_targets(home))
+        if hasura_files:
+            targets.extend(hasura_files)
+        else:
+            print("note: hasura file not found, skipped", file=sys.stderr)
     if only in (None, "podman"):
         podman_files = list(iter_podman_targets(home))
         if podman_files:
@@ -20003,6 +20035,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("dart-pub")
     only_argument.choices.append("dockercfg")
     only_argument.choices.append("bunfig")
+    only_argument.choices.append("hasura")
     only_argument.choices.append("cloudflared")
     only_argument.choices.append("remmina")
     only_argument.choices.append("dbeaver")

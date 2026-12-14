@@ -4431,6 +4431,35 @@ def test_bunfig() -> None:
               and not json.loads(empty.stdout)["findings"])
 
 
+def test_hasura() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        hasura_dir = home / ".hasura"
+        hasura_dir.mkdir(parents=True)
+        (hasura_dir / "config.json").write_text(
+            "{\n"
+            + '  "uuid": "00000000-0000-0000-0000-000000000000",\n'
+            + '  "access_token": "' + DUMMIES["generic_assignment"] + '"\n'
+            + "}\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "hasura", "--json")
+        if result.returncode not in (0, 1):
+            check("--only hasura accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        creds = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("hasura detects the access token in ~/.hasura/config.json",
+              result.returncode == 1 and len(creds) == 1
+              and sum(c["count"] for c in creds) == 1)
+        check("hasura values are masked",
+              DUMMIES["generic_assignment"] not in result.stdout)
+        (hasura_dir / "config.json").rename(hasura_dir / "config.json.broken")
+        empty = run_cli(home, "--only", "hasura", "--json")
+        check("breaking the hasura path makes --only hasura empty",
+              empty.returncode == 0
+              and not json.loads(empty.stdout)["findings"])
+
+
 def main() -> int:
     test_kafkactl()
     test_nix()
@@ -4496,6 +4525,7 @@ def main() -> int:
     test_dart_pub()
     test_dockercfg()
     test_bunfig()
+    test_hasura()
     test_ivy_credentials()
     test_leiningen()
     test_ansible()
