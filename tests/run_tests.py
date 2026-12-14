@@ -2465,7 +2465,7 @@ def test_hexpm() -> None:
                  for f in json.loads(broken.stdout)["findings"]}
         check("breaking the .hex path removes its expected pair",
               len(after) == 1
-              and all(pth.endswith(".config/hex/hex.config")
+              and all(pth.replace("\\", "/").endswith(".config/hex/hex.config")
                       for pth, pat in after if pat == "hexpm_credential")
               and len(before) > len(after))
         (cfg_dir / "hex.config").rename(cfg_dir / "hex.config.broken")
