@@ -4034,6 +4034,45 @@ def test_clj_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_utop_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        (home / ".utop-history").write_text(
+            "let db_password = \"" + DUMMIES["utop_history_password"] + "\";;\n"
+            "let greeting = \"hello\";;\n",
+            encoding="utf-8",
+        )
+        utop_state = home / ".local" / "state" / "utop"
+        utop_state.mkdir(parents=True)
+        (utop_state / "utop-history").write_text(
+            "let db_password = \"" + DUMMIES["utop_history_password"] + "\";;\n"
+            "let greeting = \"hello\";;\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "utop-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only utop-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("utop-history detects the password value in both history files",
+              result.returncode == 1 and len(matches) == 2
+              and all(m["count"] == 1 for m in matches)
+              and {Path(m["path"]).name for m in matches} == {".utop-history", "utop-history"})
+        check("utop-history values are masked", DUMMIES["utop_history_password"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        (home / ".utop-history").rename(home / ".utop-history.broken")
+        (utop_state / "utop-history").rename(utop_state / "utop-history.broken")
+        broken = run_cli(home, "--only", "utop-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking utop-history paths removes the expected pairs",
+              (before - after) == {(".utop-history", "generic_assignment"),
+                                   ("utop-history", "generic_assignment")})
+        check("breaking utop-history paths makes --only utop-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_mysqlsh_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -4769,6 +4808,7 @@ def main() -> int:
     test_presto_history()
     test_scala_history()
     test_clj_history()
+    test_utop_history()
     test_mysqlsh_history()
     test_influx_history()
     test_spotifyd()

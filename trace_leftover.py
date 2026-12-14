@@ -11793,6 +11793,43 @@ def iter_clj_history_targets(home: Path):
         yield candidate
 
 
+
+def iter_utop_history_targets(home: Path):
+    """Yield the utop (OCaml toplevel) history files.
+
+    Per the utop documentation (ocaml.org package docs for
+    utop, verified 2026-12-15), utop is the improved
+    OCaml toplevel whose UTop.history_file_name setting
+    names the file its line history is loaded from and
+    saved to. The documented locations are the legacy
+    ~/.utop-history and, in current releases that follow
+    the XDG base directory specification, the file
+    utop-history under $XDG_STATE_HOME/utop (which
+    defaults to ~/.local/state/utop/utop-history, per the
+    ArchWiki XDG support table for ocaml-utop). Both
+    files save the phrases typed at the prompt verbatim,
+    so a binding typed in a session such as
+    let db_password = "...";; -- the shape of an ad-hoc
+    database or API credential kept in a toplevel binding
+    while exploring -- leaves that secret in plaintext in
+    the history file. No existing target reached either
+    path. A pre-implementation probe confirmed the
+    existing generic_assignment pattern fires on such a
+    line at both paths (1 hit each), so no dedicated
+    pattern was added. Only the documented default
+    history paths are scanned (a user-overridden
+    history_file_name is out of scope). No local utop
+    history existed on kohaku-01, so the fixture layout
+    is documentation-based.
+    """
+    for candidate in (
+        home / ".utop-history",
+        home / ".local" / "state" / "utop" / "utop-history",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_mysqlsh_history_targets(home: Path):
     """Yield the MySQL Shell SQL-mode history files.
 
@@ -18706,6 +18743,12 @@ def run(
             targets.extend(clj_history_files)
         else:
             print("note: clj history not found, skipped", file=sys.stderr)
+    if only in (None, "utop-history"):
+        utop_history_files = list(iter_utop_history_targets(home))
+        if utop_history_files:
+            targets.extend(utop_history_files)
+        else:
+            print("note: utop history not found, skipped", file=sys.stderr)
     if only in (None, "mysqlsh-history"):
         mysqlsh_history_files = list(iter_mysqlsh_history_targets(home))
         if mysqlsh_history_files:
@@ -20307,6 +20350,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("presto-history")
     only_argument.choices.append("scala-history")
     only_argument.choices.append("clj-history")
+    only_argument.choices.append("utop-history")
     only_argument.choices.append("mysqlsh-history")
     only_argument.choices.append("influx-history")
     only_argument.choices.append("spotifyd")

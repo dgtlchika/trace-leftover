@@ -180,6 +180,7 @@ DUMMIES: dict[str, str] = {
     "presto_history_password": "Pr" * 20,
     "scala_history_password": "Sc" * 20,
     "clj_history_password": "Cj" * 20,
+    "utop_history_password": "Ut" * 20,
     "influx_history_password": "Ix" * 20,
     "mysqlsh_history_password": "Ms" * 20,
     "sabnzbd_api_key": "5ab" + "cd" * 14 + "e",
@@ -4022,6 +4023,25 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "(def greeting \"hello\")\n",
         encoding="utf-8",
     )
+    # --- utop-history (utop-history): ~/.utop-history and
+    # ~/.local/state/utop/utop-history
+    # Per the utop documentation, the OCaml toplevel's
+    # history is saved to ~/.utop-history (legacy) or to
+    # $XDG_STATE_HOME/utop/utop-history in current
+    # releases; a let db_password = "...";; phrase typed
+    # in a session leaves the secret there.
+    (root / ".utop-history").write_text(
+        "let db_password = \"" + DUMMIES["utop_history_password"] + "\";;\n"
+        "let greeting = \"hello\";;\n",
+        encoding="utf-8",
+    )
+    utop_state = root / ".local" / "state" / "utop"
+    utop_state.mkdir(parents=True, exist_ok=True)
+    (utop_state / "utop-history").write_text(
+        "let db_password = \"" + DUMMIES["utop_history_password"] + "\";;\n"
+        "let greeting = \"hello\";;\n",
+        encoding="utf-8",
+    )
     # --- mysqlsh-history (mysqlsh-history): ~/.mysqlsh/history.sql
     # Per the MySQL Shell documentation, the Shell history
     # is kept under ~/.mysqlsh/ split by language, and
@@ -7587,6 +7607,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".scala_history", "generic_assignment"),
     (".dotty_history", "generic_assignment"),
     (".clj_history", "fetchmail_password"),
+    (".utop-history", "generic_assignment"),
+    ("utop-history", "generic_assignment"),
     ("history.sql", "mysql_identified_by"),
     ("cqlsh_history", "cqlsh_with_password"),
     ("cqlsh_history", "generic_assignment"),
