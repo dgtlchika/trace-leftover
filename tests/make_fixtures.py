@@ -96,6 +96,8 @@ DUMMIES: dict[str, str] = {
     "r_history_uri_password": "Rl" * 20,
     "r_history_api_key": "Rk" * 20,
     "php_history_uri_password": "Ph" * 20,
+    "ghci_history_uri_password": "Hc" * 20,
+    "ghci_history_api_key": "Ha" * 20,
     "groovysh_history_uri_password": "Gy" * 20,
     "groovysh_history_api_key": "Ga" * 20,
     "sqlite_history_uri_password": "Sq" * 20,
@@ -3109,6 +3111,28 @@ def build_fixture_home(root: Path) -> dict[str, str]:
             + DUMMIES["sqlite_history_uri_param"]
             + "\n"
             "SELECT 42;\n",
+            encoding="utf-8",
+        )
+    # --- ghci-history (ghci-history):
+    # ~/.ghc/ghci_history and
+    # ~/.local/share/ghc/ghci_history
+    # Per the GHC User's Guide, GHCi keeps its
+    # global history in ~/.ghc/ghci_history, or in
+    # $XDG_DATA_HOME/ghc/ghci_history on newer GHC,
+    # so a connection string or an API key binding
+    # typed at the prompt leaves the credential in
+    # plaintext there.
+    for _hist in (root / ".ghc" / "ghci_history",
+                  root / ".local" / "share" / "ghc" / "ghci_history"):
+        _hist.parent.mkdir(parents=True, exist_ok=True)
+        _hist.write_text(
+            'dsn = "mysql://tracefixture:'
+            + DUMMIES["ghci_history_uri_password"]
+            + '@db.example.invalid:3306/app"\n'
+            'api_key = "'
+            + DUMMIES["ghci_history_api_key"]
+            + '"\n'
+            "1 + 1\n",
             encoding="utf-8",
         )
     # --- groovysh-history (groovysh-history):
@@ -6932,6 +6956,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("sqlite_history", "generic_assignment"),
     (".sqlite_history", "database_connection_url"),
     (".sqlite_history", "generic_assignment"),
+    ("ghci_history", "database_connection_url"),
+    ("ghci_history", "generic_assignment"),
     ("groovysh.history", "database_connection_url"),
     ("groovysh.history", "generic_assignment"),
     ("groovysh_history", "database_connection_url"),

@@ -2191,6 +2191,52 @@ def test_sqlite_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_ghci_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        files = []
+        for hist in (home / ".ghc" / "ghci_history",
+                     home / ".local" / "share" / "ghc" / "ghci_history"):
+            hist.parent.mkdir(parents=True, exist_ok=True)
+            hist.write_text(
+                'dsn = "mysql://tracefixture:'
+                + DUMMIES["ghci_history_uri_password"]
+                + '@db.example.invalid:3306/app"\n'
+                'api_key = "'
+                + DUMMIES["ghci_history_api_key"]
+                + '"\n'
+                "1 + 1\n",
+                encoding="utf-8",
+            )
+            files.append(hist)
+        result = run_cli(home, "--only", "ghci-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only ghci-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "database_connection_url"]
+        check("ghci-history detects the connection-string password in both files",
+              result.returncode == 1 and len(matches) == 2
+              and all(m["count"] == 1 for m in matches)
+              and {Path(m["path"]).parent.name for m in matches} == {".ghc", "ghc"})
+        keys = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("ghci-history detects the API key assignment in both files",
+              len(keys) == 2 and all(k["count"] == 1 for k in keys))
+        check("ghci-history values are masked",
+              DUMMIES["ghci_history_uri_password"] not in result.stdout
+              and DUMMIES["ghci_history_api_key"] not in result.stdout)
+        before = {(f["path"], f["pattern"]) for f in findings}
+        for hist in files:
+            hist.rename(hist.with_name(hist.name + ".broken"))
+        broken = run_cli(home, "--only", "ghci-history", "--json")
+        after = {(f["path"], f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking ghci-history paths removes the expected pairs",
+              len(before - after) == 4)
+        check("breaking ghci-history paths makes --only ghci-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_groovysh_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -3593,6 +3639,7 @@ def main() -> int:
     test_node_history()
     test_pry_history()
     test_sqlite_history()
+    test_ghci_history()
     test_groovysh_history()
     test_php_history()
     test_r_history()

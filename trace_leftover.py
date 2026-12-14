@@ -10411,6 +10411,34 @@ def iter_sqlite_history_targets(home: Path):
             yield candidate
 
 
+def iter_ghci_history_targets(home: Path):
+    """Yield the GHCi (Haskell) history files.
+
+    Per the GHC User's Guide's GHCi chapter
+    (verified 2026-12-14), by default GHCi keeps
+    its global command history in
+    ~/.ghc/ghci_history; newer GHC versions use
+    $XDG_DATA_HOME/ghc/ghci_history instead (which
+    defaults to ~/.local/share/ghc/ghci_history)
+    when ~/.ghc does not exist. GHCi evaluates full
+    Haskell expressions, so a connection string
+    with an embedded password or an API key binding
+    typed at the prompt leaves the credential in
+    plaintext in one of those files. No existing
+    target reached either location. A
+    pre-implementation probe confirmed the existing
+    database_connection_url and generic_assignment
+    patterns are the ones that fire on such lines.
+    Both documented locations are scanned; the
+    per-working-directory .ghci-history file used
+    with -flocal-ghci-history is out of scope.
+    """
+    for candidate in (home / ".ghc" / "ghci_history",
+                      home / ".local" / "share" / "ghc" / "ghci_history"):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_groovysh_history_targets(home: Path):
     """Yield the Groovy shell (groovysh) history files.
 
@@ -17436,6 +17464,12 @@ def run(
             targets.extend(sqlite_history_files)
         else:
             print("note: sqlite history not found, skipped", file=sys.stderr)
+    if only in (None, "ghci-history"):
+        ghci_history_files = list(iter_ghci_history_targets(home))
+        if ghci_history_files:
+            targets.extend(ghci_history_files)
+        else:
+            print("note: GHCi history not found, skipped", file=sys.stderr)
     if only in (None, "groovysh-history"):
         groovysh_history_files = list(iter_groovysh_history_targets(home))
         if groovysh_history_files:
@@ -19112,6 +19146,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("r-history")
     only_argument.choices.append("pry-history")
     only_argument.choices.append("sqlite-history")
+    only_argument.choices.append("ghci-history")
     only_argument.choices.append("groovysh-history")
     only_argument.choices.append("php-history")
     only_argument.choices.append("psql")
