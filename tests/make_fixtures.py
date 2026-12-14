@@ -2786,6 +2786,19 @@ def build_fixture_home(root: Path) -> dict[str, str]:
             encoding="utf-8",
         )
 
+    # --- uv (uv): ~/.local/share/uv/credentials/credentials.toml
+    # Per uv's HTTP credentials documentation, `uv auth login`
+    # writes credentials to a plaintext TOML store at
+    # ~/.local/share/uv/credentials/credentials.toml.
+    uv_dir = root / ".local" / "share" / "uv" / "credentials"
+    uv_dir.mkdir(parents=True, exist_ok=True)
+    (uv_dir / "credentials.toml").write_text(
+        "[pypi]\n"
+        "username = \"__token__\"\n"
+        "password = \"" + DUMMIES["generic_assignment"] + "\"\n",
+        encoding="utf-8",
+    )
+
     # --- cdsapi (cdsapi): ~/.cdsapirc
     # Per the CDS API setup documentation, the cdsapi
     # client reads ~/.cdsapirc, whose `key:` line holds

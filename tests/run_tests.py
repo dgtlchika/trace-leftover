@@ -2504,6 +2504,34 @@ def test_ivy_credentials() -> None:
               and not json.loads(empty.stdout)["findings"])
 
 
+def test_uv() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        uv_dir = home / ".local" / "share" / "uv" / "credentials"
+        uv_dir.mkdir(parents=True)
+        (uv_dir / "credentials.toml").write_text(
+            "[pypi]\n"
+            "username = \"__token__\"\n"
+            "password = \"" + DUMMIES["generic_assignment"] + "\"\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "uv", "--json")
+        if result.returncode not in (0, 1):
+            check("--only uv accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        creds = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("uv detects the password in ~/.local/share/uv/credentials/credentials.toml",
+              result.returncode == 1 and len(creds) == 1
+              and sum(c["count"] for c in creds) == 1)
+        check("uv values are masked",
+              DUMMIES["generic_assignment"] not in result.stdout)
+        (uv_dir / "credentials.toml").rename(uv_dir / "credentials.toml.broken")
+        empty = run_cli(home, "--only", "uv", "--json")
+        check("breaking the uv credentials.toml path makes --only uv empty",
+              empty.returncode == 0
+              and not json.loads(empty.stdout)["findings"])
+
+
 def test_coursier() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -4373,6 +4401,7 @@ def main() -> int:
     test_yarn()
     test_hexpm()
     test_coursier()
+    test_uv()
     test_ivy_credentials()
     test_leiningen()
     test_ansible()

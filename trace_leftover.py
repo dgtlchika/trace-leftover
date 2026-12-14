@@ -9689,6 +9689,36 @@ def iter_pip_targets(home: Path):
             yield candidate
 
 
+def iter_uv_targets(home: Path):
+    """Yield the uv credentials store file.
+
+    Per uv's HTTP credentials documentation
+    (docs.astral.sh/uv/concepts/authentication/http/,
+    verified 2026-12-14), credentials written by
+    `uv auth login` are stored in a plaintext file in
+    uv's state directory, e.g.
+    ~/.local/share/uv/credentials/credentials.toml on
+    Unix (the credentials directory defaults to
+    $XDG_DATA_HOME/uv/credentials or
+    $HOME/.local/share/uv/credentials and can be
+    overridden with UV_CREDENTIALS_DIR). The file holds
+    per-service username / password (and bearer token)
+    entries in plaintext. No existing target reached
+    ~/.local/share/uv. A pre-implementation probe
+    confirmed the existing generic_assignment pattern
+    fires on the `password = "..."` and `token = "..."`
+    entries, so no dedicated pattern is needed. The
+    preview native (OS keyring) backend and
+    UV_CREDENTIALS_DIR overrides are out of scope. No
+    local credentials directory existed on kohaku-01
+    (~/.local/share/uv holds only tools/), so the
+    fixture layout is documentation-based.
+    """
+    candidate = home / ".local" / "share" / "uv" / "credentials" / "credentials.toml"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_mailrc_targets(home: Path):
     """Yield the per-user mailrc configuration file."""
     candidate = home / ".mailrc"
@@ -17874,6 +17904,12 @@ def run(
             targets.extend(pip_files)
         else:
             print("note: pip config not found, skipped", file=sys.stderr)
+    if only in (None, "uv"):
+        uv_files = list(iter_uv_targets(home))
+        if uv_files:
+            targets.extend(uv_files)
+        else:
+            print("note: uv credentials not found, skipped", file=sys.stderr)
     if only in (None, "cdsapi"):
         cdsapi_files = list(iter_cdsapi_targets(home))
         if cdsapi_files:
@@ -19853,6 +19889,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("httpie")
     only_argument.choices.append("xh")
     only_argument.choices.append("pip")
+    only_argument.choices.append("uv")
     only_argument.choices.append("cloudflared")
     only_argument.choices.append("remmina")
     only_argument.choices.append("dbeaver")
