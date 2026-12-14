@@ -176,6 +176,7 @@ DUMMIES: dict[str, str] = {
     "cypher_shell_history_password": "Cy" * 20,
     "vsql_history_password": "Vs" * 20,
     "cockroach_history_password": "Cr" * 20,
+    "trino_history_password": "Tr" * 20,
     "influx_history_password": "Ix" * 20,
     "mysqlsh_history_password": "Ms" * 20,
     "sabnzbd_api_key": "5ab" + "cd" * 14 + "e",
@@ -3963,6 +3964,20 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "SELECT 42;\n",
         encoding="utf-8",
     )
+    # --- trino-history (trino-history): ~/.trino_history
+    # Per the Trino CLI documentation, the history file
+    # defaults to ~/.trino_history, and CREATE CATALOG
+    # ... WITH ("connection-password" = '...') statements
+    # typed in a session leave the password there.
+    (root / ".trino_history").write_text(
+        "CREATE CATALOG fixture USING postgresql WITH "
+        "(\"connection-url\" = 'jdbc:postgresql://db.example.invalid:5432/app', "
+        "\"connection-password\" = '"
+        + DUMMIES["trino_history_password"]
+        + "');\n"
+        "SELECT 42;\n",
+        encoding="utf-8",
+    )
     # --- mysqlsh-history (mysqlsh-history): ~/.mysqlsh/history.sql
     # Per the MySQL Shell documentation, the Shell history
     # is kept under ~/.mysqlsh/ split by language, and
@@ -7523,6 +7538,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".influx_history", "cqlsh_with_password"),
     (".influx_history", "fetchmail_password"),
     (".cockroachsql_history", "fetchmail_password"),
+    (".trino_history", "generic_assignment"),
     ("history.sql", "mysql_identified_by"),
     ("cqlsh_history", "cqlsh_with_password"),
     ("cqlsh_history", "generic_assignment"),

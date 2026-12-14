@@ -11670,6 +11670,36 @@ def iter_cockroach_history_targets(home: Path):
         yield candidate
 
 
+
+def iter_trino_history_targets(home: Path):
+    """Yield the Trino CLI command history file.
+
+    Per the Trino CLI documentation (trino.io/docs/
+    current/client/cli.html, verified 2026-12-15), the
+    --history-file option defaults to ~/.trino_history
+    (the TRINO_HISTORY_FILE environment variable can
+    change it), and the CLI keeps a history of previously
+    used commands there. The history saves executed
+    lines, so a statement typed in a session such as
+    CREATE CATALOG name USING postgresql WITH
+    ("connection-password" = 'password') -- the dynamic
+    catalog creation shape whose connector properties
+    carry the backing store's password as a plaintext
+    string literal -- leaves that password in plaintext
+    in that file. No existing target reached that path.
+    A pre-implementation probe confirmed the existing
+    generic_assignment pattern fires on such a line at
+    that path (1 hit), so no dedicated pattern was
+    added. Only the documented default history path is
+    scanned. No local .trino_history existed on
+    kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    candidate = home / ".trino_history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_mysqlsh_history_targets(home: Path):
     """Yield the MySQL Shell SQL-mode history files.
 
@@ -18559,6 +18589,12 @@ def run(
             targets.extend(cockroach_history_files)
         else:
             print("note: cockroach history not found, skipped", file=sys.stderr)
+    if only in (None, "trino-history"):
+        trino_history_files = list(iter_trino_history_targets(home))
+        if trino_history_files:
+            targets.extend(trino_history_files)
+        else:
+            print("note: trino history not found, skipped", file=sys.stderr)
     if only in (None, "mysqlsh-history"):
         mysqlsh_history_files = list(iter_mysqlsh_history_targets(home))
         if mysqlsh_history_files:
@@ -20156,6 +20192,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("cypher-shell-history")
     only_argument.choices.append("vsql-history")
     only_argument.choices.append("cockroach-history")
+    only_argument.choices.append("trino-history")
     only_argument.choices.append("mysqlsh-history")
     only_argument.choices.append("influx-history")
     only_argument.choices.append("spotifyd")

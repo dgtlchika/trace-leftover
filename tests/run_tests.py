@@ -3902,6 +3902,40 @@ def test_cockroach_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_trino_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        hist = home / ".trino_history"
+        hist.write_text(
+            "CREATE CATALOG fixture USING postgresql WITH "
+            "(\"connection-url\" = 'jdbc:postgresql://db.example.invalid:5432/app', "
+            "\"connection-password\" = '"
+            + DUMMIES["trino_history_password"]
+            + "');\n"
+            "SELECT 42;\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "trino-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only trino-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("trino-history detects the connection-password value", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == ".trino_history" for f in matches))
+        check("trino-history values are masked", DUMMIES["trino_history_password"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(home / ".trino_history.broken")
+        broken = run_cli(home, "--only", "trino-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking trino-history path removes the expected pairs",
+              (before - after) == {(".trino_history", "generic_assignment")})
+        check("breaking trino-history path makes --only trino-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_mysqlsh_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -4633,6 +4667,7 @@ def main() -> int:
     test_cypher_shell_history()
     test_vsql_history()
     test_cockroach_history()
+    test_trino_history()
     test_mysqlsh_history()
     test_influx_history()
     test_spotifyd()
