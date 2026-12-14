@@ -89,6 +89,7 @@ DUMMIES: dict[str, str] = {
     "mopidy_password": "Mo" * 20,
     "mongosh_uri_password": "Mo" * 20,
     "dbshell_uri_password": "Db" * 20,
+    "flink_sql_history_password": "Fk" * 20,
     "psql_uri_password": "Ps" * 20,
     "irb_history_uri_password": "Rb" * 20,
     "irb_history_api_key": "Rk" * 20,
@@ -3327,6 +3328,21 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         'Mongo("mongodb://tracefixture:'
         + DUMMIES["dbshell_uri_password"]
         + '@db.example.invalid:27017/app")\n',
+        encoding="utf-8",
+    )
+    # --- flink-sql-history (flink-sql-history): ~/.flink-sql-history
+    # Per the Apache Flink SQL Client documentation,
+    # the command history is auto-generated under the
+    # user's home directory as .flink-sql-history, so
+    # a CREATE TABLE ... WITH ('password' = '...')
+    # line leaves the connector password in plaintext
+    # there.
+    (root / ".flink-sql-history").write_text(
+        "CREATE TABLE t (id INT) WITH ('connector' = 'jdbc', "
+        "'url' = 'jdbc:postgresql://db.example.invalid:5432/app', "
+        "'username' = 'fixtureuser', 'password' = '"
+        + DUMMIES["flink_sql_history_password"]
+        + "');\n",
         encoding="utf-8",
     )
     # --- python-history (python-history): ~/.python_history
@@ -7614,6 +7630,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("mopidy.conf", "mopidy_password"),
     ("mongosh_repl_history", "database_connection_url"),
     (".dbshell", "database_connection_url"),
+    (".flink-sql-history", "generic_assignment"),
     (".python_history", "database_connection_url"),
     (".python_history", "generic_assignment"),
     (".node_repl_history", "database_connection_url"),

@@ -10577,6 +10577,37 @@ def iter_dbshell_history_targets(home: Path):
         yield candidate
 
 
+def iter_flink_sql_history_targets(home: Path):
+    """Yield the Apache Flink SQL Client command history file.
+
+    Per the Apache Flink SQL Client documentation
+    (verified 2026-12-15), the SQL Client's
+    -hist/--history option names the file the
+    command history is saved into, and when it is
+    not specified one is auto-generated under the
+    user's home directory; the SQL Client source
+    names that default file .flink-sql-history in
+    the home directory. Statements are stored
+    verbatim, so a CREATE TABLE statement typed in
+    a session whose WITH clause carries a connector
+    password -- 'password' = '...' in the jdbc
+    connector properties -- leaves that password in
+    plaintext in that file. No existing target
+    reached it. The password property is caught by
+    the existing generic_assignment pattern; a
+    pre-implementation probe confirmed that pattern
+    fires on such a CREATE TABLE line at this path
+    (and that database_connection_url fires on a
+    jdbc URL with embedded userinfo at this path).
+    No local .flink-sql-history existed on
+    kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    candidate = home / ".flink-sql-history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_python_history_targets(home: Path):
     """Yield the Python interactive interpreter history file.
 
@@ -18686,6 +18717,12 @@ def run(
             targets.extend(dbshell_history_files)
         else:
             print("note: dbshell history not found, skipped", file=sys.stderr)
+    if only in (None, "flink-sql-history"):
+        flink_sql_history_files = list(iter_flink_sql_history_targets(home))
+        if flink_sql_history_files:
+            targets.extend(flink_sql_history_files)
+        else:
+            print("note: flink sql history not found, skipped", file=sys.stderr)
     if only in (None, "python-history"):
         python_history_files = list(iter_python_history_targets(home))
         if python_history_files:
@@ -20538,6 +20575,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("mopidy")
     only_argument.choices.append("mongosh")
     only_argument.choices.append("dbshell-history")
+    only_argument.choices.append("flink-sql-history")
     only_argument.choices.append("python-history")
     only_argument.choices.append("node-history")
     only_argument.choices.append("irb-history")
