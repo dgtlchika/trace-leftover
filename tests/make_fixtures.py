@@ -96,6 +96,8 @@ DUMMIES: dict[str, str] = {
     "r_history_uri_password": "Rl" * 20,
     "r_history_api_key": "Rk" * 20,
     "php_history_uri_password": "Ph" * 20,
+    "fish_history_uri_password": "Fs" * 20,
+    "fish_history_openai_key": "sk-" + "F" * 48,
     "ghci_history_uri_password": "Hc" * 20,
     "ghci_history_api_key": "Ha" * 20,
     "groovysh_history_uri_password": "Gy" * 20,
@@ -3113,6 +3115,28 @@ def build_fixture_home(root: Path) -> dict[str, str]:
             "SELECT 42;\n",
             encoding="utf-8",
         )
+    # --- fish-history (fish-history):
+    # ~/.local/share/fish/fish_history
+    # Per the fish history(1) manual, interactive
+    # commands are logged by default to
+    # $XDG_DATA_HOME/fish/fish_history, so a
+    # command setting an environment variable to a
+    # connection string or an API key leaves the
+    # credential in plaintext there.
+    _hist = root / ".local" / "share" / "fish" / "fish_history"
+    _hist.parent.mkdir(parents=True, exist_ok=True)
+    _hist.write_text(
+        '- cmd: set -gx DATABASE_URL "mysql://tracefixture:'
+        + DUMMIES["fish_history_uri_password"]
+        + '@db.example.invalid:3306/app"\n'
+        "  when: 1700000000\n"
+        '- cmd: set -gx OPENAI_API_KEY "'
+        + DUMMIES["fish_history_openai_key"]
+        + '"\n'
+        "  when: 1700000001\n"
+        "- cmd: echo hello\n",
+        encoding="utf-8",
+    )
     # --- ghci-history (ghci-history):
     # ~/.ghc/ghci_history and
     # ~/.local/share/ghc/ghci_history
@@ -6956,6 +6980,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("sqlite_history", "generic_assignment"),
     (".sqlite_history", "database_connection_url"),
     (".sqlite_history", "generic_assignment"),
+    ("fish_history", "database_connection_url"),
+    ("fish_history", "openai_api_key"),
     ("ghci_history", "database_connection_url"),
     ("ghci_history", "generic_assignment"),
     ("groovysh.history", "database_connection_url"),

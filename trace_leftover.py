@@ -10411,6 +10411,34 @@ def iter_sqlite_history_targets(home: Path):
             yield candidate
 
 
+def iter_fish_history_targets(home: Path):
+    """Yield the fish shell command history file.
+
+    Per the fish history(1) manual page's
+    "Customizing the name of the history file"
+    section (verified 2026-12-14), by default
+    interactive commands are logged to
+    $XDG_DATA_HOME/fish/fish_history, which is
+    typically ~/.local/share/fish/fish_history,
+    in plaintext, exactly as entered. A command
+    that carries a credential -- setting an
+    environment variable to a connection string
+    with an embedded password, or to an API key --
+    therefore leaves the credential in plaintext
+    in that file. No existing target reached
+    ~/.local/share/fish/fish_history. A
+    pre-implementation probe confirmed the
+    existing database_connection_url and
+    openai_api_key patterns are the ones that fire
+    on such lines. Only the documented default
+    location is scanned; named history sessions
+    (the fish_history variable) are out of scope.
+    """
+    candidate = home / ".local" / "share" / "fish" / "fish_history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_ghci_history_targets(home: Path):
     """Yield the GHCi (Haskell) history files.
 
@@ -17464,6 +17492,12 @@ def run(
             targets.extend(sqlite_history_files)
         else:
             print("note: sqlite history not found, skipped", file=sys.stderr)
+    if only in (None, "fish-history"):
+        fish_history_files = list(iter_fish_history_targets(home))
+        if fish_history_files:
+            targets.extend(fish_history_files)
+        else:
+            print("note: fish history not found, skipped", file=sys.stderr)
     if only in (None, "ghci-history"):
         ghci_history_files = list(iter_ghci_history_targets(home))
         if ghci_history_files:
@@ -19146,6 +19180,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("r-history")
     only_argument.choices.append("pry-history")
     only_argument.choices.append("sqlite-history")
+    only_argument.choices.append("fish-history")
     only_argument.choices.append("ghci-history")
     only_argument.choices.append("groovysh-history")
     only_argument.choices.append("php-history")
