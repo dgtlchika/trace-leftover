@@ -11700,6 +11700,39 @@ def iter_trino_history_targets(home: Path):
         yield candidate
 
 
+
+def iter_presto_history_targets(home: Path):
+    """Yield the Presto CLI command history file.
+
+    Per the Presto release notes for release 0.208
+    (prestodb.io/docs/current/release/release-0.208.html,
+    verified 2026-12-15), the CLI keeps a history file
+    whose location the PRESTO_HISTORY_FILE environment
+    variable can override; the default location is
+    ~/.presto_history in the user's home directory, and
+    the CLI keeps a history of previously used commands
+    there. The history saves executed lines, so a
+    statement typed in a session such as CREATE CATALOG
+    name USING postgresql WITH
+    ("connection-password" = 'password') -- the dynamic
+    catalog creation shape whose connector properties
+    carry the backing store's password as a plaintext
+    string literal -- leaves that password in plaintext
+    in that file. No existing target reached that path
+    (the separate trino-history target covers the Trino
+    CLI's ~/.trino_history only). A pre-implementation
+    probe confirmed the existing generic_assignment
+    pattern fires on such a line at that path (1 hit),
+    so no dedicated pattern was added. Only the
+    documented default history path is scanned. No
+    local .presto_history existed on kohaku-01, so the
+    fixture layout is documentation-based.
+    """
+    candidate = home / ".presto_history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_mysqlsh_history_targets(home: Path):
     """Yield the MySQL Shell SQL-mode history files.
 
@@ -18595,6 +18628,12 @@ def run(
             targets.extend(trino_history_files)
         else:
             print("note: trino history not found, skipped", file=sys.stderr)
+    if only in (None, "presto-history"):
+        presto_history_files = list(iter_presto_history_targets(home))
+        if presto_history_files:
+            targets.extend(presto_history_files)
+        else:
+            print("note: presto history not found, skipped", file=sys.stderr)
     if only in (None, "mysqlsh-history"):
         mysqlsh_history_files = list(iter_mysqlsh_history_targets(home))
         if mysqlsh_history_files:
@@ -20193,6 +20232,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("vsql-history")
     only_argument.choices.append("cockroach-history")
     only_argument.choices.append("trino-history")
+    only_argument.choices.append("presto-history")
     only_argument.choices.append("mysqlsh-history")
     only_argument.choices.append("influx-history")
     only_argument.choices.append("spotifyd")

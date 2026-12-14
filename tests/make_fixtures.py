@@ -177,6 +177,7 @@ DUMMIES: dict[str, str] = {
     "vsql_history_password": "Vs" * 20,
     "cockroach_history_password": "Cr" * 20,
     "trino_history_password": "Tr" * 20,
+    "presto_history_password": "Pr" * 20,
     "influx_history_password": "Ix" * 20,
     "mysqlsh_history_password": "Ms" * 20,
     "sabnzbd_api_key": "5ab" + "cd" * 14 + "e",
@@ -3978,6 +3979,22 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "SELECT 42;\n",
         encoding="utf-8",
     )
+    # --- presto-history (presto-history): ~/.presto_history
+    # Per the Presto release notes (release 0.208), the
+    # CLI history file defaults to ~/.presto_history
+    # (PRESTO_HISTORY_FILE can override it), and CREATE
+    # CATALOG ... WITH ("connection-password" = '...')
+    # statements typed in a session leave the password
+    # there.
+    (root / ".presto_history").write_text(
+        "CREATE CATALOG fixture USING postgresql WITH "
+        "(\"connection-url\" = 'jdbc:postgresql://db.example.invalid:5432/app', "
+        "\"connection-password\" = '"
+        + DUMMIES["presto_history_password"]
+        + "');\n"
+        "SELECT 42;\n",
+        encoding="utf-8",
+    )
     # --- mysqlsh-history (mysqlsh-history): ~/.mysqlsh/history.sql
     # Per the MySQL Shell documentation, the Shell history
     # is kept under ~/.mysqlsh/ split by language, and
@@ -7539,6 +7556,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".influx_history", "fetchmail_password"),
     (".cockroachsql_history", "fetchmail_password"),
     (".trino_history", "generic_assignment"),
+    (".presto_history", "generic_assignment"),
     ("history.sql", "mysql_identified_by"),
     ("cqlsh_history", "cqlsh_with_password"),
     ("cqlsh_history", "generic_assignment"),

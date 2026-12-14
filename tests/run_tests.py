@@ -3936,6 +3936,40 @@ def test_trino_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_presto_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        hist = home / ".presto_history"
+        hist.write_text(
+            "CREATE CATALOG fixture USING postgresql WITH "
+            "(\"connection-url\" = 'jdbc:postgresql://db.example.invalid:5432/app', "
+            "\"connection-password\" = '"
+            + DUMMIES["presto_history_password"]
+            + "');\n"
+            "SELECT 42;\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "presto-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only presto-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("presto-history detects the connection-password value", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == ".presto_history" for f in matches))
+        check("presto-history values are masked", DUMMIES["presto_history_password"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(home / ".presto_history.broken")
+        broken = run_cli(home, "--only", "presto-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking presto-history path removes the expected pairs",
+              (before - after) == {(".presto_history", "generic_assignment")})
+        check("breaking presto-history path makes --only presto-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_mysqlsh_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -4668,6 +4702,7 @@ def main() -> int:
     test_vsql_history()
     test_cockroach_history()
     test_trino_history()
+    test_presto_history()
     test_mysqlsh_history()
     test_influx_history()
     test_spotifyd()
