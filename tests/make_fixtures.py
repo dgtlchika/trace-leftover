@@ -183,6 +183,7 @@ DUMMIES: dict[str, str] = {
     "utop_history_password": "Ut" * 20,
     "guile_history_password": "Gu" * 20,
     "pgcli_history_password": "Pg" * 20,
+    "mycli_history_password": "Mh" * 20,
     "influx_history_password": "Ix" * 20,
     "mysqlsh_history_password": "Ms" * 20,
     "sabnzbd_api_key": "5ab" + "cd" * 14 + "e",
@@ -4066,6 +4067,16 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "SELECT 1;\n",
         encoding="utf-8",
     )
+    # --- mycli-history (mycli-history): ~/.mycli-history
+    # Per the mycli configuration documentation, the
+    # sample config shows history_file = ~/.mycli-history;
+    # CREATE USER ... IDENTIFIED BY statements typed in
+    # a session leave the password there.
+    (root / ".mycli-history").write_text(
+        "CREATE USER fixture IDENTIFIED BY '" + DUMMIES["mycli_history_password"] + "';\n"
+        "SELECT 1;\n",
+        encoding="utf-8",
+    )
     # --- mysqlsh-history (mysqlsh-history): ~/.mysqlsh/history.sql
     # Per the MySQL Shell documentation, the Shell history
     # is kept under ~/.mysqlsh/ split by language, and
@@ -7634,6 +7645,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".utop-history", "generic_assignment"),
     (".guile_history", "fetchmail_password"),
     ("history", "fetchmail_password"),
+    (".mycli-history", "mysql_identified_by"),
     ("utop-history", "generic_assignment"),
     ("history.sql", "mysql_identified_by"),
     ("cqlsh_history", "cqlsh_with_password"),

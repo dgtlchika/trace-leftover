@@ -6903,7 +6903,7 @@ def scan_bytes(
             continue
         if name == "semgrep_guardian_oauth_token" and path != ".semgrep/guardian.yml":
             continue
-        if name == "mysql_identified_by" and path not in (".mysql_history", ".mariadb_history", ".clickhouse-client-history", ".vsql_history", ".vsql_hist", ".mysqlsh/history.sql", ".mysqlsh/history"):
+        if name == "mysql_identified_by" and path not in (".mysql_history", ".mariadb_history", ".clickhouse-client-history", ".vsql_history", ".vsql_hist", ".mysqlsh/history.sql", ".mysqlsh/history", ".mycli-history"):
             continue
         if name == "pgservice_password" and path not in (".pg_service.conf", "AppData/Roaming/postgresql/.pg_service.conf"):
             continue
@@ -11860,6 +11860,42 @@ def iter_guile_history_targets(home: Path):
     if candidate.is_file():
         yield candidate
 
+
+
+def iter_mycli_history_targets(home: Path):
+    """Yield the mycli command history file.
+
+    Per the mycli configuration documentation
+    (mycli.net/config, verified 2026-12-15), the
+    sample configuration shows ``history_file =
+    ~/.mycli-history`` as the interactive query
+    history location (the MYCLI_HISTFILE environment
+    variable names the same default in the source).
+    The file saves the queries entered in the REPL
+    verbatim, so a statement typed in a session such
+    as CREATE USER fixture IDENTIFIED BY '...' -- the
+    MySQL user-management shape, with the password as
+    a plaintext string literal (ALTER USER uses the
+    same IDENTIFIED BY shape) -- leaves that password
+    in plaintext in the history file. The existing
+    mycli target only reaches the configuration files
+    ~/.myclirc and ~/.config/mycli/myclirc, not this
+    history file. A pre-implementation probe confirmed
+    no pattern fires on IDENTIFIED BY lines at that
+    path (the mysql_identified_by guard admitted the
+    earlier history paths only), so this target reuses
+    the dedicated mysql_identified_by pattern, whose
+    regex already covers the IDENTIFIED BY '...' shape,
+    with its scan_bytes guard extended to
+    .mycli-history. Only the documented default
+    history path is scanned (a user-configured
+    history_file override is out of scope). No local
+    mycli history existed on kohaku-01, so the fixture
+    layout is documentation-based.
+    """
+    candidate = home / ".mycli-history"
+    if candidate.is_file():
+        yield candidate
 
 
 def iter_pgcli_history_targets(home: Path):
@@ -18825,6 +18861,12 @@ def run(
             targets.extend(pgcli_history_files)
         else:
             print("note: pgcli history not found, skipped", file=sys.stderr)
+    if only in (None, "mycli-history"):
+        mycli_history_files = list(iter_mycli_history_targets(home))
+        if mycli_history_files:
+            targets.extend(mycli_history_files)
+        else:
+            print("note: mycli history not found, skipped", file=sys.stderr)
     if only in (None, "mysqlsh-history"):
         mysqlsh_history_files = list(iter_mysqlsh_history_targets(home))
         if mysqlsh_history_files:
@@ -20429,6 +20471,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("utop-history")
     only_argument.choices.append("guile-history")
     only_argument.choices.append("pgcli-history")
+    only_argument.choices.append("mycli-history")
     only_argument.choices.append("mysqlsh-history")
     only_argument.choices.append("influx-history")
     only_argument.choices.append("spotifyd")
