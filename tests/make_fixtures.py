@@ -93,6 +93,8 @@ DUMMIES: dict[str, str] = {
     "irb_history_api_key": "Rk" * 20,
     "julia_history_uri_password": "Jl" * 20,
     "julia_history_api_key": "Jk" * 20,
+    "r_history_uri_password": "Rl" * 20,
+    "r_history_api_key": "Rk" * 20,
     "node_history_uri_password": "Nd" * 20,
     "node_history_api_key": "Nk" * 20,
     "python_history_uri_password": "Py" * 20,
@@ -3061,6 +3063,23 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "const API_KEY = '"
         + DUMMIES["node_history_api_key"]
         + "'\n"
+        "1 + 1\n",
+        encoding="utf-8",
+    )
+    # --- r-history (r-history): ~/.Rhistory
+    # Per the R documentation, the readline history
+    # mechanism saves session commands verbatim to the
+    # file named by R_HISTFILE (default ".Rhistory"),
+    # so a connection string or an API key assignment
+    # typed at the R prompt leaves the credential in
+    # plaintext there.
+    (root / ".Rhistory").write_text(
+        'conn <- "postgres://tracefixture:'
+        + DUMMIES["r_history_uri_password"]
+        + '@db.example.invalid:5432/app"\n'
+        'API_KEY = "'
+        + DUMMIES["r_history_api_key"]
+        + '"\n'
         "1 + 1\n",
         encoding="utf-8",
     )
@@ -6824,6 +6843,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".python_history", "generic_assignment"),
     (".node_repl_history", "database_connection_url"),
     (".node_repl_history", "generic_assignment"),
+    (".Rhistory", "database_connection_url"),
+    (".Rhistory", "generic_assignment"),
     ("repl_history.jl", "database_connection_url"),
     ("repl_history.jl", "generic_assignment"),
     (".irb_history", "database_connection_url"),

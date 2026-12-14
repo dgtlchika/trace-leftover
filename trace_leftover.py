@@ -10329,6 +10329,34 @@ def iter_julia_history_targets(home: Path):
         yield candidate
 
 
+def iter_r_history_targets(home: Path):
+    """Yield the R interactive-session history file.
+
+    Per the R documentation for loadhistory/savehistory
+    (utils package, verified 2026-12-14), on Unix-alikes
+    the readline history mechanism is controlled by
+    R_HISTFILE, whose default value is ".Rhistory", and
+    the history is loaded/saved at the beginning/end of
+    a session when requested; commands are stored
+    verbatim. When R is started from the home directory
+    (the common case) that file is ~/.Rhistory. A
+    connection string with an embedded password or an
+    API key assignment typed at the R prompt therefore
+    leaves the credential in plaintext there. No
+    existing target reached ~/.Rhistory. A
+    pre-implementation probe confirmed the existing
+    database_connection_url and generic_assignment
+    patterns are the ones that fire on such lines.
+    Only the documented default filename at the home
+    directory is scanned (R_HISTFILE overrides and
+    per-working-directory .Rhistory files are out of
+    scope).
+    """
+    candidate = home / ".Rhistory"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_psql_targets(home: Path):
     """Yield the psql command history file.
 
@@ -17284,6 +17312,12 @@ def run(
             targets.extend(julia_history_files)
         else:
             print("note: julia repl history not found, skipped", file=sys.stderr)
+    if only in (None, "r-history"):
+        r_history_files = list(iter_r_history_targets(home))
+        if r_history_files:
+            targets.extend(r_history_files)
+        else:
+            print("note: r history not found, skipped", file=sys.stderr)
     if only in (None, "psql"):
         psql_files = list(iter_psql_targets(home))
         if psql_files:
@@ -18945,6 +18979,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("node-history")
     only_argument.choices.append("irb-history")
     only_argument.choices.append("julia-history")
+    only_argument.choices.append("r-history")
     only_argument.choices.append("psql")
     only_argument.choices.append("redis-cli")
     only_argument.choices.append("bazaar")
