@@ -2085,6 +2085,41 @@ def test_flink_sql_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_impala_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        hist = home / ".impalahistory"
+        hist.write_text(
+            "CREATE EXTERNAL TABLE t (id INT) STORED BY JDBC "
+            "TBLPROPERTIES ('database.type' = 'POSTGRESQL', "
+            "'jdbc.url' = 'jdbc:postgresql://db.example.invalid:5432/app', "
+            "'jdbc.user' = 'fixtureuser', 'jdbc.password' = '"
+            + DUMMIES["impala_history_password"]
+            + "');\n"
+            "SELECT * FROM t;\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "impala-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only impala-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("impala-history detects the jdbc password", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == ".impalahistory" for f in matches))
+        check("impala-history values are masked", DUMMIES["impala_history_password"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(home / ".impalahistory.broken")
+        broken = run_cli(home, "--only", "impala-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking impala-history path removes the expected pairs",
+              (before - after) == {(".impalahistory", "generic_assignment")})
+        check("breaking impala-history path makes --only impala-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_python_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -4986,6 +5021,7 @@ def main() -> int:
     test_mongosh()
     test_dbshell_history()
     test_flink_sql_history()
+    test_impala_history()
     test_python_history()
     test_node_history()
     test_pry_history()

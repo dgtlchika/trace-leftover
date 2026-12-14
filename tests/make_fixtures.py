@@ -90,6 +90,7 @@ DUMMIES: dict[str, str] = {
     "mongosh_uri_password": "Mo" * 20,
     "dbshell_uri_password": "Db" * 20,
     "flink_sql_history_password": "Fk" * 20,
+    "impala_history_password": "Ip" * 20,
     "psql_uri_password": "Ps" * 20,
     "irb_history_uri_password": "Rb" * 20,
     "irb_history_api_key": "Rk" * 20,
@@ -3342,6 +3343,22 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "'url' = 'jdbc:postgresql://db.example.invalid:5432/app', "
         "'username' = 'fixtureuser', 'password' = '"
         + DUMMIES["flink_sql_history_password"]
+        + "');\n",
+        encoding="utf-8",
+    )
+    # --- impala-history (impala-history): ~/.impalahistory
+    # Per the Apache Impala Shell Command Reference,
+    # the cross-session command history is stored in
+    # ~/.impalahistory, so a CREATE EXTERNAL TABLE
+    # ... STORED BY JDBC TBLPROPERTIES line carrying
+    # a jdbc.password leaves that password in
+    # plaintext there.
+    (root / ".impalahistory").write_text(
+        "CREATE EXTERNAL TABLE t (id INT) STORED BY JDBC "
+        "TBLPROPERTIES ('database.type' = 'POSTGRESQL', "
+        "'jdbc.url' = 'jdbc:postgresql://db.example.invalid:5432/app', "
+        "'jdbc.user' = 'fixtureuser', 'jdbc.password' = '"
+        + DUMMIES["impala_history_password"]
         + "');\n",
         encoding="utf-8",
     )
@@ -7631,6 +7648,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("mongosh_repl_history", "database_connection_url"),
     (".dbshell", "database_connection_url"),
     (".flink-sql-history", "generic_assignment"),
+    (".impalahistory", "generic_assignment"),
     (".python_history", "database_connection_url"),
     (".python_history", "generic_assignment"),
     (".node_repl_history", "database_connection_url"),

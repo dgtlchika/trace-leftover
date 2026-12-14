@@ -10608,6 +10608,36 @@ def iter_flink_sql_history_targets(home: Path):
         yield candidate
 
 
+def iter_impala_history_targets(home: Path):
+    """Yield the Apache Impala shell command history file.
+
+    Per the Apache Impala Shell Command Reference
+    (impala.apache.org, verified 2026-12-15), the
+    shell's history command maintains an enumerated
+    cross-session command history, and that history
+    is stored in the ~/.impalahistory file in the
+    user's home directory. Statements are stored
+    verbatim, so a CREATE EXTERNAL TABLE statement
+    typed in a session whose JDBC TBLPROPERTIES
+    carry a jdbc.password leaves that password in
+    plaintext in that file. The existing impala-shell
+    target reaches only the ~/.impalarc config file,
+    not this history file. The jdbc.password property
+    is caught by the existing generic_assignment
+    pattern; a pre-implementation probe confirmed
+    that pattern fires on such a CREATE EXTERNAL
+    TABLE line at this path (and that
+    database_connection_url fires on a jdbc URL with
+    embedded userinfo at this path), while ordinary
+    statements do not fire. No local .impalahistory
+    existed on kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    candidate = home / ".impalahistory"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_python_history_targets(home: Path):
     """Yield the Python interactive interpreter history file.
 
@@ -18723,6 +18753,12 @@ def run(
             targets.extend(flink_sql_history_files)
         else:
             print("note: flink sql history not found, skipped", file=sys.stderr)
+    if only in (None, "impala-history"):
+        impala_history_files = list(iter_impala_history_targets(home))
+        if impala_history_files:
+            targets.extend(impala_history_files)
+        else:
+            print("note: impala history not found, skipped", file=sys.stderr)
     if only in (None, "python-history"):
         python_history_files = list(iter_python_history_targets(home))
         if python_history_files:
@@ -20576,6 +20612,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("mongosh")
     only_argument.choices.append("dbshell-history")
     only_argument.choices.append("flink-sql-history")
+    only_argument.choices.append("impala-history")
     only_argument.choices.append("python-history")
     only_argument.choices.append("node-history")
     only_argument.choices.append("irb-history")
