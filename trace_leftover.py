@@ -10357,6 +10357,32 @@ def iter_r_history_targets(home: Path):
         yield candidate
 
 
+def iter_php_history_targets(home: Path):
+    """Yield the PHP interactive-shell history file.
+
+    Per the PHP manual's interactive shell page (verified
+    2026-12-14), the CLI SAPI provides an interactive
+    shell via `php -a` when PHP is built with readline,
+    and the shell stores the user's history, saved in
+    the ~/.php_history file (as of PHP 8.4.0 the path
+    can be changed with the PHP_HISTFILE environment
+    variable); inputs are stored verbatim. A connection
+    string with an embedded password or an API key
+    assignment typed at the PHP prompt therefore leaves
+    the credential in plaintext there. No existing
+    target reached ~/.php_history. A pre-implementation
+    probe confirmed the existing
+    database_connection_url and generic_assignment
+    patterns are the ones that fire on such lines.
+    Only the documented default filename at the home
+    directory is scanned (PHP_HISTFILE overrides are
+    out of scope).
+    """
+    candidate = home / ".php_history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_psql_targets(home: Path):
     """Yield the psql command history file.
 
@@ -17318,6 +17344,12 @@ def run(
             targets.extend(r_history_files)
         else:
             print("note: r history not found, skipped", file=sys.stderr)
+    if only in (None, "php-history"):
+        php_history_files = list(iter_php_history_targets(home))
+        if php_history_files:
+            targets.extend(php_history_files)
+        else:
+            print("note: php history not found, skipped", file=sys.stderr)
     if only in (None, "psql"):
         psql_files = list(iter_psql_targets(home))
         if psql_files:
@@ -18980,6 +19012,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("irb-history")
     only_argument.choices.append("julia-history")
     only_argument.choices.append("r-history")
+    only_argument.choices.append("php-history")
     only_argument.choices.append("psql")
     only_argument.choices.append("redis-cli")
     only_argument.choices.append("bazaar")

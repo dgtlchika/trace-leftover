@@ -95,6 +95,8 @@ DUMMIES: dict[str, str] = {
     "julia_history_api_key": "Jk" * 20,
     "r_history_uri_password": "Rl" * 20,
     "r_history_api_key": "Rk" * 20,
+    "php_history_uri_password": "Ph" * 20,
+    "php_history_api_key": "Pk" * 20,
     "node_history_uri_password": "Nd" * 20,
     "node_history_api_key": "Nk" * 20,
     "python_history_uri_password": "Py" * 20,
@@ -3064,6 +3066,22 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + DUMMIES["node_history_api_key"]
         + "'\n"
         "1 + 1\n",
+        encoding="utf-8",
+    )
+    # --- php-history (php-history): ~/.php_history
+    # Per the PHP manual, the interactive shell
+    # (php -a) saves its history verbatim to
+    # ~/.php_history, so a connection string or an
+    # API key assignment typed at the PHP prompt
+    # leaves the credential in plaintext there.
+    (root / ".php_history").write_text(
+        '$dsn = "mysql://tracefixture:'
+        + DUMMIES["php_history_uri_password"]
+        + '@db.example.invalid:3306/app";\n'
+        '$api_key = "'
+        + DUMMIES["php_history_api_key"]
+        + '";\n'
+        "echo 1 + 1;\n",
         encoding="utf-8",
     )
     # --- r-history (r-history): ~/.Rhistory
@@ -6843,6 +6861,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".python_history", "generic_assignment"),
     (".node_repl_history", "database_connection_url"),
     (".node_repl_history", "generic_assignment"),
+    (".php_history", "database_connection_url"),
+    (".php_history", "generic_assignment"),
     (".Rhistory", "database_connection_url"),
     (".Rhistory", "generic_assignment"),
     ("repl_history.jl", "database_connection_url"),
