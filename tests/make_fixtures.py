@@ -111,6 +111,7 @@ DUMMIES: dict[str, str] = {
     "ansible_galaxy_token": "Ga" * 20,
     "pnpm_auth_token": "npm_" + "P" * 36,
     "yarn_auth_token": "npm_" + "Y" * 36,
+    "hexpm_api_key": "9f8e7d6c" * 4,
     "ansible_cfg_token": "Gc" * 20,
     "xonsh_history_uri_password": "Xo" * 20,
     "xonsh_history_api_key": "Xa" * 20,
@@ -2207,6 +2208,23 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (root / ".yarnrc.yml").write_text(
         'npmRegistries:\n  "https://registry.npmjs.org":\n'
         '    npmAuthToken: "' + DUMMIES["yarn_auth_token"] + '"\n',
+        encoding="utf-8",
+    )
+
+    # --- Hex (hexpm): ~/.hex/hex.config + ~/.config/hex/hex.config
+    # Per the Hex team's guidance and the hex_core
+    # CVE-2026-141265 advisory, Hex keeps the API key /
+    # OAuth token in hex.config (Erlang-term map shape).
+    hex_dir = root / ".hex"
+    hex_dir.mkdir(parents=True, exist_ok=True)
+    (hex_dir / "hex.config").write_text(
+        '#{api_key => <<"' + DUMMIES["hexpm_api_key"] + '">>}\n',
+        encoding="utf-8",
+    )
+    hex_cfg_dir = root / ".config" / "hex"
+    hex_cfg_dir.mkdir(parents=True, exist_ok=True)
+    (hex_cfg_dir / "hex.config").write_text(
+        '#{oauth_token => <<"' + DUMMIES["hexpm_api_key"] + '">>}\n',
         encoding="utf-8",
     )
 
@@ -7140,6 +7158,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.yaml", "npm_token"),
     (".yarnrc", "npm_token"),
     (".yarnrc.yml", "npm_token"),
+    ("hex.config", "hexpm_credential"),
     (".ansible.cfg", "generic_assignment"),
     ("cli.yml", "circleci_personal_api_token"),
     ("snyk.json", "snyk_config_api_token"),

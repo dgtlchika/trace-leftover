@@ -2434,6 +2434,47 @@ def test_pnpm() -> None:
               and not json.loads(empty.stdout)["findings"])
 
 
+def test_hexpm() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        hex_dir = home / ".hex"
+        hex_dir.mkdir(parents=True)
+        (hex_dir / "hex.config").write_text(
+            '#{api_key => <<"' + DUMMIES["hexpm_api_key"] + '">>}\n',
+            encoding="utf-8")
+        cfg_dir = home / ".config" / "hex"
+        cfg_dir.mkdir(parents=True)
+        (cfg_dir / "hex.config").write_text(
+            '#{oauth_token => <<"' + DUMMIES["hexpm_api_key"] + '">>}\n',
+            encoding="utf-8")
+        result = run_cli(home, "--only", "hexpm", "--json")
+        if result.returncode not in (0, 1):
+            check("--only hexpm accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        creds = [f for f in findings if f["pattern"] == "hexpm_credential"]
+        check("hexpm detects the .hex and .config/hex credentials",
+              result.returncode == 1 and len(creds) == 2
+              and all(c["count"] == 1 for c in creds))
+        check("hexpm values are masked",
+              DUMMIES["hexpm_api_key"] not in result.stdout)
+        before = {(f["path"], f["pattern"]) for f in findings}
+        (hex_dir / "hex.config").rename(hex_dir / "hex.config.broken")
+        broken = run_cli(home, "--only", "hexpm", "--json")
+        after = {(f["path"], f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking the .hex path removes its expected pair",
+              len(after) == 1
+              and all(pth.endswith(".config/hex/hex.config")
+                      for pth, pat in after if pat == "hexpm_credential")
+              and len(before) > len(after))
+        (cfg_dir / "hex.config").rename(cfg_dir / "hex.config.broken")
+        empty = run_cli(home, "--only", "hexpm", "--json")
+        check("breaking both hexpm paths makes --only hexpm empty",
+              empty.returncode == 0
+              and not json.loads(empty.stdout)["findings"])
+
+
 def test_yarn() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -4211,6 +4252,7 @@ def main() -> int:
     test_bash_history()
     test_pnpm()
     test_yarn()
+    test_hexpm()
     test_ansible()
     test_zsh_history()
     test_xonsh_history()
