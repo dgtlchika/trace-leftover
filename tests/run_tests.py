@@ -2142,6 +2142,55 @@ def test_pry_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_sqlite_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        files = []
+        for hist in (home / ".local" / "state" / "sqlite_history",
+                     home / ".sqlite_history"):
+            hist.parent.mkdir(parents=True, exist_ok=True)
+            hist.write_text(
+                '.open "mysql://tracefixture:'
+                + DUMMIES["sqlite_history_uri_password"]
+                + '@db.example.invalid:3306/app"\n'
+                ".open file:app.db?password="
+                + DUMMIES["sqlite_history_uri_param"]
+                + "\n"
+                "SELECT 42;\n",
+                encoding="utf-8",
+            )
+            files.append(hist)
+        result = run_cli(home, "--only", "sqlite-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only sqlite-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "database_connection_url"]
+        check("sqlite-history detects the connection-string password in both files",
+              result.returncode == 1 and len(matches) == 2
+              and all(m["count"] == 1 for m in matches)
+              and {Path(m["path"]).name for m in matches} == {"sqlite_history", ".sqlite_history"})
+        keys = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("sqlite-history detects the URI password parameter in both files",
+              len(keys) == 2 and all(k["count"] == 1 for k in keys))
+        check("sqlite-history values are masked",
+              DUMMIES["sqlite_history_uri_password"] not in result.stdout
+              and DUMMIES["sqlite_history_uri_param"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        for hist in files:
+            hist.rename(hist.with_name(hist.name + ".broken"))
+        broken = run_cli(home, "--only", "sqlite-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking sqlite-history paths removes the expected pairs",
+              (before - after) == {("sqlite_history", "database_connection_url"),
+                                   ("sqlite_history", "generic_assignment"),
+                                   (".sqlite_history", "database_connection_url"),
+                                   (".sqlite_history", "generic_assignment")})
+        check("breaking sqlite-history paths makes --only sqlite-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_php_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -3494,6 +3543,7 @@ def main() -> int:
     test_python_history()
     test_node_history()
     test_pry_history()
+    test_sqlite_history()
     test_php_history()
     test_r_history()
     test_julia_history()

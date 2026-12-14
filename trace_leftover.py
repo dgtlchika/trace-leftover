@@ -10382,6 +10382,35 @@ def iter_pry_history_targets(home: Path):
         yield candidate
 
 
+def iter_sqlite_history_targets(home: Path):
+    """Yield the sqlite3 CLI history files.
+
+    Per the sqlite3(1) man page's HISTORY FILE section
+    (verified 2026-12-14), the sqlite3 shell may save
+    SQL statements and meta-commands entered
+    interactively to a history file: SQLITE_HISTORY if
+    set, otherwise ${XDG_STATE_HOME}/sqlite_history,
+    otherwise ~/.local/state/sqlite_history, with
+    ~/.sqlite_history used as the fallback when the
+    selected file does not exist. Opening a database
+    through a URI at the prompt (for example .open
+    with a connection URI carrying a password, or a
+    file: URI with a password parameter) therefore
+    leaves the credential in plaintext in one of those
+    files. No existing target reached either location.
+    A pre-implementation probe confirmed the existing
+    database_connection_url and generic_assignment
+    patterns are the ones that fire on such lines.
+    The SQLITE_HISTORY override itself is out of
+    scope; both documented default locations (the XDG
+    state file and the home fallback) are scanned.
+    """
+    for candidate in (home / ".local" / "state" / "sqlite_history",
+                      home / ".sqlite_history"):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_php_history_targets(home: Path):
     """Yield the PHP interactive-shell history file.
 
@@ -17375,6 +17404,12 @@ def run(
             targets.extend(pry_history_files)
         else:
             print("note: pry history not found, skipped", file=sys.stderr)
+    if only in (None, "sqlite-history"):
+        sqlite_history_files = list(iter_sqlite_history_targets(home))
+        if sqlite_history_files:
+            targets.extend(sqlite_history_files)
+        else:
+            print("note: sqlite history not found, skipped", file=sys.stderr)
     if only in (None, "php-history"):
         php_history_files = list(iter_php_history_targets(home))
         if php_history_files:
@@ -19044,6 +19079,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("julia-history")
     only_argument.choices.append("r-history")
     only_argument.choices.append("pry-history")
+    only_argument.choices.append("sqlite-history")
     only_argument.choices.append("php-history")
     only_argument.choices.append("psql")
     only_argument.choices.append("redis-cli")

@@ -96,6 +96,8 @@ DUMMIES: dict[str, str] = {
     "r_history_uri_password": "Rl" * 20,
     "r_history_api_key": "Rk" * 20,
     "php_history_uri_password": "Ph" * 20,
+    "sqlite_history_uri_password": "Sq" * 20,
+    "sqlite_history_uri_param": "Sp" * 20,
     "pry_history_uri_password": "Py" * 20,
     "pry_history_api_key": "Pa" * 20,
     "php_history_api_key": "Pk" * 20,
@@ -3086,6 +3088,27 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "1 + 1\n",
         encoding="utf-8",
     )
+    # --- sqlite-history (sqlite-history):
+    # ~/.local/state/sqlite_history and ~/.sqlite_history
+    # Per the sqlite3(1) man page's HISTORY FILE
+    # section, the shell saves interactively entered
+    # statements and meta-commands to the XDG state
+    # history file, falling back to ~/.sqlite_history,
+    # so a database opened through a URI carrying a
+    # password leaves the credential in plaintext.
+    for _hist in (root / ".local" / "state" / "sqlite_history",
+                  root / ".sqlite_history"):
+        _hist.parent.mkdir(parents=True, exist_ok=True)
+        _hist.write_text(
+            '.open "mysql://tracefixture:'
+            + DUMMIES["sqlite_history_uri_password"]
+            + '@db.example.invalid:3306/app"\n'
+            ".open file:app.db?password="
+            + DUMMIES["sqlite_history_uri_param"]
+            + "\n"
+            "SELECT 42;\n",
+            encoding="utf-8",
+        )
     # --- php-history (php-history): ~/.php_history
     # Per the PHP manual, the interactive shell
     # (php -a) saves its history verbatim to
@@ -6881,6 +6904,10 @@ EXPECTED: set[tuple[str, str]] = {
     (".node_repl_history", "generic_assignment"),
     (".pry_history", "database_connection_url"),
     (".pry_history", "generic_assignment"),
+    ("sqlite_history", "database_connection_url"),
+    ("sqlite_history", "generic_assignment"),
+    (".sqlite_history", "database_connection_url"),
+    (".sqlite_history", "generic_assignment"),
     (".php_history", "database_connection_url"),
     (".php_history", "generic_assignment"),
     (".Rhistory", "database_connection_url"),
