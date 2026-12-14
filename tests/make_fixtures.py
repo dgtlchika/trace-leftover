@@ -2029,6 +2029,23 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- cbsh (cbsh): ~/.cbsh/config and ~/.cbsh/credentials
+    # The Couchbase Shell config files, whose [[cluster]]
+    # entries hold the cluster password in plaintext TOML.
+    cbsh_dir = root / ".cbsh"
+    cbsh_dir.mkdir(parents=True, exist_ok=True)
+    cbsh_body = (
+        "version = 1\n"
+        + "\n"
+        + "[[cluster]]\n"
+        + 'identifier = "local"\n'
+        + 'connstr = "couchbase://localhost"\n'
+        + 'username = "Administrator"\n'
+        + 'password = "' + DUMMIES["generic_assignment"] + '"\n'
+    )
+    (cbsh_dir / "config").write_text(cbsh_body, encoding="utf-8")
+    (cbsh_dir / "credentials").write_text(cbsh_body, encoding="utf-8")
+
     # --- Snowflake (snowflake):
     # ~/.snowflake/connections.toml. Named connections
     # may hold the account password in this file in

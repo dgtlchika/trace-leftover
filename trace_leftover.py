@@ -13782,6 +13782,31 @@ def iter_okteto_targets(home: Path):
         yield candidate
 
 
+
+def iter_cbsh_targets(home: Path):
+    """Yield the Couchbase Shell (cbsh) config files.
+
+    Per the Couchbase Shell README (github.com/
+    couchbaselabs/couchbase-shell, verified 2026-12-15),
+    cbsh reads its configuration from the dotfile
+    ~/.cbsh/config: a TOML file (version = 1) whose
+    [[cluster]] entries carry the cluster username and
+    password in plaintext. Credentials can also be split
+    into a dedicated credentials file in the same .cbsh
+    directory (~/.cbsh/credentials), in the same TOML
+    format. No existing target reached ~/.cbsh, so a
+    password saved in either file was never scanned.
+    The password value is caught by the existing
+    generic_assignment pattern. No local .cbsh directory
+    existed on kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    for candidate in (home / ".cbsh" / "config",
+                      home / ".cbsh" / "credentials"):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_podman_targets(home: Path):
     """Yield the Podman / containers auth file under the home directory.
 
@@ -17975,6 +18000,12 @@ def run(
             targets.extend(okteto_files)
         else:
             print("note: okteto file not found, skipped", file=sys.stderr)
+    if only in (None, "cbsh"):
+        cbsh_files = list(iter_cbsh_targets(home))
+        if cbsh_files:
+            targets.extend(cbsh_files)
+        else:
+            print("note: cbsh file not found, skipped", file=sys.stderr)
     if only in (None, "podman"):
         podman_files = list(iter_podman_targets(home))
         if podman_files:
@@ -20068,6 +20099,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("bunfig")
     only_argument.choices.append("hasura")
     only_argument.choices.append("okteto")
+    only_argument.choices.append("cbsh")
     only_argument.choices.append("cloudflared")
     only_argument.choices.append("remmina")
     only_argument.choices.append("dbeaver")

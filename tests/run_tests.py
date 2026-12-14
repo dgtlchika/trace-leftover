@@ -4496,6 +4496,41 @@ def test_okteto() -> None:
               and not json.loads(empty.stdout)["findings"])
 
 
+def test_cbsh() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cbsh_dir = home / ".cbsh"
+        cbsh_dir.mkdir(parents=True)
+        cbsh_body = (
+            "version = 1\n"
+            + "\n"
+            + "[[cluster]]\n"
+            + 'identifier = "local"\n'
+            + 'connstr = "couchbase://localhost"\n'
+            + 'username = "Administrator"\n'
+            + 'password = "' + DUMMIES["generic_assignment"] + '"\n'
+        )
+        (cbsh_dir / "config").write_text(cbsh_body, encoding="utf-8")
+        (cbsh_dir / "credentials").write_text(cbsh_body, encoding="utf-8")
+        result = run_cli(home, "--only", "cbsh", "--json")
+        if result.returncode not in (0, 1):
+            check("--only cbsh accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        creds = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("cbsh detects the passwords in ~/.cbsh/config and ~/.cbsh/credentials",
+              result.returncode == 1 and len(creds) == 2
+              and sum(c["count"] for c in creds) == 2)
+        check("cbsh values are masked",
+              DUMMIES["generic_assignment"] not in result.stdout)
+        (cbsh_dir / "config").rename(cbsh_dir / "config.broken")
+        (cbsh_dir / "credentials").rename(cbsh_dir / "credentials.broken")
+        empty = run_cli(home, "--only", "cbsh", "--json")
+        check("breaking the cbsh paths makes --only cbsh empty",
+              empty.returncode == 0
+              and not json.loads(empty.stdout)["findings"])
+
+
 def main() -> int:
     test_kafkactl()
     test_nix()
@@ -4563,6 +4598,7 @@ def main() -> int:
     test_bunfig()
     test_hasura()
     test_okteto()
+    test_cbsh()
     test_ivy_credentials()
     test_leiningen()
     test_ansible()
