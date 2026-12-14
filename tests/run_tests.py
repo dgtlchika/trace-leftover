@@ -3306,6 +3306,38 @@ def test_rediscli() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_iredis_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        hist = home / ".iredis_history"
+        hist.write_text(
+            'AUTH default '
+            + DUMMIES["iredis_history_password"]
+            + '\n'
+            "PING\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "iredis-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only iredis-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "rediscli_auth_password"]
+        check("iredis-history detects the AUTH password", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == ".iredis_history" for f in matches))
+        check("iredis-history values are masked", DUMMIES["iredis_history_password"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(home / ".iredis_history.broken")
+        broken = run_cli(home, "--only", "iredis-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking iredis-history path removes the expected pairs",
+              (before - after) == {(".iredis_history", "rediscli_auth_password")})
+        check("breaking iredis-history path makes --only iredis-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_bazaar() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -4923,6 +4955,7 @@ def main() -> int:
     test_irb_history()
     test_psql()
     test_rediscli()
+    test_iredis_history()
     test_bazaar()
     test_cvs()
     test_flexget()

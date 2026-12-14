@@ -6975,7 +6975,7 @@ def scan_bytes(
             continue
         if name == "poezio_password" and path != ".config/poezio/poezio.cfg":
             continue
-        if name == "rediscli_auth_password" and path != ".rediscli_history":
+        if name == "rediscli_auth_password" and path not in (".rediscli_history", ".iredis_history"):
             continue
         if name == "ansible_galaxy_token" and path != ".ansible/galaxy_token":
             continue
@@ -11202,6 +11202,37 @@ def iter_rediscli_targets(home: Path):
     layout is documentation-based.
     """
     candidate = home / ".rediscli_history"
+    if candidate.is_file():
+        yield candidate
+
+
+def iter_iredis_history_targets(home: Path):
+    """Yield the IRedis command history file.
+
+    Per the IRedis default configuration file
+    (iredis/data/iredisrc in the laixintao/iredis
+    repository, verified 2026-12-15), the
+    history_location setting defaults to
+    ~/.iredis_history. The file saves the commands
+    entered in the interactive client verbatim, so an
+    AUTH command typed in a session -- AUTH
+    [username] password, the Redis authentication
+    shape -- leaves the server password in plaintext
+    in that file. No existing target reached it (the
+    redis-cli target reads ~/.rediscli_history only).
+    The password is caught by the existing
+    rediscli_auth_password pattern, whose scan_bytes
+    path guard is extended to .iredis_history; a
+    pre-implementation probe confirmed no pattern
+    fires on such a line at that path before the
+    change, and that the pattern fires on the same
+    line under .rediscli_history. Only the documented
+    default history path is scanned (a configured
+    history_location override is out of scope). No
+    local iredis history existed on kohaku-01, so the
+    fixture layout is documentation-based.
+    """
+    candidate = home / ".iredis_history"
     if candidate.is_file():
         yield candidate
 
@@ -18756,6 +18787,12 @@ def run(
             targets.extend(rediscli_files)
         else:
             print("note: redis-cli history not found, skipped", file=sys.stderr)
+    if only in (None, "iredis-history"):
+        iredis_history_files = list(iter_iredis_history_targets(home))
+        if iredis_history_files:
+            targets.extend(iredis_history_files)
+        else:
+            print("note: iredis history not found, skipped", file=sys.stderr)
     if only in (None, "bazaar"):
         bazaar_files = list(iter_bazaar_targets(home))
         if bazaar_files:
@@ -20486,6 +20523,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("php-history")
     only_argument.choices.append("psql")
     only_argument.choices.append("redis-cli")
+    only_argument.choices.append("iredis-history")
     only_argument.choices.append("bazaar")
     only_argument.choices.append("cvs")
     only_argument.choices.append("flexget")

@@ -139,6 +139,7 @@ DUMMIES: dict[str, str] = {
     "python_history_uri_password": "Py" * 20,
     "python_history_api_key": "Ph" * 20,
     "rediscli_auth_password": "Re" * 20,
+    "iredis_history_password": "Ih" * 20,
     "bazaar_password": "Bz" * 20,
     "cvs_password": "Cv" * 20,
     "flexget_password": "Fg" * 20,
@@ -3742,6 +3743,17 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (root / ".rediscli_history").write_text(
         'AUTH default '
         + DUMMIES["rediscli_auth_password"]
+        + '\n',
+        encoding="utf-8",
+    )
+    # --- iredis-history (iredis-history): ~/.iredis_history
+    # Per the IRedis default config, history_location
+    # defaults to ~/.iredis_history and commands are
+    # stored verbatim, so an AUTH line leaves the
+    # server password in plain text there.
+    (root / ".iredis_history").write_text(
+        'AUTH default '
+        + DUMMIES["iredis_history_password"]
         + '\n',
         encoding="utf-8",
     )
@@ -7640,6 +7652,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".irb_history", "generic_assignment"),
     (".psql_history", "database_connection_url"),
     (".rediscli_history", "rediscli_auth_password"),
+    (".iredis_history", "rediscli_auth_password"),
     ("config.yml", "generic_assignment"),
     (".duckdb_history", "database_connection_url"),
     (".mysql_history", "mysql_identified_by"),
