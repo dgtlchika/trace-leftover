@@ -2317,6 +2317,45 @@ def test_elvish_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_tcsh_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        lines = (
+            'setenv DATABASE_URL postgres://appuser:'
+            + DUMMIES["tcsh_history_uri_password"]
+            + '@db.example.invalid:5432/app\n'
+            'set API_KEY = "'
+            + DUMMIES["tcsh_history_api_key"]
+            + '"\n'
+            "ls\n"
+        )
+        (home / ".history").write_text(lines, encoding="utf-8")
+        result = run_cli(home, "--only", "tcsh-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only tcsh-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "database_connection_url"]
+        check("tcsh-history detects the connection-string password",
+              result.returncode == 1 and len(matches) == 1
+              and all(m["count"] == 1 for m in matches))
+        keys = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("tcsh-history detects the API key assignment",
+              len(keys) == 1 and all(k["count"] == 1 for k in keys))
+        check("tcsh-history values are masked",
+              DUMMIES["tcsh_history_uri_password"] not in result.stdout
+              and DUMMIES["tcsh_history_api_key"] not in result.stdout)
+        before = {(f["path"], f["pattern"]) for f in findings}
+        (home / ".history").rename(home / ".history.broken")
+        broken = run_cli(home, "--only", "tcsh-history", "--json")
+        after = {(f["path"], f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking tcsh-history path removes the expected pairs",
+              len(before - after) == 2)
+        check("breaking tcsh-history path makes --only tcsh-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_xonsh_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -3975,6 +4014,7 @@ def main() -> int:
     test_fish_history()
     test_nushell_history()
     test_elvish_history()
+    test_tcsh_history()
     test_xonsh_history()
     test_powershell_history()
     test_ipython_history()

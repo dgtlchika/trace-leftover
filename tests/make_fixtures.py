@@ -102,6 +102,8 @@ DUMMIES: dict[str, str] = {
     "nushell_history_api_key": "Na" * 20,
     "elvish_history_uri_password": "El" * 20,
     "elvish_history_api_key": "Ea" * 20,
+    "tcsh_history_uri_password": "Tc" * 20,
+    "tcsh_history_api_key": "Ta" * 20,
     "xonsh_history_uri_password": "Xo" * 20,
     "xonsh_history_api_key": "Xa" * 20,
     "powershell_history_uri_password": "Ph" * 20,
@@ -3190,6 +3192,23 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + '@db.example.invalid:5432/app\n'
         'var API_KEY = "'
         + DUMMIES["elvish_history_api_key"]
+        + '"\n'
+        "ls\n",
+        encoding="utf-8",
+    )
+    # --- tcsh-history (tcsh-history):
+    # ~/.history
+    # Per the tcsh(1) manual page, tcsh keeps its
+    # command history in the histfile, which defaults
+    # to ~/.history, so a connection string or an API
+    # key typed at the tcsh prompt leaves the
+    # credential there.
+    (root / ".history").write_text(
+        'setenv DATABASE_URL postgres://appuser:'
+        + DUMMIES["tcsh_history_uri_password"]
+        + '@db.example.invalid:5432/app\n'
+        'set API_KEY = "'
+        + DUMMIES["tcsh_history_api_key"]
         + '"\n'
         "ls\n",
         encoding="utf-8",
@@ -7148,6 +7167,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("history.sqlite3", "generic_assignment"),
     ("db.bolt", "database_connection_url"),
     ("db.bolt", "generic_assignment"),
+    (".history", "database_connection_url"),
+    (".history", "generic_assignment"),
     ("xonsh-fixture0000.json", "database_connection_url"),
     ("xonsh-fixture0000.json", "generic_assignment"),
     ("xonsh-history.sqlite", "database_connection_url"),
