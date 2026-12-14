@@ -2434,6 +2434,47 @@ def test_pnpm() -> None:
               and not json.loads(empty.stdout)["findings"])
 
 
+def test_leiningen() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        lein_dir = home / ".lein"
+        lein_dir.mkdir(parents=True)
+        (lein_dir / "profiles.clj").write_text(
+            '{:auth {:repository-auth {#"https://repo.example.com/"\n'
+            ' {:username "deploy-user" :password "'
+            + DUMMIES["leiningen_password"] + '"}}}}\n',
+            encoding="utf-8")
+        (lein_dir / "credentials.clj").write_text(
+            '{#"blueant" {:password "' + DUMMIES["leiningen_password"]
+            + '"}}\n',
+            encoding="utf-8")
+        result = run_cli(home, "--only", "leiningen", "--json")
+        if result.returncode not in (0, 1):
+            check("--only leiningen accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        creds = [f for f in findings if f["pattern"] == "leiningen_credential"]
+        check("leiningen detects the profiles.clj and credentials.clj passwords",
+              result.returncode == 1 and len(creds) == 2
+              and all(c["count"] == 1 for c in creds))
+        check("leiningen values are masked",
+              DUMMIES["leiningen_password"] not in result.stdout)
+        before = {(f["path"], f["pattern"]) for f in findings}
+        (lein_dir / "profiles.clj").rename(lein_dir / "profiles.clj.broken")
+        broken = run_cli(home, "--only", "leiningen", "--json")
+        after = {(f["path"], f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking the profiles.clj path removes its expected pair",
+              ("profiles.clj", "leiningen_credential") not in
+              {(Path(p).name, pat) for p, pat in after}
+              and len(before) > len(after))
+        (lein_dir / "credentials.clj").rename(lein_dir / "credentials.clj.broken")
+        empty = run_cli(home, "--only", "leiningen", "--json")
+        check("breaking both leiningen paths makes --only leiningen empty",
+              empty.returncode == 0
+              and not json.loads(empty.stdout)["findings"])
+
+
 def test_hexpm() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -4253,6 +4294,7 @@ def main() -> int:
     test_pnpm()
     test_yarn()
     test_hexpm()
+    test_leiningen()
     test_ansible()
     test_zsh_history()
     test_xonsh_history()

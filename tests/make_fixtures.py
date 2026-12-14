@@ -112,6 +112,7 @@ DUMMIES: dict[str, str] = {
     "pnpm_auth_token": "npm_" + "P" * 36,
     "yarn_auth_token": "npm_" + "Y" * 36,
     "hexpm_api_key": "9f8e7d6c" * 4,
+    "leiningen_password": "Le" * 12,
     "ansible_cfg_token": "Gc" * 20,
     "xonsh_history_uri_password": "Xo" * 20,
     "xonsh_history_api_key": "Xa" * 20,
@@ -2225,6 +2226,26 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     hex_cfg_dir.mkdir(parents=True, exist_ok=True)
     (hex_cfg_dir / "hex.config").write_text(
         '#{oauth_token => <<"' + DUMMIES["hexpm_api_key"] + '">>}\n',
+        encoding="utf-8",
+    )
+
+    # --- Leiningen (leiningen): ~/.lein/profiles.clj + ~/.lein/credentials.clj
+    # Per Leiningen's Deploying Libraries guide, the
+    # :auth profile in profiles.clj holds plaintext
+    # :repository-auth passwords, and credentials.clj is
+    # the plaintext credentials map meant to be encrypted
+    # into credentials.clj.gpg and then deleted.
+    lein_dir = root / ".lein"
+    lein_dir.mkdir(parents=True, exist_ok=True)
+    (lein_dir / "profiles.clj").write_text(
+        '{:user {:plugins []}\n'
+        ' :auth {:repository-auth {#"https://repo.example.com/archiva/"\n'
+        '                        {:username "deploy-user" :password "'
+        + DUMMIES["leiningen_password"] + '"}}}}\n',
+        encoding="utf-8",
+    )
+    (lein_dir / "credentials.clj").write_text(
+        '{#"blueant" {:password "' + DUMMIES["leiningen_password"] + '"}}\n',
         encoding="utf-8",
     )
 
@@ -7159,6 +7180,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".yarnrc", "npm_token"),
     (".yarnrc.yml", "npm_token"),
     ("hex.config", "hexpm_credential"),
+    ("profiles.clj", "leiningen_credential"),
+    ("credentials.clj", "leiningen_credential"),
     (".ansible.cfg", "generic_assignment"),
     ("cli.yml", "circleci_personal_api_token"),
     ("snyk.json", "snyk_config_api_token"),

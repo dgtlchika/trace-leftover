@@ -4982,6 +4982,31 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Leiningen (the Clojure build tool) keeps
+        # private-repository credentials in plaintext in
+        # its user files under ~/.lein: its Deploying
+        # Libraries guide (verified 2026-12-14) documents
+        # the :auth profile in ~/.lein/profiles.clj, whose
+        # :repository-auth map holds :username / :password
+        # pairs in plaintext, and ~/.lein/credentials.clj,
+        # the plaintext credentials map the user is told
+        # to encrypt into credentials.clj.gpg and then
+        # delete -- a leftover plaintext copy is exactly
+        # the residue this tool exists to find. A
+        # pre-implementation probe confirmed the only
+        # existing pattern that fires on the
+        # :password "..." shape is the unrelated
+        # fetchmail_password, so this dedicated pattern
+        # matches the :password / :passphrase string
+        # entry, and the scan_bytes path guard restricts
+        # it to the two documented files.
+        "leiningen_credential",
+        re.compile(
+            rb":(?:password|passphrase)\s+\"([A-Za-z0-9][A-Za-z0-9._\-+/=]{7,})\""
+        ),
+        1,
+    ),
+    (
         # CVS pserver passwords are stored by the
         # client in ~/.cvspass. Per the CVS manual
         # (Concurrent Versions System 1.11.23,
@@ -6956,6 +6981,8 @@ def scan_bytes(
             continue
         if name == "hexpm_credential" and path not in (".hex/hex.config", ".config/hex/hex.config"):
             continue
+        if name == "leiningen_credential" and path not in (".lein/profiles.clj", ".lein/credentials.clj"):
+            continue
         if name == "cvs_password" and path != ".cvspass":
             continue
         if name == "bazaar_password" and path != ".bazaar/authentication.conf":
@@ -8135,6 +8162,31 @@ def iter_pnpm_targets(home: Path):
             candidate = config_dir / name
             if candidate.is_file():
                 yield candidate
+
+
+def iter_leiningen_targets(home: Path):
+    """Yield Leiningen's per-user credential files.
+
+    Per Leiningen's Deploying Libraries guide (verified
+    2026-12-14), Leiningen keeps private-repository
+    credentials in plaintext under ~/.lein: the :auth
+    profile in ~/.lein/profiles.clj holds :repository-auth
+    :username / :password pairs, and ~/.lein/credentials.clj
+    is the plaintext credentials map that the guide tells
+    the user to encrypt into credentials.clj.gpg and then
+    delete (the encrypted .gpg file itself is out of
+    scope). No existing target reached either file. Only
+    the documented home-level files are scanned; the
+    LEIN_HOME override and ~/.lein/profiles.d/ profile
+    fragments are out of scope. No local Leiningen install
+    existed on kohaku-01 (no ~/.lein), so the fixture
+    layout is documentation-based.
+    """
+    lein_dir = home / ".lein"
+    for name in ("profiles.clj", "credentials.clj"):
+        candidate = lein_dir / name
+        if candidate.is_file():
+            yield candidate
 
 
 def iter_hexpm_targets(home: Path):
@@ -17231,6 +17283,12 @@ def run(
             targets.extend(hexpm_files)
         else:
             print("note: hexpm config not found, skipped", file=sys.stderr)
+    if only in (None, "leiningen"):
+        leiningen_files = list(iter_leiningen_targets(home))
+        if leiningen_files:
+            targets.extend(leiningen_files)
+        else:
+            print("note: leiningen config not found, skipped", file=sys.stderr)
     if only in (None, "pypirc"):
         pypirc_files = list(iter_pypirc_targets(home))
         if pypirc_files:
@@ -19683,7 +19741,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     only_argument = parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "cloudmonkey", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pnpm", "yarn", "hexpm", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "ansible", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "aerc", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr", "readarr", "mylar3", "whisparr", "lazylibrarian", "headphones", "sickchill", "couchpotato", "medusa", "plex", "navidrome", "nzbhydra", "autobrr", "notifiarr", "glances", "komga", "listenarr", "jellyseerr", "kavita", "overseerr", "gallerydl", "authinfo", "newsboat", "himalaya", "signal", "borgmatic", "bitcoin", "akamai"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "cloudmonkey", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pnpm", "yarn", "hexpm", "leiningen", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "ansible", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "aerc", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr", "readarr", "mylar3", "whisparr", "lazylibrarian", "headphones", "sickchill", "couchpotato", "medusa", "plex", "navidrome", "nzbhydra", "autobrr", "notifiarr", "glances", "komga", "listenarr", "jellyseerr", "kavita", "overseerr", "gallerydl", "authinfo", "newsboat", "himalaya", "signal", "borgmatic", "bitcoin", "akamai"],
         default=None,
         help="Scan only one agent's records.",
     )
