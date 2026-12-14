@@ -10439,6 +10439,40 @@ def iter_fish_history_targets(home: Path):
         yield candidate
 
 
+def iter_nushell_history_targets(home: Path):
+    """Yield the Nushell command history files.
+
+    Per Nushell's own source for the $nu constant
+    (nu-protocol, verified 2026-12-14), $nu.history-path
+    is the history file inside the Nushell config
+    directory: history.txt when the history
+    file_format is plaintext and history.sqlite3
+    when it is sqlite, and the config directory is
+    the platform config dir plus "nushell"
+    (~/.config/nushell on Linux, ~/Library/
+    Application Support/nushell on macOS).
+    Interactive commands are recorded there exactly
+    as entered, so a command that sets an
+    environment variable to a connection string
+    with an embedded password ($env.DATABASE_URL =
+    "postgres://user:pass@host/db") or to an API
+    key leaves the credential in plaintext in that
+    file. No existing target reached either
+    location. A pre-implementation probe confirmed
+    the existing database_connection_url and
+    generic_assignment patterns are the ones that
+    fire on such lines. Only the documented default
+    locations are scanned; a user-relocated
+    history path is out of scope.
+    """
+    for base in (home / ".config" / "nushell",
+                 home / "Library" / "Application Support" / "nushell"):
+        for name in ("history.txt", "history.sqlite3"):
+            candidate = base / name
+            if candidate.is_file():
+                yield candidate
+
+
 def iter_gdb_history_targets(home: Path):
     """Yield the GDB command history file.
 
@@ -17556,6 +17590,12 @@ def run(
             targets.extend(fish_history_files)
         else:
             print("note: fish history not found, skipped", file=sys.stderr)
+    if only in (None, "nushell-history"):
+        nushell_history_files = list(iter_nushell_history_targets(home))
+        if nushell_history_files:
+            targets.extend(nushell_history_files)
+        else:
+            print("note: nushell history not found, skipped", file=sys.stderr)
     if only in (None, "gdb-history"):
         gdb_history_files = list(iter_gdb_history_targets(home))
         if gdb_history_files:
@@ -19251,6 +19291,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("pry-history")
     only_argument.choices.append("sqlite-history")
     only_argument.choices.append("fish-history")
+    only_argument.choices.append("nushell-history")
     only_argument.choices.append("gdb-history")
     only_argument.choices.append("octave-history")
     only_argument.choices.append("ghci-history")

@@ -98,6 +98,8 @@ DUMMIES: dict[str, str] = {
     "php_history_uri_password": "Ph" * 20,
     "fish_history_uri_password": "Fs" * 20,
     "fish_history_openai_key": "sk-" + "F" * 48,
+    "nushell_history_uri_password": "Ns" * 20,
+    "nushell_history_api_key": "Na" * 20,
     "gdb_history_uri_password": "Gb" * 20,
     "gdb_history_api_key": "Ga" * 20,
     "octave_history_uri_password": "Ov" * 20,
@@ -3141,6 +3143,29 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "- cmd: echo hello\n",
         encoding="utf-8",
     )
+    # --- nushell-history (nushell-history):
+    # ~/.config/nushell/history.txt and
+    # ~/.config/nushell/history.sqlite3
+    # Per Nushell's $nu constant, the history
+    # file lives in the Nushell config directory
+    # as history.txt (plaintext format) or
+    # history.sqlite3 (sqlite format), so a
+    # command setting an environment variable to
+    # a connection string or an API key leaves
+    # the credential in plaintext there.
+    _nudir = root / ".config" / "nushell"
+    _nudir.mkdir(parents=True, exist_ok=True)
+    _nulines = (
+        '$env.DATABASE_URL = "postgres://tracefixture:'
+        + DUMMIES["nushell_history_uri_password"]
+        + '@db.example.invalid:5432/app"\n'
+        '$env.API_KEY = "'
+        + DUMMIES["nushell_history_api_key"]
+        + '"\n'
+        "ls\n"
+    )
+    (_nudir / "history.txt").write_text(_nulines, encoding="utf-8")
+    (_nudir / "history.sqlite3").write_text(_nulines, encoding="utf-8")
     # --- gdb-history (gdb-history):
     # ~/.gdb_history
     # Per the GDB User Manual's Command History
@@ -7024,6 +7049,10 @@ EXPECTED: set[tuple[str, str]] = {
     (".sqlite_history", "generic_assignment"),
     ("fish_history", "database_connection_url"),
     ("fish_history", "openai_api_key"),
+    ("history.txt", "database_connection_url"),
+    ("history.txt", "generic_assignment"),
+    ("history.sqlite3", "database_connection_url"),
+    ("history.sqlite3", "generic_assignment"),
     (".gdb_history", "database_connection_url"),
     (".gdb_history", "generic_assignment"),
     (".octave_hist", "database_connection_url"),
