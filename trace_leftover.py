@@ -8189,6 +8189,41 @@ def iter_leiningen_targets(home: Path):
             yield candidate
 
 
+def iter_coursier_targets(home: Path):
+    """Yield Coursier's per-user credential property files.
+
+    Per Coursier's official Credentials documentation
+    (verified 2026-12-14), credentials for private
+    repositories can be stored in plaintext property
+    files: by default ~/.config/coursier/credentials.properties
+    is read (~/Library/Application Support/Coursier/
+    credentials.properties on macOS), and any .properties
+    files found in the credentials/ subdirectory next to
+    it are also read automatically. Entries are grouped
+    by an arbitrary prefix, with prefix.password holding
+    the plaintext password. No existing target reached
+    either location. A pre-implementation probe confirmed
+    the existing generic_assignment pattern fires on the
+    prefix.password=... entries, so no dedicated pattern
+    is needed. Alternate locations passed via
+    COURSIER_CREDENTIALS / --credential-file and the
+    Scala CLI config file are out of scope. No local
+    Coursier install existed on kohaku-01 (no
+    ~/.config/coursier), so the fixture layout is
+    documentation-based.
+    """
+    for base in (home / ".config" / "coursier",
+                 home / "Library" / "Application Support" / "Coursier"):
+        main = base / "credentials.properties"
+        if main.is_file():
+            yield main
+        cred_dir = base / "credentials"
+        if cred_dir.is_dir():
+            for candidate in sorted(cred_dir.glob("*.properties")):
+                if candidate.is_file():
+                    yield candidate
+
+
 def iter_hexpm_targets(home: Path):
     """Yield Hex's per-user config files.
 
@@ -17289,6 +17324,12 @@ def run(
             targets.extend(leiningen_files)
         else:
             print("note: leiningen config not found, skipped", file=sys.stderr)
+    if only in (None, "coursier"):
+        coursier_files = list(iter_coursier_targets(home))
+        if coursier_files:
+            targets.extend(coursier_files)
+        else:
+            print("note: coursier config not found, skipped", file=sys.stderr)
     if only in (None, "pypirc"):
         pypirc_files = list(iter_pypirc_targets(home))
         if pypirc_files:
@@ -19746,6 +19787,7 @@ def main(argv: list[str] | None = None) -> int:
         help="Scan only one agent's records.",
     )
     only_argument.choices.append("semgrep")
+    only_argument.choices.append("coursier")
     only_argument.choices.append("toot")
     only_argument.choices.append("legendary")
     only_argument.choices.append("obsstudio")

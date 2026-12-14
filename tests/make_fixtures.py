@@ -113,6 +113,7 @@ DUMMIES: dict[str, str] = {
     "yarn_auth_token": "npm_" + "Y" * 36,
     "hexpm_api_key": "9f8e7d6c" * 4,
     "leiningen_password": "Le" * 12,
+    "coursier_password": "Cs" * 13,
     "ansible_cfg_token": "Gc" * 20,
     "xonsh_history_uri_password": "Xo" * 20,
     "xonsh_history_api_key": "Xa" * 20,
@@ -2246,6 +2247,38 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     )
     (lein_dir / "credentials.clj").write_text(
         '{#"blueant" {:password "' + DUMMIES["leiningen_password"] + '"}}\n',
+        encoding="utf-8",
+    )
+
+    # --- Coursier (coursier): ~/.config/coursier/credentials.properties
+    # + ~/.config/coursier/credentials/*.properties
+    # + ~/Library/Application Support/Coursier/credentials.properties
+    # Per Coursier's official Credentials documentation,
+    # the default property file and any .properties files
+    # in the credentials/ subdirectory hold plaintext
+    # prefix.password entries for private repositories.
+    cs_dir = root / ".config" / "coursier"
+    (cs_dir / "credentials").mkdir(parents=True, exist_ok=True)
+    (cs_dir / "credentials.properties").write_text(
+        "simple.username=simple\n"
+        "simple.password=" + DUMMIES["coursier_password"] + "\n"
+        "simple.host=artifacts.simple.com\n"
+        "otherone.username=j\n"
+        "otherone.password=" + DUMMIES["coursier_password"] + "\n"
+        "otherone.host=nexus.other.com\n",
+        encoding="utf-8",
+    )
+    (cs_dir / "credentials" / "extra.properties").write_text(
+        "myrepo.username=myuser\n"
+        "myrepo.password=" + DUMMIES["coursier_password"] + "\n"
+        "myrepo.host=repo.example.com\n",
+        encoding="utf-8",
+    )
+    cs_mac = root / "Library" / "Application Support" / "Coursier"
+    cs_mac.mkdir(parents=True, exist_ok=True)
+    (cs_mac / "credentials.properties").write_text(
+        "simple.password=" + DUMMIES["coursier_password"] + "\n"
+        "simple.host=artifacts.simple.com\n",
         encoding="utf-8",
     )
 
@@ -7182,6 +7215,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("hex.config", "hexpm_credential"),
     ("profiles.clj", "leiningen_credential"),
     ("credentials.clj", "leiningen_credential"),
+    ("credentials.properties", "generic_assignment"),
+    ("extra.properties", "generic_assignment"),
     (".ansible.cfg", "generic_assignment"),
     ("cli.yml", "circleci_personal_api_token"),
     ("snyk.json", "snyk_config_api_token"),

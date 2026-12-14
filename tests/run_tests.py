@@ -2475,6 +2475,55 @@ def test_leiningen() -> None:
               and not json.loads(empty.stdout)["findings"])
 
 
+def test_coursier() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cs_dir = home / ".config" / "coursier"
+        (cs_dir / "credentials").mkdir(parents=True)
+        (cs_dir / "credentials.properties").write_text(
+            "simple.username=simple\n"
+            "simple.password=" + DUMMIES["coursier_password"] + "\n"
+            "simple.host=artifacts.simple.com\n"
+            "otherone.password=" + DUMMIES["coursier_password"] + "\n"
+            "otherone.host=nexus.other.com\n",
+            encoding="utf-8")
+        (cs_dir / "credentials" / "extra.properties").write_text(
+            "myrepo.password=" + DUMMIES["coursier_password"] + "\n"
+            "myrepo.host=repo.example.com\n",
+            encoding="utf-8")
+        cs_mac = home / "Library" / "Application Support" / "Coursier"
+        cs_mac.mkdir(parents=True)
+        (cs_mac / "credentials.properties").write_text(
+            "simple.password=" + DUMMIES["coursier_password"] + "\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "coursier", "--json")
+        if result.returncode not in (0, 1):
+            check("--only coursier accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        creds = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("coursier detects the passwords in all three documented files",
+              result.returncode == 1 and len(creds) == 3
+              and sum(c["count"] for c in creds) == 4)
+        check("coursier values are masked",
+              DUMMIES["coursier_password"] not in result.stdout)
+        (cs_dir / "credentials.properties").rename(
+            cs_dir / "credentials.properties.broken")
+        broken = run_cli(home, "--only", "coursier", "--json")
+        after = [f for f in json.loads(broken.stdout)["findings"]
+                 if f["pattern"] == "generic_assignment"]
+        check("breaking the main credentials.properties path removes its finding",
+              len(after) == 2)
+        (cs_dir / "credentials" / "extra.properties").rename(
+            cs_dir / "credentials" / "extra.properties.broken")
+        (cs_mac / "credentials.properties").rename(
+            cs_mac / "credentials.properties.broken")
+        empty = run_cli(home, "--only", "coursier", "--json")
+        check("breaking all coursier paths makes --only coursier empty",
+              empty.returncode == 0
+              and not json.loads(empty.stdout)["findings"])
+
+
 def test_hexpm() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -4294,6 +4343,7 @@ def main() -> int:
     test_pnpm()
     test_yarn()
     test_hexpm()
+    test_coursier()
     test_leiningen()
     test_ansible()
     test_zsh_history()
