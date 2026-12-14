@@ -110,6 +110,7 @@ DUMMIES: dict[str, str] = {
     "zsh_history_api_key": "Za" * 20,
     "ansible_galaxy_token": "Ga" * 20,
     "pnpm_auth_token": "npm_" + "P" * 36,
+    "yarn_auth_token": "npm_" + "Y" * 36,
     "ansible_cfg_token": "Gc" * 20,
     "xonsh_history_uri_password": "Xo" * 20,
     "xonsh_history_api_key": "Xa" * 20,
@@ -2191,6 +2192,21 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (pnpm_dir / "config.yaml").write_text(
         "_auth:\n  https://registry.npmjs.org:\n    authToken: "
         + DUMMIES["pnpm_auth_token"] + "\n",
+        encoding="utf-8",
+    )
+
+    # --- Yarn (yarn): ~/.yarnrc + ~/.yarnrc.yml
+    # Per Yarn's documentation, Yarn Classic reads
+    # ~/.yarnrc (npmAuthToken setting) and Yarn Berry
+    # reads ~/.yarnrc.yml (npmRegistries npmAuthToken),
+    # both holding the registry token in plaintext.
+    (root / ".yarnrc").write_text(
+        'npmAuthToken "' + DUMMIES["yarn_auth_token"] + '"\n',
+        encoding="utf-8",
+    )
+    (root / ".yarnrc.yml").write_text(
+        'npmRegistries:\n  "https://registry.npmjs.org":\n'
+        '    npmAuthToken: "' + DUMMIES["yarn_auth_token"] + '"\n',
         encoding="utf-8",
     )
 
@@ -7122,6 +7138,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("galaxy_token", "ansible_galaxy_token"),
     ("auth.ini", "npm_token"),
     ("config.yaml", "npm_token"),
+    (".yarnrc", "npm_token"),
+    (".yarnrc.yml", "npm_token"),
     (".ansible.cfg", "generic_assignment"),
     ("cli.yml", "circleci_personal_api_token"),
     ("snyk.json", "snyk_config_api_token"),

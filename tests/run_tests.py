@@ -2434,6 +2434,43 @@ def test_pnpm() -> None:
               and not json.loads(empty.stdout)["findings"])
 
 
+def test_yarn() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        (home / ".yarnrc").write_text(
+            'npmAuthToken "' + DUMMIES["yarn_auth_token"] + '"\n',
+            encoding="utf-8")
+        (home / ".yarnrc.yml").write_text(
+            'npmRegistries:\n  "https://registry.npmjs.org":\n'
+            '    npmAuthToken: "' + DUMMIES["yarn_auth_token"] + '"\n',
+            encoding="utf-8")
+        result = run_cli(home, "--only", "yarn", "--json")
+        if result.returncode not in (0, 1):
+            check("--only yarn accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        toks = [f for f in findings if f["pattern"] == "npm_token"]
+        check("yarn detects the .yarnrc and .yarnrc.yml tokens",
+              result.returncode == 1 and len(toks) == 2
+              and all(t["count"] == 1 for t in toks))
+        check("yarn values are masked",
+              DUMMIES["yarn_auth_token"] not in result.stdout)
+        before = {(f["path"], f["pattern"]) for f in findings}
+        (home / ".yarnrc").rename(home / ".yarnrc.broken")
+        broken = run_cli(home, "--only", "yarn", "--json")
+        after = {(f["path"], f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking the .yarnrc path removes its expected pair",
+              (".yarnrc", "npm_token") not in
+              {(Path(p).name, pat) for p, pat in after}
+              and len(before) > len(after))
+        (home / ".yarnrc.yml").rename(home / ".yarnrc.yml.broken")
+        empty = run_cli(home, "--only", "yarn", "--json")
+        check("breaking both yarn paths makes --only yarn empty",
+              empty.returncode == 0
+              and not json.loads(empty.stdout)["findings"])
+
+
 def test_ansible() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -4173,6 +4210,7 @@ def main() -> int:
     test_tcsh_history()
     test_bash_history()
     test_pnpm()
+    test_yarn()
     test_ansible()
     test_zsh_history()
     test_xonsh_history()
