@@ -13703,6 +13703,34 @@ def iter_dockercfg_targets(home: Path):
         yield candidate
 
 
+def iter_bunfig_targets(home: Path):
+    """Yield the global Bun configuration files (.bunfig.toml).
+
+    Per Bun's bunfig.toml documentation (verified
+    2026-12-15), a global bunfig can live at
+    $HOME/.bunfig.toml or $XDG_CONFIG_HOME/.bunfig.toml
+    (usually ~/.config/.bunfig.toml). Its [install]
+    registry and [install.scopes] entries can hold a
+    private-registry token or username/password in
+    plaintext (the documentation shows the literal
+    token / password forms alongside the $variable
+    reference form). No existing target reached either
+    global file (project-local bunfig.toml files are
+    out of scope), so a token saved in a global bunfig
+    was never scanned. The token and password values
+    are caught by the existing generic_assignment
+    pattern. No local .bunfig.toml existed on
+    kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    for candidate in (
+        home / ".bunfig.toml",
+        home / ".config" / ".bunfig.toml",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_podman_targets(home: Path):
     """Yield the Podman / containers auth file under the home directory.
 
@@ -17878,6 +17906,12 @@ def run(
             targets.extend(dockercfg_files)
         else:
             print("note: dockercfg file not found, skipped", file=sys.stderr)
+    if only in (None, "bunfig"):
+        bunfig_files = list(iter_bunfig_targets(home))
+        if bunfig_files:
+            targets.extend(bunfig_files)
+        else:
+            print("note: bunfig file not found, skipped", file=sys.stderr)
     if only in (None, "podman"):
         podman_files = list(iter_podman_targets(home))
         if podman_files:
@@ -19968,6 +20002,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("uv")
     only_argument.choices.append("dart-pub")
     only_argument.choices.append("dockercfg")
+    only_argument.choices.append("bunfig")
     only_argument.choices.append("cloudflared")
     only_argument.choices.append("remmina")
     only_argument.choices.append("dbeaver")

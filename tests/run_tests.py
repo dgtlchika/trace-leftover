@@ -4405,6 +4405,32 @@ def test_dockercfg() -> None:
               and not json.loads(empty.stdout)["findings"])
 
 
+def test_bunfig() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        (home / ".bunfig.toml").write_text(
+            "[install.scopes]\n"
+            + '  "@myorg" = { token = "' + DUMMIES["generic_assignment"] + '", url = "https://registry.example.com/" }\n'
+            + '  "@other" = { username = "fixtureuser", password = "' + DUMMIES["generic_assignment"] + '", url = "https://registry.example.com/" }\n',
+            encoding="utf-8")
+        result = run_cli(home, "--only", "bunfig", "--json")
+        if result.returncode not in (0, 1):
+            check("--only bunfig accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        creds = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("bunfig detects the token and password in ~/.bunfig.toml",
+              result.returncode == 1 and len(creds) == 1
+              and sum(c["count"] for c in creds) == 2)
+        check("bunfig values are masked",
+              DUMMIES["generic_assignment"] not in result.stdout)
+        (home / ".bunfig.toml").rename(home / ".bunfig.toml.broken")
+        empty = run_cli(home, "--only", "bunfig", "--json")
+        check("breaking the bunfig path makes --only bunfig empty",
+              empty.returncode == 0
+              and not json.loads(empty.stdout)["findings"])
+
+
 def main() -> int:
     test_kafkactl()
     test_nix()
@@ -4469,6 +4495,7 @@ def main() -> int:
     test_uv()
     test_dart_pub()
     test_dockercfg()
+    test_bunfig()
     test_ivy_credentials()
     test_leiningen()
     test_ansible()

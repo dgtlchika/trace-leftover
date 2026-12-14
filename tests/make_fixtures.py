@@ -1983,6 +1983,17 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- bunfig (bunfig): ~/.bunfig.toml
+    # The global Bun configuration file, whose
+    # [install.scopes] entries can hold a private
+    # registry token / password in plaintext.
+    (root / ".bunfig.toml").write_text(
+        "[install.scopes]\n"
+        + '  "@myorg" = { token = "' + DUMMIES["generic_assignment"] + '", url = "https://registry.example.com/" }\n'
+        + '  "@other" = { username = "fixtureuser", password = "' + DUMMIES["generic_assignment"] + '", url = "https://registry.example.com/" }\n',
+        encoding="utf-8",
+    )
+
     # --- Snowflake (snowflake):
     # ~/.snowflake/connections.toml. Named connections
     # may hold the account password in this file in
@@ -7298,6 +7309,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("rclone.conf", "google_oauth_access_token"),
     ("config.json", "docker_registry_auth"),
     (".dockercfg", "docker_registry_auth"),
+    (".bunfig.toml", "generic_assignment"),
     ("auth.json", "docker_registry_auth"),
     ("config.json", "generic_assignment"),
     ("config.json", "twilio_api_key"),
