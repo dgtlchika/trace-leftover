@@ -102,6 +102,8 @@ DUMMIES: dict[str, str] = {
     "nushell_history_api_key": "Na" * 20,
     "elvish_history_uri_password": "El" * 20,
     "elvish_history_api_key": "Ea" * 20,
+    "xonsh_history_uri_password": "Xo" * 20,
+    "xonsh_history_api_key": "Xa" * 20,
     "powershell_history_uri_password": "Ph" * 20,
     "powershell_history_api_key": "Pa" * 20,
     "ipython_history_uri_password": "Ip" * 20,
@@ -3192,6 +3194,30 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "ls\n",
         encoding="utf-8",
     )
+    # --- xonsh-history (xonsh-history):
+    # ~/.local/share/xonsh/history_json/xonsh-*.json and
+    # ~/.local/share/xonsh/xonsh-history.sqlite
+    # Per the xonsh documentation, xonsh keeps its
+    # command history under $XONSH_DATA_DIR (default
+    # ~/.local/share/xonsh): the JSON backend stores
+    # per-session files under history_json/, and the
+    # SQLite backend stores xonsh-history.sqlite, so a
+    # connection string or an API key typed at the
+    # xonsh prompt leaves the credential there.
+    _xodir = root / ".local" / "share" / "xonsh"
+    _xojdir = _xodir / "history_json"
+    _xojdir.mkdir(parents=True, exist_ok=True)
+    _xolines = (
+        'DATABASE_URL = "postgres://user:'
+        + DUMMIES["xonsh_history_uri_password"]
+        + '@db.example.invalid:5432/app"\n'
+        'API_KEY = "'
+        + DUMMIES["xonsh_history_api_key"]
+        + '"\n'
+        "ls\n"
+    )
+    (_xojdir / "xonsh-fixture0000.json").write_text(_xolines, encoding="utf-8")
+    (_xodir / "xonsh-history.sqlite").write_text(_xolines, encoding="utf-8")
     # --- powershell-history (powershell-history):
     # ~/.local/share/powershell/PSReadLine/ConsoleHost_history.txt
     # Per Microsoft's PowerShell documentation,
@@ -7122,6 +7148,10 @@ EXPECTED: set[tuple[str, str]] = {
     ("history.sqlite3", "generic_assignment"),
     ("db.bolt", "database_connection_url"),
     ("db.bolt", "generic_assignment"),
+    ("xonsh-fixture0000.json", "database_connection_url"),
+    ("xonsh-fixture0000.json", "generic_assignment"),
+    ("xonsh-history.sqlite", "database_connection_url"),
+    ("xonsh-history.sqlite", "generic_assignment"),
     ("ConsoleHost_history.txt", "database_connection_url"),
     ("ConsoleHost_history.txt", "generic_assignment"),
     ("history.sqlite", "database_connection_url"),

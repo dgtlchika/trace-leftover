@@ -10503,6 +10503,43 @@ def iter_elvish_history_targets(home: Path):
             yield candidate
 
 
+def iter_xonsh_history_targets(home: Path):
+    """Yield the xonsh shell command history files.
+
+    Per the xonsh documentation (the History tutorial
+    and the xonsh.history.json / xonsh.history.sqlite
+    API docs, verified 2026-12-14), xonsh keeps its
+    command history under $XONSH_DATA_DIR, which
+    defaults to the xonsh directory inside
+    $XDG_DATA_HOME (typically ~/.local/share/xonsh):
+    the JSON backend stores one file per session at
+    history_json/xonsh-{sessionid}.json (older
+    versions placed the xonsh-{sessionid}.json files
+    directly in the data directory), and the SQLite
+    backend stores a single xonsh-history.sqlite
+    file there. Commands are stored as the exact
+    text typed at the prompt, so a connection string
+    with an embedded password, or an API key assigned
+    to a variable, leaves the credential in those
+    files. No existing target reached any of those
+    locations. A pre-implementation probe confirmed
+    the existing database_connection_url and
+    generic_assignment patterns are the ones that
+    fire on such lines. Only the documented default
+    locations are scanned; a relocated XONSH_DATA_DIR
+    or XONSH_HISTORY_FILE is out of scope.
+    """
+    data_dir = home / ".local" / "share" / "xonsh"
+    candidate = data_dir / "xonsh-history.sqlite"
+    if candidate.is_file():
+        yield candidate
+    for directory in (data_dir / "history_json", data_dir):
+        if directory.is_dir():
+            for candidate in sorted(directory.glob("xonsh-*.json")):
+                if candidate.is_file():
+                    yield candidate
+
+
 def iter_powershell_history_targets(home: Path):
     """Yield the PowerShell PSReadLine command history files.
 
@@ -17702,6 +17739,12 @@ def run(
             targets.extend(elvish_history_files)
         else:
             print("note: elvish history not found, skipped", file=sys.stderr)
+    if only in (None, "xonsh-history"):
+        xonsh_history_files = list(iter_xonsh_history_targets(home))
+        if xonsh_history_files:
+            targets.extend(xonsh_history_files)
+        else:
+            print("note: xonsh history not found, skipped", file=sys.stderr)
     if only in (None, "powershell-history"):
         powershell_history_files = list(iter_powershell_history_targets(home))
         if powershell_history_files:
@@ -19411,6 +19454,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("fish-history")
     only_argument.choices.append("nushell-history")
     only_argument.choices.append("elvish-history")
+    only_argument.choices.append("xonsh-history")
     only_argument.choices.append("powershell-history")
     only_argument.choices.append("ipython-history")
     only_argument.choices.append("gdb-history")

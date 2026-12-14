@@ -2317,6 +2317,49 @@ def test_elvish_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_xonsh_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        xodir = home / ".local" / "share" / "xonsh"
+        xojdir = xodir / "history_json"
+        xojdir.mkdir(parents=True)
+        lines = (
+            'DATABASE_URL = "postgres://user:'
+            + DUMMIES["xonsh_history_uri_password"]
+            + '@db.example.invalid:5432/app"\n'
+            'API_KEY = "'
+            + DUMMIES["xonsh_history_api_key"]
+            + '"\n'
+            "ls\n"
+        )
+        (xojdir / "xonsh-fixture0000.json").write_text(lines, encoding="utf-8")
+        (xodir / "xonsh-history.sqlite").write_text(lines, encoding="utf-8")
+        result = run_cli(home, "--only", "xonsh-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only xonsh-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "database_connection_url"]
+        check("xonsh-history detects the connection-string password",
+              result.returncode == 1 and len(matches) == 2
+              and all(m["count"] == 1 for m in matches))
+        keys = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("xonsh-history detects the API key assignment",
+              len(keys) == 2 and all(k["count"] == 1 for k in keys))
+        check("xonsh-history values are masked",
+              DUMMIES["xonsh_history_uri_password"] not in result.stdout
+              and DUMMIES["xonsh_history_api_key"] not in result.stdout)
+        before = {(f["path"], f["pattern"]) for f in findings}
+        xodir.rename(home / ".local" / "share" / "xonsh.broken")
+        broken = run_cli(home, "--only", "xonsh-history", "--json")
+        after = {(f["path"], f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking xonsh-history path removes the expected pairs",
+              len(before - after) == 4)
+        check("breaking xonsh-history path makes --only xonsh-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_powershell_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -3932,6 +3975,7 @@ def main() -> int:
     test_fish_history()
     test_nushell_history()
     test_elvish_history()
+    test_xonsh_history()
     test_powershell_history()
     test_ipython_history()
     test_gdb_history()
