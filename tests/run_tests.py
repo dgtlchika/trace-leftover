@@ -2395,6 +2395,45 @@ def test_bash_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_ansible() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        ansible_dir = home / ".ansible"
+        ansible_dir.mkdir(parents=True)
+        (ansible_dir / "galaxy_token").write_text(
+            DUMMIES["ansible_galaxy_token"] + "\n", encoding="utf-8")
+        (home / ".ansible.cfg").write_text(
+            "[galaxy]\ntoken = " + DUMMIES["ansible_cfg_token"] + "\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "ansible", "--json")
+        if result.returncode not in (0, 1):
+            check("--only ansible accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        toks = [f for f in findings if f["pattern"] == "ansible_galaxy_token"]
+        check("ansible detects the bare galaxy_token file token",
+              result.returncode == 1 and len(toks) == 1
+              and all(t["count"] == 1 for t in toks))
+        cfgs = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("ansible detects the ansible.cfg token line",
+              len(cfgs) == 1 and all(c["count"] == 1 for c in cfgs))
+        check("ansible values are masked",
+              DUMMIES["ansible_galaxy_token"] not in result.stdout
+              and DUMMIES["ansible_cfg_token"] not in result.stdout)
+        before = {(f["path"], f["pattern"]) for f in findings}
+        (ansible_dir / "galaxy_token").rename(ansible_dir / "galaxy_token.broken")
+        broken = run_cli(home, "--only", "ansible", "--json")
+        after = {(f["path"], f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking the galaxy_token path removes its expected pair",
+              len(before - after) == 1)
+        (home / ".ansible.cfg").rename(home / ".ansible.cfg.broken")
+        empty = run_cli(home, "--only", "ansible", "--json")
+        check("breaking both ansible paths makes --only ansible empty",
+              empty.returncode == 0
+              and not json.loads(empty.stdout)["findings"])
+
+
 def test_zsh_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -4094,6 +4133,7 @@ def main() -> int:
     test_elvish_history()
     test_tcsh_history()
     test_bash_history()
+    test_ansible()
     test_zsh_history()
     test_xonsh_history()
     test_powershell_history()

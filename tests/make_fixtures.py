@@ -108,6 +108,8 @@ DUMMIES: dict[str, str] = {
     "bash_history_api_key": "Ba" * 20,
     "zsh_history_uri_password": "Zh" * 20,
     "zsh_history_api_key": "Za" * 20,
+    "ansible_galaxy_token": "Ga" * 20,
+    "ansible_cfg_token": "Gc" * 20,
     "xonsh_history_uri_password": "Xo" * 20,
     "xonsh_history_api_key": "Xa" * 20,
     "powershell_history_uri_password": "Ph" * 20,
@@ -2149,6 +2151,25 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     balena_dir.mkdir(parents=True, exist_ok=True)
     (balena_dir / "token").write_text(
         DUMMIES["jwt_token"] + "\n",
+        encoding="utf-8",
+    )
+
+    # --- Ansible (ansible):
+    # ~/.ansible/galaxy_token + ~/.ansible.cfg
+    # Per Ansible's configuration documentation,
+    # GALAXY_TOKEN_PATH defaults to
+    # ~/.ansible/galaxy_token, a file holding the bare
+    # Galaxy access token in plaintext; the token can
+    # instead sit as a `token = ...` line in the
+    # [galaxy] section of ~/.ansible.cfg.
+    ansible_dir = root / ".ansible"
+    ansible_dir.mkdir(parents=True, exist_ok=True)
+    (ansible_dir / "galaxy_token").write_text(
+        DUMMIES["ansible_galaxy_token"] + "\n",
+        encoding="utf-8",
+    )
+    (root / ".ansible.cfg").write_text(
+        "[galaxy]\ntoken = " + DUMMIES["ansible_cfg_token"] + "\n",
         encoding="utf-8",
     )
 
@@ -7077,6 +7098,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("state.json", "generic_assignment"),
     ("aiven-credentials.json", "generic_assignment"),
     ("token", "jwt"),
+    ("galaxy_token", "ansible_galaxy_token"),
+    (".ansible.cfg", "generic_assignment"),
     ("cli.yml", "circleci_personal_api_token"),
     ("snyk.json", "snyk_config_api_token"),
     ("settings.yml", "semgrep_api_token"),
