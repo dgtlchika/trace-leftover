@@ -10439,6 +10439,36 @@ def iter_fish_history_targets(home: Path):
         yield candidate
 
 
+def iter_gdb_history_targets(home: Path):
+    """Yield the GDB command history file.
+
+    Per the GDB User Manual's Command History
+    section (verified 2026-12-14), GDB reads its
+    command history from, and with `set history
+    save on` writes it back to, the history file
+    named by the GDBHISTFILE environment variable,
+    whose default in current GDB is
+    ~/.gdb_history; commands are kept there in
+    plaintext, exactly as entered. GDB sessions
+    routinely run its embedded Python interpreter
+    and `set environment` / `source` lines, so a
+    connection string with an embedded password
+    or an API key assignment typed in a session
+    therefore leaves the credential in plaintext
+    in that file. No existing target reached
+    ~/.gdb_history. A pre-implementation probe
+    confirmed the existing
+    database_connection_url and
+    generic_assignment patterns are the ones that
+    fire on such lines. Only the default filename
+    at the home directory is scanned; the
+    GDBHISTFILE override is out of scope.
+    """
+    candidate = home / ".gdb_history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_octave_history_targets(home: Path):
     """Yield the GNU Octave command history file.
 
@@ -17526,6 +17556,12 @@ def run(
             targets.extend(fish_history_files)
         else:
             print("note: fish history not found, skipped", file=sys.stderr)
+    if only in (None, "gdb-history"):
+        gdb_history_files = list(iter_gdb_history_targets(home))
+        if gdb_history_files:
+            targets.extend(gdb_history_files)
+        else:
+            print("note: gdb history not found, skipped", file=sys.stderr)
     if only in (None, "octave-history"):
         octave_history_files = list(iter_octave_history_targets(home))
         if octave_history_files:
@@ -19215,6 +19251,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("pry-history")
     only_argument.choices.append("sqlite-history")
     only_argument.choices.append("fish-history")
+    only_argument.choices.append("gdb-history")
     only_argument.choices.append("octave-history")
     only_argument.choices.append("ghci-history")
     only_argument.choices.append("groovysh-history")

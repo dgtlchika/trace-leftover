@@ -98,6 +98,8 @@ DUMMIES: dict[str, str] = {
     "php_history_uri_password": "Ph" * 20,
     "fish_history_uri_password": "Fs" * 20,
     "fish_history_openai_key": "sk-" + "F" * 48,
+    "gdb_history_uri_password": "Gb" * 20,
+    "gdb_history_api_key": "Ga" * 20,
     "octave_history_uri_password": "Ov" * 20,
     "octave_history_api_key": "Oa" * 20,
     "ghci_history_uri_password": "Hc" * 20,
@@ -3137,6 +3139,25 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + '"\n'
         "  when: 1700000001\n"
         "- cmd: echo hello\n",
+        encoding="utf-8",
+    )
+    # --- gdb-history (gdb-history):
+    # ~/.gdb_history
+    # Per the GDB User Manual's Command History
+    # section, GDB's history file defaults to
+    # ~/.gdb_history (GDBHISTFILE), so a
+    # connection string or an API key assignment
+    # typed in a GDB session leaves the
+    # credential in plaintext there.
+    _hist = root / ".gdb_history"
+    _hist.write_text(
+        'conn = "mysql://tracefixture:'
+        + DUMMIES["gdb_history_uri_password"]
+        + '@db.example.invalid:3306/app"\n'
+        'API_KEY = "'
+        + DUMMIES["gdb_history_api_key"]
+        + '"\n'
+        "print(1 + 1)\n",
         encoding="utf-8",
     )
     # --- octave-history (octave-history):
@@ -7003,6 +7024,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".sqlite_history", "generic_assignment"),
     ("fish_history", "database_connection_url"),
     ("fish_history", "openai_api_key"),
+    (".gdb_history", "database_connection_url"),
+    (".gdb_history", "generic_assignment"),
     (".octave_hist", "database_connection_url"),
     (".octave_hist", "generic_assignment"),
     ("ghci_history", "database_connection_url"),
