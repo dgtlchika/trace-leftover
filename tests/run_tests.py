@@ -2475,6 +2475,35 @@ def test_leiningen() -> None:
               and not json.loads(empty.stdout)["findings"])
 
 
+def test_ivy_credentials() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        ivy_dir = home / ".ivy2"
+        ivy_dir.mkdir(parents=True)
+        (ivy_dir / ".credentials").write_text(
+            "realm=Sonatype Nexus Repository Manager\n"
+            "host=nexus.acme.internal\n"
+            "user=jane.doe\n"
+            "password=" + DUMMIES["generic_assignment"] + "\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "ivy-credentials", "--json")
+        if result.returncode not in (0, 1):
+            check("--only ivy-credentials accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        creds = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("ivy-credentials detects the password in ~/.ivy2/.credentials",
+              result.returncode == 1 and len(creds) == 1
+              and sum(c["count"] for c in creds) == 1)
+        check("ivy-credentials values are masked",
+              DUMMIES["generic_assignment"] not in result.stdout)
+        (ivy_dir / ".credentials").rename(ivy_dir / ".credentials.broken")
+        empty = run_cli(home, "--only", "ivy-credentials", "--json")
+        check("breaking the .ivy2/.credentials path makes --only ivy-credentials empty",
+              empty.returncode == 0
+              and not json.loads(empty.stdout)["findings"])
+
+
 def test_coursier() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -4344,6 +4373,7 @@ def main() -> int:
     test_yarn()
     test_hexpm()
     test_coursier()
+    test_ivy_credentials()
     test_leiningen()
     test_ansible()
     test_zsh_history()

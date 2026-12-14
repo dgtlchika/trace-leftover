@@ -4732,6 +4732,21 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Ivy credentials (ivy-credentials): ~/.ivy2/.credentials
+    # Per the sbt Reference Manual (Publishing / Proxy
+    # Repositories), the credentials file is a properties
+    # file with realm / host / user / password keys at
+    # ~/.ivy2/.credentials (distinct from ~/.sbt/.credentials).
+    ivy_dir = root / ".ivy2"
+    ivy_dir.mkdir(parents=True, exist_ok=True)
+    (ivy_dir / ".credentials").write_text(
+        "realm=Sonatype Nexus Repository Manager\n"
+        "host=nexus.acme.internal\n"
+        "user=jane.doe\n"
+        "password=" + DUMMIES["generic_assignment"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- Cloud Foundry cf CLI (cloudfoundry): ~/.cf/config.json
     # After `cf login`, the CLI saves config.json with the
     # JWT access token (AccessToken, "bearer ...") and the
