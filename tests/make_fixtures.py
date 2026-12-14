@@ -106,6 +106,8 @@ DUMMIES: dict[str, str] = {
     "tcsh_history_api_key": "Ta" * 20,
     "bash_history_uri_password": "Bh" * 20,
     "bash_history_api_key": "Ba" * 20,
+    "zsh_history_uri_password": "Zh" * 20,
+    "zsh_history_api_key": "Za" * 20,
     "xonsh_history_uri_password": "Xo" * 20,
     "xonsh_history_api_key": "Xa" * 20,
     "powershell_history_uri_password": "Ph" * 20,
@@ -3228,6 +3230,25 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + '@db.example.invalid:5432/app\n'
         'export API_KEY="'
         + DUMMIES["bash_history_api_key"]
+        + '"\n'
+        "ls\n",
+        encoding="utf-8",
+    )
+    # --- zsh-history (zsh-history):
+    # ~/.zsh_history
+    # Per the zsh documentation, zsh saves its command
+    # history to HISTFILE, which defaults to
+    # $ZDOTDIR/.zsh_history (ZDOTDIR defaults to $HOME),
+    # so a connection string or an API key typed at the
+    # zsh prompt leaves the credential there. The API
+    # key line below uses the EXTENDED_HISTORY
+    # ': <begin>:<elapsed>;' prefix format.
+    (root / ".zsh_history").write_text(
+        'export DATABASE_URL=postgres://user:'
+        + DUMMIES["zsh_history_uri_password"]
+        + '@db.example.invalid:5432/app\n'
+        ': 1734000001:0;export API_KEY="'
+        + DUMMIES["zsh_history_api_key"]
         + '"\n'
         "ls\n",
         encoding="utf-8",
@@ -7190,6 +7211,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".history", "generic_assignment"),
     (".bash_history", "database_connection_url"),
     (".bash_history", "generic_assignment"),
+    (".zsh_history", "database_connection_url"),
+    (".zsh_history", "generic_assignment"),
     ("xonsh-fixture0000.json", "database_connection_url"),
     ("xonsh-fixture0000.json", "generic_assignment"),
     ("xonsh-history.sqlite", "database_connection_url"),

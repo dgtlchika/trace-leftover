@@ -10555,6 +10555,34 @@ def iter_bash_history_targets(home: Path):
         yield candidate
 
 
+def iter_zsh_history_targets(home: Path):
+    """Yield the zsh command history file.
+
+    Per the zsh documentation (the zshparam manual page's
+    HISTFILE entry and the zshoptions EXTENDED_HISTORY
+    entry, verified 2026-12-14), zsh saves the history
+    to the file named by HISTFILE, which defaults to
+    $ZDOTDIR/.zsh_history, and ZDOTDIR in turn defaults
+    to $HOME, so the default location is ~/.zsh_history.
+    Commands are stored there as the text typed at the
+    prompt (with EXTENDED_HISTORY each line is prefixed
+    with ': <begin>:<elapsed>;'), so a connection string
+    with an embedded password passed to export, or an
+    API key assigned with export, leaves the credential
+    in that file. No existing target reached
+    ~/.zsh_history. A pre-implementation probe confirmed
+    the existing database_connection_url and
+    generic_assignment patterns are the ones that fire
+    on such lines, in both the plain and the
+    EXTENDED_HISTORY formats. Only the documented
+    default location is scanned; HISTFILE and ZDOTDIR
+    overrides are out of scope.
+    """
+    candidate = home / ".zsh_history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_xonsh_history_targets(home: Path):
     """Yield the xonsh shell command history files.
 
@@ -17803,6 +17831,12 @@ def run(
             targets.extend(bash_history_files)
         else:
             print("note: bash history not found, skipped", file=sys.stderr)
+    if only in (None, "zsh-history"):
+        zsh_history_files = list(iter_zsh_history_targets(home))
+        if zsh_history_files:
+            targets.extend(zsh_history_files)
+        else:
+            print("note: zsh history not found, skipped", file=sys.stderr)
     if only in (None, "xonsh-history"):
         xonsh_history_files = list(iter_xonsh_history_targets(home))
         if xonsh_history_files:
@@ -19520,6 +19554,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("elvish-history")
     only_argument.choices.append("tcsh-history")
     only_argument.choices.append("bash-history")
+    only_argument.choices.append("zsh-history")
     only_argument.choices.append("xonsh-history")
     only_argument.choices.append("powershell-history")
     only_argument.choices.append("ipython-history")
