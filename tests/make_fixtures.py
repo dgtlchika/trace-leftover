@@ -178,6 +178,7 @@ DUMMIES: dict[str, str] = {
     "cockroach_history_password": "Cr" * 20,
     "trino_history_password": "Tr" * 20,
     "presto_history_password": "Pr" * 20,
+    "scala_history_password": "Sc" * 20,
     "influx_history_password": "Ix" * 20,
     "mysqlsh_history_password": "Ms" * 20,
     "sabnzbd_api_key": "5ab" + "cd" * 14 + "e",
@@ -3995,6 +3996,20 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "SELECT 42;\n",
         encoding="utf-8",
     )
+    # --- scala-history (scala-history): ~/.scala_history
+    # and ~/.dotty_history
+    # Per the Scala 2 REPL source (FileBackedHistory) the
+    # persistent history defaults to ~/.scala_history, and
+    # the Scala 3 scala(1) man page lists ~/.dotty_history
+    # as the history of lines entered in the REPL; a
+    # val dbPassword = "..." line typed in a session
+    # leaves the secret there.
+    for _scala_hist in (".scala_history", ".dotty_history"):
+        (root / _scala_hist).write_text(
+            "val dbPassword = \"" + DUMMIES["scala_history_password"] + "\"\n"
+            "val greeting = \"hello\"\n",
+            encoding="utf-8",
+        )
     # --- mysqlsh-history (mysqlsh-history): ~/.mysqlsh/history.sql
     # Per the MySQL Shell documentation, the Shell history
     # is kept under ~/.mysqlsh/ split by language, and
@@ -7557,6 +7572,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".cockroachsql_history", "fetchmail_password"),
     (".trino_history", "generic_assignment"),
     (".presto_history", "generic_assignment"),
+    (".scala_history", "generic_assignment"),
+    (".dotty_history", "generic_assignment"),
     ("history.sql", "mysql_identified_by"),
     ("cqlsh_history", "cqlsh_with_password"),
     ("cqlsh_history", "generic_assignment"),

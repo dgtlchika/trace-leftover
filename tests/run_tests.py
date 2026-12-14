@@ -3970,6 +3970,40 @@ def test_presto_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_scala_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        names = (".scala_history", ".dotty_history")
+        for name in names:
+            (home / name).write_text(
+                "val dbPassword = \"" + DUMMIES["scala_history_password"] + "\"\n"
+                "val greeting = \"hello\"\n",
+                encoding="utf-8",
+            )
+        result = run_cli(home, "--only", "scala-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only scala-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("scala-history detects the password value in both history files",
+              result.returncode == 1 and len(matches) == 2
+              and all(m["count"] == 1 for m in matches)
+              and {Path(f["path"]).name for f in matches} == set(names))
+        check("scala-history values are masked", DUMMIES["scala_history_password"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        for name in names:
+            (home / name).rename(home / (name + ".broken"))
+        broken = run_cli(home, "--only", "scala-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking scala-history paths removes the expected pairs",
+              (before - after) == {(".scala_history", "generic_assignment"),
+                                   (".dotty_history", "generic_assignment")})
+        check("breaking scala-history paths makes --only scala-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_mysqlsh_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -4703,6 +4737,7 @@ def main() -> int:
     test_cockroach_history()
     test_trino_history()
     test_presto_history()
+    test_scala_history()
     test_mysqlsh_history()
     test_influx_history()
     test_spotifyd()

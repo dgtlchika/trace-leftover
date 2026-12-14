@@ -11733,6 +11733,38 @@ def iter_presto_history_targets(home: Path):
         yield candidate
 
 
+
+def iter_scala_history_targets(home: Path):
+    """Yield the Scala REPL history files.
+
+    Per the Scala 2 REPL source (FileBackedHistory,
+    verified 2026-12-15), the REPL's persistent history
+    file defaults to .scala_history in the user's home
+    directory, and the Scala 3 (dotty) scala(1) man page
+    lists ~/.dotty_history as the history of the lines
+    entered in the REPL. Both files save the lines typed
+    at the prompt verbatim, so a definition typed in a
+    session such as val dbPassword = "..." -- the shape
+    of an ad-hoc database or API credential kept in a
+    REPL variable while exploring -- leaves that secret
+    in plaintext in the history file. No existing target
+    reached either path. A pre-implementation probe
+    confirmed the existing generic_assignment pattern
+    fires on such a line at both paths (1 hit each), so
+    no dedicated pattern was added. Only the documented
+    default history paths are scanned. No local
+    .scala_history or .dotty_history existed on
+    kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    for candidate in (
+        home / ".scala_history",
+        home / ".dotty_history",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_mysqlsh_history_targets(home: Path):
     """Yield the MySQL Shell SQL-mode history files.
 
@@ -18634,6 +18666,12 @@ def run(
             targets.extend(presto_history_files)
         else:
             print("note: presto history not found, skipped", file=sys.stderr)
+    if only in (None, "scala-history"):
+        scala_history_files = list(iter_scala_history_targets(home))
+        if scala_history_files:
+            targets.extend(scala_history_files)
+        else:
+            print("note: scala history not found, skipped", file=sys.stderr)
     if only in (None, "mysqlsh-history"):
         mysqlsh_history_files = list(iter_mysqlsh_history_targets(home))
         if mysqlsh_history_files:
@@ -20233,6 +20271,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("cockroach-history")
     only_argument.choices.append("trino-history")
     only_argument.choices.append("presto-history")
+    only_argument.choices.append("scala-history")
     only_argument.choices.append("mysqlsh-history")
     only_argument.choices.append("influx-history")
     only_argument.choices.append("spotifyd")
