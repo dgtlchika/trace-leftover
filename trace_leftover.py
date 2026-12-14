@@ -10529,6 +10529,32 @@ def iter_tcsh_history_targets(home: Path):
         yield candidate
 
 
+def iter_bash_history_targets(home: Path):
+    """Yield the Bash command history file.
+
+    Per the GNU Bash Reference Manual (the Bash History
+    Facilities section, verified 2026-12-14), Bash
+    initializes the history list at startup by reading
+    the file named by the HISTFILE variable, whose
+    default is ~/.bash_history, and when a shell with
+    history enabled exits it copies the last $HISTSIZE
+    entries from the history list back to that file.
+    Commands are stored there as the text typed at the
+    prompt, so a connection string with an embedded
+    password passed to export, or an API key assigned
+    with export, leaves the credential in that file.
+    No existing target reached ~/.bash_history. A
+    pre-implementation probe confirmed the existing
+    database_connection_url and generic_assignment
+    patterns are the ones that fire on such lines.
+    Only the documented default location is scanned;
+    a HISTFILE override is out of scope.
+    """
+    candidate = home / ".bash_history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_xonsh_history_targets(home: Path):
     """Yield the xonsh shell command history files.
 
@@ -17771,6 +17797,12 @@ def run(
             targets.extend(tcsh_history_files)
         else:
             print("note: tcsh history not found, skipped", file=sys.stderr)
+    if only in (None, "bash-history"):
+        bash_history_files = list(iter_bash_history_targets(home))
+        if bash_history_files:
+            targets.extend(bash_history_files)
+        else:
+            print("note: bash history not found, skipped", file=sys.stderr)
     if only in (None, "xonsh-history"):
         xonsh_history_files = list(iter_xonsh_history_targets(home))
         if xonsh_history_files:
@@ -19487,6 +19519,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("nushell-history")
     only_argument.choices.append("elvish-history")
     only_argument.choices.append("tcsh-history")
+    only_argument.choices.append("bash-history")
     only_argument.choices.append("xonsh-history")
     only_argument.choices.append("powershell-history")
     only_argument.choices.append("ipython-history")

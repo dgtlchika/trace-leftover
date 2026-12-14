@@ -104,6 +104,8 @@ DUMMIES: dict[str, str] = {
     "elvish_history_api_key": "Ea" * 20,
     "tcsh_history_uri_password": "Tc" * 20,
     "tcsh_history_api_key": "Ta" * 20,
+    "bash_history_uri_password": "Bh" * 20,
+    "bash_history_api_key": "Ba" * 20,
     "xonsh_history_uri_password": "Xo" * 20,
     "xonsh_history_api_key": "Xa" * 20,
     "powershell_history_uri_password": "Ph" * 20,
@@ -3209,6 +3211,23 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + '@db.example.invalid:5432/app\n'
         'set API_KEY = "'
         + DUMMIES["tcsh_history_api_key"]
+        + '"\n'
+        "ls\n",
+        encoding="utf-8",
+    )
+    # --- bash-history (bash-history):
+    # ~/.bash_history
+    # Per the GNU Bash Reference Manual, Bash keeps its
+    # command history in the file named by HISTFILE,
+    # which defaults to ~/.bash_history, so a connection
+    # string or an API key typed at the Bash prompt
+    # leaves the credential there.
+    (root / ".bash_history").write_text(
+        'export DATABASE_URL=postgres://user:'
+        + DUMMIES["bash_history_uri_password"]
+        + '@db.example.invalid:5432/app\n'
+        'export API_KEY="'
+        + DUMMIES["bash_history_api_key"]
         + '"\n'
         "ls\n",
         encoding="utf-8",
@@ -7169,6 +7188,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("db.bolt", "generic_assignment"),
     (".history", "database_connection_url"),
     (".history", "generic_assignment"),
+    (".bash_history", "database_connection_url"),
+    (".bash_history", "generic_assignment"),
     ("xonsh-fixture0000.json", "database_connection_url"),
     ("xonsh-fixture0000.json", "generic_assignment"),
     ("xonsh-history.sqlite", "database_connection_url"),
