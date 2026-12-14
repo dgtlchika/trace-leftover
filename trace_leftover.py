@@ -10253,6 +10253,33 @@ def iter_python_history_targets(home: Path):
         yield candidate
 
 
+def iter_node_history_targets(home: Path):
+    """Yield the Node.js REPL history file.
+
+    Per the Node.js REPL documentation (verified
+    2026-12-14), by default the REPL persists
+    history between sessions by saving inputs to a
+    .node_repl_history file in the user's home
+    directory (NODE_REPL_HISTORY can override the
+    path and NODE_REPL_HISTORY="" disables it).
+    Inputs are stored verbatim, so a connection
+    string with an embedded password assigned at
+    the REPL -- const url =
+    'postgres://user:password@host/db' -- or an API
+    key assigned to a variable leaves the credential
+    in plaintext in that file. No existing target
+    reached ~/.node_repl_history. A
+    pre-implementation probe confirmed the existing
+    database_connection_url and generic_assignment
+    patterns are the ones that fire on such lines.
+    Only the documented default history path is
+    scanned.
+    """
+    candidate = home / ".node_repl_history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_psql_targets(home: Path):
     """Yield the psql command history file.
 
@@ -17190,6 +17217,12 @@ def run(
             targets.extend(python_history_files)
         else:
             print("note: python history not found, skipped", file=sys.stderr)
+    if only in (None, "node-history"):
+        node_history_files = list(iter_node_history_targets(home))
+        if node_history_files:
+            targets.extend(node_history_files)
+        else:
+            print("note: node repl history not found, skipped", file=sys.stderr)
     if only in (None, "psql"):
         psql_files = list(iter_psql_targets(home))
         if psql_files:
@@ -18848,6 +18881,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("mopidy")
     only_argument.choices.append("mongosh")
     only_argument.choices.append("python-history")
+    only_argument.choices.append("node-history")
     only_argument.choices.append("psql")
     only_argument.choices.append("redis-cli")
     only_argument.choices.append("bazaar")

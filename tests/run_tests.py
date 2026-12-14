@@ -2060,6 +2060,47 @@ def test_python_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_node_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        hist = home / ".node_repl_history"
+        hist.write_text(
+            "const conn = 'postgres://tracefixture:"
+            + DUMMIES["node_history_uri_password"]
+            + "@db.example.invalid:5432/app'\n"
+            "const API_KEY = '"
+            + DUMMIES["node_history_api_key"]
+            + "'\n"
+            "1 + 1\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "node-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only node-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "database_connection_url"]
+        check("node-history detects the connection-string password", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == ".node_repl_history" for f in matches))
+        keys = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("node-history detects the API key assignment",
+              len(keys) == 1 and keys[0]["count"] == 1)
+        check("node-history values are masked",
+              DUMMIES["node_history_uri_password"] not in result.stdout
+              and DUMMIES["node_history_api_key"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(home / ".node_repl_history.broken")
+        broken = run_cli(home, "--only", "node-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking node-history path removes the expected pairs",
+              (before - after) == {(".node_repl_history", "database_connection_url"),
+                                   (".node_repl_history", "generic_assignment")})
+        check("breaking node-history path makes --only node-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_psql() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -3242,6 +3283,7 @@ def main() -> int:
     test_mopidy()
     test_mongosh()
     test_python_history()
+    test_node_history()
     test_psql()
     test_rediscli()
     test_bazaar()
