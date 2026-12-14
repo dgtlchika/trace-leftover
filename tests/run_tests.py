@@ -4137,6 +4137,43 @@ def test_pgcli_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_usql_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        hist = home / ".usql_history"
+        hist.write_text(
+            "\\c postgres://fixture:" + DUMMIES["usql_history_password"] + "@db.example.invalid:5432/fixturedb\n"
+            "ALTER USER fixture WITH PASSWORD '" + DUMMIES["usql_history_password"] + "';\n"
+            "SELECT 1;\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "usql-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only usql-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        url_matches = [f for f in findings if f["pattern"] == "database_connection_url"]
+        pw_matches = [f for f in findings if f["pattern"] == "fetchmail_password"]
+        check("usql-history detects the DSN password in the connect line",
+              result.returncode == 1 and len(url_matches) == 1
+              and url_matches[0]["count"] == 1
+              and Path(url_matches[0]["path"]).name == ".usql_history")
+        check("usql-history detects the ALTER USER password in the history file",
+              len(pw_matches) == 1 and pw_matches[0]["count"] == 1
+              and Path(pw_matches[0]["path"]).name == ".usql_history")
+        check("usql-history values are masked", DUMMIES["usql_history_password"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(home / ".usql_history.broken")
+        broken = run_cli(home, "--only", "usql-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking usql-history path removes the expected pairs",
+              (before - after) == {(".usql_history", "database_connection_url"),
+                                   (".usql_history", "fetchmail_password")})
+        check("breaking usql-history path makes --only usql-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_mycli_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -4911,6 +4948,7 @@ def main() -> int:
     test_guile_history()
     test_pgcli_history()
     test_mycli_history()
+    test_usql_history()
     test_mysqlsh_history()
     test_influx_history()
     test_spotifyd()

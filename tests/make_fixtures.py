@@ -184,6 +184,7 @@ DUMMIES: dict[str, str] = {
     "guile_history_password": "Gu" * 20,
     "pgcli_history_password": "Pg" * 20,
     "mycli_history_password": "Mh" * 20,
+    "usql_history_password": "Uh" * 20,
     "influx_history_password": "Ix" * 20,
     "mysqlsh_history_password": "Ms" * 20,
     "sabnzbd_api_key": "5ab" + "cd" * 14 + "e",
@@ -4077,6 +4078,18 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "SELECT 1;\n",
         encoding="utf-8",
     )
+    # --- usql-history (usql-history): ~/.usql_history
+    # Per the usql env package documentation, the
+    # history file defaults to ~/.usql_history; a
+    # connect command carrying a DSN password and an
+    # ALTER USER ... WITH PASSWORD statement typed in
+    # a session leave the passwords there.
+    (root / ".usql_history").write_text(
+        "\\c postgres://fixture:" + DUMMIES["usql_history_password"] + "@db.example.invalid:5432/fixturedb\n"
+        "ALTER USER fixture WITH PASSWORD '" + DUMMIES["usql_history_password"] + "';\n"
+        "SELECT 1;\n",
+        encoding="utf-8",
+    )
     # --- mysqlsh-history (mysqlsh-history): ~/.mysqlsh/history.sql
     # Per the MySQL Shell documentation, the Shell history
     # is kept under ~/.mysqlsh/ split by language, and
@@ -7646,6 +7659,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".guile_history", "fetchmail_password"),
     ("history", "fetchmail_password"),
     (".mycli-history", "mysql_identified_by"),
+    (".usql_history", "database_connection_url"),
+    (".usql_history", "fetchmail_password"),
     ("utop-history", "generic_assignment"),
     ("history.sql", "mysql_identified_by"),
     ("cqlsh_history", "cqlsh_with_password"),

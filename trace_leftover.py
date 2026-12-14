@@ -11898,6 +11898,39 @@ def iter_mycli_history_targets(home: Path):
         yield candidate
 
 
+def iter_usql_history_targets(home: Path):
+    """Yield the usql command history file.
+
+    Per the usql env package documentation
+    (pkg.go.dev/github.com/xo/usql/env, verified
+    2026-12-15), HistoryFile returns the path to the
+    history file and defaults to ~/.usql_history
+    (overridden by the USQL_HISTORY environment
+    variable). The file saves the commands entered in
+    the interactive interpreter verbatim, so a connect
+    command typed in a session such as
+    ``\\c postgres://user:password@host/db`` -- the
+    usql/psql-style meta command carrying the database
+    password in the URL userinfo -- and an
+    ALTER USER ... WITH PASSWORD '...' statement both
+    leave that password in plaintext in the history
+    file. The existing usql target only reaches the
+    configuration file ~/.config/usql/config.yaml, not
+    this history file. A pre-implementation probe
+    confirmed the existing database_connection_url
+    pattern fires on the connect line at that path and
+    fetchmail_password fires on the ALTER USER line, so
+    no dedicated pattern was added. Only the
+    documented default history path is scanned (a
+    USQL_HISTORY override is out of scope). No local
+    usql history existed on kohaku-01, so the fixture
+    layout is documentation-based.
+    """
+    candidate = home / ".usql_history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_pgcli_history_targets(home: Path):
     """Yield the pgcli command history file.
 
@@ -18867,6 +18900,12 @@ def run(
             targets.extend(mycli_history_files)
         else:
             print("note: mycli history not found, skipped", file=sys.stderr)
+    if only in (None, "usql-history"):
+        usql_history_files = list(iter_usql_history_targets(home))
+        if usql_history_files:
+            targets.extend(usql_history_files)
+        else:
+            print("note: usql history not found, skipped", file=sys.stderr)
     if only in (None, "mysqlsh-history"):
         mysqlsh_history_files = list(iter_mysqlsh_history_targets(home))
         if mysqlsh_history_files:
@@ -20472,6 +20511,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("guile-history")
     only_argument.choices.append("pgcli-history")
     only_argument.choices.append("mycli-history")
+    only_argument.choices.append("usql-history")
     only_argument.choices.append("mysqlsh-history")
     only_argument.choices.append("influx-history")
     only_argument.choices.append("spotifyd")
