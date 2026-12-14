@@ -10473,6 +10473,36 @@ def iter_nushell_history_targets(home: Path):
                 yield candidate
 
 
+def iter_ipython_history_targets(home: Path):
+    """Yield the IPython command history database file.
+
+    Per IPython's own HistoryAccessor source and
+    documentation (verified 2026-12-14), the
+    HistoryManager hist_file defaults to a file named
+    history.sqlite inside the IPython profile
+    directory, and the default profile directory is
+    ~/.ipython/profile_default, so every input line
+    executed in an IPython session is stored there
+    (the source text is kept in the database, whose
+    pages hold the strings in plaintext). A connection
+    string with an embedded password typed at the
+    IPython prompt -- psycopg2.connect(
+    "postgres://user:pass@host/db") -- or an API key
+    assigned to a variable therefore leaves the
+    credential in that file. No existing target
+    reached that location. A pre-implementation probe
+    confirmed the existing database_connection_url
+    and generic_assignment patterns are the ones that
+    fire on such lines. Only the documented default
+    profile location is scanned; custom profiles and
+    a relocated hist_file are out of scope.
+    """
+    candidate = (home / ".ipython" / "profile_default"
+                 / "history.sqlite")
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_gdb_history_targets(home: Path):
     """Yield the GDB command history file.
 
@@ -17596,6 +17626,12 @@ def run(
             targets.extend(nushell_history_files)
         else:
             print("note: nushell history not found, skipped", file=sys.stderr)
+    if only in (None, "ipython-history"):
+        ipython_history_files = list(iter_ipython_history_targets(home))
+        if ipython_history_files:
+            targets.extend(ipython_history_files)
+        else:
+            print("note: ipython history not found, skipped", file=sys.stderr)
     if only in (None, "gdb-history"):
         gdb_history_files = list(iter_gdb_history_targets(home))
         if gdb_history_files:
@@ -19292,6 +19328,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("sqlite-history")
     only_argument.choices.append("fish-history")
     only_argument.choices.append("nushell-history")
+    only_argument.choices.append("ipython-history")
     only_argument.choices.append("gdb-history")
     only_argument.choices.append("octave-history")
     only_argument.choices.append("ghci-history")

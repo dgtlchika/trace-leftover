@@ -100,6 +100,8 @@ DUMMIES: dict[str, str] = {
     "fish_history_openai_key": "sk-" + "F" * 48,
     "nushell_history_uri_password": "Ns" * 20,
     "nushell_history_api_key": "Na" * 20,
+    "ipython_history_uri_password": "Ip" * 20,
+    "ipython_history_api_key": "Ia" * 20,
     "gdb_history_uri_password": "Gb" * 20,
     "gdb_history_api_key": "Ga" * 20,
     "octave_history_uri_password": "Ov" * 20,
@@ -3166,6 +3168,25 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     )
     (_nudir / "history.txt").write_text(_nulines, encoding="utf-8")
     (_nudir / "history.sqlite3").write_text(_nulines, encoding="utf-8")
+    # --- ipython-history (ipython-history):
+    # ~/.ipython/profile_default/history.sqlite
+    # Per IPython's HistoryAccessor, the history
+    # database defaults to history.sqlite in the
+    # profile directory (profile_default), so a
+    # connection string or an API key typed at the
+    # IPython prompt leaves the credential there.
+    _ipydir = root / ".ipython" / "profile_default"
+    _ipydir.mkdir(parents=True, exist_ok=True)
+    (_ipydir / "history.sqlite").write_text(
+        'psycopg2.connect("postgres://user:'
+        + DUMMIES["ipython_history_uri_password"]
+        + '@db.example.invalid:5432/app")\n'
+        'API_KEY = "'
+        + DUMMIES["ipython_history_api_key"]
+        + '"\n'
+        "ls\n",
+        encoding="utf-8",
+    )
     # --- gdb-history (gdb-history):
     # ~/.gdb_history
     # Per the GDB User Manual's Command History
@@ -7053,6 +7074,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("history.txt", "generic_assignment"),
     ("history.sqlite3", "database_connection_url"),
     ("history.sqlite3", "generic_assignment"),
+    ("history.sqlite", "database_connection_url"),
+    ("history.sqlite", "generic_assignment"),
     (".gdb_history", "database_connection_url"),
     (".gdb_history", "generic_assignment"),
     (".octave_hist", "database_connection_url"),
