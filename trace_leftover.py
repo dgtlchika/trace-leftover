@@ -13677,6 +13677,32 @@ def iter_docker_targets(home: Path):
         yield candidate
 
 
+def iter_dockercfg_targets(home: Path):
+    """Yield the legacy Docker client credential file ~/.dockercfg.
+
+    Per the containers-auth.json(5) manual (verified
+    2026-12-14), the credential search path used by
+    Podman / Buildah / Skopeo ends with
+    $HOME/.docker/config.json and then $HOME/.dockercfg,
+    the legacy Docker client credential file. It holds
+    the same JSON shape as the modern config: an `auths`
+    map whose entries store registry credentials as a
+    base64-encoded `user:password` string in the `auth`
+    field -- encoding, not encryption. No existing
+    target reached this file (the docker target covers
+    only ~/.docker/config.json and the podman target
+    only ~/.config/containers/auth.json), so a legacy
+    dockercfg left in a home directory was never
+    scanned. The auth value is caught by the existing
+    docker_registry_auth pattern. No local .dockercfg
+    existed on kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    candidate = home / ".dockercfg"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_podman_targets(home: Path):
     """Yield the Podman / containers auth file under the home directory.
 
@@ -17846,6 +17872,12 @@ def run(
             targets.extend(docker_files)
         else:
             print("note: docker config not found, skipped", file=sys.stderr)
+    if only in (None, "dockercfg"):
+        dockercfg_files = list(iter_dockercfg_targets(home))
+        if dockercfg_files:
+            targets.extend(dockercfg_files)
+        else:
+            print("note: dockercfg file not found, skipped", file=sys.stderr)
     if only in (None, "podman"):
         podman_files = list(iter_podman_targets(home))
         if podman_files:
@@ -19935,6 +19967,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("pip")
     only_argument.choices.append("uv")
     only_argument.choices.append("dart-pub")
+    only_argument.choices.append("dockercfg")
     only_argument.choices.append("cloudflared")
     only_argument.choices.append("remmina")
     only_argument.choices.append("dbeaver")

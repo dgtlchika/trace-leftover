@@ -1968,6 +1968,21 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- dockercfg (dockercfg): ~/.dockercfg
+    # The legacy Docker client credential file, last in
+    # the containers-auth.json(5) credential search path,
+    # with the same auths map shape as the modern config.
+    (root / ".dockercfg").write_text(
+        "{\n"
+        + '  "auths": {\n'
+        + '    "https://index.docker.io/v1/": {\n'
+        + '      "auth": "' + DUMMIES["docker_registry_auth"] + '"\n'
+        + "    }\n"
+        + "  }\n"
+        + "}\n",
+        encoding="utf-8",
+    )
+
     # --- Snowflake (snowflake):
     # ~/.snowflake/connections.toml. Named connections
     # may hold the account password in this file in
@@ -7282,6 +7297,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("rclone.conf", "generic_assignment"),
     ("rclone.conf", "google_oauth_access_token"),
     ("config.json", "docker_registry_auth"),
+    (".dockercfg", "docker_registry_auth"),
     ("auth.json", "docker_registry_auth"),
     ("config.json", "generic_assignment"),
     ("config.json", "twilio_api_key"),

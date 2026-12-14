@@ -4375,6 +4375,36 @@ def test_opennebula() -> None:
                   for path in (".config/one_auth", ".one/credentials")))
 
 
+def test_dockercfg() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        (home / ".dockercfg").write_text(
+            "{\n"
+            + '  "auths": {\n'
+            + '    "https://index.docker.io/v1/": {\n'
+            + '      "auth": "' + DUMMIES["docker_registry_auth"] + '"\n'
+            + "    }\n"
+            + "  }\n"
+            + "}\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "dockercfg", "--json")
+        if result.returncode not in (0, 1):
+            check("--only dockercfg accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        creds = [f for f in findings if f["pattern"] == "docker_registry_auth"]
+        check("dockercfg detects the registry auth in ~/.dockercfg",
+              result.returncode == 1 and len(creds) == 1
+              and sum(c["count"] for c in creds) == 1)
+        check("dockercfg values are masked",
+              DUMMIES["docker_registry_auth"] not in result.stdout)
+        (home / ".dockercfg").rename(home / ".dockercfg.broken")
+        empty = run_cli(home, "--only", "dockercfg", "--json")
+        check("breaking the dockercfg path makes --only dockercfg empty",
+              empty.returncode == 0
+              and not json.loads(empty.stdout)["findings"])
+
+
 def main() -> int:
     test_kafkactl()
     test_nix()
@@ -4438,6 +4468,7 @@ def main() -> int:
     test_coursier()
     test_uv()
     test_dart_pub()
+    test_dockercfg()
     test_ivy_credentials()
     test_leiningen()
     test_ansible()
