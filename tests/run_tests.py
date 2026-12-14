@@ -2395,6 +2395,45 @@ def test_bash_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_pnpm() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        pnpm_dir = home / ".config" / "pnpm"
+        pnpm_dir.mkdir(parents=True)
+        (pnpm_dir / "auth.ini").write_text(
+            "//registry.npmjs.org/:_authToken=" + DUMMIES["pnpm_auth_token"] + "\n",
+            encoding="utf-8")
+        (pnpm_dir / "config.yaml").write_text(
+            "_auth:\n  https://registry.npmjs.org:\n    authToken: "
+            + DUMMIES["pnpm_auth_token"] + "\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "pnpm", "--json")
+        if result.returncode not in (0, 1):
+            check("--only pnpm accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        toks = [f for f in findings if f["pattern"] == "npm_token"]
+        check("pnpm detects the auth.ini and config.yaml tokens",
+              result.returncode == 1 and len(toks) == 2
+              and all(t["count"] == 1 for t in toks))
+        check("pnpm values are masked",
+              DUMMIES["pnpm_auth_token"] not in result.stdout)
+        before = {(f["path"], f["pattern"]) for f in findings}
+        (pnpm_dir / "auth.ini").rename(pnpm_dir / "auth.ini.broken")
+        broken = run_cli(home, "--only", "pnpm", "--json")
+        after = {(f["path"], f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking the auth.ini path removes its expected pair",
+              ("auth.ini", "npm_token") not in
+              {(Path(p).name, pat) for p, pat in after}
+              and len(before) > len(after))
+        (pnpm_dir / "config.yaml").rename(pnpm_dir / "config.yaml.broken")
+        empty = run_cli(home, "--only", "pnpm", "--json")
+        check("breaking both pnpm paths makes --only pnpm empty",
+              empty.returncode == 0
+              and not json.loads(empty.stdout)["findings"])
+
+
 def test_ansible() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -4133,6 +4172,7 @@ def main() -> int:
     test_elvish_history()
     test_tcsh_history()
     test_bash_history()
+    test_pnpm()
     test_ansible()
     test_zsh_history()
     test_xonsh_history()

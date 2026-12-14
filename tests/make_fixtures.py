@@ -109,6 +109,7 @@ DUMMIES: dict[str, str] = {
     "zsh_history_uri_password": "Zh" * 20,
     "zsh_history_api_key": "Za" * 20,
     "ansible_galaxy_token": "Ga" * 20,
+    "pnpm_auth_token": "npm_" + "P" * 36,
     "ansible_cfg_token": "Gc" * 20,
     "xonsh_history_uri_password": "Xo" * 20,
     "xonsh_history_api_key": "Xa" * 20,
@@ -2170,6 +2171,26 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     )
     (root / ".ansible.cfg").write_text(
         "[galaxy]\ntoken = " + DUMMIES["ansible_cfg_token"] + "\n",
+        encoding="utf-8",
+    )
+
+    # --- pnpm (pnpm): ~/.config/pnpm/auth.ini +
+    # ~/.config/pnpm/config.yaml
+    # Per pnpm's authentication-settings documentation,
+    # `pnpm login` / `pnpm config set` write the
+    # registry _authToken to auth.ini in the pnpm config
+    # directory (~/.config/pnpm on Linux), and the
+    # global config.yaml there holds tokens under its
+    # _auth setting.
+    pnpm_dir = root / ".config" / "pnpm"
+    pnpm_dir.mkdir(parents=True, exist_ok=True)
+    (pnpm_dir / "auth.ini").write_text(
+        "//registry.npmjs.org/:_authToken=" + DUMMIES["pnpm_auth_token"] + "\n",
+        encoding="utf-8",
+    )
+    (pnpm_dir / "config.yaml").write_text(
+        "_auth:\n  https://registry.npmjs.org:\n    authToken: "
+        + DUMMIES["pnpm_auth_token"] + "\n",
         encoding="utf-8",
     )
 
@@ -7099,6 +7120,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("aiven-credentials.json", "generic_assignment"),
     ("token", "jwt"),
     ("galaxy_token", "ansible_galaxy_token"),
+    ("auth.ini", "npm_token"),
+    ("config.yaml", "npm_token"),
     (".ansible.cfg", "generic_assignment"),
     ("cli.yml", "circleci_personal_api_token"),
     ("snyk.json", "snyk_config_api_token"),
