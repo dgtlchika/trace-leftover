@@ -11765,6 +11765,34 @@ def iter_scala_history_targets(home: Path):
             yield candidate
 
 
+
+def iter_clj_history_targets(home: Path):
+    """Yield the Clojure REPL (clj) history file.
+
+    Per the official Clojure CLI reference (clojure.org,
+    verified 2026-12-15), clj is the Clojure CLI wrapper
+    that uses rlwrap for REPL line editing, and rlwrap
+    stores the history of the wrapped command in
+    ~/.<command>_history -- for clj that is
+    ~/.clj_history in the user's home directory. The file
+    saves the lines typed at the prompt verbatim, so a
+    definition typed in a session such as
+    (def db-password "...") -- the shape of an ad-hoc
+    database or API credential kept in a REPL var while
+    exploring -- leaves that secret in plaintext in the
+    history file. No existing target reached that path. A
+    pre-implementation probe confirmed the existing
+    fetchmail_password pattern fires on such a line at
+    that path (1 hit), so no dedicated pattern was added.
+    Only the documented default history path is scanned.
+    No local .clj_history existed on kohaku-01, so the
+    fixture layout is documentation-based.
+    """
+    candidate = home / ".clj_history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_mysqlsh_history_targets(home: Path):
     """Yield the MySQL Shell SQL-mode history files.
 
@@ -18672,6 +18700,12 @@ def run(
             targets.extend(scala_history_files)
         else:
             print("note: scala history not found, skipped", file=sys.stderr)
+    if only in (None, "clj-history"):
+        clj_history_files = list(iter_clj_history_targets(home))
+        if clj_history_files:
+            targets.extend(clj_history_files)
+        else:
+            print("note: clj history not found, skipped", file=sys.stderr)
     if only in (None, "mysqlsh-history"):
         mysqlsh_history_files = list(iter_mysqlsh_history_targets(home))
         if mysqlsh_history_files:
@@ -20272,6 +20306,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("trino-history")
     only_argument.choices.append("presto-history")
     only_argument.choices.append("scala-history")
+    only_argument.choices.append("clj-history")
     only_argument.choices.append("mysqlsh-history")
     only_argument.choices.append("influx-history")
     only_argument.choices.append("spotifyd")

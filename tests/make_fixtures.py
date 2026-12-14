@@ -179,6 +179,7 @@ DUMMIES: dict[str, str] = {
     "trino_history_password": "Tr" * 20,
     "presto_history_password": "Pr" * 20,
     "scala_history_password": "Sc" * 20,
+    "clj_history_password": "Cj" * 20,
     "influx_history_password": "Ix" * 20,
     "mysqlsh_history_password": "Ms" * 20,
     "sabnzbd_api_key": "5ab" + "cd" * 14 + "e",
@@ -4010,6 +4011,17 @@ def build_fixture_home(root: Path) -> dict[str, str]:
             "val greeting = \"hello\"\n",
             encoding="utf-8",
         )
+    # --- clj-history (clj-history): ~/.clj_history
+    # Per the official Clojure CLI reference, clj wraps
+    # the REPL in rlwrap, which stores the wrapped
+    # command's history in ~/.<command>_history, i.e.
+    # ~/.clj_history; a (def db-password "...") line
+    # typed in a session leaves the secret there.
+    (root / ".clj_history").write_text(
+        "(def db-password \"" + DUMMIES["clj_history_password"] + "\")\n"
+        "(def greeting \"hello\")\n",
+        encoding="utf-8",
+    )
     # --- mysqlsh-history (mysqlsh-history): ~/.mysqlsh/history.sql
     # Per the MySQL Shell documentation, the Shell history
     # is kept under ~/.mysqlsh/ split by language, and
@@ -7574,6 +7586,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".presto_history", "generic_assignment"),
     (".scala_history", "generic_assignment"),
     (".dotty_history", "generic_assignment"),
+    (".clj_history", "fetchmail_password"),
     ("history.sql", "mysql_identified_by"),
     ("cqlsh_history", "cqlsh_with_password"),
     ("cqlsh_history", "generic_assignment"),

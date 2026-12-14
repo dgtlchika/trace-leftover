@@ -4004,6 +4004,36 @@ def test_scala_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_clj_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        (home / ".clj_history").write_text(
+            "(def db-password \"" + DUMMIES["clj_history_password"] + "\")\n"
+            "(def greeting \"hello\")\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "clj-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only clj-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "fetchmail_password"]
+        check("clj-history detects the password value in the history file",
+              result.returncode == 1 and len(matches) == 1
+              and matches[0]["count"] == 1
+              and Path(matches[0]["path"]).name == ".clj_history")
+        check("clj-history values are masked", DUMMIES["clj_history_password"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        (home / ".clj_history").rename(home / ".clj_history.broken")
+        broken = run_cli(home, "--only", "clj-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking clj-history path removes the expected pair",
+              (before - after) == {(".clj_history", "fetchmail_password")})
+        check("breaking clj-history path makes --only clj-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_mysqlsh_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -4738,6 +4768,7 @@ def main() -> int:
     test_trino_history()
     test_presto_history()
     test_scala_history()
+    test_clj_history()
     test_mysqlsh_history()
     test_influx_history()
     test_spotifyd()
