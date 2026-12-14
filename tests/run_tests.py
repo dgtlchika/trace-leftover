@@ -2101,6 +2101,51 @@ def test_node_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_julia_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        logs = home / ".julia" / "logs"
+        logs.mkdir(parents=True)
+        hist = logs / "repl_history.jl"
+        hist.write_text(
+            "# time: 2026-01-01T00:00:00.000\n"
+            "# mode: julia\n"
+            "\tconn = \"postgres://tracefixture:"
+            + DUMMIES["julia_history_uri_password"]
+            + "@db.example.invalid:5432/app\"\n"
+            "\tAPI_KEY = \""
+            + DUMMIES["julia_history_api_key"]
+            + "\"\n"
+            "\t1 + 1\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "julia-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only julia-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "database_connection_url"]
+        check("julia-history detects the connection-string password", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == "repl_history.jl" for f in matches))
+        keys = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("julia-history detects the API key assignment",
+              len(keys) == 1 and keys[0]["count"] == 1)
+        check("julia-history values are masked",
+              DUMMIES["julia_history_uri_password"] not in result.stdout
+              and DUMMIES["julia_history_api_key"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(logs / "repl_history.jl.broken")
+        broken = run_cli(home, "--only", "julia-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking julia-history path removes the expected pairs",
+              (before - after) == {("repl_history.jl", "database_connection_url"),
+                                   ("repl_history.jl", "generic_assignment")})
+        check("breaking julia-history path makes --only julia-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_irb_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -3325,6 +3370,7 @@ def main() -> int:
     test_mongosh()
     test_python_history()
     test_node_history()
+    test_julia_history()
     test_irb_history()
     test_psql()
     test_rediscli()

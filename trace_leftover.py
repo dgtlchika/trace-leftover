@@ -10304,6 +10304,31 @@ def iter_irb_history_targets(home: Path):
         yield candidate
 
 
+def iter_julia_history_targets(home: Path):
+    """Yield the Julia REPL history file.
+
+    Per the Julia REPL documentation (verified
+    2026-12-14), all executed commands in the Julia
+    REPL are logged into ~/.julia/logs/repl_history.jl
+    along with a timestamp and the current REPL mode
+    (JULIA_HISTORY can override the location). Inputs
+    are stored verbatim, so a connection string with
+    an embedded password assigned at the REPL -- conn =
+    "postgres://user:password@host/db" -- or an API
+    key assigned to a variable leaves the credential
+    in plaintext in that file. No existing target
+    reached ~/.julia/logs/repl_history.jl. A
+    pre-implementation probe confirmed the existing
+    database_connection_url and generic_assignment
+    patterns are the ones that fire on such lines.
+    Only the documented default history path is
+    scanned.
+    """
+    candidate = home / ".julia" / "logs" / "repl_history.jl"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_psql_targets(home: Path):
     """Yield the psql command history file.
 
@@ -17253,6 +17278,12 @@ def run(
             targets.extend(irb_history_files)
         else:
             print("note: irb history not found, skipped", file=sys.stderr)
+    if only in (None, "julia-history"):
+        julia_history_files = list(iter_julia_history_targets(home))
+        if julia_history_files:
+            targets.extend(julia_history_files)
+        else:
+            print("note: julia repl history not found, skipped", file=sys.stderr)
     if only in (None, "psql"):
         psql_files = list(iter_psql_targets(home))
         if psql_files:
@@ -18913,6 +18944,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("python-history")
     only_argument.choices.append("node-history")
     only_argument.choices.append("irb-history")
+    only_argument.choices.append("julia-history")
     only_argument.choices.append("psql")
     only_argument.choices.append("redis-cli")
     only_argument.choices.append("bazaar")

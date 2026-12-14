@@ -91,6 +91,8 @@ DUMMIES: dict[str, str] = {
     "psql_uri_password": "Ps" * 20,
     "irb_history_uri_password": "Rb" * 20,
     "irb_history_api_key": "Rk" * 20,
+    "julia_history_uri_password": "Jl" * 20,
+    "julia_history_api_key": "Jk" * 20,
     "node_history_uri_password": "Nd" * 20,
     "node_history_api_key": "Nk" * 20,
     "python_history_uri_password": "Py" * 20,
@@ -3060,6 +3062,26 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + DUMMIES["node_history_api_key"]
         + "'\n"
         "1 + 1\n",
+        encoding="utf-8",
+    )
+    # --- julia-history (julia-history): ~/.julia/logs/repl_history.jl
+    # Per the Julia REPL documentation, all executed
+    # commands are logged to ~/.julia/logs/repl_history.jl
+    # verbatim (with a timestamp and mode header), so a
+    # connection string or an API key assignment typed at
+    # the REPL leaves the credential in plaintext there.
+    julia_logs = root / ".julia" / "logs"
+    julia_logs.mkdir(parents=True, exist_ok=True)
+    (julia_logs / "repl_history.jl").write_text(
+        "# time: 2026-01-01T00:00:00.000\n"
+        "# mode: julia\n"
+        "\tconn = \"postgres://tracefixture:"
+        + DUMMIES["julia_history_uri_password"]
+        + "@db.example.invalid:5432/app\"\n"
+        "\tAPI_KEY = \""
+        + DUMMIES["julia_history_api_key"]
+        + "\"\n"
+        "\t1 + 1\n",
         encoding="utf-8",
     )
     # --- irb-history (irb-history): ~/.irb_history
@@ -6802,6 +6824,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".python_history", "generic_assignment"),
     (".node_repl_history", "database_connection_url"),
     (".node_repl_history", "generic_assignment"),
+    ("repl_history.jl", "database_connection_url"),
+    ("repl_history.jl", "generic_assignment"),
     (".irb_history", "database_connection_url"),
     (".irb_history", "generic_assignment"),
     (".psql_history", "database_connection_url"),
