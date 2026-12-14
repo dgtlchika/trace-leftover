@@ -10439,6 +10439,34 @@ def iter_fish_history_targets(home: Path):
         yield candidate
 
 
+def iter_octave_history_targets(home: Path):
+    """Yield the GNU Octave command history file.
+
+    Per the Octave quick reference card
+    (verified 2026-12-14), the history command
+    writes the session history to ~/.octave_hist
+    when no file argument is given (history -w),
+    and Octave loads that file at startup, so
+    commands typed at the Octave prompt are kept
+    there in plaintext, exactly as entered. A
+    command that carries a credential -- a
+    connection string with an embedded password,
+    or an API key assigned to a variable --
+    therefore leaves the credential in plaintext
+    in that file. No existing target reached
+    ~/.octave_hist. A pre-implementation probe
+    confirmed the existing
+    database_connection_url and
+    generic_assignment patterns are the ones that
+    fire on such lines. Only the documented
+    default filename at the home directory is
+    scanned.
+    """
+    candidate = home / ".octave_hist"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_ghci_history_targets(home: Path):
     """Yield the GHCi (Haskell) history files.
 
@@ -17498,6 +17526,12 @@ def run(
             targets.extend(fish_history_files)
         else:
             print("note: fish history not found, skipped", file=sys.stderr)
+    if only in (None, "octave-history"):
+        octave_history_files = list(iter_octave_history_targets(home))
+        if octave_history_files:
+            targets.extend(octave_history_files)
+        else:
+            print("note: octave history not found, skipped", file=sys.stderr)
     if only in (None, "ghci-history"):
         ghci_history_files = list(iter_ghci_history_targets(home))
         if ghci_history_files:
@@ -19181,6 +19215,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("pry-history")
     only_argument.choices.append("sqlite-history")
     only_argument.choices.append("fish-history")
+    only_argument.choices.append("octave-history")
     only_argument.choices.append("ghci-history")
     only_argument.choices.append("groovysh-history")
     only_argument.choices.append("php-history")

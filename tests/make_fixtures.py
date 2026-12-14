@@ -98,6 +98,8 @@ DUMMIES: dict[str, str] = {
     "php_history_uri_password": "Ph" * 20,
     "fish_history_uri_password": "Fs" * 20,
     "fish_history_openai_key": "sk-" + "F" * 48,
+    "octave_history_uri_password": "Ov" * 20,
+    "octave_history_api_key": "Oa" * 20,
     "ghci_history_uri_password": "Hc" * 20,
     "ghci_history_api_key": "Ha" * 20,
     "groovysh_history_uri_password": "Gy" * 20,
@@ -3135,6 +3137,25 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + '"\n'
         "  when: 1700000001\n"
         "- cmd: echo hello\n",
+        encoding="utf-8",
+    )
+    # --- octave-history (octave-history):
+    # ~/.octave_hist
+    # Per the Octave quick reference card, the
+    # history command writes the session history
+    # to ~/.octave_hist by default, so a
+    # connection string or an API key assignment
+    # typed at the Octave prompt leaves the
+    # credential in plaintext there.
+    _hist = root / ".octave_hist"
+    _hist.write_text(
+        'conn = "mysql://tracefixture:'
+        + DUMMIES["octave_history_uri_password"]
+        + '@db.example.invalid:3306/app";\n'
+        'API_KEY = "'
+        + DUMMIES["octave_history_api_key"]
+        + '";\n'
+        "x = 1 + 1;\n",
         encoding="utf-8",
     )
     # --- ghci-history (ghci-history):
@@ -6982,6 +7003,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".sqlite_history", "generic_assignment"),
     ("fish_history", "database_connection_url"),
     ("fish_history", "openai_api_key"),
+    (".octave_hist", "database_connection_url"),
+    (".octave_hist", "generic_assignment"),
     ("ghci_history", "database_connection_url"),
     ("ghci_history", "generic_assignment"),
     ("groovysh.history", "database_connection_url"),

@@ -2234,6 +2234,46 @@ def test_fish_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_octave_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        hist = home / ".octave_hist"
+        hist.write_text(
+            'conn = "mysql://tracefixture:'
+            + DUMMIES["octave_history_uri_password"]
+            + '@db.example.invalid:3306/app";\n'
+            'API_KEY = "'
+            + DUMMIES["octave_history_api_key"]
+            + '";\n'
+            "x = 1 + 1;\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "octave-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only octave-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "database_connection_url"]
+        check("octave-history detects the connection-string password",
+              result.returncode == 1 and len(matches) == 1
+              and matches[0]["count"] == 1)
+        keys = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("octave-history detects the API key assignment",
+              len(keys) == 1 and keys[0]["count"] == 1)
+        check("octave-history values are masked",
+              DUMMIES["octave_history_uri_password"] not in result.stdout
+              and DUMMIES["octave_history_api_key"] not in result.stdout)
+        before = {(f["path"], f["pattern"]) for f in findings}
+        hist.rename(hist.with_name(hist.name + ".broken"))
+        broken = run_cli(home, "--only", "octave-history", "--json")
+        after = {(f["path"], f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking octave-history path removes the expected pairs",
+              len(before - after) == 2)
+        check("breaking octave-history path makes --only octave-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_ghci_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -3683,6 +3723,7 @@ def main() -> int:
     test_pry_history()
     test_sqlite_history()
     test_fish_history()
+    test_octave_history()
     test_ghci_history()
     test_groovysh_history()
     test_php_history()
