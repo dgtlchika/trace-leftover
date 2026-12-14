@@ -2799,6 +2799,27 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- dart-pub (dart-pub): ~/.config/dart/pub-credentials.json
+    # and ~/.config/dart/pub-tokens.json
+    # Per pub's cache-layout documentation, since Dart 2.15
+    # pub stores its OAuth2 credentials (pub-credentials.json)
+    # and its hosted-repository secret tokens
+    # (pub-tokens.json) in the platform config dir.
+    dart_dir = root / ".config" / "dart"
+    dart_dir.mkdir(parents=True, exist_ok=True)
+    (dart_dir / "pub-credentials.json").write_text(
+        "{\"accessToken\": \"" + DUMMIES["generic_assignment"] + "\", "
+        "\"refreshToken\": \"" + DUMMIES["generic_assignment"] + "\", "
+        "\"tokenEndpoint\": \"https://accounts.google.com/o/oauth2/token\", "
+        "\"scopes\": [\"openid\"], \"expiration\": 1760000000000}\n",
+        encoding="utf-8",
+    )
+    (dart_dir / "pub-tokens.json").write_text(
+        "{\"https://dart-packages.example.com/\": "
+        "{\"token\": \"" + DUMMIES["generic_assignment"] + "\"}}\n",
+        encoding="utf-8",
+    )
+
     # --- cdsapi (cdsapi): ~/.cdsapirc
     # Per the CDS API setup documentation, the cdsapi
     # client reads ~/.cdsapirc, whose `key:` line holds
@@ -7234,6 +7255,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("jfrog-cli.conf.v6", "generic_assignment"),
     ("state.json", "generic_assignment"),
     ("aiven-credentials.json", "generic_assignment"),
+    ("pub-credentials.json", "generic_assignment"),
+    ("pub-tokens.json", "generic_assignment"),
     ("token", "jwt"),
     ("galaxy_token", "ansible_galaxy_token"),
     ("auth.ini", "npm_token"),

@@ -9719,6 +9719,44 @@ def iter_uv_targets(home: Path):
         yield candidate
 
 
+def iter_dart_pub_targets(home: Path):
+    """Yield the Dart pub credential store files.
+
+    Per pub's cache-layout documentation
+    (dart.googlesource.com/pub.git doc/cache_layout.md,
+    verified 2026-12-14), since Dart 2.15 pub stores its
+    credentials in a platform-specific config dir, not in
+    the pub cache: ~/.config/dart on Linux (the
+    $XDG_CONFIG_HOME/dart form when XDG_CONFIG_HOME is
+    set), ~/Library/Application Support/dart on macOS
+    and %APPDATA%/dart on Windows. Two plaintext JSON
+    files live there: pub-credentials.json, the OAuth2
+    credentials for pub.dev publishing (accessToken /
+    refreshToken / tokenEndpoint / scopes / expiration),
+    and pub-tokens.json, the secret tokens `dart pub
+    token add` stores per third-party hosted repository.
+    No existing target reached the dart config dir. A
+    pre-implementation probe confirmed the existing
+    generic_assignment pattern fires on the accessToken
+    and refreshToken entries of pub-credentials.json and
+    on the token entries of pub-tokens.json, so no
+    dedicated pattern is needed. The pre-2.15 legacy
+    credentials.json inside the pub cache and
+    XDG_CONFIG_HOME overrides beyond the default
+    ~/.config form are out of scope. No local dart
+    config directory existed on kohaku-01 (no
+    ~/.config/dart), so the fixture layout is
+    documentation-based.
+    """
+    for base in (home / ".config" / "dart",
+                 home / "Library" / "Application Support" / "dart",
+                 home / "AppData" / "Roaming" / "dart"):
+        for name in ("pub-credentials.json", "pub-tokens.json"):
+            candidate = base / name
+            if candidate.is_file():
+                yield candidate
+
+
 def iter_mailrc_targets(home: Path):
     """Yield the per-user mailrc configuration file."""
     candidate = home / ".mailrc"
@@ -17910,6 +17948,12 @@ def run(
             targets.extend(uv_files)
         else:
             print("note: uv credentials not found, skipped", file=sys.stderr)
+    if only in (None, "dart-pub"):
+        dart_pub_files = list(iter_dart_pub_targets(home))
+        if dart_pub_files:
+            targets.extend(dart_pub_files)
+        else:
+            print("note: dart pub credentials not found, skipped", file=sys.stderr)
     if only in (None, "cdsapi"):
         cdsapi_files = list(iter_cdsapi_targets(home))
         if cdsapi_files:
@@ -19890,6 +19934,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("xh")
     only_argument.choices.append("pip")
     only_argument.choices.append("uv")
+    only_argument.choices.append("dart-pub")
     only_argument.choices.append("cloudflared")
     only_argument.choices.append("remmina")
     only_argument.choices.append("dbeaver")

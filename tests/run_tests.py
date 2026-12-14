@@ -2532,6 +2532,41 @@ def test_uv() -> None:
               and not json.loads(empty.stdout)["findings"])
 
 
+def test_dart_pub() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        dart_dir = home / ".config" / "dart"
+        dart_dir.mkdir(parents=True)
+        (dart_dir / "pub-credentials.json").write_text(
+            "{\"accessToken\": \"" + DUMMIES["generic_assignment"] + "\", "
+            "\"refreshToken\": \"" + DUMMIES["generic_assignment"] + "\", "
+            "\"tokenEndpoint\": \"https://accounts.google.com/o/oauth2/token\", "
+            "\"scopes\": [\"openid\"], \"expiration\": 1760000000000}\n",
+            encoding="utf-8")
+        (dart_dir / "pub-tokens.json").write_text(
+            "{\"https://dart-packages.example.com/\": "
+            "{\"token\": \"" + DUMMIES["generic_assignment"] + "\"}}\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "dart-pub", "--json")
+        if result.returncode not in (0, 1):
+            check("--only dart-pub accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        creds = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("dart-pub detects the tokens in pub-credentials.json and pub-tokens.json",
+              result.returncode == 1 and len(creds) == 2
+              and sum(c["count"] for c in creds) == 3)
+        check("dart-pub values are masked",
+              DUMMIES["generic_assignment"] not in result.stdout)
+        (dart_dir / "pub-credentials.json").rename(
+            dart_dir / "pub-credentials.json.broken")
+        (dart_dir / "pub-tokens.json").rename(dart_dir / "pub-tokens.json.broken")
+        empty = run_cli(home, "--only", "dart-pub", "--json")
+        check("breaking the dart pub credential paths makes --only dart-pub empty",
+              empty.returncode == 0
+              and not json.loads(empty.stdout)["findings"])
+
+
 def test_coursier() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -4402,6 +4437,7 @@ def main() -> int:
     test_hexpm()
     test_coursier()
     test_uv()
+    test_dart_pub()
     test_ivy_credentials()
     test_leiningen()
     test_ansible()
