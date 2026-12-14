@@ -10280,6 +10280,30 @@ def iter_node_history_targets(home: Path):
         yield candidate
 
 
+def iter_irb_history_targets(home: Path):
+    """Yield the Ruby IRB history file.
+
+    Per the Ruby IRB documentation (verified
+    2026-12-14), by default IRB stores up to 1000
+    input commands in IRB.conf[:HISTORY_FILE],
+    which defaults to ~/.irb_history. Inputs are
+    stored verbatim, so a connection string with
+    an embedded password assigned at IRB -- conn =
+    'postgres://user:password@host/db' -- or an API
+    key assigned to a constant leaves the credential
+    in plaintext in that file. No existing target
+    reached ~/.irb_history. A pre-implementation
+    probe confirmed the existing
+    database_connection_url and generic_assignment
+    patterns are the ones that fire on such lines.
+    Only the documented default history path is
+    scanned.
+    """
+    candidate = home / ".irb_history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_psql_targets(home: Path):
     """Yield the psql command history file.
 
@@ -17223,6 +17247,12 @@ def run(
             targets.extend(node_history_files)
         else:
             print("note: node repl history not found, skipped", file=sys.stderr)
+    if only in (None, "irb-history"):
+        irb_history_files = list(iter_irb_history_targets(home))
+        if irb_history_files:
+            targets.extend(irb_history_files)
+        else:
+            print("note: irb history not found, skipped", file=sys.stderr)
     if only in (None, "psql"):
         psql_files = list(iter_psql_targets(home))
         if psql_files:
@@ -18882,6 +18912,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("mongosh")
     only_argument.choices.append("python-history")
     only_argument.choices.append("node-history")
+    only_argument.choices.append("irb-history")
     only_argument.choices.append("psql")
     only_argument.choices.append("redis-cli")
     only_argument.choices.append("bazaar")

@@ -89,6 +89,8 @@ DUMMIES: dict[str, str] = {
     "mopidy_password": "Mo" * 20,
     "mongosh_uri_password": "Mo" * 20,
     "psql_uri_password": "Ps" * 20,
+    "irb_history_uri_password": "Rb" * 20,
+    "irb_history_api_key": "Rk" * 20,
     "node_history_uri_password": "Nd" * 20,
     "node_history_api_key": "Nk" * 20,
     "python_history_uri_password": "Py" * 20,
@@ -3056,6 +3058,22 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + "@db.example.invalid:5432/app'\n"
         "const API_KEY = '"
         + DUMMIES["node_history_api_key"]
+        + "'\n"
+        "1 + 1\n",
+        encoding="utf-8",
+    )
+    # --- irb-history (irb-history): ~/.irb_history
+    # Per the Ruby IRB documentation, IRB stores
+    # input commands by default in ~/.irb_history
+    # with inputs stored verbatim, so a connection
+    # string or an API key assignment typed at IRB
+    # leaves the credential in plaintext there.
+    (root / ".irb_history").write_text(
+        "conn = 'postgres://tracefixture:"
+        + DUMMIES["irb_history_uri_password"]
+        + "@db.example.invalid:5432/app'\n"
+        "API_KEY = '"
+        + DUMMIES["irb_history_api_key"]
         + "'\n"
         "1 + 1\n",
         encoding="utf-8",
@@ -6784,6 +6802,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".python_history", "generic_assignment"),
     (".node_repl_history", "database_connection_url"),
     (".node_repl_history", "generic_assignment"),
+    (".irb_history", "database_connection_url"),
+    (".irb_history", "generic_assignment"),
     (".psql_history", "database_connection_url"),
     (".rediscli_history", "rediscli_auth_password"),
     ("config.yml", "generic_assignment"),
