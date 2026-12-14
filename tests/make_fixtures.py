@@ -100,6 +100,8 @@ DUMMIES: dict[str, str] = {
     "fish_history_openai_key": "sk-" + "F" * 48,
     "nushell_history_uri_password": "Ns" * 20,
     "nushell_history_api_key": "Na" * 20,
+    "powershell_history_uri_password": "Ph" * 20,
+    "powershell_history_api_key": "Pa" * 20,
     "ipython_history_uri_password": "Ip" * 20,
     "ipython_history_api_key": "Ia" * 20,
     "gdb_history_uri_password": "Gb" * 20,
@@ -3168,6 +3170,28 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     )
     (_nudir / "history.txt").write_text(_nulines, encoding="utf-8")
     (_nudir / "history.sqlite3").write_text(_nulines, encoding="utf-8")
+    # --- powershell-history (powershell-history):
+    # ~/.local/share/powershell/PSReadLine/ConsoleHost_history.txt
+    # Per Microsoft's PowerShell documentation,
+    # PSReadLine saves the interactive command
+    # history to ConsoleHost_history.txt under
+    # ~/.local/share/powershell/PSReadLine on Linux
+    # and macOS, so a connection string or an API
+    # key typed at the PowerShell prompt leaves the
+    # credential there.
+    _psdir = (root / ".local" / "share" / "powershell"
+              / "PSReadLine")
+    _psdir.mkdir(parents=True, exist_ok=True)
+    (_psdir / "ConsoleHost_history.txt").write_text(
+        '$env:DATABASE_URL = "postgres://user:'
+        + DUMMIES["powershell_history_uri_password"]
+        + '@db.example.invalid:5432/app"\n'
+        '$ApiKey = "'
+        + DUMMIES["powershell_history_api_key"]
+        + '"\n'
+        "Get-ChildItem\n",
+        encoding="utf-8",
+    )
     # --- ipython-history (ipython-history):
     # ~/.ipython/profile_default/history.sqlite
     # Per IPython's HistoryAccessor, the history
@@ -7074,6 +7098,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("history.txt", "generic_assignment"),
     ("history.sqlite3", "database_connection_url"),
     ("history.sqlite3", "generic_assignment"),
+    ("ConsoleHost_history.txt", "database_connection_url"),
+    ("ConsoleHost_history.txt", "generic_assignment"),
     ("history.sqlite", "database_connection_url"),
     ("history.sqlite", "generic_assignment"),
     (".gdb_history", "database_connection_url"),

@@ -2276,6 +2276,49 @@ def test_nushell_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_powershell_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        psdir = (home / ".local" / "share" / "powershell"
+                 / "PSReadLine")
+        psdir.mkdir(parents=True)
+        lines = (
+            '$env:DATABASE_URL = "postgres://user:'
+            + DUMMIES["powershell_history_uri_password"]
+            + '@db.example.invalid:5432/app"\n'
+            '$ApiKey = "'
+            + DUMMIES["powershell_history_api_key"]
+            + '"\n'
+            "Get-ChildItem\n"
+        )
+        (psdir / "ConsoleHost_history.txt").write_text(lines, encoding="utf-8")
+        result = run_cli(home, "--only", "powershell-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only powershell-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "database_connection_url"]
+        check("powershell-history detects the connection-string password",
+              result.returncode == 1 and len(matches) == 1
+              and all(m["count"] == 1 for m in matches))
+        keys = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("powershell-history detects the API key assignment",
+              len(keys) == 1 and all(k["count"] == 1 for k in keys))
+        check("powershell-history values are masked",
+              DUMMIES["powershell_history_uri_password"] not in result.stdout
+              and DUMMIES["powershell_history_api_key"] not in result.stdout)
+        before = {(f["path"], f["pattern"]) for f in findings}
+        psdir.rename(home / ".local" / "share" / "powershell"
+                     / "PSReadLine.broken")
+        broken = run_cli(home, "--only", "powershell-history", "--json")
+        after = {(f["path"], f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking powershell-history path removes the expected pairs",
+              len(before - after) == 2)
+        check("breaking powershell-history path makes --only powershell-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_ipython_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -3847,6 +3890,7 @@ def main() -> int:
     test_sqlite_history()
     test_fish_history()
     test_nushell_history()
+    test_powershell_history()
     test_ipython_history()
     test_gdb_history()
     test_octave_history()

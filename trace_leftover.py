@@ -10473,6 +10473,46 @@ def iter_nushell_history_targets(home: Path):
                 yield candidate
 
 
+def iter_powershell_history_targets(home: Path):
+    """Yield the PowerShell PSReadLine command history files.
+
+    Per Microsoft's PowerShell documentation (the
+    "What's New in PowerShell Core 6.0" page and the
+    PSReadLine documentation, verified 2026-12-14),
+    PSReadLine saves the interactive command history
+    to a per-host file named ConsoleHost_history.txt:
+    on Linux and macOS under
+    ~/.local/share/powershell/PSReadLine (the
+    $XDG_DATA_HOME/powershell/PSReadLine directory),
+    and on Windows under
+    %APPDATA%\\Microsoft\\Windows\\PowerShell\\PSReadLine
+    (Windows PowerShell 5.1) and
+    %APPDATA%\\Microsoft\\PowerShell\\PSReadLine
+    (PowerShell 7). Every command typed at the
+    prompt is appended there in plaintext, so a
+    connection string with an embedded password
+    assigned to an environment variable, or an API
+    key assigned to a variable, leaves the credential
+    in that file. No existing target reached any of
+    those locations. A pre-implementation probe
+    confirmed the existing database_connection_url
+    and generic_assignment patterns are the ones that
+    fire on such lines. Only the documented default
+    locations are scanned; a HistorySavePath moved
+    with Set-PSReadLineOption and non-console hosts
+    are out of scope.
+    """
+    for candidate in (
+            home / ".local" / "share" / "powershell" / "PSReadLine"
+            / "ConsoleHost_history.txt",
+            home / "AppData" / "Roaming" / "Microsoft" / "Windows"
+            / "PowerShell" / "PSReadLine" / "ConsoleHost_history.txt",
+            home / "AppData" / "Roaming" / "Microsoft" / "PowerShell"
+            / "PSReadLine" / "ConsoleHost_history.txt"):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_ipython_history_targets(home: Path):
     """Yield the IPython command history database file.
 
@@ -17626,6 +17666,12 @@ def run(
             targets.extend(nushell_history_files)
         else:
             print("note: nushell history not found, skipped", file=sys.stderr)
+    if only in (None, "powershell-history"):
+        powershell_history_files = list(iter_powershell_history_targets(home))
+        if powershell_history_files:
+            targets.extend(powershell_history_files)
+        else:
+            print("note: powershell history not found, skipped", file=sys.stderr)
     if only in (None, "ipython-history"):
         ipython_history_files = list(iter_ipython_history_targets(home))
         if ipython_history_files:
@@ -19328,6 +19374,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("sqlite-history")
     only_argument.choices.append("fish-history")
     only_argument.choices.append("nushell-history")
+    only_argument.choices.append("powershell-history")
     only_argument.choices.append("ipython-history")
     only_argument.choices.append("gdb-history")
     only_argument.choices.append("octave-history")
