@@ -181,6 +181,7 @@ DUMMIES: dict[str, str] = {
     "scala_history_password": "Sc" * 20,
     "clj_history_password": "Cj" * 20,
     "utop_history_password": "Ut" * 20,
+    "guile_history_password": "Gu" * 20,
     "influx_history_password": "Ix" * 20,
     "mysqlsh_history_password": "Ms" * 20,
     "sabnzbd_api_key": "5ab" + "cd" * 14 + "e",
@@ -4042,6 +4043,16 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "let greeting = \"hello\";;\n",
         encoding="utf-8",
     )
+    # --- guile-history (guile-history): ~/.guile_history
+    # Per the Guile Reference Manual, once (ice-9 readline)
+    # is activated the interactive history is saved to
+    # ~/.guile_history on quit; a (define db-password "...")
+    # line typed in a session leaves the secret there.
+    (root / ".guile_history").write_text(
+        "(define db-password \"" + DUMMIES["guile_history_password"] + "\")\n"
+        "(define greeting \"hello\")\n",
+        encoding="utf-8",
+    )
     # --- mysqlsh-history (mysqlsh-history): ~/.mysqlsh/history.sql
     # Per the MySQL Shell documentation, the Shell history
     # is kept under ~/.mysqlsh/ split by language, and
@@ -7608,6 +7619,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".dotty_history", "generic_assignment"),
     (".clj_history", "fetchmail_password"),
     (".utop-history", "generic_assignment"),
+    (".guile_history", "fetchmail_password"),
     ("utop-history", "generic_assignment"),
     ("history.sql", "mysql_identified_by"),
     ("cqlsh_history", "cqlsh_with_password"),

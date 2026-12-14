@@ -11830,6 +11830,37 @@ def iter_utop_history_targets(home: Path):
             yield candidate
 
 
+
+def iter_guile_history_targets(home: Path):
+    """Yield the Guile REPL history file.
+
+    Per the Guile Reference Manual (gnu.org, Loading
+    Readline Support, verified 2026-12-15), once the
+    (ice-9 readline) module is activated, all lines
+    entered interactively are stored in a history, and
+    when the Guile session is quit the history is saved
+    to the file .guile_history in the user's home
+    directory (a different file can be chosen with the
+    GUILE_HISTORY environment variable). The file saves
+    the entered lines verbatim, so a definition typed in
+    a session such as (define db-password "...") -- the
+    shape of an ad-hoc database or API credential kept
+    in a REPL binding while exploring -- leaves that
+    secret in plaintext in the history file. No existing
+    target reached that path. A pre-implementation probe
+    confirmed the existing fetchmail_password pattern
+    fires on such a line at that path (1 hit), so no
+    dedicated pattern was added. Only the documented
+    default history path is scanned (a GUILE_HISTORY
+    override is out of scope). No local Guile history
+    existed on kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    candidate = home / ".guile_history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_mysqlsh_history_targets(home: Path):
     """Yield the MySQL Shell SQL-mode history files.
 
@@ -18749,6 +18780,12 @@ def run(
             targets.extend(utop_history_files)
         else:
             print("note: utop history not found, skipped", file=sys.stderr)
+    if only in (None, "guile-history"):
+        guile_history_files = list(iter_guile_history_targets(home))
+        if guile_history_files:
+            targets.extend(guile_history_files)
+        else:
+            print("note: guile history not found, skipped", file=sys.stderr)
     if only in (None, "mysqlsh-history"):
         mysqlsh_history_files = list(iter_mysqlsh_history_targets(home))
         if mysqlsh_history_files:
@@ -20351,6 +20388,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("scala-history")
     only_argument.choices.append("clj-history")
     only_argument.choices.append("utop-history")
+    only_argument.choices.append("guile-history")
     only_argument.choices.append("mysqlsh-history")
     only_argument.choices.append("influx-history")
     only_argument.choices.append("spotifyd")

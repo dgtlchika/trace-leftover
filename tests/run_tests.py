@@ -4073,6 +4073,36 @@ def test_utop_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_guile_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        (home / ".guile_history").write_text(
+            "(define db-password \"" + DUMMIES["guile_history_password"] + "\")\n"
+            "(define greeting \"hello\")\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "guile-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only guile-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "fetchmail_password"]
+        check("guile-history detects the password value in the history file",
+              result.returncode == 1 and len(matches) == 1
+              and matches[0]["count"] == 1
+              and Path(matches[0]["path"]).name == ".guile_history")
+        check("guile-history values are masked", DUMMIES["guile_history_password"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        (home / ".guile_history").rename(home / ".guile_history.broken")
+        broken = run_cli(home, "--only", "guile-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking guile-history path removes the expected pair",
+              (before - after) == {(".guile_history", "fetchmail_password")})
+        check("breaking guile-history path makes --only guile-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_mysqlsh_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -4809,6 +4839,7 @@ def main() -> int:
     test_scala_history()
     test_clj_history()
     test_utop_history()
+    test_guile_history()
     test_mysqlsh_history()
     test_influx_history()
     test_spotifyd()
