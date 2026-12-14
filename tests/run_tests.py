@@ -2101,6 +2101,47 @@ def test_node_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_pry_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        hist = home / ".pry_history"
+        hist.write_text(
+            'dsn = "mysql://tracefixture:'
+            + DUMMIES["pry_history_uri_password"]
+            + '@db.example.invalid:3306/app"\n'
+            'api_key = "'
+            + DUMMIES["pry_history_api_key"]
+            + '"\n'
+            "1 + 1\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "pry-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only pry-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "database_connection_url"]
+        check("pry-history detects the connection-string password", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == ".pry_history" for f in matches))
+        keys = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("pry-history detects the API key assignment",
+              len(keys) == 1 and keys[0]["count"] == 1)
+        check("pry-history values are masked",
+              DUMMIES["pry_history_uri_password"] not in result.stdout
+              and DUMMIES["pry_history_api_key"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(home / ".pry_history.broken")
+        broken = run_cli(home, "--only", "pry-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking pry-history path removes the expected pairs",
+              (before - after) == {(".pry_history", "database_connection_url"),
+                                   (".pry_history", "generic_assignment")})
+        check("breaking pry-history path makes --only pry-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_php_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -3452,6 +3493,7 @@ def main() -> int:
     test_mongosh()
     test_python_history()
     test_node_history()
+    test_pry_history()
     test_php_history()
     test_r_history()
     test_julia_history()

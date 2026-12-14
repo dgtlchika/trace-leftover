@@ -10357,6 +10357,31 @@ def iter_r_history_targets(home: Path):
         yield candidate
 
 
+def iter_pry_history_targets(home: Path):
+    """Yield the Pry (Ruby REPL) history file.
+
+    Per the Pry project's customization wiki (verified
+    2026-12-14), Pry.config.history_file defaults to
+    ~/.pry_history, history saving defaults to on, and
+    inputs are appended to that file as they are
+    entered. A connection string with an embedded
+    password or an API key assignment typed at the Pry
+    prompt (Pry is the standard Rails console REPL)
+    therefore leaves the credential in plaintext there.
+    No existing target reached ~/.pry_history (the
+    irb-history target reads ~/.irb_history only). A
+    pre-implementation probe confirmed the existing
+    database_connection_url and generic_assignment
+    patterns are the ones that fire on such lines.
+    Only the documented default filename at the home
+    directory is scanned (history_file overrides are
+    out of scope).
+    """
+    candidate = home / ".pry_history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_php_history_targets(home: Path):
     """Yield the PHP interactive-shell history file.
 
@@ -17344,6 +17369,12 @@ def run(
             targets.extend(r_history_files)
         else:
             print("note: r history not found, skipped", file=sys.stderr)
+    if only in (None, "pry-history"):
+        pry_history_files = list(iter_pry_history_targets(home))
+        if pry_history_files:
+            targets.extend(pry_history_files)
+        else:
+            print("note: pry history not found, skipped", file=sys.stderr)
     if only in (None, "php-history"):
         php_history_files = list(iter_php_history_targets(home))
         if php_history_files:
@@ -19012,6 +19043,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("irb-history")
     only_argument.choices.append("julia-history")
     only_argument.choices.append("r-history")
+    only_argument.choices.append("pry-history")
     only_argument.choices.append("php-history")
     only_argument.choices.append("psql")
     only_argument.choices.append("redis-cli")

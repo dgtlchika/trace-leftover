@@ -96,6 +96,8 @@ DUMMIES: dict[str, str] = {
     "r_history_uri_password": "Rl" * 20,
     "r_history_api_key": "Rk" * 20,
     "php_history_uri_password": "Ph" * 20,
+    "pry_history_uri_password": "Py" * 20,
+    "pry_history_api_key": "Pa" * 20,
     "php_history_api_key": "Pk" * 20,
     "node_history_uri_password": "Nd" * 20,
     "node_history_api_key": "Nk" * 20,
@@ -3065,6 +3067,22 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "const API_KEY = '"
         + DUMMIES["node_history_api_key"]
         + "'\n"
+        "1 + 1\n",
+        encoding="utf-8",
+    )
+    # --- pry-history (pry-history): ~/.pry_history
+    # Per the Pry wiki, Pry.config.history_file
+    # defaults to ~/.pry_history and inputs are
+    # appended verbatim, so a connection string or an
+    # API key assignment typed at the Pry prompt
+    # leaves the credential in plaintext there.
+    (root / ".pry_history").write_text(
+        'dsn = "mysql://tracefixture:'
+        + DUMMIES["pry_history_uri_password"]
+        + '@db.example.invalid:3306/app"\n'
+        'api_key = "'
+        + DUMMIES["pry_history_api_key"]
+        + '"\n'
         "1 + 1\n",
         encoding="utf-8",
     )
@@ -6861,6 +6879,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".python_history", "generic_assignment"),
     (".node_repl_history", "database_connection_url"),
     (".node_repl_history", "generic_assignment"),
+    (".pry_history", "database_connection_url"),
+    (".pry_history", "generic_assignment"),
     (".php_history", "database_connection_url"),
     (".php_history", "generic_assignment"),
     (".Rhistory", "database_connection_url"),
