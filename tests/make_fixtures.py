@@ -96,6 +96,8 @@ DUMMIES: dict[str, str] = {
     "r_history_uri_password": "Rl" * 20,
     "r_history_api_key": "Rk" * 20,
     "php_history_uri_password": "Ph" * 20,
+    "groovysh_history_uri_password": "Gy" * 20,
+    "groovysh_history_api_key": "Ga" * 20,
     "sqlite_history_uri_password": "Sq" * 20,
     "sqlite_history_uri_param": "Sp" * 20,
     "pry_history_uri_password": "Py" * 20,
@@ -3107,6 +3109,28 @@ def build_fixture_home(root: Path) -> dict[str, str]:
             + DUMMIES["sqlite_history_uri_param"]
             + "\n"
             "SELECT 42;\n",
+            encoding="utf-8",
+        )
+    # --- groovysh-history (groovysh-history):
+    # ~/.groovy/groovysh.history and
+    # ~/.groovy/groovysh_history
+    # Per the Groovy documentation's groovysh
+    # chapter, the shell stores its edit-line
+    # history as state under ~/.groovy, so a
+    # connection string or an API key assignment
+    # typed at the prompt leaves the credential
+    # in plaintext there.
+    for _hist in (root / ".groovy" / "groovysh.history",
+                  root / ".groovy" / "groovysh_history"):
+        _hist.parent.mkdir(parents=True, exist_ok=True)
+        _hist.write_text(
+            'dsn = "mysql://tracefixture:'
+            + DUMMIES["groovysh_history_uri_password"]
+            + '@db.example.invalid:3306/app"\n'
+            'api_key = "'
+            + DUMMIES["groovysh_history_api_key"]
+            + '"\n'
+            "1 + 1\n",
             encoding="utf-8",
         )
     # --- php-history (php-history): ~/.php_history
@@ -6908,6 +6932,10 @@ EXPECTED: set[tuple[str, str]] = {
     ("sqlite_history", "generic_assignment"),
     (".sqlite_history", "database_connection_url"),
     (".sqlite_history", "generic_assignment"),
+    ("groovysh.history", "database_connection_url"),
+    ("groovysh.history", "generic_assignment"),
+    ("groovysh_history", "database_connection_url"),
+    ("groovysh_history", "generic_assignment"),
     (".php_history", "database_connection_url"),
     (".php_history", "generic_assignment"),
     (".Rhistory", "database_connection_url"),

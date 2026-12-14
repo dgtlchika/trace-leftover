@@ -10411,6 +10411,32 @@ def iter_sqlite_history_targets(home: Path):
             yield candidate
 
 
+def iter_groovysh_history_targets(home: Path):
+    """Yield the Groovy shell (groovysh) history files.
+
+    Per the Groovy language documentation's groovysh
+    chapter (verified 2026-12-14), groovysh stores
+    its edit-line history as state under ~/.groovy:
+    $HOME/.groovy/groovysh.history in the classic
+    shell, and $HOME/.groovy/groovysh_history in the
+    current JLine3-based shell (shown there as the
+    history-file linereader variable). groovysh
+    evaluates full Groovy statements, so a connection
+    string with an embedded password or an API key
+    assignment typed at the prompt leaves the
+    credential in plaintext in one of those files.
+    No existing target reached either location. A
+    pre-implementation probe confirmed the existing
+    database_connection_url and generic_assignment
+    patterns are the ones that fire on such lines.
+    Both documented filenames are scanned.
+    """
+    for candidate in (home / ".groovy" / "groovysh.history",
+                      home / ".groovy" / "groovysh_history"):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_php_history_targets(home: Path):
     """Yield the PHP interactive-shell history file.
 
@@ -17410,6 +17436,12 @@ def run(
             targets.extend(sqlite_history_files)
         else:
             print("note: sqlite history not found, skipped", file=sys.stderr)
+    if only in (None, "groovysh-history"):
+        groovysh_history_files = list(iter_groovysh_history_targets(home))
+        if groovysh_history_files:
+            targets.extend(groovysh_history_files)
+        else:
+            print("note: groovysh history not found, skipped", file=sys.stderr)
     if only in (None, "php-history"):
         php_history_files = list(iter_php_history_targets(home))
         if php_history_files:
@@ -19080,6 +19112,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("r-history")
     only_argument.choices.append("pry-history")
     only_argument.choices.append("sqlite-history")
+    only_argument.choices.append("groovysh-history")
     only_argument.choices.append("php-history")
     only_argument.choices.append("psql")
     only_argument.choices.append("redis-cli")
