@@ -100,6 +100,8 @@ DUMMIES: dict[str, str] = {
     "fish_history_openai_key": "sk-" + "F" * 48,
     "nushell_history_uri_password": "Ns" * 20,
     "nushell_history_api_key": "Na" * 20,
+    "elvish_history_uri_password": "El" * 20,
+    "elvish_history_api_key": "Ea" * 20,
     "powershell_history_uri_password": "Ph" * 20,
     "powershell_history_api_key": "Pa" * 20,
     "ipython_history_uri_password": "Ip" * 20,
@@ -3170,6 +3172,26 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     )
     (_nudir / "history.txt").write_text(_nulines, encoding="utf-8")
     (_nudir / "history.sqlite3").write_text(_nulines, encoding="utf-8")
+    # --- elvish-history (elvish-history):
+    # ~/.local/state/elvish/db.bolt
+    # Per the Elvish reference documentation,
+    # Elvish in interactive mode keeps command
+    # history in the db.bolt database file under
+    # ~/.local/state/elvish, so a connection string
+    # or an API key typed at the Elvish prompt
+    # leaves the credential there.
+    _elidir = root / ".local" / "state" / "elvish"
+    _elidir.mkdir(parents=True, exist_ok=True)
+    (_elidir / "db.bolt").write_text(
+        'set-env DATABASE_URL postgres://appuser:'
+        + DUMMIES["elvish_history_uri_password"]
+        + '@db.example.invalid:5432/app\n'
+        'var API_KEY = "'
+        + DUMMIES["elvish_history_api_key"]
+        + '"\n'
+        "ls\n",
+        encoding="utf-8",
+    )
     # --- powershell-history (powershell-history):
     # ~/.local/share/powershell/PSReadLine/ConsoleHost_history.txt
     # Per Microsoft's PowerShell documentation,
@@ -7098,6 +7120,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("history.txt", "generic_assignment"),
     ("history.sqlite3", "database_connection_url"),
     ("history.sqlite3", "generic_assignment"),
+    ("db.bolt", "database_connection_url"),
+    ("db.bolt", "generic_assignment"),
     ("ConsoleHost_history.txt", "database_connection_url"),
     ("ConsoleHost_history.txt", "generic_assignment"),
     ("history.sqlite", "database_connection_url"),

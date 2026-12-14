@@ -10473,6 +10473,36 @@ def iter_nushell_history_targets(home: Path):
                 yield candidate
 
 
+def iter_elvish_history_targets(home: Path):
+    """Yield the Elvish shell command history database files.
+
+    Per the Elvish reference documentation for the
+    elvish command (the "Database file" section,
+    verified 2026-12-14), Elvish in interactive mode
+    uses a database file to keep command and directory
+    history: on UNIX (including macOS) it is
+    $XDG_STATE_HOME/elvish/db.bolt, defaulting to
+    ~/.local/state/elvish/db.bolt, and on Windows
+    %LocalAppData%\\elvish\\db.bolt. Command entries
+    are stored there as the exact text typed at the
+    prompt, so a connection string with an embedded
+    password passed to set-env, or an API key assigned
+    to a variable, leaves the credential in that file.
+    No existing target reached either location. A
+    pre-implementation probe confirmed the existing
+    database_connection_url and generic_assignment
+    patterns are the ones that fire on such lines.
+    Only the documented default locations are scanned;
+    the legacy ~/.elvish/db file and a -db override
+    are out of scope.
+    """
+    for candidate in (
+            home / ".local" / "state" / "elvish" / "db.bolt",
+            home / "AppData" / "Local" / "elvish" / "db.bolt"):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_powershell_history_targets(home: Path):
     """Yield the PowerShell PSReadLine command history files.
 
@@ -17666,6 +17696,12 @@ def run(
             targets.extend(nushell_history_files)
         else:
             print("note: nushell history not found, skipped", file=sys.stderr)
+    if only in (None, "elvish-history"):
+        elvish_history_files = list(iter_elvish_history_targets(home))
+        if elvish_history_files:
+            targets.extend(elvish_history_files)
+        else:
+            print("note: elvish history not found, skipped", file=sys.stderr)
     if only in (None, "powershell-history"):
         powershell_history_files = list(iter_powershell_history_targets(home))
         if powershell_history_files:
@@ -19374,6 +19410,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("sqlite-history")
     only_argument.choices.append("fish-history")
     only_argument.choices.append("nushell-history")
+    only_argument.choices.append("elvish-history")
     only_argument.choices.append("powershell-history")
     only_argument.choices.append("ipython-history")
     only_argument.choices.append("gdb-history")
