@@ -144,6 +144,8 @@ DUMMIES: dict[str, str] = {
     "swipl_history_api_key": "Si" * 20,
     "erlang_history_uri_password": "Er" * 20,
     "erlang_history_api_key": "El" * 20,
+    "racket_history_uri_password": "Rp" * 20,
+    "racket_history_api_key": "Rk" * 20,
     "octave_history_uri_password": "Ov" * 20,
     "octave_history_api_key": "Oa" * 20,
     "ghci_history_uri_password": "Hc" * 20,
@@ -3751,6 +3753,30 @@ def build_fixture_home(root: Path) -> dict[str, str]:
             "lists:reverse([1,2,3]).\n"
         ).encode("utf-8")
     )
+    # --- racket-history (racket-history): ~/.config/racket/racket-prefs.rktd
+    # Per the Racket Readline documentation, the
+    # Readline history is stored across invocations in
+    # Racket's preferences file (racket-prefs.rktd in
+    # the preferences directory, ~/.config/racket on
+    # Unix), which holds the entered lines as plain
+    # strings in a symbol-keyed association list, so a
+    # connection string or an API key assignment typed
+    # at the prompt leaves the credential in plaintext
+    # there.
+    _racket_dir = root / ".config" / "racket"
+    _racket_dir.mkdir(parents=True, exist_ok=True)
+    _bs = chr(92)
+    _q = chr(34)
+    _racket_text = (
+        "((readline:history\n"
+        + "  (" + _q + "(define conn " + _bs + _q + "postgres://tracefixture:"
+        + DUMMIES["racket_history_uri_password"]
+        + "@db.example.invalid:5432/app" + _bs + _q + ")" + _q + "\n"
+        + "   " + _q + _bs + _q + "export OPENAI_API_KEY=" + DUMMIES["racket_history_api_key"]
+        + _bs + _q + _q + "\n"
+        + "   " + _q + "(list->string (reverse (string->list " + _bs + _q + "abc" + _bs + _q + ")))" + _q + "))\n"
+    )
+    (_racket_dir / "racket-prefs.rktd").write_text(_racket_text, encoding="utf-8")
     # --- pry-history (pry-history): ~/.pry_history
     # Per the Pry wiki, Pry.config.history_file
     # defaults to ~/.pry_history and inputs are
@@ -7807,6 +7833,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("NBSWY3DPEB3W64TDFQ", "generic_assignment"),
     ("erlang-shell-log.1", "database_connection_url"),
     ("erlang-shell-log.1", "generic_assignment"),
+    ("racket-prefs.rktd", "database_connection_url"),
+    ("racket-prefs.rktd", "generic_assignment"),
     ("config", "cloudmonkey_apikey"),
     ("config", "cloudmonkey_secretkey"),
     ("config", "cloudmonkey_password"),

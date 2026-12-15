@@ -2827,6 +2827,51 @@ def test_erlang_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_racket_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        racket_dir = home / ".config" / "racket"
+        racket_dir.mkdir(parents=True, exist_ok=True)
+        hist = racket_dir / "racket-prefs.rktd"
+        _bs = chr(92)
+        _q = chr(34)
+        racket_text = (
+            "((readline:history\n"
+            + "  (" + _q + "(define conn " + _bs + _q + "postgres://tracefixture:"
+            + DUMMIES["racket_history_uri_password"]
+            + "@db.example.invalid:5432/app" + _bs + _q + ")" + _q + "\n"
+            + "   " + _q + _bs + _q + "export OPENAI_API_KEY=" + DUMMIES["racket_history_api_key"]
+            + _bs + _q + _q + "\n"
+            + "   " + _q + "(list->string (reverse (string->list " + _bs + _q + "abc" + _bs + _q + ")))" + _q + "))\n"
+        )
+        hist.write_text(racket_text, encoding="utf-8")
+        result = run_cli(home, "--only", "racket-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only racket-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "database_connection_url"]
+        check("racket-history detects the connection-string password", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == "racket-prefs.rktd" for f in matches))
+        keys = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("racket-history detects the API key assignment",
+              len(keys) == 1 and keys[0]["count"] == 1)
+        check("racket-history values are masked",
+              DUMMIES["racket_history_uri_password"] not in result.stdout
+              and DUMMIES["racket_history_api_key"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(hist.with_name("racket-prefs.rktd.broken"))
+        broken = run_cli(home, "--only", "racket-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking racket-history path removes the expected pairs",
+              (before - after) == {("racket-prefs.rktd", "database_connection_url"),
+                                   ("racket-prefs.rktd", "generic_assignment")})
+        check("breaking racket-history path makes --only racket-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_pry_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -6093,6 +6138,7 @@ def main() -> int:
     test_mcfly_history()
     test_swipl_history()
     test_erlang_history()
+    test_racket_history()
     test_octave_history()
     test_ghci_history()
     test_groovysh_history()
