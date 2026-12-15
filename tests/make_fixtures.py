@@ -4045,6 +4045,12 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "ls\n",
         encoding="utf-8",
     )
+    # --- yash-history (yash-history): legacy and XDG state locations
+    yash_command = 'curl -H "Authorization: Bearer ' + "tl-fixture-" + 'yash-token" https://example.invalid\n'
+    (root / ".yash_history").write_text(yash_command, encoding="utf-8")
+    yash_state = root / ".local" / "state" / "yash" / "history"
+    yash_state.parent.mkdir(parents=True, exist_ok=True)
+    yash_state.write_text(yash_command, encoding="utf-8")
     # --- zsh-history (zsh-history):
     # ~/.zsh_history
     # Per the zsh documentation, zsh saves its command
@@ -8376,6 +8382,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".history", "generic_assignment"),
     (".bash_history", "database_connection_url"),
     (".bash_history", "generic_assignment"),
+    (".yash_history", "bearer_token"),
+    ("history", "bearer_token"),
     (".zsh_history", "database_connection_url"),
     (".zsh_history", "generic_assignment"),
     ("xonsh-fixture0000.json", "database_connection_url"),

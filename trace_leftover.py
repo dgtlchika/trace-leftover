@@ -11439,6 +11439,13 @@ def iter_bash_history_targets(home: Path):
         yield candidate
 
 
+def iter_yash_history_targets(home: Path):
+    """Yield the legacy and XDG-default yash command history files."""
+    for candidate in (home / ".yash_history", home / ".local" / "state" / "yash" / "history"):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_zsh_history_targets(home: Path):
     """Yield the zsh command history file.
 
@@ -20116,6 +20123,12 @@ def run(
             targets.extend(bash_history_files)
         else:
             print("note: bash history not found, skipped", file=sys.stderr)
+    if only in (None, "yash-history"):
+        yash_history_files = list(iter_yash_history_targets(home))
+        if yash_history_files:
+            targets.extend(yash_history_files)
+        else:
+            print("note: yash history not found, skipped", file=sys.stderr)
     if only in (None, "zsh-history"):
         zsh_history_files = list(iter_zsh_history_targets(home))
         if zsh_history_files:
@@ -22044,6 +22057,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("elvish-history")
     only_argument.choices.append("tcsh-history")
     only_argument.choices.append("bash-history")
+    only_argument.choices.append("yash-history")
     only_argument.choices.append("zsh-history")
     only_argument.choices.append("xonsh-history")
     only_argument.choices.append("powershell-history")

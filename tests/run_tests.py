@@ -3376,6 +3376,46 @@ def test_tcsh_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_yash_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        paths = [home / ".yash_history", home / ".local" / "state" / "yash" / "history"]
+        token = "tl-fixture-" + "yash-token"
+        line = 'curl -H "Authorization: Bearer ' + token + '" https://example.invalid\n'
+        for path in paths:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(line, encoding="utf-8")
+        other = home / ".bash_history"
+        other.write_text(line, encoding="utf-8")
+        before = file_hashes(home)
+
+        selected = run_cli(home, "--only", "yash-history", "--json")
+        findings = json.loads(selected.stdout)["findings"]
+        pairs = {(Path(f["path"]), f["pattern"]) for f in findings}
+        expected = {(path, "bearer_token") for path in paths}
+        check("yash-history detects both locations and isolates the selector",
+              selected.returncode == 1 and pairs == expected and token not in selected.stdout)
+        default = run_cli(home, "--json")
+        default_pairs = {(Path(f["path"]), f["pattern"])
+                         for f in json.loads(default.stdout)["findings"]}
+        check("default scan includes both yash history locations", expected <= default_pairs)
+        check("yash-history scan is read-only", file_hashes(home) == before)
+
+        original_patterns = trace_leftover.PATTERNS
+        try:
+            trace_leftover.PATTERNS = [p for p in original_patterns if p[0] != "bearer_token"]
+            mutated, _, _ = trace_leftover.run(home, "yash-history")
+            check("removing bearer_token removes yash history hits", not mutated)
+        finally:
+            trace_leftover.PATTERNS = original_patterns
+
+        for path in paths:
+            path.write_text("pwd\nls\n", encoding="utf-8")
+        clean = run_cli(home, "--only", "yash-history", "--json")
+        check("clean yash history has no findings",
+              clean.returncode == 0 and not json.loads(clean.stdout)["findings"])
+
+
 def test_bash_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -6361,6 +6401,7 @@ def main() -> int:
     test_elvish_history()
     test_tcsh_history()
     test_bash_history()
+    test_yash_history()
     test_pnpm()
     test_yarn()
     test_hexpm()
