@@ -2516,6 +2516,49 @@ def test_deno_repl_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_lldb_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        hist_dir = home / ".lldb"
+        hist_dir.mkdir(parents=True, exist_ok=True)
+        hist = hist_dir / "lldb-history"
+        hist.write_text(
+            'expr char *conn = "mysql://tracefixture:'
+            + DUMMIES["lldb_history_uri_password"]
+            + '@db.example.invalid:3306/app"\n'
+            'expr char *API_KEY = "'
+            + DUMMIES["lldb_history_api_key"]
+            + '"\n'
+            "breakpoint set --name main\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "lldb-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only lldb-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "database_connection_url"]
+        check("lldb-history detects the connection-string password", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == "lldb-history" for f in matches))
+        keys = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("lldb-history detects the API key assignment",
+              len(keys) == 1 and keys[0]["count"] == 1)
+        check("lldb-history values are masked",
+              DUMMIES["lldb_history_uri_password"] not in result.stdout
+              and DUMMIES["lldb_history_api_key"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(hist.with_name("lldb-history.broken"))
+        broken = run_cli(home, "--only", "lldb-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking lldb-history path removes the expected pairs",
+              (before - after) == {("lldb-history", "database_connection_url"),
+                                   ("lldb-history", "generic_assignment")})
+        check("breaking lldb-history path makes --only lldb-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_pry_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -5775,6 +5818,7 @@ def main() -> int:
     test_powershell_history()
     test_ipython_history()
     test_gdb_history()
+    test_lldb_history()
     test_octave_history()
     test_ghci_history()
     test_groovysh_history()

@@ -11431,6 +11431,40 @@ def iter_gdb_history_targets(home: Path):
         yield candidate
 
 
+def iter_lldb_history_targets(home: Path):
+    """Yield the LLDB command history file.
+
+    Per the LLDB source (llvm/llvm-project,
+    lldb/source/Host/common/Editline.cpp,
+    GetHistoryFilePath, verified 2026-12-15 via
+    gh), LLDB stores its command history in the
+    user LLDB directory (~/.lldb) in a file named
+    from the session prefix plus "-history" --
+    lldb-history for the command-line LLDB -- and
+    loads/saves it through the line editor, with
+    entered lines stored verbatim. LLDB sessions
+    routinely evaluate expressions in the target
+    process, so a connection string with an
+    embedded password or an API key assignment
+    typed as an `expr` line in a session therefore
+    leaves the credential in plaintext in that
+    file. No existing target reached
+    ~/.lldb/lldb-history (the existing gdb-history
+    target reaches only ~/.gdb_history). A
+    pre-implementation probe confirmed the existing
+    database_connection_url and generic_assignment
+    patterns are the ones that fire on such lines
+    at that path (and that ordinary lines do not
+    fire). Only the default history path is
+    scanned. No local lldb-history existed on
+    kohaku-01, so the fixture layout is
+    source-based.
+    """
+    candidate = home / ".lldb" / "lldb-history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_octave_history_targets(home: Path):
     """Yield the GNU Octave command history file.
 
@@ -19595,6 +19629,12 @@ def run(
             targets.extend(gdb_history_files)
         else:
             print("note: gdb history not found, skipped", file=sys.stderr)
+    if only in (None, "lldb-history"):
+        lldb_history_files = list(iter_lldb_history_targets(home))
+        if lldb_history_files:
+            targets.extend(lldb_history_files)
+        else:
+            print("note: lldb history not found, skipped", file=sys.stderr)
     if only in (None, "octave-history"):
         octave_history_files = list(iter_octave_history_targets(home))
         if octave_history_files:
@@ -21444,6 +21484,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("powershell-history")
     only_argument.choices.append("ipython-history")
     only_argument.choices.append("gdb-history")
+    only_argument.choices.append("lldb-history")
     only_argument.choices.append("octave-history")
     only_argument.choices.append("ghci-history")
     only_argument.choices.append("groovysh-history")

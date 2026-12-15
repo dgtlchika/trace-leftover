@@ -130,6 +130,8 @@ DUMMIES: dict[str, str] = {
     "ipython_history_api_key": "Ia" * 20,
     "gdb_history_uri_password": "Gb" * 20,
     "gdb_history_api_key": "Ga" * 20,
+    "lldb_history_uri_password": "Lp" * 20,
+    "lldb_history_api_key": "Lk" * 20,
     "octave_history_uri_password": "Ov" * 20,
     "octave_history_api_key": "Oa" * 20,
     "ghci_history_uri_password": "Hc" * 20,
@@ -3569,6 +3571,26 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     ):
         _deno_dir.mkdir(parents=True, exist_ok=True)
         (_deno_dir / "deno_history.txt").write_text(_deno_body, encoding="utf-8")
+    # --- lldb-history (lldb-history): ~/.lldb/lldb-history
+    # Per the LLDB source (Editline.cpp), LLDB
+    # saves its command history to
+    # ~/.lldb/lldb-history with entered lines
+    # stored verbatim, so a connection string or
+    # an API key assignment typed as an expr line
+    # in an LLDB session leaves the credential in
+    # plaintext there.
+    _lldb_dir = root / ".lldb"
+    _lldb_dir.mkdir(parents=True, exist_ok=True)
+    (_lldb_dir / "lldb-history").write_text(
+        'expr char *conn = "mysql://tracefixture:'
+        + DUMMIES["lldb_history_uri_password"]
+        + '@db.example.invalid:3306/app"\n'
+        'expr char *API_KEY = "'
+        + DUMMIES["lldb_history_api_key"]
+        + '"\n'
+        "breakpoint set --name main\n",
+        encoding="utf-8",
+    )
     # --- pry-history (pry-history): ~/.pry_history
     # Per the Pry wiki, Pry.config.history_file
     # defaults to ~/.pry_history and inputs are
@@ -8030,6 +8052,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("history.sqlite", "generic_assignment"),
     (".gdb_history", "database_connection_url"),
     (".gdb_history", "generic_assignment"),
+    ("lldb-history", "database_connection_url"),
+    ("lldb-history", "generic_assignment"),
     (".octave_hist", "database_connection_url"),
     (".octave_hist", "generic_assignment"),
     ("ghci_history", "database_connection_url"),
