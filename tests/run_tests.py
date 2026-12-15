@@ -4642,6 +4642,37 @@ def test_iotdb_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_mclient_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        hist = home / ".mapiclient_history_sql"
+        hist.write_text(
+            "CREATE USER app WITH PASSWORD '" + DUMMIES["mclient_history_password"] + "';\n"
+            "SELECT 1;\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "mclient-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only mclient-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "fetchmail_password"]
+        check("mclient-history detects the password value in the history file",
+              result.returncode == 1 and len(matches) == 1
+              and matches[0]["count"] == 1
+              and Path(matches[0]["path"]).name == ".mapiclient_history_sql")
+        check("mclient-history values are masked", DUMMIES["mclient_history_password"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(home / "mapiclient_history_moved")
+        broken = run_cli(home, "--only", "mclient-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking mclient-history path removes the expected pair",
+              (before - after) == {(".mapiclient_history_sql", "fetchmail_password")})
+        check("breaking mclient-history path makes --only mclient-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_mysqlsh_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -5392,6 +5423,7 @@ def main() -> int:
     test_pgcli_history()
     test_hive_history()
     test_iotdb_history()
+    test_mclient_history()
     test_mssqlcli_history()
     test_mycli_history()
     test_usql_history()

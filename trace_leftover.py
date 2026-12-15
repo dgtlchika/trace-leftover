@@ -12373,6 +12373,34 @@ def iter_iotdb_history_targets(home: Path):
 
 
 
+def iter_mclient_history_targets(home: Path):
+    """Yield the MonetDB mclient command history files.
+
+    Per the MonetDB mclient source
+    (clients/mapiclient/ReadlineTools.c, verified
+    2026-12-15), when history saving is enabled
+    (mclient -H / --history) the client saves its
+    command history to a file in the user's home
+    directory named .mapiclient_history_<language>,
+    e.g. .mapiclient_history_sql for the default SQL
+    language. The file saves the statements verbatim,
+    so a statement typed in a session such as
+    CREATE USER ... WITH PASSWORD '...' -- the
+    documented MonetDB user-creation syntax -- leaves
+    that password in plaintext in the history file.
+    No existing target reached those files. A
+    pre-implementation probe confirmed the existing
+    fetchmail_password pattern fires on such a line
+    at that path (1 hit), so no dedicated pattern was
+    added. No local mclient history existed on
+    kohaku-01, so the fixture layout is source-based.
+    """
+    for candidate in sorted(home.glob(".mapiclient_history*")):
+        if candidate.is_file():
+            yield candidate
+
+
+
 def iter_mssqlcli_history_targets(home: Path):
     """Yield the mssql-cli command history file.
 
@@ -19411,6 +19439,12 @@ def run(
             targets.extend(iotdb_history_files)
         else:
             print("note: iotdb history not found, skipped", file=sys.stderr)
+    if only in (None, "mclient-history"):
+        mclient_history_files = list(iter_mclient_history_targets(home))
+        if mclient_history_files:
+            targets.extend(mclient_history_files)
+        else:
+            print("note: mclient history not found, skipped", file=sys.stderr)
     if only in (None, "mssqlcli-history"):
         mssqlcli_history_files = list(iter_mssqlcli_history_targets(home))
         if mssqlcli_history_files:
@@ -21045,6 +21079,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("pgcli-history")
     only_argument.choices.append("hive-history")
     only_argument.choices.append("iotdb-history")
+    only_argument.choices.append("mclient-history")
     only_argument.choices.append("mssqlcli-history")
     only_argument.choices.append("mycli-history")
     only_argument.choices.append("usql-history")

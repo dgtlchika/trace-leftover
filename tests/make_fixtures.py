@@ -195,6 +195,7 @@ DUMMIES: dict[str, str] = {
     "pgcli_history_password": "Pg" * 20,
     "hive_history_password": "Hv" * 20,
     "iotdb_history_password": "Io" * 20,
+    "mclient_history_password": "Mc" * 20,
     "mssqlcli_history_password": "Ms" * 20,
     "mycli_history_password": "Mh" * 20,
     "usql_history_password": "Uh" * 20,
@@ -4274,6 +4275,17 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "SHOW TIMESERIES root.**;\n",
         encoding="utf-8",
     )
+    # --- mclient-history (mclient-history): ~/.mapiclient_history_sql
+    # Per the MonetDB mclient source (ReadlineTools.c),
+    # with history saving enabled the client saves its
+    # command history to $HOME/.mapiclient_history_<language>;
+    # a CREATE USER ... WITH PASSWORD '...' statement
+    # typed in a session leaves the password there.
+    (root / ".mapiclient_history_sql").write_text(
+        "CREATE USER app WITH PASSWORD '" + DUMMIES["mclient_history_password"] + "';\n"
+        "SELECT 1;\n",
+        encoding="utf-8",
+    )
     # --- mysqlsh-history (mysqlsh-history): ~/.mysqlsh/history.sql
     # Per the MySQL Shell documentation, the Shell history
     # is kept under ~/.mysqlsh/ split by language, and
@@ -7853,6 +7865,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("history", "fetchmail_password"),
     (".hivehistory", "generic_assignment"),
     (".iotdb_history-123456789-6667-987654321", "generic_assignment"),
+    (".mapiclient_history_sql", "fetchmail_password"),
     (".mycli-history", "mysql_identified_by"),
     (".usql_history", "database_connection_url"),
     (".usql_history", "fetchmail_password"),
