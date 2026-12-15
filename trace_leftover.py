@@ -13068,6 +13068,19 @@ def iter_guile_history_targets(home: Path):
 
 
 
+def iter_litecli_history_targets(home: Path):
+    """Yield litecli's default interactive SQL history file.
+
+    The shipped liteclirc and --history default name
+    ~/.config/litecli/history. A pre-implementation probe
+    confirmed generic_assignment detects a SQL password
+    assignment there, so no new pattern is needed.
+    """
+    candidate = home / ".config" / "litecli" / "history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_mycli_history_targets(home: Path):
     """Yield the mycli command history file.
 
@@ -20428,6 +20441,12 @@ def run(
             targets.extend(pgcli_history_files)
         else:
             print("note: pgcli history not found, skipped", file=sys.stderr)
+    if only in (None, "litecli-history"):
+        litecli_history_files = list(iter_litecli_history_targets(home))
+        if litecli_history_files:
+            targets.extend(litecli_history_files)
+        else:
+            print("note: litecli history not found, skipped", file=sys.stderr)
     if only in (None, "hive-history"):
         hive_history_files = list(iter_hive_history_targets(home))
         if hive_history_files:
@@ -22102,6 +22121,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("utop-history")
     only_argument.choices.append("guile-history")
     only_argument.choices.append("pgcli-history")
+    only_argument.choices.append("litecli-history")
     only_argument.choices.append("hive-history")
     only_argument.choices.append("iotdb-history")
     only_argument.choices.append("mclient-history")

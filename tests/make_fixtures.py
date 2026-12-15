@@ -235,6 +235,7 @@ DUMMIES: dict[str, str] = {
     "utop_history_password": "Ut" * 20,
     "guile_history_password": "Gu" * 20,
     "pgcli_history_password": "Pg" * 20,
+    "litecli_history_password": "tl-fixture-" + "litecli-pass",
     "hive_history_password": "Hv" * 20,
     "iotdb_history_password": "Io" * 20,
     "mclient_history_password": "Mc" * 20,
@@ -4757,6 +4758,14 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "SELECT 1;\n",
         encoding="utf-8",
     )
+    # --- litecli-history (litecli-history): ~/.config/litecli/history
+    litecli_dir = root / ".config" / "litecli"
+    litecli_dir.mkdir(parents=True, exist_ok=True)
+    (litecli_dir / "history").write_text(
+        "UPDATE accounts SET password = '" + DUMMIES["litecli_history_password"] + "' WHERE id = 1;\n"
+        "SELECT 1;\n",
+        encoding="utf-8",
+    )
     # --- mycli-history (mycli-history): ~/.mycli-history
     # Per the mycli configuration documentation, the
     # sample config shows history_file = ~/.mycli-history;
@@ -8435,6 +8444,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".utop-history", "generic_assignment"),
     (".guile_history", "fetchmail_password"),
     ("history", "fetchmail_password"),
+    ("history", "generic_assignment"),
     (".hivehistory", "generic_assignment"),
     (".iotdb_history-123456789-6667-987654321", "generic_assignment"),
     (".mapiclient_history_sql", "fetchmail_password"),

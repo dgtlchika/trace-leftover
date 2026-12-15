@@ -5431,6 +5431,45 @@ def test_guile_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_litecli_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        histdir = home / ".config" / "litecli"
+        histdir.mkdir(parents=True)
+        hist = histdir / "history"
+        data = ("UPDATE accounts SET password = '" + DUMMIES["litecli_history_password"]
+                + "' WHERE id = 1;\nSELECT 1;\n")
+        hist.write_text(data, encoding="utf-8")
+        other = home / ".psql_history"
+        other.write_text("password = '" + DUMMIES["generic_password"] + "'\n", encoding="utf-8")
+
+        result = run_cli(home, "--only", "litecli-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only litecli-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        check("litecli-history detects only its SQL password", result.returncode == 1
+              and len(findings) == 1 and findings[0]["pattern"] == "generic_assignment"
+              and findings[0]["count"] == 1 and Path(findings[0]["path"]) == hist)
+        check("litecli-history values are masked", DUMMIES["litecli_history_password"] not in result.stdout)
+        other_result = run_cli(home, "--only", "psql", "--json")
+        check("other selectors do not scan litecli history",
+              all(Path(f["path"]) != hist for f in json.loads(other_result.stdout)["findings"]))
+
+        patterns = trace_leftover.PATTERNS
+        try:
+            trace_leftover.PATTERNS = [p for p in patterns if p[0] != "generic_assignment"]
+            check("removing generic_assignment removes the litecli hit",
+                  not trace_leftover.scan_bytes(data.encode(), ".config/litecli/history"))
+        finally:
+            trace_leftover.PATTERNS = patterns
+
+        hist.write_text("SELECT 1;\n", encoding="utf-8")
+        clean = run_cli(home, "--only", "litecli-history", "--json")
+        check("clean litecli history is silent",
+              clean.returncode == 0 and not json.loads(clean.stdout)["findings"])
+
+
 def test_pgcli_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -6435,6 +6474,7 @@ def main() -> int:
     test_clj_history()
     test_utop_history()
     test_guile_history()
+    test_litecli_history()
     test_pgcli_history()
     test_hive_history()
     test_iotdb_history()
