@@ -2220,6 +2220,42 @@ def test_cbq_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_rabbitmqadmin() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        conf = home / ".rabbitmqadmin.conf"
+        conf.write_text(
+            "[host_normal]\n"
+            "hostname = localhost\n"
+            "port = 15672\n"
+            "username = fixtureuser\n"
+            "password = "
+            + DUMMIES["rabbitmqadmin_password"]
+            + "\n"
+            "vhost = /\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "rabbitmqadmin", "--json")
+        if result.returncode not in (0, 1):
+            check("--only rabbitmqadmin accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("rabbitmqadmin detects the node password", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == ".rabbitmqadmin.conf" for f in matches))
+        check("rabbitmqadmin values are masked", DUMMIES["rabbitmqadmin_password"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        conf.rename(home / ".rabbitmqadmin.conf.broken")
+        broken = run_cli(home, "--only", "rabbitmqadmin", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking rabbitmqadmin path removes the expected pairs",
+              (before - after) == {(".rabbitmqadmin.conf", "generic_assignment")})
+        check("breaking rabbitmqadmin path makes --only rabbitmqadmin empty",
+              broken.returncode == 0 and not after)
+
+
 def test_python_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -5125,6 +5161,7 @@ def main() -> int:
     test_jboss_cli_history()
     test_ksh_history()
     test_cbq_history()
+    test_rabbitmqadmin()
     test_python_history()
     test_node_history()
     test_pry_history()

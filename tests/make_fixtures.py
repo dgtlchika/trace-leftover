@@ -94,6 +94,7 @@ DUMMIES: dict[str, str] = {
     "jboss_cli_history_password": "Jb" * 20,
     "ksh_history_password": "Ks" * 20,
     "cbq_history_password": "Cb" * 20,
+    "rabbitmqadmin_password": "Rb" * 20,
     "psql_uri_password": "Ps" * 20,
     "irb_history_uri_password": "Rb" * 20,
     "irb_history_api_key": "Rk" * 20,
@@ -3404,6 +3405,22 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "CREATE USER fixtureuser WITH PASSWORD '"
         + DUMMIES["cbq_history_password"]
         + "'\n",
+        encoding="utf-8",
+    )
+    # --- rabbitmqadmin (rabbitmqadmin): ~/.rabbitmqadmin.conf
+    # Per the RabbitMQ management CLI documentation,
+    # rabbitmqadmin reads node connection settings
+    # from ~/.rabbitmqadmin.conf by default, and a
+    # node section can carry a plaintext password.
+    (root / ".rabbitmqadmin.conf").write_text(
+        "[host_normal]\n"
+        "hostname = localhost\n"
+        "port = 15672\n"
+        "username = fixtureuser\n"
+        "password = "
+        + DUMMIES["rabbitmqadmin_password"]
+        + "\n"
+        "vhost = /\n",
         encoding="utf-8",
     )
     # --- python-history (python-history): ~/.python_history
@@ -7696,6 +7713,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".jboss-cli-history", "generic_assignment"),
     (".sh_history", "generic_assignment"),
     (".cbq_history", "fetchmail_password"),
+    (".rabbitmqadmin.conf", "generic_assignment"),
     (".python_history", "database_connection_url"),
     (".python_history", "generic_assignment"),
     (".node_repl_history", "database_connection_url"),

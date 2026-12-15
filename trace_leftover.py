@@ -10731,6 +10731,42 @@ def iter_cbq_history_targets(home: Path):
         yield candidate
 
 
+def iter_rabbitmqadmin_targets(home: Path):
+    """Yield the rabbitmqadmin configuration file.
+
+    Per the RabbitMQ management CLI documentation
+    (rabbitmq.com/docs/management-cli and the
+    rabbitmqadmin v2 documentation, verified
+    2026-12-15), rabbitmqadmin (the command-line
+    client for the RabbitMQ HTTP API) reads node
+    connection settings from a configuration file
+    whose default path is $HOME/.rabbitmqadmin.conf
+    (overridable with --config /
+    RABBITMQADMIN_CONFIG_FILE_PATH). Each node
+    section can carry a plaintext password: the
+    original INI-style example in the rabbitmqadmin
+    help text shows `password = guest` inside a
+    [host_normal] section, and the v2 TOML format
+    keeps the same per-node password field (its
+    config_file show command masks passwords by
+    default, i.e. they are stored in the file).
+    No existing target reached
+    ~/.rabbitmqadmin.conf. The password is caught
+    by the existing generic_assignment pattern; a
+    pre-implementation probe confirmed that pattern
+    fires on the password line (both the bare INI
+    form and the quoted TOML form) at this path,
+    while the hostname / port / username / vhost
+    lines do not fire. No local .rabbitmqadmin.conf
+    existed on kohaku-01, so the fixture layout is
+    documentation-based (a custom --config location
+    is out of scope).
+    """
+    candidate = home / ".rabbitmqadmin.conf"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_python_history_targets(home: Path):
     """Yield the Python interactive interpreter history file.
 
@@ -18870,6 +18906,12 @@ def run(
             targets.extend(cbq_history_files)
         else:
             print("note: cbq history not found, skipped", file=sys.stderr)
+    if only in (None, "rabbitmqadmin"):
+        rabbitmqadmin_files = list(iter_rabbitmqadmin_targets(home))
+        if rabbitmqadmin_files:
+            targets.extend(rabbitmqadmin_files)
+        else:
+            print("note: rabbitmqadmin config not found, skipped", file=sys.stderr)
     if only in (None, "python-history"):
         python_history_files = list(iter_python_history_targets(home))
         if python_history_files:
@@ -20727,6 +20769,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("jboss-cli-history")
     only_argument.choices.append("ksh-history")
     only_argument.choices.append("cbq-history")
+    only_argument.choices.append("rabbitmqadmin")
     only_argument.choices.append("python-history")
     only_argument.choices.append("node-history")
     only_argument.choices.append("irb-history")
