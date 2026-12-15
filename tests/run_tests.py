@@ -2188,6 +2188,38 @@ def test_ksh_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_cbq_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        hist = home / ".cbq_history"
+        hist.write_text(
+            "CREATE USER fixtureuser WITH PASSWORD '"
+            + DUMMIES["cbq_history_password"]
+            + "'\n"
+            "SELECT * FROM `travel-sample` LIMIT 10;\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "cbq-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only cbq-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "fetchmail_password"]
+        check("cbq-history detects the CREATE USER password", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == ".cbq_history" for f in matches))
+        check("cbq-history values are masked", DUMMIES["cbq_history_password"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(home / ".cbq_history.broken")
+        broken = run_cli(home, "--only", "cbq-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking cbq-history path removes the expected pairs",
+              (before - after) == {(".cbq_history", "fetchmail_password")})
+        check("breaking cbq-history path makes --only cbq-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_python_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -5092,6 +5124,7 @@ def main() -> int:
     test_impala_history()
     test_jboss_cli_history()
     test_ksh_history()
+    test_cbq_history()
     test_python_history()
     test_node_history()
     test_pry_history()

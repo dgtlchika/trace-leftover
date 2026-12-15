@@ -93,6 +93,7 @@ DUMMIES: dict[str, str] = {
     "impala_history_password": "Ip" * 20,
     "jboss_cli_history_password": "Jb" * 20,
     "ksh_history_password": "Ks" * 20,
+    "cbq_history_password": "Cb" * 20,
     "psql_uri_password": "Ps" * 20,
     "irb_history_uri_password": "Rb" * 20,
     "irb_history_api_key": "Rk" * 20,
@@ -3391,6 +3392,18 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "DB_PASSWORD="
         + DUMMIES["ksh_history_password"]
         + "\n",
+        encoding="utf-8",
+    )
+    # --- cbq-history (cbq-history): ~/.cbq_history
+    # Per the Couchbase cbq shell documentation, cbq
+    # stores all commands executed in a session in
+    # its history file, defaulting to ~/.cbq_history,
+    # so a CREATE USER ... WITH PASSWORD statement
+    # leaves that password in plaintext there.
+    (root / ".cbq_history").write_text(
+        "CREATE USER fixtureuser WITH PASSWORD '"
+        + DUMMIES["cbq_history_password"]
+        + "'\n",
         encoding="utf-8",
     )
     # --- python-history (python-history): ~/.python_history
@@ -7682,6 +7695,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".impalahistory", "generic_assignment"),
     (".jboss-cli-history", "generic_assignment"),
     (".sh_history", "generic_assignment"),
+    (".cbq_history", "fetchmail_password"),
     (".python_history", "database_connection_url"),
     (".python_history", "generic_assignment"),
     (".node_repl_history", "database_connection_url"),

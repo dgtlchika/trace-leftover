@@ -10699,6 +10699,38 @@ def iter_ksh_history_targets(home: Path):
         yield candidate
 
 
+def iter_cbq_history_targets(home: Path):
+    """Yield the Couchbase cbq shell history file.
+
+    Per the Couchbase cbq shell documentation
+    (docs.couchbase.com, the cbq command-line shell
+    for SQL++, verified 2026-12-15), the cbq shell
+    stores the history for every session: all the
+    commands executed in a session are stored in
+    history, and by default history is stored in
+    ~/.cbq_history (the name can be changed with
+    the HISTFILE session parameter). Commands are
+    stored as entered, so a CREATE USER ... WITH
+    PASSWORD '...' statement typed in a session
+    leaves that account password in plaintext in
+    that file. No existing target reached
+    ~/.cbq_history (the separate cbsh target covers
+    the Couchbase Shell config under ~/.cbsh, a
+    different tool). The password is caught by the
+    existing fetchmail_password pattern; a
+    pre-implementation probe confirmed that pattern
+    fires on a CREATE USER ... WITH PASSWORD line
+    at this path, while ordinary queries do not
+    fire. No local .cbq_history existed on
+    kohaku-01, so the fixture layout is
+    documentation-based (a custom HISTFILE location
+    is out of scope).
+    """
+    candidate = home / ".cbq_history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_python_history_targets(home: Path):
     """Yield the Python interactive interpreter history file.
 
@@ -18832,6 +18864,12 @@ def run(
             targets.extend(ksh_history_files)
         else:
             print("note: ksh history not found, skipped", file=sys.stderr)
+    if only in (None, "cbq-history"):
+        cbq_history_files = list(iter_cbq_history_targets(home))
+        if cbq_history_files:
+            targets.extend(cbq_history_files)
+        else:
+            print("note: cbq history not found, skipped", file=sys.stderr)
     if only in (None, "python-history"):
         python_history_files = list(iter_python_history_targets(home))
         if python_history_files:
@@ -20688,6 +20726,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("impala-history")
     only_argument.choices.append("jboss-cli-history")
     only_argument.choices.append("ksh-history")
+    only_argument.choices.append("cbq-history")
     only_argument.choices.append("python-history")
     only_argument.choices.append("node-history")
     only_argument.choices.append("irb-history")
