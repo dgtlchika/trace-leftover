@@ -132,6 +132,8 @@ DUMMIES: dict[str, str] = {
     "gdb_history_api_key": "Ga" * 20,
     "lldb_history_uri_password": "Lp" * 20,
     "lldb_history_api_key": "Lk" * 20,
+    "ammonite_history_uri_password": "Ap" * 20,
+    "ammonite_history_api_key": "Ak" * 20,
     "octave_history_uri_password": "Ov" * 20,
     "octave_history_api_key": "Oa" * 20,
     "ghci_history_uri_password": "Hc" * 20,
@@ -3589,6 +3591,27 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + DUMMIES["lldb_history_api_key"]
         + '"\n'
         "breakpoint set --name main\n",
+        encoding="utf-8",
+    )
+    # --- ammonite-history (ammonite-history): ~/.ammonite/history
+    # Per the Ammonite source (Storage.Folder),
+    # the REPL persists its full history to
+    # ~/.ammonite/history as a JSON array of the
+    # entered lines, so a connection string or an
+    # API key assignment typed in a session leaves
+    # the credential in plaintext there.
+    _ammonite_dir = root / ".ammonite"
+    _ammonite_dir.mkdir(parents=True, exist_ok=True)
+    (_ammonite_dir / "history").write_text(
+        json.dumps([
+            'val conn = "mysql://tracefixture:'
+            + DUMMIES["ammonite_history_uri_password"]
+            + '@db.example.invalid:3306/app"',
+            'val API_KEY = "'
+            + DUMMIES["ammonite_history_api_key"]
+            + '"',
+            "val x = 1 + 1",
+        ]) + "\n",
         encoding="utf-8",
     )
     # --- pry-history (pry-history): ~/.pry_history
@@ -8054,6 +8077,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".gdb_history", "generic_assignment"),
     ("lldb-history", "database_connection_url"),
     ("lldb-history", "generic_assignment"),
+    ("history", "database_connection_url"),
+    ("history", "generic_assignment"),
     (".octave_hist", "database_connection_url"),
     (".octave_hist", "generic_assignment"),
     ("ghci_history", "database_connection_url"),

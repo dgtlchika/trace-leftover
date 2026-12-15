@@ -11465,6 +11465,40 @@ def iter_lldb_history_targets(home: Path):
         yield candidate
 
 
+def iter_ammonite_history_targets(home: Path):
+    """Yield the Ammonite REPL history file.
+
+    Per the Ammonite source (com-lihaoyi/Ammonite,
+    amm/runtime/src/main/scala/ammonite/runtime/
+    Storage.scala, Storage.Folder, and
+    amm/repl/src/main/scala/ammonite/main/
+    Defaults.scala, verified 2026-12-15 via gh),
+    the Ammonite home defaults to ~/.ammonite and
+    the REPL's full history is persisted to the
+    file named "history" directly under that home
+    (historyFile = dir / "history"), written as a
+    upickle JSON array of the lines entered in the
+    REPL. Ammonite sessions routinely run database
+    and HTTP client code, so a connection string
+    with an embedded password or an API key
+    assignment typed in a session therefore leaves
+    the credential in plaintext in that file. No
+    existing target reached ~/.ammonite/history.
+    A pre-implementation probe confirmed the
+    existing database_connection_url and
+    generic_assignment patterns are the ones that
+    fire on such entries at that path, including in
+    the JSON-array form Ammonite actually writes
+    (and that ordinary lines do not fire). Only
+    the default history path is scanned. No local
+    Ammonite history existed on kohaku-01, so the
+    fixture layout is source-based.
+    """
+    candidate = home / ".ammonite" / "history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_octave_history_targets(home: Path):
     """Yield the GNU Octave command history file.
 
@@ -19635,6 +19669,12 @@ def run(
             targets.extend(lldb_history_files)
         else:
             print("note: lldb history not found, skipped", file=sys.stderr)
+    if only in (None, "ammonite-history"):
+        ammonite_history_files = list(iter_ammonite_history_targets(home))
+        if ammonite_history_files:
+            targets.extend(ammonite_history_files)
+        else:
+            print("note: ammonite history not found, skipped", file=sys.stderr)
     if only in (None, "octave-history"):
         octave_history_files = list(iter_octave_history_targets(home))
         if octave_history_files:
@@ -21485,6 +21525,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("ipython-history")
     only_argument.choices.append("gdb-history")
     only_argument.choices.append("lldb-history")
+    only_argument.choices.append("ammonite-history")
     only_argument.choices.append("octave-history")
     only_argument.choices.append("ghci-history")
     only_argument.choices.append("groovysh-history")

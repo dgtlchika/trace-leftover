@@ -2559,6 +2559,51 @@ def test_lldb_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_ammonite_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        hist_dir = home / ".ammonite"
+        hist_dir.mkdir(parents=True, exist_ok=True)
+        hist = hist_dir / "history"
+        hist.write_text(
+            json.dumps([
+                'val conn = "mysql://tracefixture:'
+                + DUMMIES["ammonite_history_uri_password"]
+                + '@db.example.invalid:3306/app"',
+                'val API_KEY = "'
+                + DUMMIES["ammonite_history_api_key"]
+                + '"',
+                "val x = 1 + 1",
+            ]) + "\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "ammonite-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only ammonite-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "database_connection_url"]
+        check("ammonite-history detects the connection-string password", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == "history" for f in matches))
+        keys = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("ammonite-history detects the API key assignment",
+              len(keys) == 1 and keys[0]["count"] == 1)
+        check("ammonite-history values are masked",
+              DUMMIES["ammonite_history_uri_password"] not in result.stdout
+              and DUMMIES["ammonite_history_api_key"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(hist.with_name("history.broken"))
+        broken = run_cli(home, "--only", "ammonite-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking ammonite-history path removes the expected pairs",
+              (before - after) == {("history", "database_connection_url"),
+                                   ("history", "generic_assignment")})
+        check("breaking ammonite-history path makes --only ammonite-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_pry_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -5819,6 +5864,7 @@ def main() -> int:
     test_ipython_history()
     test_gdb_history()
     test_lldb_history()
+    test_ammonite_history()
     test_octave_history()
     test_ghci_history()
     test_groovysh_history()
