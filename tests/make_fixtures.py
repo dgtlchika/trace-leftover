@@ -174,6 +174,8 @@ DUMMIES: dict[str, str] = {
     "pry_history_api_key": "Pa" * 20,
     "yacas_history_uri_password": "Yp" * 20,
     "yacas_history_api_key": "Ya" * 20,
+    "qalc_history_uri_password": "Qp" * 20,
+    "qalc_history_api_key": "Qa" * 20,
     "php_history_api_key": "Pk" * 20,
     "node_history_uri_password": "Nd" * 20,
     "node_history_api_key": "Nk" * 20,
@@ -4002,6 +4004,25 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + DUMMIES["yacas_history_api_key"]
         + '";\n'
         "2 + 2;\n",
+        encoding="utf-8",
+    )
+    # --- qalc-history (qalc-history):
+    # ~/.local/state/qalculate/qalc.history
+    # Per the qalc source (src/qalc.cc), qalc reads
+    # and writes its readline history at qalc.history
+    # in the local state directory, so a connection
+    # string or an API key assignment typed at the
+    # qalc prompt leaves the credential in plaintext
+    # there.
+    (root / ".local" / "state" / "qalculate").mkdir(parents=True, exist_ok=True)
+    (root / ".local" / "state" / "qalculate" / "qalc.history").write_text(
+        'dsn = "postgres://tracefixture:'
+        + DUMMIES["qalc_history_uri_password"]
+        + '@db.example.invalid:5432/app"\n'
+        'api_key = "'
+        + DUMMIES["qalc_history_api_key"]
+        + '"\n'
+        "2 + 2\n",
         encoding="utf-8",
     )
     # --- sqlite-history (sqlite-history):
@@ -8444,6 +8465,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".pry_history", "generic_assignment"),
     (".yacas_history", "database_connection_url"),
     (".yacas_history", "generic_assignment"),
+    ("qalc.history", "database_connection_url"),
+    ("qalc.history", "generic_assignment"),
     ("sqlite_history", "database_connection_url"),
     ("sqlite_history", "generic_assignment"),
     (".sqlite_history", "database_connection_url"),

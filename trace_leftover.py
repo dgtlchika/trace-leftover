@@ -11391,6 +11391,39 @@ def iter_yacas_history_targets(home: Path):
         yield candidate
 
 
+def iter_qalc_history_targets(home: Path):
+    """Yield the Qalculate! qalc history files.
+
+    Per the qalc source (Qalculate/libqalculate
+    src/qalc.cc, load_preferences / save_history,
+    verified 2026-12-16), the readline history is read
+    from and written to qalc.history inside the local
+    state directory: $XDG_STATE_HOME/qalculate, or
+    ~/.local/state/qalculate when XDG_STATE_HOME is
+    unset. If that file does not exist, a legacy file
+    of the same name in the local data directory
+    (~/.local/share/qalculate) is read instead and
+    moved to the state directory. Input lines are
+    saved as entered, so a connection string with an
+    embedded password or an API key assignment typed
+    at the qalc prompt therefore leaves the credential
+    in plaintext there. No existing target reached
+    either path. A pre-implementation probe confirmed
+    the existing database_connection_url pattern fires
+    on a `dsn = "postgres://..."` line and the
+    generic_assignment pattern fires on an
+    `api_key = "..."` line, while ordinary qalc input
+    (arithmetic, unit conversion) does not fire. Only
+    the two source-documented locations are scanned
+    (Qalculate's QALCULATE_USER_DIR / XDG_STATE_HOME
+    overrides are out of scope).
+    """
+    for candidate in (home / ".local" / "state" / "qalculate" / "qalc.history",
+                      home / ".local" / "share" / "qalculate" / "qalc.history"):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_sqlite_history_targets(home: Path):
     """Yield the sqlite3 CLI history files.
 
@@ -20229,6 +20262,12 @@ def run(
             targets.extend(yacas_history_files)
         else:
             print("note: yacas history not found, skipped", file=sys.stderr)
+    if only in (None, "qalc-history"):
+        qalc_history_files = list(iter_qalc_history_targets(home))
+        if qalc_history_files:
+            targets.extend(qalc_history_files)
+        else:
+            print("note: qalc history not found, skipped", file=sys.stderr)
     if only in (None, "sqlite-history"):
         sqlite_history_files = list(iter_sqlite_history_targets(home))
         if sqlite_history_files:
@@ -22188,6 +22227,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("r-history")
     only_argument.choices.append("pry-history")
     only_argument.choices.append("yacas-history")
+    only_argument.choices.append("qalc-history")
     only_argument.choices.append("sqlite-history")
     only_argument.choices.append("fish-history")
     only_argument.choices.append("nushell-history")
