@@ -3575,6 +3575,38 @@ def test_iredis_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_arangosh_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        hist = home / ".arangosh.history"
+        hist.write_text(
+            "users.save('fixtureuser', '"
+            + DUMMIES["arangosh_history_password"]
+            + "');\n"
+            "db._create('testcoll');\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "arangosh-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only arangosh-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "arangosh_users_password"]
+        check("arangosh-history detects the users.save password", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == ".arangosh.history" for f in matches))
+        check("arangosh-history values are masked", DUMMIES["arangosh_history_password"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(home / ".arangosh.history.broken")
+        broken = run_cli(home, "--only", "arangosh-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking arangosh-history path removes the expected pairs",
+              (before - after) == {(".arangosh.history", "arangosh_users_password")})
+        check("breaking arangosh-history path makes --only arangosh-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_bazaar() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -5200,6 +5232,7 @@ def main() -> int:
     test_psql()
     test_rediscli()
     test_iredis_history()
+    test_arangosh_history()
     test_bazaar()
     test_cvs()
     test_flexget()

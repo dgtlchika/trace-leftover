@@ -147,6 +147,7 @@ DUMMIES: dict[str, str] = {
     "python_history_api_key": "Ph" * 20,
     "rediscli_auth_password": "Re" * 20,
     "iredis_history_password": "Ih" * 20,
+    "arangosh_history_password": "Ag" * 20,
     "bazaar_password": "Bz" * 20,
     "cvs_password": "Cv" * 20,
     "flexget_password": "Fg" * 20,
@@ -3862,6 +3863,17 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         'AUTH default '
         + DUMMIES["iredis_history_password"]
         + '\n',
+        encoding="utf-8",
+    )
+    # --- arangosh-history (arangosh-history): ~/.arangosh.history
+    # Per the ArangoDB user-management documentation,
+    # users.save('user', 'password') may store the
+    # password literally in ArangoShell's history,
+    # which arangosh persists as ~/.arangosh.history.
+    (root / ".arangosh.history").write_text(
+        "users.save('fixtureuser', '"
+        + DUMMIES["arangosh_history_password"]
+        + "');\n",
         encoding="utf-8",
     )
     # --- bazaar (bazaar): ~/.bazaar/authentication.conf
@@ -7767,6 +7779,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".psql_history", "database_connection_url"),
     (".rediscli_history", "rediscli_auth_password"),
     (".iredis_history", "rediscli_auth_password"),
+    (".arangosh.history", "arangosh_users_password"),
     ("config.yml", "generic_assignment"),
     (".duckdb_history", "database_connection_url"),
     (".mysql_history", "mysql_identified_by"),

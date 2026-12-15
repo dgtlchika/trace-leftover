@@ -4938,6 +4938,36 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # ArangoDB user passwords typed in arangosh have
+        # no format prefix of their own: the official
+        # ArangoDB user-management documentation
+        # (docs.arango.ai, verified 2026-12-15) shows
+        # users.save('JohnSmith', 'mypassword') and
+        # warns that running the command like this may
+        # store the password literally in ArangoShell's
+        # history (history can be disabled with
+        # --console.history false), and the ArangoDB
+        # repository's client-tools Dockerfile notes
+        # arangosh persists .arangosh.history in the
+        # home directory. The @arangodb/users methods
+        # save / update / replace / isValid all take
+        # (user, passwd) as the first two string
+        # arguments, so this pattern anchors on those
+        # calls (bare users. or the
+        # require('@arangodb/users'). form) and
+        # captures only the second (password) argument;
+        # the scan_bytes path guard restricts it to
+        # the .arangosh.history path only. A
+        # pre-implementation probe confirmed no
+        # existing pattern fires on such a line under
+        # that path.
+        "arangosh_users_password",
+        re.compile(
+            rb"(?m)(?:users['\"]\)\.|users\.)(?:save|update|replace|isValid)\([ \t]*['\"][^'\"\r\n]*['\"][ \t]*,[ \t]*['\"]([A-Za-z0-9][A-Za-z0-9._\-!@#%^*+/]{7,})['\"]"
+        ),
+        1,
+    ),
+    (
         # Ansible Galaxy tokens have no format prefix
         # of their own: Ansible's configuration
         # documentation (GALAXY_TOKEN_PATH, verified
@@ -6976,6 +7006,8 @@ def scan_bytes(
         if name == "poezio_password" and path != ".config/poezio/poezio.cfg":
             continue
         if name == "rediscli_auth_password" and path not in (".rediscli_history", ".iredis_history"):
+            continue
+        if name == "arangosh_users_password" and path != ".arangosh.history":
             continue
         if name == "ansible_galaxy_token" and path != ".ansible/galaxy_token":
             continue
@@ -11454,6 +11486,39 @@ def iter_iredis_history_targets(home: Path):
     fixture layout is documentation-based.
     """
     candidate = home / ".iredis_history"
+    if candidate.is_file():
+        yield candidate
+
+
+def iter_arangosh_history_targets(home: Path):
+    """Yield the arangosh (ArangoDB Shell) history file.
+
+    Per the official ArangoDB user-management
+    documentation (docs.arango.ai, verified
+    2026-12-15), creating or changing a user in
+    arangosh is done with calls such as
+    users.save('JohnSmith', 'mypassword') on the
+    @arangodb/users module, and the documentation
+    explicitly warns that running the command like
+    this may store the password literally in
+    ArangoShell's history (it suggests disabling
+    the history with --console.history false to
+    avoid that). The ArangoDB repository's
+    client-tools Dockerfile (scripts/docker/deploy/
+    deploy-ubuntu-client.dockerfile) notes that
+    arangosh persists .arangosh.history in the home
+    directory. No existing target reached
+    ~/.arangosh.history. The password is caught by
+    the dedicated arangosh_users_password pattern,
+    guarded to this path; a pre-implementation
+    probe confirmed no existing pattern fires on a
+    users.save / users.update line at that path.
+    Only the documented default history path is
+    scanned. No local arangosh history existed on
+    kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    candidate = home / ".arangosh.history"
     if candidate.is_file():
         yield candidate
 
@@ -19056,6 +19121,12 @@ def run(
             targets.extend(iredis_history_files)
         else:
             print("note: iredis history not found, skipped", file=sys.stderr)
+    if only in (None, "arangosh-history"):
+        arangosh_history_files = list(iter_arangosh_history_targets(home))
+        if arangosh_history_files:
+            targets.extend(arangosh_history_files)
+        else:
+            print("note: arangosh history not found, skipped", file=sys.stderr)
     if only in (None, "bazaar"):
         bazaar_files = list(iter_bazaar_targets(home))
         if bazaar_files:
@@ -20794,6 +20865,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("psql")
     only_argument.choices.append("redis-cli")
     only_argument.choices.append("iredis-history")
+    only_argument.choices.append("arangosh-history")
     only_argument.choices.append("bazaar")
     only_argument.choices.append("cvs")
     only_argument.choices.append("flexget")
