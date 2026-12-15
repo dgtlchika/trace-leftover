@@ -10668,6 +10668,37 @@ def iter_jboss_cli_history_targets(home: Path):
         yield candidate
 
 
+def iter_ksh_history_targets(home: Path):
+    """Yield the KornShell (ksh) command history file.
+
+    Per the Korn Shell documentation (the HISTFILE
+    variable in the Korn Shell manual, and IBM's AIX
+    Korn Shell command history documentation,
+    verified 2026-12-15), ksh saves the commands
+    entered at the terminal to a history file; the
+    file named by HISTFILE is used when it is set,
+    and when HISTFILE is not set (or not writable)
+    the default is $HOME/.sh_history. Commands are
+    stored as entered, so an assignment typed at the
+    prompt such as DB_PASSWORD=..., or a command
+    line carrying a password=... argument, leaves
+    that password in plaintext in that file. No
+    existing target reached ~/.sh_history. The
+    password is caught by the existing
+    generic_assignment pattern; a pre-implementation
+    probe confirmed that pattern fires on such
+    assignment / password lines at this path, while
+    ordinary commands do not fire. No local
+    .sh_history existed on kohaku-01, so the fixture
+    layout is documentation-based (a custom HISTFILE
+    location is out of scope, as with the other
+    shell history targets).
+    """
+    candidate = home / ".sh_history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_python_history_targets(home: Path):
     """Yield the Python interactive interpreter history file.
 
@@ -18795,6 +18826,12 @@ def run(
             targets.extend(jboss_cli_history_files)
         else:
             print("note: jboss cli history not found, skipped", file=sys.stderr)
+    if only in (None, "ksh-history"):
+        ksh_history_files = list(iter_ksh_history_targets(home))
+        if ksh_history_files:
+            targets.extend(ksh_history_files)
+        else:
+            print("note: ksh history not found, skipped", file=sys.stderr)
     if only in (None, "python-history"):
         python_history_files = list(iter_python_history_targets(home))
         if python_history_files:
@@ -20650,6 +20687,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("flink-sql-history")
     only_argument.choices.append("impala-history")
     only_argument.choices.append("jboss-cli-history")
+    only_argument.choices.append("ksh-history")
     only_argument.choices.append("python-history")
     only_argument.choices.append("node-history")
     only_argument.choices.append("irb-history")

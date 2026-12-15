@@ -2156,6 +2156,38 @@ def test_jboss_cli_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_ksh_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        hist = home / ".sh_history"
+        hist.write_text(
+            "DB_PASSWORD="
+            + DUMMIES["ksh_history_password"]
+            + "\n"
+            "ls -la\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "ksh-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only ksh-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("ksh-history detects the password assignment", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == ".sh_history" for f in matches))
+        check("ksh-history values are masked", DUMMIES["ksh_history_password"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(home / ".sh_history.broken")
+        broken = run_cli(home, "--only", "ksh-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking ksh-history path removes the expected pairs",
+              (before - after) == {(".sh_history", "generic_assignment")})
+        check("breaking ksh-history path makes --only ksh-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_python_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -5059,6 +5091,7 @@ def main() -> int:
     test_flink_sql_history()
     test_impala_history()
     test_jboss_cli_history()
+    test_ksh_history()
     test_python_history()
     test_node_history()
     test_pry_history()

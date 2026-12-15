@@ -92,6 +92,7 @@ DUMMIES: dict[str, str] = {
     "flink_sql_history_password": "Fk" * 20,
     "impala_history_password": "Ip" * 20,
     "jboss_cli_history_password": "Jb" * 20,
+    "ksh_history_password": "Ks" * 20,
     "psql_uri_password": "Ps" * 20,
     "irb_history_uri_password": "Rb" * 20,
     "irb_history_api_key": "Rk" * 20,
@@ -3377,6 +3378,18 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "--connection-url=jdbc:h2:mem:test "
         "--user-name=fixtureuser --password="
         + DUMMIES["jboss_cli_history_password"]
+        + "\n",
+        encoding="utf-8",
+    )
+    # --- ksh-history (ksh-history): ~/.sh_history
+    # Per the Korn Shell documentation, ksh saves
+    # entered commands to the file named by HISTFILE,
+    # defaulting to ~/.sh_history when HISTFILE is
+    # not set, so a password assignment typed at the
+    # prompt leaves that password in plaintext there.
+    (root / ".sh_history").write_text(
+        "DB_PASSWORD="
+        + DUMMIES["ksh_history_password"]
         + "\n",
         encoding="utf-8",
     )
@@ -7668,6 +7681,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".flink-sql-history", "generic_assignment"),
     (".impalahistory", "generic_assignment"),
     (".jboss-cli-history", "generic_assignment"),
+    (".sh_history", "generic_assignment"),
     (".python_history", "database_connection_url"),
     (".python_history", "generic_assignment"),
     (".node_repl_history", "database_connection_url"),
