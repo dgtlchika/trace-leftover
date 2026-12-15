@@ -128,6 +128,8 @@ DUMMIES: dict[str, str] = {
     "gremlin_history_api_key": "Gk" * 20,
     "gap_history_uri_password": "Hp" * 20,
     "gap_history_api_key": "Hk" * 20,
+    "gp_history_uri_password": "Qp" * 20,
+    "gp_history_api_key": "Qk" * 20,
     "coursier_password": "Cs" * 13,
     "ansible_cfg_token": "Gc" * 20,
     "xonsh_history_uri_password": "Xo" * 20,
@@ -2468,6 +2470,27 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + DUMMIES["gap_history_api_key"]
         + '";\n'
         "x := 1 + 2;\n",
+        encoding="utf-8",
+    )
+
+    # --- gp-history (gp-history): ~/.gp_history
+    # Per the PARI/GP FAQ and the GP defaults
+    # documentation for histfile, gp keeps a
+    # history of all input commands in the file
+    # named by the histfile default, whose
+    # canonical gprc example is ~/.gp_history,
+    # and input lines are persisted verbatim,
+    # so a connection string or an API key line
+    # typed at the prompt leaves the credential
+    # in plaintext there.
+    (root / ".gp_history").write_text(
+        'conn = "postgres://tracefixture:'
+        + DUMMIES["gp_history_uri_password"]
+        + '@db.example.invalid:5432/app";\n'
+        'OPENAI_API_KEY = "'
+        + DUMMIES["gp_history_api_key"]
+        + '";\n'
+        "factor(2^67-1)\n",
         encoding="utf-8",
     )
 
@@ -8197,6 +8220,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".gremlin_groovy_history", "generic_assignment"),
     (".gap_hist", "database_connection_url"),
     (".gap_hist", "generic_assignment"),
+    (".gp_history", "database_connection_url"),
+    (".gp_history", "generic_assignment"),
     ("repl-history", "fetchmail_password"),
     ("credentials.properties", "generic_assignment"),
     ("extra.properties", "generic_assignment"),

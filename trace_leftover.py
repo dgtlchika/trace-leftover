@@ -8359,6 +8359,41 @@ def iter_gap_history_targets(home: Path):
             yield candidate
 
 
+def iter_gp_history_targets(home: Path):
+    """Yield the PARI/GP calculator history file.
+
+    Per the PARI/GP FAQ and the GP defaults
+    documentation for histfile (verified
+    2026-12-16), gp can keep a history of all
+    input commands (results are omitted) in the
+    file named by the histfile default, which is
+    set in the user's gprc; the FAQ's canonical
+    example is histfile = "~/.gp_history", making
+    ~/.gp_history the conventional location, and
+    the gp(1) man page likewise describes the
+    histfile file as where gp keeps a history of
+    all input commands. The default is undefined
+    (opt-in), so only that conventional location
+    is scanned. Input lines are persisted
+    verbatim, so a line typed in a session such
+    as conn = "postgres://user:password@host/db"
+    or an OPENAI_API_KEY assignment line leaves
+    the credential in plaintext in that history
+    file. No existing target reached that
+    location. A pre-implementation probe
+    confirmed the existing
+    database_connection_url and
+    generic_assignment patterns are the ones
+    that fire on such lines at this path, and
+    that ordinary GP lines do not fire. No local
+    GP history file existed on kohaku-01, so the
+    fixture layout is documentation-based.
+    """
+    candidate = home / ".gp_history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_coursier_targets(home: Path):
     """Yield Coursier's per-user credential property files.
 
@@ -19162,6 +19197,12 @@ def run(
             targets.extend(gap_history_files)
         else:
             print("note: gap history not found, skipped", file=sys.stderr)
+    if only in (None, "gp-history"):
+        gp_history_files = list(iter_gp_history_targets(home))
+        if gp_history_files:
+            targets.extend(gp_history_files)
+        else:
+            print("note: gp history not found, skipped", file=sys.stderr)
     if only in (None, "coursier"):
         coursier_files = list(iter_coursier_targets(home))
         if coursier_files:
@@ -22021,6 +22062,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("scilab-history")
     only_argument.choices.append("gremlin-history")
     only_argument.choices.append("gap-history")
+    only_argument.choices.append("gp-history")
     only_argument.choices.append("octave-history")
     only_argument.choices.append("ghci-history")
     only_argument.choices.append("groovysh-history")
