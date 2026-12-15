@@ -12344,6 +12344,35 @@ def iter_hive_history_targets(home: Path):
 
 
 
+def iter_iotdb_history_targets(home: Path):
+    """Yield the Apache IoTDB CLI command history files.
+
+    Per the Apache IoTDB CLI source
+    (iotdb-client/cli JlineUtils.java, verified
+    2026-12-15), unless CLI history is disabled the
+    CLI saves its command history (JLine default
+    history, up to 500 commands / 10 KB) to a file in
+    the user's home directory named
+    .iotdb_history-<host hash>-<port>-<username hash>,
+    one file per server/user combination. The file
+    saves the commands verbatim, so a statement typed
+    in a session such as CREATE PIPE ... WITH SINK
+    (..., 'password' = '...') -- the documented IoTDB
+    Pipe sink password parameter -- leaves that
+    password in plaintext in the history file. No
+    existing target reached those files. A
+    pre-implementation probe confirmed the existing
+    generic_assignment pattern fires on such a line
+    at that path (1 hit), so no dedicated pattern was
+    added. No local IoTDB CLI history existed on
+    kohaku-01, so the fixture layout is source-based.
+    """
+    for candidate in sorted(home.glob(".iotdb_history*")):
+        if candidate.is_file():
+            yield candidate
+
+
+
 def iter_mssqlcli_history_targets(home: Path):
     """Yield the mssql-cli command history file.
 
@@ -19376,6 +19405,12 @@ def run(
             targets.extend(hive_history_files)
         else:
             print("note: hive history not found, skipped", file=sys.stderr)
+    if only in (None, "iotdb-history"):
+        iotdb_history_files = list(iter_iotdb_history_targets(home))
+        if iotdb_history_files:
+            targets.extend(iotdb_history_files)
+        else:
+            print("note: iotdb history not found, skipped", file=sys.stderr)
     if only in (None, "mssqlcli-history"):
         mssqlcli_history_files = list(iter_mssqlcli_history_targets(home))
         if mssqlcli_history_files:
@@ -21009,6 +21044,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("guile-history")
     only_argument.choices.append("pgcli-history")
     only_argument.choices.append("hive-history")
+    only_argument.choices.append("iotdb-history")
     only_argument.choices.append("mssqlcli-history")
     only_argument.choices.append("mycli-history")
     only_argument.choices.append("usql-history")

@@ -194,6 +194,7 @@ DUMMIES: dict[str, str] = {
     "guile_history_password": "Gu" * 20,
     "pgcli_history_password": "Pg" * 20,
     "hive_history_password": "Hv" * 20,
+    "iotdb_history_password": "Io" * 20,
     "mssqlcli_history_password": "Ms" * 20,
     "mycli_history_password": "Mh" * 20,
     "usql_history_password": "Uh" * 20,
@@ -4261,6 +4262,18 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "SELECT 1;\n",
         encoding="utf-8",
     )
+    # --- iotdb-history (iotdb-history): ~/.iotdb_history-<host>-<port>-<user>
+    # Per the Apache IoTDB CLI source (JlineUtils), the
+    # CLI saves its command history to
+    # $HOME/.iotdb_history-<host hash>-<port>-<username
+    # hash>; a CREATE PIPE ... WITH SINK (..., 'password'
+    # = '...') statement typed in a session leaves the
+    # sink password there.
+    (root / ".iotdb_history-123456789-6667-987654321").write_text(
+        "CREATE PIPE p1 WITH SINK ('node-urls' = '127.0.0.1:6667', 'password' = '" + DUMMIES["iotdb_history_password"] + "');\n"
+        "SHOW TIMESERIES root.**;\n",
+        encoding="utf-8",
+    )
     # --- mysqlsh-history (mysqlsh-history): ~/.mysqlsh/history.sql
     # Per the MySQL Shell documentation, the Shell history
     # is kept under ~/.mysqlsh/ split by language, and
@@ -7839,6 +7852,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".guile_history", "fetchmail_password"),
     ("history", "fetchmail_password"),
     (".hivehistory", "generic_assignment"),
+    (".iotdb_history-123456789-6667-987654321", "generic_assignment"),
     (".mycli-history", "mysql_identified_by"),
     (".usql_history", "database_connection_url"),
     (".usql_history", "fetchmail_password"),

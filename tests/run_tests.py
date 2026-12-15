@@ -4611,6 +4611,37 @@ def test_hive_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_iotdb_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        hist = home / ".iotdb_history-123456789-6667-987654321"
+        hist.write_text(
+            "CREATE PIPE p1 WITH SINK ('node-urls' = '127.0.0.1:6667', 'password' = '" + DUMMIES["iotdb_history_password"] + "');\n"
+            "SHOW TIMESERIES root.**;\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "iotdb-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only iotdb-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("iotdb-history detects the password value in the history file",
+              result.returncode == 1 and len(matches) == 1
+              and matches[0]["count"] == 1
+              and Path(matches[0]["path"]).name == ".iotdb_history-123456789-6667-987654321")
+        check("iotdb-history values are masked", DUMMIES["iotdb_history_password"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(home / "iotdb_history_moved")
+        broken = run_cli(home, "--only", "iotdb-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking iotdb-history path removes the expected pair",
+              (before - after) == {(".iotdb_history-123456789-6667-987654321", "generic_assignment")})
+        check("breaking iotdb-history path makes --only iotdb-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_mysqlsh_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -5360,6 +5391,7 @@ def main() -> int:
     test_guile_history()
     test_pgcli_history()
     test_hive_history()
+    test_iotdb_history()
     test_mssqlcli_history()
     test_mycli_history()
     test_usql_history()
