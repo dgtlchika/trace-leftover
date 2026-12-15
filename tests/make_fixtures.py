@@ -131,6 +131,8 @@ DUMMIES: dict[str, str] = {
     "gp_history_uri_password": "Qp" * 20,
     "gp_history_api_key": "Qk" * 20,
     "crash_history_password": "Cw" * 20,
+    "ionosctl_password": "Iw" * 20,
+    "ionosctl_token": "It" * 20,
     "coursier_password": "Cs" * 13,
     "ansible_cfg_token": "Gc" * 20,
     "xonsh_history_uri_password": "Xo" * 20,
@@ -1473,6 +1475,26 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (root / ".config/linode-cli").write_text(
         '[default]\nusername = "fixture"\ntoken = "'
         + DUMMIES["generic_assignment"] + '"\n',
+        encoding="utf-8",
+    )
+
+    # --- IONOS Cloud CLI (ionosctl):
+    # ~/.config/ionosctl/config.yaml
+    # `ionosctl login` writes a YAML config whose
+    # profiles carry credentials.token /
+    # credentials.password in plaintext, per the
+    # ionosctl documentation.
+    ionos_dir = root / ".config" / "ionosctl"
+    ionos_dir.mkdir(parents=True, exist_ok=True)
+    (ionos_dir / "config.yaml").write_text(
+        "version: 1.0\n"
+        "currentProfile: user\n"
+        "profiles:\n"
+        "  - name: user\n"
+        "    environment: prod\n"
+        "    credentials:\n"
+        "      token: " + DUMMIES["ionosctl_token"] + "\n"
+        "      password: " + DUMMIES["ionosctl_password"] + "\n",
         encoding="utf-8",
     )
 
@@ -8025,6 +8047,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("cli.toml", "generic_assignment"),
     ("linode-cli", "generic_assignment"),
     (".vultr-cli.yaml", "generic_assignment"),
+    ("config.yaml", "generic_assignment"),
     ("config.yaml", "digitalocean_token"),
     ("credentials.tfrc.json", "openai_api_key"),
     (".terraformrc", "hashicorp_tf_api_token"),

@@ -3156,6 +3156,54 @@ def test_crash_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_ionosctl() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfg_dir = home / ".config" / "ionosctl"
+        cfg_dir.mkdir(parents=True)
+        cfg_json = cfg_dir / "config.json"
+        cfg_json.write_text(
+            '{"username": "user@example.invalid", "password": "'
+            + DUMMIES["ionosctl_password"]
+            + '", "api-url": "https://api.ionos.com/cloudapi/v6"}\n',
+            encoding="utf-8",
+        )
+        cfg_yaml = cfg_dir / "config.yaml"
+        cfg_yaml.write_text(
+            "profiles:\n"
+            "  - name: user\n"
+            "    credentials:\n"
+            "      token: " + DUMMIES["ionosctl_token"] + "\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "ionosctl", "--json")
+        if result.returncode not in (0, 1):
+            check("--only ionosctl accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        ga_files = {Path(f["path"]).name for f in findings
+                    if f["pattern"] == "generic_assignment"}
+        check("ionosctl detects the config.json password and config.yaml token",
+              result.returncode == 1
+              and ga_files == {"config.json", "config.yaml"})
+        check("ionosctl values are masked",
+              DUMMIES["ionosctl_password"] not in result.stdout
+              and DUMMIES["ionosctl_token"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        cfg_yaml.rename(cfg_dir / "config.yaml.broken")
+        partial = run_cli(home, "--only", "ionosctl", "--json")
+        mid = {(Path(f["path"]).name, f["pattern"])
+               for f in json.loads(partial.stdout)["findings"]}
+        check("breaking ionosctl config.yaml path removes exactly its expected pair",
+              (before - mid) == {("config.yaml", "generic_assignment")})
+        cfg_json.rename(cfg_dir / "config.json.broken")
+        broken = run_cli(home, "--only", "ionosctl", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking both ionosctl paths makes --only ionosctl empty",
+              broken.returncode == 0 and not after)
+
+
 def test_pry_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -6415,6 +6463,7 @@ def main() -> int:
     test_gap_history()
     test_gp_history()
     test_crash_history()
+    test_ionosctl()
     test_ansible()
     test_zsh_history()
     test_xonsh_history()
