@@ -147,6 +147,7 @@ DUMMIES: dict[str, str] = {
     "python_history_api_key": "Ph" * 20,
     "rediscli_auth_password": "Re" * 20,
     "iredis_history_password": "Ih" * 20,
+    "valkey_history_password": "Vk" * 20,
     "arangosh_history_password": "Ag" * 20,
     "code_server_password": "Cs" * 20,
     "bazaar_password": "Bz" * 20,
@@ -3857,6 +3858,17 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         'AUTH default '
         + DUMMIES["rediscli_auth_password"]
         + '\n',
+        encoding="utf-8",
+    )
+    # --- valkey-history (valkey-history): ~/.valkeycli_history
+    # Per the official Valkey CLI documentation,
+    # the command history is preserved between
+    # restarts in $HOME/.valkeycli_history; an AUTH
+    # command typed in a session leaves the server
+    # password there in plaintext.
+    (root / ".valkeycli_history").write_text(
+        "AUTH default " + DUMMIES["valkey_history_password"] + "\n"
+        "PING\n",
         encoding="utf-8",
     )
     # --- iredis-history (iredis-history): ~/.iredis_history
@@ -7844,6 +7856,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".psql_history", "database_connection_url"),
     (".rediscli_history", "rediscli_auth_password"),
     (".iredis_history", "rediscli_auth_password"),
+    (".valkeycli_history", "rediscli_auth_password"),
     (".arangosh.history", "arangosh_users_password"),
     ("config.yml", "generic_assignment"),
     (".duckdb_history", "database_connection_url"),

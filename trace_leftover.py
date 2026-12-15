@@ -7005,7 +7005,7 @@ def scan_bytes(
             continue
         if name == "poezio_password" and path != ".config/poezio/poezio.cfg":
             continue
-        if name == "rediscli_auth_password" and path not in (".rediscli_history", ".iredis_history"):
+        if name == "rediscli_auth_password" and path not in (".rediscli_history", ".iredis_history", ".valkeycli_history"):
             continue
         if name == "arangosh_users_password" and path != ".arangosh.history":
             continue
@@ -11486,6 +11486,42 @@ def iter_iredis_history_targets(home: Path):
     fixture layout is documentation-based.
     """
     candidate = home / ".iredis_history"
+    if candidate.is_file():
+        yield candidate
+
+
+
+def iter_valkey_history_targets(home: Path):
+    """Yield the valkey-cli command history file.
+
+    Per the official Valkey CLI documentation
+    (valkey-doc topics/cli.md, verified 2026-12-15),
+    the command execution history is preserved
+    between restarts of the CLI in a file named
+    .valkeycli_history inside the user home
+    directory (the VALKEYCLI_HISTFILE environment
+    variable, named in src/valkey-cli.c, can
+    override it). Commands are stored verbatim, so
+    an AUTH command typed in a session -- AUTH
+    [username] password, the same authentication
+    shape as Redis, from which Valkey was forked --
+    leaves the server password in plaintext in that
+    file. No existing target reached it (the
+    redis-cli target reads ~/.rediscli_history
+    only). The password is caught by the existing
+    rediscli_auth_password pattern, whose
+    scan_bytes path guard is extended to
+    .valkeycli_history; a pre-implementation probe
+    confirmed no pattern fires on such a line at
+    that path before the change, and that the
+    pattern fires on the same line under
+    .rediscli_history. Only the documented default
+    history path is scanned (a VALKEYCLI_HISTFILE
+    override is out of scope). No local valkey-cli
+    history existed on kohaku-01, so the fixture
+    layout is documentation-based.
+    """
+    candidate = home / ".valkeycli_history"
     if candidate.is_file():
         yield candidate
 
@@ -19277,6 +19313,12 @@ def run(
             targets.extend(iredis_history_files)
         else:
             print("note: iredis history not found, skipped", file=sys.stderr)
+    if only in (None, "valkey-history"):
+        valkey_history_files = list(iter_valkey_history_targets(home))
+        if valkey_history_files:
+            targets.extend(valkey_history_files)
+        else:
+            print("note: valkey history not found, skipped", file=sys.stderr)
     if only in (None, "arangosh-history"):
         arangosh_history_files = list(iter_arangosh_history_targets(home))
         if arangosh_history_files:
@@ -21051,6 +21093,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("psql")
     only_argument.choices.append("redis-cli")
     only_argument.choices.append("iredis-history")
+    only_argument.choices.append("valkey-history")
     only_argument.choices.append("arangosh-history")
     only_argument.choices.append("code-server")
     only_argument.choices.append("bazaar")
