@@ -12312,6 +12312,42 @@ def iter_pgcli_history_targets(home: Path):
         yield candidate
 
 
+
+def iter_mssqlcli_history_targets(home: Path):
+    """Yield the mssql-cli command history file.
+
+    Per the mssql-cli source (dbcli/mssql-cli:
+    mssqlcli/config.py and mssqlcli/mssql_cli.py,
+    verified 2026-12-15), the history_file setting
+    names where mssql-cli keeps its interactive query
+    history, and the default ("default") resolves to
+    config_location() + "history", where
+    config_location() on Unix is ~/.config/mssqlcli/,
+    so the default history path is
+    ~/.config/mssqlcli/history. The file saves the
+    queries entered in the REPL verbatim, so a T-SQL
+    statement typed in a session such as
+    ALTER LOGIN app WITH PASSWORD = '...' -- the
+    documented shape of an ad-hoc login password
+    change -- leaves that password in plaintext in
+    the history file. No existing target reached
+    that file (the mssqlclirc sample comment names
+    a ~/.config/mssql-cli/ spelling, but the code
+    path above is authoritative). A
+    pre-implementation probe confirmed the existing
+    generic_assignment pattern fires on such a line
+    at that path (1 hit), so no dedicated pattern
+    was added. Only the documented default history
+    path is scanned (a user-configured history_file
+    override is out of scope). No local mssql-cli
+    history existed on kohaku-01, so the fixture
+    layout is source-based.
+    """
+    candidate = home / ".config" / "mssqlcli" / "history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_mysqlsh_history_targets(home: Path):
     """Yield the MySQL Shell SQL-mode history files.
 
@@ -19303,6 +19339,12 @@ def run(
             targets.extend(pgcli_history_files)
         else:
             print("note: pgcli history not found, skipped", file=sys.stderr)
+    if only in (None, "mssqlcli-history"):
+        mssqlcli_history_files = list(iter_mssqlcli_history_targets(home))
+        if mssqlcli_history_files:
+            targets.extend(mssqlcli_history_files)
+        else:
+            print("note: mssql-cli history not found, skipped", file=sys.stderr)
     if only in (None, "mycli-history"):
         mycli_history_files = list(iter_mycli_history_targets(home))
         if mycli_history_files:
@@ -20929,6 +20971,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("utop-history")
     only_argument.choices.append("guile-history")
     only_argument.choices.append("pgcli-history")
+    only_argument.choices.append("mssqlcli-history")
     only_argument.choices.append("mycli-history")
     only_argument.choices.append("usql-history")
     only_argument.choices.append("mysqlsh-history")

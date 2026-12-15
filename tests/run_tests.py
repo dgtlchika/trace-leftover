@@ -4546,6 +4546,40 @@ def test_mycli_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_mssqlcli_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        histdir = home / ".config" / "mssqlcli"
+        histdir.mkdir(parents=True)
+        hist = histdir / "history"
+        hist.write_text(
+            "ALTER LOGIN app WITH PASSWORD = '" + DUMMIES["mssqlcli_history_password"] + "';\n"
+            "SELECT 1;\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "mssqlcli-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only mssqlcli-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("mssqlcli-history detects the password value in the history file",
+              result.returncode == 1 and len(matches) == 1
+              and matches[0]["count"] == 1
+              and Path(matches[0]["path"]).name == "history"
+              and Path(matches[0]["path"]).parent.name == "mssqlcli")
+        check("mssqlcli-history values are masked", DUMMIES["mssqlcli_history_password"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(histdir / "history.broken")
+        broken = run_cli(home, "--only", "mssqlcli-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking mssqlcli-history path removes the expected pair",
+              (before - after) == {("history", "generic_assignment")})
+        check("breaking mssqlcli-history path makes --only mssqlcli-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_mysqlsh_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -5294,6 +5328,7 @@ def main() -> int:
     test_utop_history()
     test_guile_history()
     test_pgcli_history()
+    test_mssqlcli_history()
     test_mycli_history()
     test_usql_history()
     test_mysqlsh_history()

@@ -193,6 +193,7 @@ DUMMIES: dict[str, str] = {
     "utop_history_password": "Ut" * 20,
     "guile_history_password": "Gu" * 20,
     "pgcli_history_password": "Pg" * 20,
+    "mssqlcli_history_password": "Ms" * 20,
     "mycli_history_password": "Mh" * 20,
     "usql_history_password": "Uh" * 20,
     "influx_history_password": "Ix" * 20,
@@ -4234,6 +4235,18 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (root / ".usql_history").write_text(
         "\\c postgres://fixture:" + DUMMIES["usql_history_password"] + "@db.example.invalid:5432/fixturedb\n"
         "ALTER USER fixture WITH PASSWORD '" + DUMMIES["usql_history_password"] + "';\n"
+        "SELECT 1;\n",
+        encoding="utf-8",
+    )
+    # --- mssqlcli-history (mssqlcli-history): ~/.config/mssqlcli/history
+    # Per the mssql-cli source, the default history_file
+    # location is config_location() + "history" =
+    # ~/.config/mssqlcli/history; an ALTER LOGIN ... WITH
+    # PASSWORD = '...' statement typed in a session leaves
+    # the password there.
+    (root / ".config" / "mssqlcli").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "mssqlcli" / "history").write_text(
+        "ALTER LOGIN app WITH PASSWORD = '" + DUMMIES["mssqlcli_history_password"] + "';\n"
         "SELECT 1;\n",
         encoding="utf-8",
     )
