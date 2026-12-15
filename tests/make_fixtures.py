@@ -96,6 +96,7 @@ DUMMIES: dict[str, str] = {
     "cbq_history_password": "Cb" * 20,
     "rabbitmqadmin_password": "Rb" * 20,
     "psql_uri_password": "Ps" * 20,
+    "radare2_bearer_token": "tl-fixture-" + "r2-token",
     "irb_history_uri_password": "Rb" * 20,
     "irb_history_api_key": "Rk" * 20,
     "julia_history_uri_password": "Jl" * 20,
@@ -4280,6 +4281,16 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "1 + 1\n",
         encoding="utf-8",
     )
+    # --- radare2 command history
+    for base in (".cache", ".config"):
+        radare2_dir = root / base / "radare2"
+        radare2_dir.mkdir(parents=True, exist_ok=True)
+        (radare2_dir / "history").write_text(
+            '#!pipe curl -H "Authorization: Bearer '
+            + DUMMIES["radare2_bearer_token"]
+            + '" https://example.invalid\n',
+            encoding="utf-8",
+        )
     # --- psql (psql): ~/.psql_history
     # Per PostgreSQL's official psql documentation,
     # the history list is stored in ~/.psql_history
@@ -8413,6 +8424,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".irb_history", "database_connection_url"),
     (".irb_history", "generic_assignment"),
     (".psql_history", "database_connection_url"),
+    ("history", "authorization_bearer_token"),
     (".rediscli_history", "rediscli_auth_password"),
     (".iredis_history", "rediscli_auth_password"),
     (".valkeycli_history", "rediscli_auth_password"),

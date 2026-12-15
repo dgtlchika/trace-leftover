@@ -4262,6 +4262,50 @@ def test_irb_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_radare2_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        paths = [home / base / "radare2" / "history" for base in (".cache", ".config")]
+        command = ('#!pipe curl -H "Authorization: Bearer '
+                   + DUMMIES["radare2_bearer_token"] + '" https://example.invalid\n')
+        for path in paths:
+            path.parent.mkdir(parents=True)
+            path.write_text(command + "aaa\n", encoding="utf-8")
+        other = home / ".psql_history"
+        other.write_text("Bearer " + DUMMIES["bearer_token"] + "\n", encoding="utf-8")
+
+        result = run_cli(home, "--only", "radare2-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only radare2-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        check("radare2-history detects both histories and isolates the target",
+              result.returncode == 1 and len(findings) == 2
+              and {f["path"] for f in findings} == {str(p) for p in paths}
+              and all(f["pattern"] == "authorization_bearer_token" and f["count"] == 1
+                      for f in findings))
+        check("radare2-history values are masked",
+              DUMMIES["radare2_bearer_token"] not in result.stdout)
+        check("short ****** requires a header and does not truncate long tokens",
+              "authorization_bearer_token" not in trace_leftover.scan_bytes(b"Bearer " + b"x" * 19)
+              and "authorization_bearer_token" not in trace_leftover.scan_bytes(
+                  b"Authorization: Bearer " + b"x" * 20)
+              and "bearer_token" in trace_leftover.scan_bytes(
+                  b"Authorization: Bearer " + b"x" * 20))
+        original = trace_leftover.PATTERNS[:]
+        try:
+            trace_leftover.PATTERNS[:] = [p for p in original if p[0] != "authorization_bearer_token"]
+            mutated, _, _ = trace_leftover.run(home, "radare2-history")
+            check("removing the catching pattern removes radare2-history hits", not mutated)
+        finally:
+            trace_leftover.PATTERNS[:] = original
+        for path in paths:
+            path.write_text("aaa\n", encoding="utf-8")
+        clean = run_cli(home, "--only", "radare2-history", "--json")
+        check("clean radare2 histories produce no findings",
+              clean.returncode == 0 and not json.loads(clean.stdout)["findings"])
+
+
 def test_psql() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -6401,6 +6445,7 @@ def main() -> int:
     test_r_history()
     test_julia_history()
     test_irb_history()
+    test_radare2_history()
     test_psql()
     test_rediscli()
     test_gnuplot_history()

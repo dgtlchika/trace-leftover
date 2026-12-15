@@ -3905,6 +3905,11 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        "authorization_bearer_token",
+        re.compile(rb'''(?i)\bauthorization[ \t]*:[ \t]*bearer[ \t]+([A-Za-z0-9._~+/\-]{8,19}={0,2})(?=["'\s]|$)'''),
+        1,
+    ),
+    (
         # Docker registry credentials in ~/.docker/config.json sit in
         # an "auths" map as "auth": "<base64 of user:password>".
         # Base64 is reversible encoding, not encryption, and the field
@@ -12058,6 +12063,14 @@ def iter_php_history_targets(home: Path):
     candidate = home / ".php_history"
     if candidate.is_file():
         yield candidate
+
+
+def iter_radare2_history_targets(home: Path):
+    """Yield the default cache and config radare2 command histories."""
+    for base in (".cache", ".config"):
+        candidate = home / base / "radare2" / "history"
+        if candidate.is_file():
+            yield candidate
 
 
 def iter_psql_targets(home: Path):
@@ -20224,6 +20237,12 @@ def run(
             targets.extend(php_history_files)
         else:
             print("note: php history not found, skipped", file=sys.stderr)
+    if only in (None, "radare2-history"):
+        radare2_history_files = list(iter_radare2_history_targets(home))
+        if radare2_history_files:
+            targets.extend(radare2_history_files)
+        else:
+            print("note: radare2 history not found, skipped", file=sys.stderr)
     if only in (None, "psql"):
         psql_files = list(iter_psql_targets(home))
         if psql_files:
@@ -22067,6 +22086,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("ghci-history")
     only_argument.choices.append("groovysh-history")
     only_argument.choices.append("php-history")
+    only_argument.choices.append("radare2-history")
     only_argument.choices.append("psql")
     only_argument.choices.append("redis-cli")
     only_argument.choices.append("iredis-history")
