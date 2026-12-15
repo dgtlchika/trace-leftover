@@ -176,6 +176,8 @@ DUMMIES: dict[str, str] = {
     "yacas_history_api_key": "Ya" * 20,
     "qalc_history_uri_password": "Qp" * 20,
     "qalc_history_api_key": "Qa" * 20,
+    "csi_history_uri_password": "Cp" * 20,
+    "csi_history_api_key": "Ca" * 20,
     "php_history_api_key": "Pk" * 20,
     "node_history_uri_password": "Nd" * 20,
     "node_history_api_key": "Nk" * 20,
@@ -4023,6 +4025,25 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + DUMMIES["qalc_history_api_key"]
         + '"\n'
         "2 + 2\n",
+        encoding="utf-8",
+    )
+    # --- csi-history (csi-history):
+    # ~/.csi_history
+    # Per the CHICKEN manual and the readline /
+    # breadline egg documentation, csi session
+    # history installed with those eggs is saved
+    # to ~/.csi.history / ~/.csi_history, so a
+    # connection string or an API key assignment
+    # typed at the csi prompt leaves the credential
+    # in plaintext there.
+    (root / ".csi_history").write_text(
+        'dsn = "postgres://tracefixture:'
+        + DUMMIES["csi_history_uri_password"]
+        + '@db.example.invalid:5432/app"\n'
+        'api_key = "'
+        + DUMMIES["csi_history_api_key"]
+        + '"\n'
+        "(+ 1 2)\n",
         encoding="utf-8",
     )
     # --- sqlite-history (sqlite-history):
@@ -8467,6 +8488,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".yacas_history", "generic_assignment"),
     ("qalc.history", "database_connection_url"),
     ("qalc.history", "generic_assignment"),
+    (".csi_history", "database_connection_url"),
+    (".csi_history", "generic_assignment"),
     ("sqlite_history", "database_connection_url"),
     ("sqlite_history", "generic_assignment"),
     (".sqlite_history", "database_connection_url"),

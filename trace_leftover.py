@@ -11424,6 +11424,37 @@ def iter_qalc_history_targets(home: Path):
             yield candidate
 
 
+def iter_csi_history_targets(home: Path):
+    """Yield the CHICKEN Scheme csi history files.
+
+    Per the CHICKEN manual (Using the interpreter) and
+    the readline egg documentation (verified
+    2026-12-16), csi does not save history natively,
+    but with the readline / breadline eggs the session
+    history is installed to a file in the home
+    directory: the documented gnu-readline example
+    uses ~/.csi.history (gnu-history-install-file-
+    manager), and the breadline example and rlwrap
+    csi use ~/.csi_history. Input lines are saved as
+    entered, so a connection string with an embedded
+    password or an API key assignment typed at the
+    csi prompt therefore leaves the credential in
+    plaintext there. No existing target reached
+    either path. A pre-implementation probe confirmed
+    the existing database_connection_url pattern fires
+    on a `dsn = "postgres://..."` line and the
+    generic_assignment pattern fires on an
+    `api_key = "..."` line, while ordinary Scheme
+    input does not fire. Only the two documented
+    home-directory locations are scanned (user-chosen
+    custom history paths are out of scope).
+    """
+    for candidate in (home / ".csi.history",
+                      home / ".csi_history"):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_sqlite_history_targets(home: Path):
     """Yield the sqlite3 CLI history files.
 
@@ -20268,6 +20299,12 @@ def run(
             targets.extend(qalc_history_files)
         else:
             print("note: qalc history not found, skipped", file=sys.stderr)
+    if only in (None, "csi-history"):
+        csi_history_files = list(iter_csi_history_targets(home))
+        if csi_history_files:
+            targets.extend(csi_history_files)
+        else:
+            print("note: csi history not found, skipped", file=sys.stderr)
     if only in (None, "sqlite-history"):
         sqlite_history_files = list(iter_sqlite_history_targets(home))
         if sqlite_history_files:
@@ -22228,6 +22265,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("pry-history")
     only_argument.choices.append("yacas-history")
     only_argument.choices.append("qalc-history")
+    only_argument.choices.append("csi-history")
     only_argument.choices.append("sqlite-history")
     only_argument.choices.append("fish-history")
     only_argument.choices.append("nushell-history")
