@@ -8394,6 +8394,42 @@ def iter_gp_history_targets(home: Path):
         yield candidate
 
 
+def iter_crash_history_targets(home: Path):
+    """Yield the CrateDB crash shell history file.
+
+    Per the crash source (crate/crash,
+    src/crate/crash/command.py, verified
+    2026-12-16), the shell's default history
+    file is HISTORY_PATH =
+    user_data_dir("Crate", "Crate") /
+    "crash_history" (platformdirs): ~/.local/
+    share/Crate/crash_history on Linux,
+    ~/Library/Application Support/Crate/
+    crash_history on macOS and
+    %LOCALAPPDATA%/Crate/Crate/crash_history
+    on Windows, and --history defaults to it.
+    Entered statements are persisted verbatim,
+    so a CREATE USER ... WITH (password =
+    '...') statement typed in a session leaves
+    the password in plaintext in that history
+    file. No existing target reached those
+    locations. A pre-implementation probe
+    confirmed the existing generic_assignment
+    pattern is the one that fires on such
+    lines at this path, and that ordinary SQL
+    lines do not fire. No local crash history
+    file existed on kohaku-01, so the fixture
+    layout is source-based.
+    """
+    for candidate in (
+        home / ".local" / "share" / "Crate" / "crash_history",
+        home / "Library" / "Application Support" / "Crate" / "crash_history",
+        home / "AppData" / "Local" / "Crate" / "Crate" / "crash_history",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_coursier_targets(home: Path):
     """Yield Coursier's per-user credential property files.
 
@@ -19203,6 +19239,12 @@ def run(
             targets.extend(gp_history_files)
         else:
             print("note: gp history not found, skipped", file=sys.stderr)
+    if only in (None, "crash-history"):
+        crash_history_files = list(iter_crash_history_targets(home))
+        if crash_history_files:
+            targets.extend(crash_history_files)
+        else:
+            print("note: crash history not found, skipped", file=sys.stderr)
     if only in (None, "coursier"):
         coursier_files = list(iter_coursier_targets(home))
         if coursier_files:
@@ -22063,6 +22105,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("gremlin-history")
     only_argument.choices.append("gap-history")
     only_argument.choices.append("gp-history")
+    only_argument.choices.append("crash-history")
     only_argument.choices.append("octave-history")
     only_argument.choices.append("ghci-history")
     only_argument.choices.append("groovysh-history")

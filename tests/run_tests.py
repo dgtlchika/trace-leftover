@@ -3121,6 +3121,41 @@ def test_gp_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_crash_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        hist_dir = home / ".local" / "share" / "Crate"
+        hist_dir.mkdir(parents=True)
+        hist = hist_dir / "crash_history"
+        hist.write_text(
+            "CREATE USER app WITH (password = '"
+            + DUMMIES["crash_history_password"]
+            + "');\n"
+            "SELECT 1;\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "crash-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only crash-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("crash-history detects the CREATE USER password",
+              result.returncode == 1 and len(matches) == 1
+              and matches[0]["count"] == 1)
+        check("crash-history values are masked",
+              DUMMIES["crash_history_password"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(hist_dir / "crash_history.broken")
+        broken = run_cli(home, "--only", "crash-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking crash-history path removes the expected pairs",
+              (before - after) == {("crash_history", "generic_assignment")})
+        check("breaking crash-history path makes --only crash-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_pry_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -6379,6 +6414,7 @@ def main() -> int:
     test_gremlin_history()
     test_gap_history()
     test_gp_history()
+    test_crash_history()
     test_ansible()
     test_zsh_history()
     test_xonsh_history()

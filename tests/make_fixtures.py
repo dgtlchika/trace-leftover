@@ -130,6 +130,7 @@ DUMMIES: dict[str, str] = {
     "gap_history_api_key": "Hk" * 20,
     "gp_history_uri_password": "Qp" * 20,
     "gp_history_api_key": "Qk" * 20,
+    "crash_history_password": "Cw" * 20,
     "coursier_password": "Cs" * 13,
     "ansible_cfg_token": "Gc" * 20,
     "xonsh_history_uri_password": "Xo" * 20,
@@ -2491,6 +2492,25 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + DUMMIES["gp_history_api_key"]
         + '";\n'
         "factor(2^67-1)\n",
+        encoding="utf-8",
+    )
+
+    # --- crash-history (crash-history):
+    # ~/.local/share/Crate/crash_history
+    # Per the crash source (crate/crash
+    # command.py), the CrateDB shell's default
+    # history file is user_data_dir("Crate",
+    # "Crate") / "crash_history", and entered
+    # statements are persisted verbatim, so a
+    # CREATE USER statement carrying a password
+    # leaves the credential in plaintext there.
+    crash_dir = root / ".local" / "share" / "Crate"
+    crash_dir.mkdir(parents=True, exist_ok=True)
+    (crash_dir / "crash_history").write_text(
+        "CREATE USER app WITH (password = '"
+        + DUMMIES["crash_history_password"]
+        + "');\n"
+        "SELECT 1;\n",
         encoding="utf-8",
     )
 
@@ -8222,6 +8242,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".gap_hist", "generic_assignment"),
     (".gp_history", "database_connection_url"),
     (".gp_history", "generic_assignment"),
+    ("crash_history", "generic_assignment"),
     ("repl-history", "fetchmail_password"),
     ("credentials.properties", "generic_assignment"),
     ("extra.properties", "generic_assignment"),
