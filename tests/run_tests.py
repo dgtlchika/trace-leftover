@@ -4580,6 +4580,37 @@ def test_mssqlcli_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_hive_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        hist = home / ".hivehistory"
+        hist.write_text(
+            "set hive.jdbc.password=" + DUMMIES["hive_history_password"] + ";\n"
+            "SELECT 1;\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "hive-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only hive-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("hive-history detects the password value in the history file",
+              result.returncode == 1 and len(matches) == 1
+              and matches[0]["count"] == 1
+              and Path(matches[0]["path"]).name == ".hivehistory")
+        check("hive-history values are masked", DUMMIES["hive_history_password"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(home / ".hivehistory.broken")
+        broken = run_cli(home, "--only", "hive-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking hive-history path removes the expected pair",
+              (before - after) == {(".hivehistory", "generic_assignment")})
+        check("breaking hive-history path makes --only hive-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_mysqlsh_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -5328,6 +5359,7 @@ def main() -> int:
     test_utop_history()
     test_guile_history()
     test_pgcli_history()
+    test_hive_history()
     test_mssqlcli_history()
     test_mycli_history()
     test_usql_history()

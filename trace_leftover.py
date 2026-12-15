@@ -12313,6 +12313,37 @@ def iter_pgcli_history_targets(home: Path):
 
 
 
+def iter_hive_history_targets(home: Path):
+    """Yield the Apache Hive CLI command history file.
+
+    Per the Apache Hive CLI documentation
+    (LanguageManual Cli, verified 2026-12-15), the
+    Hive CLI logs the commands entered in an
+    interactive session (the most recent 100,000
+    lines) to $HOME/.hivehistory. The file saves the
+    commands verbatim, one per line, so a statement
+    typed in a session such as
+    set hive.jdbc.password=... -- the documented
+    Hive JDBC storage-handler property for the
+    password of a JDBC-backed external table -- or a
+    CREATE EXTERNAL TABLE ... TBLPROPERTIES line
+    carrying "hive.jdbc.password" = "..." leaves
+    that password in plaintext in the history file.
+    No existing target reached that file (the
+    separate beeline-history target covers
+    ~/.beeline/history only). A pre-implementation
+    probe confirmed the existing generic_assignment
+    pattern fires on such lines at that path (1 hit
+    each), so no dedicated pattern was added. No
+    local Hive CLI history existed on kohaku-01, so
+    the fixture layout is documentation-based.
+    """
+    candidate = home / ".hivehistory"
+    if candidate.is_file():
+        yield candidate
+
+
+
 def iter_mssqlcli_history_targets(home: Path):
     """Yield the mssql-cli command history file.
 
@@ -19339,6 +19370,12 @@ def run(
             targets.extend(pgcli_history_files)
         else:
             print("note: pgcli history not found, skipped", file=sys.stderr)
+    if only in (None, "hive-history"):
+        hive_history_files = list(iter_hive_history_targets(home))
+        if hive_history_files:
+            targets.extend(hive_history_files)
+        else:
+            print("note: hive history not found, skipped", file=sys.stderr)
     if only in (None, "mssqlcli-history"):
         mssqlcli_history_files = list(iter_mssqlcli_history_targets(home))
         if mssqlcli_history_files:
@@ -20971,6 +21008,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("utop-history")
     only_argument.choices.append("guile-history")
     only_argument.choices.append("pgcli-history")
+    only_argument.choices.append("hive-history")
     only_argument.choices.append("mssqlcli-history")
     only_argument.choices.append("mycli-history")
     only_argument.choices.append("usql-history")

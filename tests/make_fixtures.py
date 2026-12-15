@@ -193,6 +193,7 @@ DUMMIES: dict[str, str] = {
     "utop_history_password": "Ut" * 20,
     "guile_history_password": "Gu" * 20,
     "pgcli_history_password": "Pg" * 20,
+    "hive_history_password": "Hv" * 20,
     "mssqlcli_history_password": "Ms" * 20,
     "mycli_history_password": "Mh" * 20,
     "usql_history_password": "Uh" * 20,
@@ -4250,6 +4251,16 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "SELECT 1;\n",
         encoding="utf-8",
     )
+    # --- hive-history (hive-history): ~/.hivehistory
+    # Per the Apache Hive CLI documentation, the Hive
+    # CLI logs entered commands to $HOME/.hivehistory;
+    # a set hive.jdbc.password=... statement typed in
+    # a session leaves the password there.
+    (root / ".hivehistory").write_text(
+        "set hive.jdbc.password=" + DUMMIES["hive_history_password"] + ";\n"
+        "SELECT 1;\n",
+        encoding="utf-8",
+    )
     # --- mysqlsh-history (mysqlsh-history): ~/.mysqlsh/history.sql
     # Per the MySQL Shell documentation, the Shell history
     # is kept under ~/.mysqlsh/ split by language, and
@@ -7827,6 +7838,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".utop-history", "generic_assignment"),
     (".guile_history", "fetchmail_password"),
     ("history", "fetchmail_password"),
+    (".hivehistory", "generic_assignment"),
     (".mycli-history", "mysql_identified_by"),
     (".usql_history", "database_connection_url"),
     (".usql_history", "fetchmail_password"),
