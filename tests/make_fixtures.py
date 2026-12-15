@@ -138,6 +138,8 @@ DUMMIES: dict[str, str] = {
     "psysh_history_api_key": "Pk" * 20,
     "atuin_history_uri_password": "Au" * 20,
     "atuin_history_api_key": "At" * 20,
+    "mcfly_history_uri_password": "Mf" * 20,
+    "mcfly_history_api_key": "Mc" * 20,
     "octave_history_uri_password": "Ov" * 20,
     "octave_history_api_key": "Oa" * 20,
     "ghci_history_uri_password": "Hc" * 20,
@@ -3663,6 +3665,38 @@ def build_fixture_home(root: Path) -> dict[str, str]:
             + "@db.example.invalid:5432/app\n"
             "export OPENAI_API_KEY="
             + DUMMIES["atuin_history_api_key"]
+            + "\n"
+            "ls -la ~/workspace\n"
+        ).encode("utf-8")
+    )
+    # --- mcfly-history (mcfly-history): ~/.local/share/mcfly/history.db
+    # Per the McFly README (Database Location),
+    # the SQLite history database lives at
+    # $XDG_DATA_DIR/mcfly/history.db (default
+    # ~/.local/share/mcfly/history.db) and records
+    # every executed command with the command text
+    # stored as typed, so a connection string or
+    # an API key assignment typed at the prompt
+    # leaves the credential in plaintext there.
+    # The fixture writes a SQLite-shaped blob
+    # (header plus the command strings, as the
+    # database pages hold them). The expected
+    # (history.db, ...) pairs already exist in
+    # EXPECTED via the atuin-history fixture, so
+    # no new pair is added here; the dedicated
+    # --only mcfly-history test carries the
+    # mutation check for this target.
+    _mcfly_dir = root / ".local" / "share" / "mcfly"
+    _mcfly_dir.mkdir(parents=True, exist_ok=True)
+    (_mcfly_dir / "history.db").write_bytes(
+        b"SQLite format 3\x00"
+        + b"\x00" * 64
+        + (
+            "psql postgres://tracefixture:"
+            + DUMMIES["mcfly_history_uri_password"]
+            + "@db.example.invalid:5432/app\n"
+            "export OPENAI_API_KEY="
+            + DUMMIES["mcfly_history_api_key"]
             + "\n"
             "ls -la ~/workspace\n"
         ).encode("utf-8")

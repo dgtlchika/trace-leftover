@@ -11578,6 +11578,46 @@ def iter_atuin_history_targets(home: Path):
         yield candidate
 
 
+def iter_mcfly_history_targets(home: Path):
+    """Yield the McFly local history database files.
+
+    Per the McFly README (github.com/cantino/mcfly,
+    Database Location, verified 2026-12-15), McFly
+    stores its SQLite database in the OS-standard
+    location: on Linux $XDG_DATA_DIR/mcfly/history.db
+    (default ~/.local/share/mcfly/history.db), and
+    for legacy support the ~/.mcfly directory is
+    used instead when it exists. Every command the
+    shell executes is recorded there as a row of
+    the SQLite database with the command text
+    stored as typed, alongside the shell's own
+    history file, so a connection string with an
+    embedded password or an API key assignment
+    typed at the prompt leaves the credential in
+    plaintext in that file. No existing target
+    reached this path (the bash-history /
+    zsh-history / fish-history targets cover only
+    the shells' own flat history files, and the
+    atuin-history target covers Atuin's separate
+    database). A pre-implementation probe
+    confirmed the existing database_connection_url
+    and generic_assignment patterns are the ones
+    that fire on such commands at these paths,
+    including inside a SQLite-shaped blob, and
+    that ordinary commands do not fire. Only the
+    documented default and legacy paths are
+    scanned (the data directory is configurable).
+    No local McFly database existed on kohaku-01,
+    so the fixture layout is documentation-based.
+    """
+    for candidate in (
+        home / ".local" / "share" / "mcfly" / "history.db",
+        home / ".mcfly" / "history.db",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_octave_history_targets(home: Path):
     """Yield the GNU Octave command history file.
 
@@ -19766,6 +19806,12 @@ def run(
             targets.extend(atuin_history_files)
         else:
             print("note: atuin history not found, skipped", file=sys.stderr)
+    if only in (None, "mcfly-history"):
+        mcfly_history_files = list(iter_mcfly_history_targets(home))
+        if mcfly_history_files:
+            targets.extend(mcfly_history_files)
+        else:
+            print("note: mcfly history not found, skipped", file=sys.stderr)
     if only in (None, "octave-history"):
         octave_history_files = list(iter_octave_history_targets(home))
         if octave_history_files:
@@ -21619,6 +21665,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("ammonite-history")
     only_argument.choices.append("psysh-history")
     only_argument.choices.append("atuin-history")
+    only_argument.choices.append("mcfly-history")
     only_argument.choices.append("octave-history")
     only_argument.choices.append("ghci-history")
     only_argument.choices.append("groovysh-history")
