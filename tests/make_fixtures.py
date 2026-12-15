@@ -96,6 +96,7 @@ DUMMIES: dict[str, str] = {
     "cbq_history_password": "Cb" * 20,
     "rabbitmqadmin_password": "Rb" * 20,
     "psql_uri_password": "Ps" * 20,
+    "lua_history_api_key": "tl-" + "fixture-" + "lua-" + "key",
     "irb_history_uri_password": "Rb" * 20,
     "irb_history_api_key": "Rk" * 20,
     "julia_history_uri_password": "Jl" * 20,
@@ -4280,6 +4281,11 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "1 + 1\n",
         encoding="utf-8",
     )
+    # --- Lua standalone interpreter history: ~/.lua_history
+    (root / ".lua_history").write_text(
+        'apikey = "' + DUMMIES["lua_history_api_key"] + '"\n',
+        encoding="utf-8",
+    )
     # --- psql (psql): ~/.psql_history
     # Per PostgreSQL's official psql documentation,
     # the history list is stored in ~/.psql_history
@@ -8412,6 +8418,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("repl_history.jl", "generic_assignment"),
     (".irb_history", "database_connection_url"),
     (".irb_history", "generic_assignment"),
+    (".lua_history", "lua_history_assignment"),
     (".psql_history", "database_connection_url"),
     (".rediscli_history", "rediscli_auth_password"),
     (".iredis_history", "rediscli_auth_password"),

@@ -34,6 +34,16 @@ from pathlib import Path
 # --------------------------------------------------------------------------
 PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
     (
+        "lua_history_assignment",
+        re.compile(
+            rb"""(?im)^[ \t]*(?:local[ \t]+)?(?:[A-Za-z0-9]+_)*"""
+            rb"""(?:api_?key|password|passwd|secret|access_?token|api_?token|auth_?token|token)"""
+            rb"""(?:_(?:key|token|access_key))?[ \t]*=[ \t]*(["'])"""
+            rb"""([A-Za-z0-9._/+\-]{12,19})\1"""
+        ),
+        2,
+    ),
+    (
         "cloudmonkey_apikey",
         re.compile(rb"(?im)^[ \t]*apikey[ \t]*=[ \t]*([^\s](?:[^\r\n]*[^\s])?)[ \t]*\r?$"),
         1,
@@ -6897,6 +6907,8 @@ def scan_bytes(
     if path == ".config/nix/nix.conf":
         patterns.append(("nix_access_token", iter_nix_access_tokens(data), None))
     for name, matches, group in patterns:
+        if name == "lua_history_assignment" and path != ".lua_history":
+            continue
         if name in ("cloudmonkey_apikey", "cloudmonkey_secretkey", "cloudmonkey_password") and path not in (".cloudmonkey/config", ".cloudmonkey_config"):
             continue
         if name == "obs_stream_key":
@@ -12056,6 +12068,13 @@ def iter_php_history_targets(home: Path):
     out of scope).
     """
     candidate = home / ".php_history"
+    if candidate.is_file():
+        yield candidate
+
+
+def iter_lua_history_targets(home: Path):
+    """Yield the standalone Lua interpreter's readline history file."""
+    candidate = home / ".lua_history"
     if candidate.is_file():
         yield candidate
 
@@ -20224,6 +20243,12 @@ def run(
             targets.extend(php_history_files)
         else:
             print("note: php history not found, skipped", file=sys.stderr)
+    if only in (None, "lua-history"):
+        lua_history_files = list(iter_lua_history_targets(home))
+        if lua_history_files:
+            targets.extend(lua_history_files)
+        else:
+            print("note: lua history not found, skipped", file=sys.stderr)
     if only in (None, "psql"):
         psql_files = list(iter_psql_targets(home))
         if psql_files:
@@ -22067,6 +22092,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("ghci-history")
     only_argument.choices.append("groovysh-history")
     only_argument.choices.append("php-history")
+    only_argument.choices.append("lua-history")
     only_argument.choices.append("psql")
     only_argument.choices.append("redis-cli")
     only_argument.choices.append("iredis-history")

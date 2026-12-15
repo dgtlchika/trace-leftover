@@ -4262,6 +4262,48 @@ def test_irb_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_lua_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        history = home / ".lua_history"
+        value = DUMMIES["lua_history_api_key"]
+        history.write_text('apikey = "' + value + '"\n', encoding="utf-8")
+        (home / ".psql_history").write_text(
+            "postgresql://user:" + DUMMIES["psql_uri_password"] + "@localhost/db\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "lua-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only lua-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        check("lua-history detects and isolates the assignment",
+              result.returncode == 1 and len(findings) == 1
+              and findings[0]["pattern"] == "lua_history_assignment"
+              and Path(findings[0]["path"]) == history and findings[0]["count"] == 1
+              and value not in result.stdout)
+        default = run_cli(home, "--json")
+        check("default scan includes lua history",
+              any(Path(f["path"]) == history and f["pattern"] == "lua_history_assignment"
+                  for f in json.loads(default.stdout)["findings"]))
+        other = run_cli(home, "--only", "psql", "--json")
+        check("other selectors exclude lua history",
+              all(Path(f["path"]) != history for f in json.loads(other.stdout)["findings"]))
+
+        data = history.read_bytes()
+        patterns = trace_leftover.PATTERNS
+        try:
+            trace_leftover.PATTERNS = [p for p in patterns if p[0] != "lua_history_assignment"]
+            check("removing lua history pattern removes the hit",
+                  not trace_leftover.scan_bytes(data, ".lua_history"))
+        finally:
+            trace_leftover.PATTERNS = patterns
+        history.write_text('print("hello")\napikey = "short"\n', encoding="utf-8")
+        clean = run_cli(home, "--only", "lua-history", "--json")
+        check("lua-history clean input is silent",
+              clean.returncode == 0 and not json.loads(clean.stdout)["findings"])
+
+
 def test_psql() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -6401,6 +6443,7 @@ def main() -> int:
     test_r_history()
     test_julia_history()
     test_irb_history()
+    test_lua_history()
     test_psql()
     test_rediscli()
     test_gnuplot_history()
