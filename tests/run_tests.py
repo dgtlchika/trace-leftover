@@ -2297,6 +2297,52 @@ def test_bpython_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_ptpython_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        hist1 = home / ".local" / "share" / "ptpython" / "history"
+        hist1.parent.mkdir(parents=True)
+        body = (
+            "conn = psycopg2.connect('postgres://tracefixture:"
+            + DUMMIES["ptpython_history_uri_password"]
+            + "@db.example.invalid:5432/app')\n"
+            "API_KEY = '"
+            + DUMMIES["ptpython_history_api_key"]
+            + "'\n"
+            "print(42)\n"
+        )
+        hist1.write_text(body, encoding="utf-8")
+        hist2 = home / ".ptpython" / "history"
+        hist2.parent.mkdir(parents=True)
+        hist2.write_text(body, encoding="utf-8")
+        result = run_cli(home, "--only", "ptpython-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only ptpython-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "database_connection_url"]
+        check("ptpython-history detects the connection-string passwords", result.returncode == 1
+              and len(matches) == 2 and all(m["count"] == 1 for m in matches)
+              and all(Path(f["path"]).name == "history" for f in matches))
+        keys = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("ptpython-history detects the API key assignments",
+              len(keys) == 2 and all(k["count"] == 1 for k in keys))
+        check("ptpython-history values are masked",
+              DUMMIES["ptpython_history_uri_password"] not in result.stdout
+              and DUMMIES["ptpython_history_api_key"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist1.rename(home / ".local" / "share" / "ptpython" / "history.broken")
+        hist2.rename(home / ".ptpython" / "history.broken")
+        broken = run_cli(home, "--only", "ptpython-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking ptpython-history paths removes the expected pairs",
+              (before - after) == {("history", "database_connection_url"),
+                                   ("history", "generic_assignment")})
+        check("breaking ptpython-history paths makes --only ptpython-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_python_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -5607,6 +5653,7 @@ def main() -> int:
     test_cbq_history()
     test_rabbitmqadmin()
     test_bpython_history()
+    test_ptpython_history()
     test_python_history()
     test_node_history()
     test_pry_history()

@@ -147,6 +147,8 @@ DUMMIES: dict[str, str] = {
     "python_history_api_key": "Ph" * 20,
     "bpython_history_uri_password": "Bp" * 20,
     "bpython_history_api_key": "Bk" * 20,
+    "ptpython_history_uri_password": "Pt" * 20,
+    "ptpython_history_api_key": "Pk" * 20,
     "rediscli_auth_password": "Re" * 20,
     "iredis_history_password": "Ih" * 20,
     "valkey_history_password": "Vk" * 20,
@@ -3450,6 +3452,38 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + "@db.example.invalid:5432/app')\n"
         "API_KEY = '"
         + DUMMIES["bpython_history_api_key"]
+        + "'\n"
+        "print(42)\n",
+        encoding="utf-8",
+    )
+    # --- ptpython-history (ptpython-history): ~/.local/share/ptpython/history and ~/.ptpython/history
+    # Per the ptpython source (run_ptpython.py,
+    # get_config_and_history_file), the history file
+    # defaults to history inside the appdirs user data
+    # dir (~/.local/share/ptpython/history on Linux),
+    # with the legacy ~/.ptpython/history used when it
+    # exists; entered lines are stored verbatim, so a
+    # connection string or an API key assignment typed
+    # at the ptpython prompt leaves the credential in
+    # plaintext there.
+    (root / ".local" / "share" / "ptpython").mkdir(parents=True, exist_ok=True)
+    (root / ".local" / "share" / "ptpython" / "history").write_text(
+        "conn = psycopg2.connect('postgres://tracefixture:"
+        + DUMMIES["ptpython_history_uri_password"]
+        + "@db.example.invalid:5432/app')\n"
+        "API_KEY = '"
+        + DUMMIES["ptpython_history_api_key"]
+        + "'\n"
+        "print(42)\n",
+        encoding="utf-8",
+    )
+    (root / ".ptpython").mkdir(parents=True, exist_ok=True)
+    (root / ".ptpython" / "history").write_text(
+        "conn = psycopg2.connect('postgres://tracefixture:"
+        + DUMMIES["ptpython_history_uri_password"]
+        + "@db.example.invalid:5432/app')\n"
+        "API_KEY = '"
+        + DUMMIES["ptpython_history_api_key"]
         + "'\n"
         "print(42)\n",
         encoding="utf-8",
@@ -7910,6 +7944,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".rabbitmqadmin.conf", "generic_assignment"),
     (".pythonhist", "database_connection_url"),
     (".pythonhist", "generic_assignment"),
+    ("history", "database_connection_url"),
     (".python_history", "database_connection_url"),
     (".python_history", "generic_assignment"),
     (".node_repl_history", "database_connection_url"),

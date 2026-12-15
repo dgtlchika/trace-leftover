@@ -10857,6 +10857,41 @@ def iter_bpython_history_targets(home: Path):
         yield candidate
 
 
+def iter_ptpython_history_targets(home: Path):
+    """Yield the ptpython session history files.
+
+    Per the ptpython source (prompt-toolkit/ptpython,
+    src/ptpython/entry_points/run_ptpython.py,
+    get_config_and_history_file, verified 2026-12-15),
+    the history file defaults to a file named history
+    inside the appdirs user data directory for ptpython
+    (on Linux ~/.local/share/ptpython/history); when the
+    legacy ~/.ptpython/history file exists it is used
+    instead (and ptpython warns that it is deprecated).
+    Entered lines are stored verbatim, so a connection
+    string with an embedded password typed at the
+    ptpython prompt --
+    psycopg2.connect('postgres://user:password@host/db')
+    -- or an API key assigned to a variable leaves the
+    credential in plaintext in one of those files. No
+    existing target reached either path. A
+    pre-implementation probe confirmed the existing
+    database_connection_url and generic_assignment
+    patterns are the ones that fire on such lines at
+    those paths (and that ordinary lines do not fire).
+    Only the documented default and legacy history
+    paths are scanned (a --history-file override is out
+    of scope). No local ptpython history existed on
+    kohaku-01, so the fixture layout is source-based.
+    """
+    for candidate in (
+        home / ".local" / "share" / "ptpython" / "history",
+        home / ".ptpython" / "history",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_node_history_targets(home: Path):
     """Yield the Node.js REPL history file.
 
@@ -19374,6 +19409,12 @@ def run(
             targets.extend(bpython_history_files)
         else:
             print("note: bpython history not found, skipped", file=sys.stderr)
+    if only in (None, "ptpython-history"):
+        ptpython_history_files = list(iter_ptpython_history_targets(home))
+        if ptpython_history_files:
+            targets.extend(ptpython_history_files)
+        else:
+            print("note: ptpython history not found, skipped", file=sys.stderr)
     if only in (None, "node-history"):
         node_history_files = list(iter_node_history_targets(home))
         if node_history_files:
@@ -21300,6 +21341,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("rabbitmqadmin")
     only_argument.choices.append("python-history")
     only_argument.choices.append("bpython-history")
+    only_argument.choices.append("ptpython-history")
     only_argument.choices.append("node-history")
     only_argument.choices.append("irb-history")
     only_argument.choices.append("julia-history")
