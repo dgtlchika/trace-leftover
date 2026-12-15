@@ -11585,6 +11585,34 @@ def iter_sybase_isql_history_targets(home: Path):
         yield candidate
 
 
+def iter_tclsh_history_targets(home: Path):
+    """Yield the tclsh (tclreadline) history file.
+
+    Per the tclreadline man page (tclreadline(3tcl),
+    Debian manpages, verified 2026-12-15), the
+    .tclsh-history file in the HOME directory is the
+    default history file: on startup commands are read
+    from this file, and on exit the readline history is
+    written to it. Lines entered interactively are
+    stored verbatim, so a statement typed in a session
+    such as set db-password "..." -- the shape of an
+    ad-hoc credential kept in a Tcl variable while
+    scripting against a database or API -- leaves that
+    secret in plaintext in the history file. No existing
+    target reached that path. The secret is caught by
+    the existing fetchmail_password pattern; a
+    pre-implementation probe confirmed that pattern
+    fires on such a line at that path (and that ordinary
+    statements do not fire). Only the documented default
+    history path is scanned. No local tclsh history
+    existed on kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    candidate = home / ".tclsh-history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_arangosh_history_targets(home: Path):
     """Yield the arangosh (ArangoDB Shell) history file.
 
@@ -19390,6 +19418,12 @@ def run(
             targets.extend(sybase_isql_history_files)
         else:
             print("note: sybase isql history not found, skipped", file=sys.stderr)
+    if only in (None, "tclsh-history"):
+        tclsh_history_files = list(iter_tclsh_history_targets(home))
+        if tclsh_history_files:
+            targets.extend(tclsh_history_files)
+        else:
+            print("note: tclsh history not found, skipped", file=sys.stderr)
     if only in (None, "arangosh-history"):
         arangosh_history_files = list(iter_arangosh_history_targets(home))
         if arangosh_history_files:
@@ -21167,6 +21201,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("valkey-history")
     only_argument.choices.append("henplus-history")
     only_argument.choices.append("sybase-isql-history")
+    only_argument.choices.append("tclsh-history")
     only_argument.choices.append("arangosh-history")
     only_argument.choices.append("code-server")
     only_argument.choices.append("bazaar")

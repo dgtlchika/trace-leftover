@@ -3543,6 +3543,36 @@ def test_rediscli() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_tclsh_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        hist = home / ".tclsh-history"
+        hist.write_text(
+            "set db-password \"" + DUMMIES["tclsh_history_password"] + "\"\n"
+            "puts \"hello\"\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "tclsh-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only tclsh-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "fetchmail_password"]
+        check("tclsh-history detects the set db-password value", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == ".tclsh-history" for f in matches))
+        check("tclsh-history values are masked", DUMMIES["tclsh_history_password"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(home / ".tclsh-history.broken")
+        broken = run_cli(home, "--only", "tclsh-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking tclsh-history path removes the expected pairs",
+              (before - after) == {(".tclsh-history", "fetchmail_password")})
+        check("breaking tclsh-history path makes --only tclsh-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_sybase_isql_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -5494,6 +5524,7 @@ def main() -> int:
     test_irb_history()
     test_psql()
     test_rediscli()
+    test_tclsh_history()
     test_sybase_isql_history()
     test_henplus_history()
     test_valkey_history()

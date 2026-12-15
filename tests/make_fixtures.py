@@ -150,6 +150,7 @@ DUMMIES: dict[str, str] = {
     "valkey_history_password": "Vk" * 20,
     "henplus_history_password": "Hp" * 20,
     "sybase_isql_history_password": "Sy" * 20,
+    "tclsh_history_password": "Tc" * 20,
     "arangosh_history_password": "Ag" * 20,
     "code_server_password": "Cs" * 20,
     "bazaar_password": "Bz" * 20,
@@ -3875,6 +3876,17 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + DUMMIES["sybase_isql_history_password"]
         + "'\n"
         "select 1\n",
+        encoding="utf-8",
+    )
+    # --- tclsh-history (tclsh-history): ~/.tclsh-history
+    # Per the tclreadline man page, the default history
+    # file is ~/.tclsh-history; commands are read from it
+    # on startup and the readline history is written to it
+    # on exit, verbatim, so a set db-password "..." line
+    # leaves the secret there in plaintext.
+    (root / ".tclsh-history").write_text(
+        "set db-password \"" + DUMMIES["tclsh_history_password"] + "\"\n"
+        "puts \"hello\"\n",
         encoding="utf-8",
     )
     # --- henplus-history (henplus-history): ~/.henplus/history
@@ -7927,6 +7939,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("history", "snowsql_user_password"),
     ("history", "generic_assignment"),
     ("isqlCmdHistory.log", "generic_assignment"),
+    (".tclsh-history", "fetchmail_password"),
     ("spotifyd.conf", "spotifyd_password"),
     (".authinfo", "authinfo_password"),
     ("one_auth", "opennebula_auth_secret"),
