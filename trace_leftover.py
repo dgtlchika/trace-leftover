@@ -12073,7 +12073,7 @@ def iter_php_history_targets(home: Path):
 
 
 def iter_lua_history_targets(home: Path):
-    """Yield the standalone Lua interpreter's readline history file."""
+    """Yield a persisted Lua interpreter history file when present."""
     candidate = home / ".lua_history"
     if candidate.is_file():
         yield candidate
