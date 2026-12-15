@@ -172,6 +172,8 @@ DUMMIES: dict[str, str] = {
     "sqlite_history_uri_param": "Sp" * 20,
     "pry_history_uri_password": "Py" * 20,
     "pry_history_api_key": "Pa" * 20,
+    "yacas_history_uri_password": "Yp" * 20,
+    "yacas_history_api_key": "Ya" * 20,
     "php_history_api_key": "Pk" * 20,
     "node_history_uri_password": "Nd" * 20,
     "node_history_api_key": "Nk" * 20,
@@ -3983,6 +3985,23 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + DUMMIES["pry_history_api_key"]
         + '"\n'
         "1 + 1\n",
+        encoding="utf-8",
+    )
+    # --- yacas-history (yacas-history): ~/.yacas_history
+    # Per the Yacas function reference (HistorySize),
+    # when exiting, yacas saves the command line
+    # history to ~/.yacas_history, so a connection
+    # string or an API key assignment typed at the
+    # Yacas prompt leaves the credential in plaintext
+    # there.
+    (root / ".yacas_history").write_text(
+        'dsn := "postgres://tracefixture:'
+        + DUMMIES["yacas_history_uri_password"]
+        + '@db.example.invalid:5432/app";\n'
+        'api_key = "'
+        + DUMMIES["yacas_history_api_key"]
+        + '";\n'
+        "2 + 2;\n",
         encoding="utf-8",
     )
     # --- sqlite-history (sqlite-history):
@@ -8423,6 +8442,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("deno_history.txt", "generic_assignment"),
     (".pry_history", "database_connection_url"),
     (".pry_history", "generic_assignment"),
+    (".yacas_history", "database_connection_url"),
+    (".yacas_history", "generic_assignment"),
     ("sqlite_history", "database_connection_url"),
     ("sqlite_history", "generic_assignment"),
     (".sqlite_history", "database_connection_url"),

@@ -11367,6 +11367,30 @@ def iter_pry_history_targets(home: Path):
         yield candidate
 
 
+def iter_yacas_history_targets(home: Path):
+    """Yield the Yacas history file.
+
+    Per the Yacas function reference (HistorySize,
+    verified 2026-12-16), when exiting, yacas saves the
+    command line history to ~/.yacas_history (by default
+    only the last 50 lines). Input lines are saved as
+    entered, so a connection string with an embedded
+    password or an API key assignment typed at the Yacas
+    prompt therefore leaves the credential in plaintext
+    there. No existing target reached ~/.yacas_history.
+    A pre-implementation probe confirmed the existing
+    database_connection_url pattern fires on a
+    `dsn := "postgres://..."` line and the
+    generic_assignment pattern fires on an
+    `api_key = "..."` line, while ordinary Yacas input
+    does not fire. Only the documented default filename
+    at the home directory is scanned.
+    """
+    candidate = home / ".yacas_history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_sqlite_history_targets(home: Path):
     """Yield the sqlite3 CLI history files.
 
@@ -20199,6 +20223,12 @@ def run(
             targets.extend(pry_history_files)
         else:
             print("note: pry history not found, skipped", file=sys.stderr)
+    if only in (None, "yacas-history"):
+        yacas_history_files = list(iter_yacas_history_targets(home))
+        if yacas_history_files:
+            targets.extend(yacas_history_files)
+        else:
+            print("note: yacas history not found, skipped", file=sys.stderr)
     if only in (None, "sqlite-history"):
         sqlite_history_files = list(iter_sqlite_history_targets(home))
         if sqlite_history_files:
@@ -22157,6 +22187,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("julia-history")
     only_argument.choices.append("r-history")
     only_argument.choices.append("pry-history")
+    only_argument.choices.append("yacas-history")
     only_argument.choices.append("sqlite-history")
     only_argument.choices.append("fish-history")
     only_argument.choices.append("nushell-history")
