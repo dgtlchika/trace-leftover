@@ -134,6 +134,8 @@ DUMMIES: dict[str, str] = {
     "lldb_history_api_key": "Lk" * 20,
     "ammonite_history_uri_password": "Ap" * 20,
     "ammonite_history_api_key": "Ak" * 20,
+    "psysh_history_uri_password": "Pp" * 20,
+    "psysh_history_api_key": "Pk" * 20,
     "octave_history_uri_password": "Ov" * 20,
     "octave_history_api_key": "Oa" * 20,
     "ghci_history_uri_password": "Hc" * 20,
@@ -3612,6 +3614,27 @@ def build_fixture_home(root: Path) -> dict[str, str]:
             + '"',
             "val x = 1 + 1",
         ]) + "\n",
+        encoding="utf-8",
+    )
+    # --- psysh-history (psysh-history): ~/.config/psysh/psysh_history
+    # Per the PsySH source (Configuration.php
+    # getHistoryFile and ConfigPaths.php), the
+    # history file defaults to psysh_history in
+    # the shell's config dir (~/.config/psysh or
+    # ~/.psysh) and entered lines are stored
+    # verbatim, so a connection string or an API
+    # key assignment typed in a session leaves
+    # the credential in plaintext there.
+    _psysh_dir = root / ".config" / "psysh"
+    _psysh_dir.mkdir(parents=True, exist_ok=True)
+    (_psysh_dir / "psysh_history").write_text(
+        '$dsn = "mysql://tracefixture:'
+        + DUMMIES["psysh_history_uri_password"]
+        + '@db.example.invalid:3306/app";\n'
+        '$API_KEY = "'
+        + DUMMIES["psysh_history_api_key"]
+        + '";\n'
+        "$x = 1 + 1;\n",
         encoding="utf-8",
     )
     # --- pry-history (pry-history): ~/.pry_history
@@ -8079,6 +8102,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("lldb-history", "generic_assignment"),
     ("history", "database_connection_url"),
     ("history", "generic_assignment"),
+    ("psysh_history", "database_connection_url"),
+    ("psysh_history", "generic_assignment"),
     (".octave_hist", "database_connection_url"),
     (".octave_hist", "generic_assignment"),
     ("ghci_history", "database_connection_url"),

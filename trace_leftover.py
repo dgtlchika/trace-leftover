@@ -11499,6 +11499,48 @@ def iter_ammonite_history_targets(home: Path):
         yield candidate
 
 
+def iter_psysh_history_targets(home: Path):
+    """Yield the PsySH history files.
+
+    Per the PsySH source (bobthecow/psysh,
+    src/Configuration.php, getHistoryFile, and
+    src/ConfigPaths.php, verified 2026-12-15 via
+    gh), the history file defaults to the file
+    named "psysh_history" (or "psysh_history.jsonl"
+    when the interactive readline is used, with an
+    existing "history" file in the same directory
+    also honoured) in the shell's current config
+    directory, which is ~/.config/psysh or ~/.psysh;
+    older PsySH versions used ~/.psysh_history.
+    Entered lines are stored verbatim, so a
+    connection string with an embedded password or
+    an API key assignment typed at the PsySH prompt
+    therefore leaves the credential in plaintext in
+    that file. No existing target reached any of
+    these paths (the php-history target covers only
+    ~/.php_history from `php -a`). A
+    pre-implementation probe confirmed the existing
+    database_connection_url and generic_assignment
+    patterns are the ones that fire on such entries
+    at that path (and that ordinary lines do not
+    fire). Only the default history paths are
+    scanned. No local PsySH history existed on
+    kohaku-01, so the fixture layout is
+    source-based.
+    """
+    for candidate in (
+        home / ".config" / "psysh" / "psysh_history",
+        home / ".config" / "psysh" / "psysh_history.jsonl",
+        home / ".config" / "psysh" / "history",
+        home / ".psysh" / "psysh_history",
+        home / ".psysh" / "psysh_history.jsonl",
+        home / ".psysh" / "history",
+        home / ".psysh_history",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_octave_history_targets(home: Path):
     """Yield the GNU Octave command history file.
 
@@ -19675,6 +19717,12 @@ def run(
             targets.extend(ammonite_history_files)
         else:
             print("note: ammonite history not found, skipped", file=sys.stderr)
+    if only in (None, "psysh-history"):
+        psysh_history_files = list(iter_psysh_history_targets(home))
+        if psysh_history_files:
+            targets.extend(psysh_history_files)
+        else:
+            print("note: psysh history not found, skipped", file=sys.stderr)
     if only in (None, "octave-history"):
         octave_history_files = list(iter_octave_history_targets(home))
         if octave_history_files:
@@ -21526,6 +21574,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("gdb-history")
     only_argument.choices.append("lldb-history")
     only_argument.choices.append("ammonite-history")
+    only_argument.choices.append("psysh-history")
     only_argument.choices.append("octave-history")
     only_argument.choices.append("ghci-history")
     only_argument.choices.append("groovysh-history")
