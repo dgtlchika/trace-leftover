@@ -3039,6 +3039,47 @@ def test_gremlin_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_gap_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        hist = home / ".gap_hist"
+        hist.write_text(
+            'conn := "postgres://tracefixture:'
+            + DUMMIES["gap_history_uri_password"]
+            + '@db.example.invalid:5432/app";\n'
+            'OPENAI_API_KEY = "'
+            + DUMMIES["gap_history_api_key"]
+            + '";\n'
+            "x := 1 + 2;\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "gap-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only gap-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "database_connection_url"]
+        check("gap-history detects the connection-string password",
+              result.returncode == 1 and len(matches) == 1
+              and matches[0]["count"] == 1)
+        keys = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("gap-history detects the API key assignment",
+              len(keys) == 1 and keys[0]["count"] == 1)
+        check("gap-history values are masked",
+              DUMMIES["gap_history_uri_password"] not in result.stdout
+              and DUMMIES["gap_history_api_key"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(home / ".gap_hist.broken")
+        broken = run_cli(home, "--only", "gap-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking gap-history path removes the expected pairs",
+              (before - after) == {(".gap_hist", "database_connection_url"),
+                                   (".gap_hist", "generic_assignment")})
+        check("breaking gap-history path makes --only gap-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_pry_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -6295,6 +6336,7 @@ def main() -> int:
     test_lein_repl_history()
     test_scilab_history()
     test_gremlin_history()
+    test_gap_history()
     test_ansible()
     test_zsh_history()
     test_xonsh_history()

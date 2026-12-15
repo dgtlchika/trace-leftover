@@ -126,6 +126,8 @@ DUMMIES: dict[str, str] = {
     "scilab_history_api_key": "Sk" * 20,
     "gremlin_history_uri_password": "Gp" * 20,
     "gremlin_history_api_key": "Gk" * 20,
+    "gap_history_uri_password": "Hp" * 20,
+    "gap_history_api_key": "Hk" * 20,
     "coursier_password": "Cs" * 13,
     "ansible_cfg_token": "Gc" * 20,
     "xonsh_history_uri_password": "Xo" * 20,
@@ -2445,6 +2447,27 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + DUMMIES["gremlin_history_api_key"]
         + '"\n'
         "g = traversal().withRemote('localhost')\n",
+        encoding="utf-8",
+    )
+
+    # --- gap-history (gap-history): ~/.gap/history and ~/.gap_hist
+    # Per the GAP reference manual (6.9-2), the
+    # default history file is "history" in
+    # GAPInfo.UserGapRoot (~/.gap by default) or
+    # ~/.gap_hist if that directory does not
+    # exist, and input lines are persisted
+    # verbatim, so a connection string or an API
+    # key line typed at the prompt leaves the
+    # credential in plaintext there. The fixture
+    # plants the fallback location.
+    (root / ".gap_hist").write_text(
+        'conn := "postgres://tracefixture:'
+        + DUMMIES["gap_history_uri_password"]
+        + '@db.example.invalid:5432/app";\n'
+        'OPENAI_API_KEY = "'
+        + DUMMIES["gap_history_api_key"]
+        + '";\n'
+        "x := 1 + 2;\n",
         encoding="utf-8",
     )
 
@@ -8172,6 +8195,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".history.scilab", "generic_assignment"),
     (".gremlin_groovy_history", "database_connection_url"),
     (".gremlin_groovy_history", "generic_assignment"),
+    (".gap_hist", "database_connection_url"),
+    (".gap_hist", "generic_assignment"),
     ("repl-history", "fetchmail_password"),
     ("credentials.properties", "generic_assignment"),
     ("extra.properties", "generic_assignment"),

@@ -8324,6 +8324,41 @@ def iter_gremlin_history_targets(home: Path):
         yield candidate
 
 
+def iter_gap_history_targets(home: Path):
+    """Yield the GAP system command-line history files.
+
+    Per the GAP reference manual (Chapter 6, section
+    6.9-2, verified 2026-12-16), GAP saves its
+    readline command-line history with
+    SaveHistoryToFile / ReadHistoryFromFile, whose
+    default file is "history" in the user's GAP
+    root path GAPInfo.UserGapRoot, or "~/.gap_hist"
+    if that directory does not exist; by default
+    the history is saved and restored automatically
+    (the HistoryMaxLines / SaveAndRestoreHistory
+    user preferences). GAPInfo.UserGapRoot is by
+    default ~/.gap (Chapter 3, section 3.2), so the
+    two documented default locations are
+    ~/.gap/history and ~/.gap_hist. Input lines are
+    persisted verbatim, so a line typed in a session
+    such as conn := "postgres://user:password@host/db";
+    or an OPENAI_API_KEY assignment/comparison line
+    leaves the credential in plaintext in that
+    history file. No existing target reached either
+    location. A pre-implementation probe confirmed
+    the existing database_connection_url and
+    generic_assignment patterns are the ones that
+    fire on such lines at this path, and that
+    ordinary GAP lines do not fire. Only the
+    documented default locations are scanned. No
+    local GAP history file existed on kohaku-01,
+    so the fixture layout is documentation-based.
+    """
+    for candidate in (home / ".gap" / "history", home / ".gap_hist"):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_coursier_targets(home: Path):
     """Yield Coursier's per-user credential property files.
 
@@ -19121,6 +19156,12 @@ def run(
             targets.extend(gremlin_history_files)
         else:
             print("note: gremlin history not found, skipped", file=sys.stderr)
+    if only in (None, "gap-history"):
+        gap_history_files = list(iter_gap_history_targets(home))
+        if gap_history_files:
+            targets.extend(gap_history_files)
+        else:
+            print("note: gap history not found, skipped", file=sys.stderr)
     if only in (None, "coursier"):
         coursier_files = list(iter_coursier_targets(home))
         if coursier_files:
@@ -21979,6 +22020,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("lein-repl-history")
     only_argument.choices.append("scilab-history")
     only_argument.choices.append("gremlin-history")
+    only_argument.choices.append("gap-history")
     only_argument.choices.append("octave-history")
     only_argument.choices.append("ghci-history")
     only_argument.choices.append("groovysh-history")
