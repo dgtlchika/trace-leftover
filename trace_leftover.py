@@ -11656,6 +11656,51 @@ def iter_swipl_history_targets(home: Path):
                 yield candidate
 
 
+def iter_erlang_history_targets(home: Path):
+    """Yield the Erlang shell history log files.
+
+    Per the Erlang/OTP kernel application
+    documentation (verified 2026-12-16), when the
+    kernel parameter shell_history is enabled, the
+    Erlang shell logs its history to disk between
+    usages of erl, and shell_history_path defaults
+    to the user's cache directory as returned by
+    filename:basedir(user_cache, "erlang-history"):
+    ~/.cache/erlang-history on Linux,
+    ~/Library/Caches/erlang-history on macOS and
+    %LOCALAPPDATA%/erlang-history on Windows. The
+    directory holds rotating log files named
+    erlang-shell-log.<n> (plus small .idx/.siz
+    index files) with the entered lines stored as
+    typed, so a line carrying a credential -- a
+    connection string with an embedded password, or
+    an API key assignment pasted at the prompt (the
+    same history also backs the Elixir IEx shell,
+    which runs on the same shell) -- leaves the
+    credential in plaintext in those files. No
+    existing target reached these directories. A
+    pre-implementation probe confirmed the existing
+    database_connection_url and generic_assignment
+    patterns are the ones that fire on such lines
+    at these paths, and that ordinary shell lines
+    do not fire. Only the documented default
+    directories are scanned (a shell_history_path
+    override moves them, and the logging itself is
+    opt-in). No local Erlang history existed on
+    kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    for hist_dir in (
+        home / ".cache" / "erlang-history",
+        home / "Library" / "Caches" / "erlang-history",
+        home / "AppData" / "Local" / "erlang-history",
+    ):
+        if hist_dir.is_dir():
+            for candidate in sorted(hist_dir.iterdir()):
+                if candidate.is_file():
+                    yield candidate
+
+
 def iter_octave_history_targets(home: Path):
     """Yield the GNU Octave command history file.
 
@@ -19856,6 +19901,12 @@ def run(
             targets.extend(swipl_history_files)
         else:
             print("note: swipl history not found, skipped", file=sys.stderr)
+    if only in (None, "erlang-history"):
+        erlang_history_files = list(iter_erlang_history_targets(home))
+        if erlang_history_files:
+            targets.extend(erlang_history_files)
+        else:
+            print("note: erlang history not found, skipped", file=sys.stderr)
     if only in (None, "octave-history"):
         octave_history_files = list(iter_octave_history_targets(home))
         if octave_history_files:
@@ -21711,6 +21762,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("atuin-history")
     only_argument.choices.append("mcfly-history")
     only_argument.choices.append("swipl-history")
+    only_argument.choices.append("erlang-history")
     only_argument.choices.append("octave-history")
     only_argument.choices.append("ghci-history")
     only_argument.choices.append("groovysh-history")

@@ -142,6 +142,8 @@ DUMMIES: dict[str, str] = {
     "mcfly_history_api_key": "Mc" * 20,
     "swipl_history_uri_password": "Sw" * 20,
     "swipl_history_api_key": "Si" * 20,
+    "erlang_history_uri_password": "Er" * 20,
+    "erlang_history_api_key": "El" * 20,
     "octave_history_uri_password": "Ov" * 20,
     "octave_history_api_key": "Oa" * 20,
     "ghci_history_uri_password": "Hc" * 20,
@@ -3724,6 +3726,29 @@ def build_fixture_home(root: Path) -> dict[str, str]:
             + DUMMIES["swipl_history_api_key"]
             + "\n"
             "member(X, [a,b,c]), writeln(X).\n"
+        ).encode("utf-8")
+    )
+    # --- erlang-history (erlang-history): ~/.cache/erlang-history/*
+    # Per the Erlang/OTP kernel documentation, when
+    # shell_history is enabled the shell history is
+    # logged to the directory returned by
+    # filename:basedir(user_cache, "erlang-history")
+    # (~/.cache/erlang-history on Linux), in rotating
+    # log files named erlang-shell-log.<n> holding the
+    # entered lines as typed, so a connection string
+    # or an API key assignment typed at the prompt
+    # leaves the credential in plaintext there.
+    _erlang_dir = root / ".cache" / "erlang-history"
+    _erlang_dir.mkdir(parents=True, exist_ok=True)
+    (_erlang_dir / "erlang-shell-log.1").write_bytes(
+        (
+            "psql postgres://tracefixture:"
+            + DUMMIES["erlang_history_uri_password"]
+            + "@db.example.invalid:5432/app\n"
+            "export OPENAI_API_KEY="
+            + DUMMIES["erlang_history_api_key"]
+            + "\n"
+            "lists:reverse([1,2,3]).\n"
         ).encode("utf-8")
     )
     # --- pry-history (pry-history): ~/.pry_history
@@ -7780,6 +7805,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.yml", "kafkactl_credential"),
     ("NBSWY3DPEB3W64TDFQ", "database_connection_url"),
     ("NBSWY3DPEB3W64TDFQ", "generic_assignment"),
+    ("erlang-shell-log.1", "database_connection_url"),
+    ("erlang-shell-log.1", "generic_assignment"),
     ("config", "cloudmonkey_apikey"),
     ("config", "cloudmonkey_secretkey"),
     ("config", "cloudmonkey_password"),
