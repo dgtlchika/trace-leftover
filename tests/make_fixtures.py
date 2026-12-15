@@ -140,6 +140,8 @@ DUMMIES: dict[str, str] = {
     "atuin_history_api_key": "At" * 20,
     "mcfly_history_uri_password": "Mf" * 20,
     "mcfly_history_api_key": "Mc" * 20,
+    "swipl_history_uri_password": "Sw" * 20,
+    "swipl_history_api_key": "Si" * 20,
     "octave_history_uri_password": "Ov" * 20,
     "octave_history_api_key": "Oa" * 20,
     "ghci_history_uri_password": "Hc" * 20,
@@ -3699,6 +3701,29 @@ def build_fixture_home(root: Path) -> dict[str, str]:
             + DUMMIES["mcfly_history_api_key"]
             + "\n"
             "ls -la ~/workspace\n"
+        ).encode("utf-8")
+    )
+    # --- swipl-history (swipl-history): ~/.config/swi-prolog/dir-history/*
+    # Per SWI-Prolog's library(prolog_history),
+    # the per-directory history files live in the
+    # dir-history directory below user_app_config
+    # (~/.config/swi-prolog on Linux), one file per
+    # working directory named by the base32 encoding
+    # of the directory path, holding the queries as
+    # typed, so a connection string or an API key
+    # assignment in a query leaves the credential
+    # in plaintext there.
+    _swipl_dir = root / ".config" / "swi-prolog" / "dir-history"
+    _swipl_dir.mkdir(parents=True, exist_ok=True)
+    (_swipl_dir / "NBSWY3DPEB3W64TDFQ").write_bytes(
+        (
+            "psql postgres://tracefixture:"
+            + DUMMIES["swipl_history_uri_password"]
+            + "@db.example.invalid:5432/app\n"
+            "export OPENAI_API_KEY="
+            + DUMMIES["swipl_history_api_key"]
+            + "\n"
+            "member(X, [a,b,c]), writeln(X).\n"
         ).encode("utf-8")
     )
     # --- pry-history (pry-history): ~/.pry_history
@@ -7753,6 +7778,8 @@ def build_fixture_home(root: Path) -> dict[str, str]:
 # Expected (file name, pattern) pairs the scanner must report.
 EXPECTED: set[tuple[str, str]] = {
     ("config.yml", "kafkactl_credential"),
+    ("NBSWY3DPEB3W64TDFQ", "database_connection_url"),
+    ("NBSWY3DPEB3W64TDFQ", "generic_assignment"),
     ("config", "cloudmonkey_apikey"),
     ("config", "cloudmonkey_secretkey"),
     ("config", "cloudmonkey_password"),

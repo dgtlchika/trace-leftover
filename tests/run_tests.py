@@ -2739,6 +2739,50 @@ def test_mcfly_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_swipl_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        hist_dir = home / ".config" / "swi-prolog" / "dir-history"
+        hist_dir.mkdir(parents=True, exist_ok=True)
+        hist = hist_dir / "NBSWY3DPEB3W64TDFQ"
+        hist.write_bytes(
+            (
+                "psql postgres://tracefixture:"
+                + DUMMIES["swipl_history_uri_password"]
+                + "@db.example.invalid:5432/app\n"
+                "export OPENAI_API_KEY="
+                + DUMMIES["swipl_history_api_key"]
+                + "\n"
+                "member(X, [a,b,c]), writeln(X).\n"
+            ).encode("utf-8"),
+        )
+        result = run_cli(home, "--only", "swipl-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only swipl-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "database_connection_url"]
+        check("swipl-history detects the connection-string password", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == "NBSWY3DPEB3W64TDFQ" for f in matches))
+        keys = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("swipl-history detects the API key assignment",
+              len(keys) == 1 and keys[0]["count"] == 1)
+        check("swipl-history values are masked",
+              DUMMIES["swipl_history_uri_password"] not in result.stdout
+              and DUMMIES["swipl_history_api_key"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist_dir.rename(hist_dir.with_name("dir-history.broken"))
+        broken = run_cli(home, "--only", "swipl-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking swipl-history path removes the expected pairs",
+              (before - after) == {("NBSWY3DPEB3W64TDFQ", "database_connection_url"),
+                                   ("NBSWY3DPEB3W64TDFQ", "generic_assignment")})
+        check("breaking swipl-history path makes --only swipl-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_pry_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -6003,6 +6047,7 @@ def main() -> int:
     test_psysh_history()
     test_atuin_history()
     test_mcfly_history()
+    test_swipl_history()
     test_octave_history()
     test_ghci_history()
     test_groovysh_history()
