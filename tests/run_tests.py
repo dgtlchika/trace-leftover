@@ -4291,6 +4291,16 @@ def test_lua_history() -> None:
               all(Path(f["path"]) != history for f in json.loads(other.stdout)["findings"]))
 
         data = history.read_bytes()
+        check("lua history pattern is limited to the exact path",
+              all("lua_history_assignment" not in trace_leftover.scan_bytes(data, path)
+                  for path in (".lua_history.bak", "other/.lua_history")))
+        check("lua history handles local single-quoted assignments",
+              "lua_history_assignment" in trace_leftover.scan_bytes(
+                  ("local API_TOKEN = '" + value + "'\n").encode(), ".lua_history"))
+        check("long assignments use the existing generic pattern",
+              set(trace_leftover.scan_bytes(
+                  b'apikey = "' + b'A' * 20 + b'"\n', ".lua_history"))
+              == {"generic_assignment"})
         patterns = trace_leftover.PATTERNS
         try:
             trace_leftover.PATTERNS = [p for p in patterns if p[0] != "lua_history_assignment"]
