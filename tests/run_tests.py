@@ -2912,6 +2912,49 @@ def test_chez_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_lein_repl_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        lein_dir = home / ".lein"
+        lein_dir.mkdir()
+        hist = lein_dir / "repl-history"
+        hist.write_text(
+            '(def conn "postgres://tracefixture:'
+            + DUMMIES["lein_repl_history_uri_password"]
+            + '@db.example.invalid:5432/app")\n'
+            '(def db-password "'
+            + DUMMIES["lein_repl_history_password"]
+            + '")\n'
+            '(+ 1 2)\n',
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "lein-repl-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only lein-repl-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "database_connection_url"]
+        check("lein-repl-history detects the connection-string password",
+              result.returncode == 1 and len(matches) == 1
+              and matches[0]["count"] == 1)
+        keys = [f for f in findings if f["pattern"] == "fetchmail_password"]
+        check("lein-repl-history detects the password definition",
+              len(keys) == 1 and keys[0]["count"] == 1)
+        check("lein-repl-history values are masked",
+              DUMMIES["lein_repl_history_uri_password"] not in result.stdout
+              and DUMMIES["lein_repl_history_password"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(lein_dir / "repl-history.broken")
+        broken = run_cli(home, "--only", "lein-repl-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking lein-repl-history path removes the expected pairs",
+              (before - after) == {("repl-history", "database_connection_url"),
+                                   ("repl-history", "fetchmail_password")})
+        check("breaking lein-repl-history path makes --only lein-repl-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_pry_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -6165,6 +6208,7 @@ def main() -> int:
     test_cbsh()
     test_ivy_credentials()
     test_leiningen()
+    test_lein_repl_history()
     test_ansible()
     test_zsh_history()
     test_xonsh_history()

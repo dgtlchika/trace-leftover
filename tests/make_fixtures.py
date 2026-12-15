@@ -120,6 +120,8 @@ DUMMIES: dict[str, str] = {
     "yarn_auth_token": "npm_" + "Y" * 36,
     "hexpm_api_key": "9f8e7d6c" * 4,
     "leiningen_password": "Le" * 12,
+    "lein_repl_history_uri_password": "Lr" * 20,
+    "lein_repl_history_password": "Lp" * 20,
     "coursier_password": "Cs" * 13,
     "ansible_cfg_token": "Gc" * 20,
     "xonsh_history_uri_password": "Xo" * 20,
@@ -2380,6 +2382,25 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     )
     (lein_dir / "credentials.clj").write_text(
         '{#"blueant" {:password "' + DUMMIES["leiningen_password"] + '"}}\n',
+        encoding="utf-8",
+    )
+
+    # --- lein-repl-history (lein-repl-history): ~/.lein/repl-history
+    # Per Leiningen's source (src/leiningen/repl.clj),
+    # the REPL :history-file defaults to repl-history
+    # inside the Leiningen home when there is no
+    # project root; lines are stored exactly as
+    # entered, so a connection string or a password
+    # definition typed at the prompt leaves the
+    # credential in plaintext there.
+    (lein_dir / "repl-history").write_text(
+        '(def conn "postgres://tracefixture:'
+        + DUMMIES["lein_repl_history_uri_password"]
+        + '@db.example.invalid:5432/app")\n'
+        '(def db-password "'
+        + DUMMIES["lein_repl_history_password"]
+        + '")\n'
+        '(+ 1 2)\n',
         encoding="utf-8",
     )
 
@@ -8102,6 +8123,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("hex.config", "hexpm_credential"),
     ("profiles.clj", "leiningen_credential"),
     ("credentials.clj", "leiningen_credential"),
+    ("repl-history", "database_connection_url"),
+    ("repl-history", "fetchmail_password"),
     ("credentials.properties", "generic_assignment"),
     ("extra.properties", "generic_assignment"),
     (".ansible.cfg", "generic_assignment"),

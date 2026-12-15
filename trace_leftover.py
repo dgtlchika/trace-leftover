@@ -8221,6 +8221,40 @@ def iter_leiningen_targets(home: Path):
             yield candidate
 
 
+def iter_lein_repl_history_targets(home: Path):
+    """Yield the Leiningen REPL history file.
+
+    Per Leiningen's own source (src/leiningen/repl.clj,
+    verified 2026-12-16), the REPL options set
+    :history-file to <project-root>/.lein-repl-history
+    when the REPL runs inside a project, and to
+    repl-history inside the Leiningen home
+    (~/.lein/repl-history) when there is no project
+    root. Lines typed at the prompt are stored exactly
+    as entered, so a definition typed in a session such
+    as (def db-password "...") -- the shape of an ad-hoc
+    database credential kept in a REPL var while
+    exploring -- or a connection-string literal leaves
+    that secret in plaintext in the history file. No
+    existing target reached ~/.lein/repl-history (the
+    leiningen target covers profiles.clj and
+    credentials.clj only). A pre-implementation probe
+    confirmed the existing database_connection_url and
+    fetchmail_password patterns are the ones that fire
+    on such lines at this path, and that ordinary
+    expressions do not fire. Only the home-level
+    history path is scanned (the project-local
+    .lein-repl-history lives outside the home scan, and
+    a :repl-options :history-file override in
+    project.clj / profiles.clj is out of scope). No
+    local ~/.lein/repl-history existed on kohaku-01, so
+    the fixture layout is source-based.
+    """
+    candidate = home / ".lein" / "repl-history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_coursier_targets(home: Path):
     """Yield Coursier's per-user credential property files.
 
@@ -19000,6 +19034,12 @@ def run(
             targets.extend(leiningen_files)
         else:
             print("note: leiningen config not found, skipped", file=sys.stderr)
+    if only in (None, "lein-repl-history"):
+        lein_repl_history_files = list(iter_lein_repl_history_targets(home))
+        if lein_repl_history_files:
+            targets.extend(lein_repl_history_files)
+        else:
+            print("note: lein repl history not found, skipped", file=sys.stderr)
     if only in (None, "coursier"):
         coursier_files = list(iter_coursier_targets(home))
         if coursier_files:
@@ -21855,6 +21895,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("erlang-history")
     only_argument.choices.append("racket-history")
     only_argument.choices.append("chez-history")
+    only_argument.choices.append("lein-repl-history")
     only_argument.choices.append("octave-history")
     only_argument.choices.append("ghci-history")
     only_argument.choices.append("groovysh-history")
