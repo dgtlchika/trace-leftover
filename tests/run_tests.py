@@ -4297,15 +4297,10 @@ def test_psql() -> None:
 def test_frida_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
+        build_fixture_home(home)
         xdg_history = home / ".local" / "state" / "frida" / "history"
         legacy_history = home / ".frida" / "history"
-        content = 'const apiKey = "' + DUMMIES["frida_history_api_key"] + '";\n'
-        for hist in (xdg_history, legacy_history):
-            hist.parent.mkdir(parents=True, exist_ok=True)
-            hist.write_text(content, encoding="utf-8")
-        unrelated = home / ".codex" / "records.jsonl"
-        unrelated.parent.mkdir(parents=True)
-        unrelated.write_text(DUMMIES["openai_api_key"], encoding="utf-8")
+        content = xdg_history.read_bytes()
 
         result = run_cli(home, "--only", "frida-history", "--json")
         if result.returncode not in (0, 1):
@@ -4337,7 +4332,7 @@ def test_frida_history() -> None:
                 if pattern[0] != "generic_assignment"
             ]
             without_catcher = trace_leftover.scan_bytes(
-                content.encode(), ".local/state/frida/history")
+                content, ".local/state/frida/history")
         finally:
             trace_leftover.PATTERNS[:] = original_patterns
         check("Frida history hit disappears when generic_assignment is removed",
