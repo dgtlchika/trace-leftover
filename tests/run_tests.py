@@ -2998,6 +2998,47 @@ def test_scilab_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_gremlin_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        hist = home / ".gremlin_groovy_history"
+        hist.write_text(
+            'System.setProperty("jdbc.url", "postgres://tracefixture:'
+            + DUMMIES["gremlin_history_uri_password"]
+            + '@db.example.invalid:5432/app")\n'
+            'OPENAI_API_KEY = "'
+            + DUMMIES["gremlin_history_api_key"]
+            + '"\n'
+            "g = traversal().withRemote('localhost')\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "gremlin-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only gremlin-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "database_connection_url"]
+        check("gremlin-history detects the connection-string password",
+              result.returncode == 1 and len(matches) == 1
+              and matches[0]["count"] == 1)
+        keys = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("gremlin-history detects the API key assignment",
+              len(keys) == 1 and keys[0]["count"] == 1)
+        check("gremlin-history values are masked",
+              DUMMIES["gremlin_history_uri_password"] not in result.stdout
+              and DUMMIES["gremlin_history_api_key"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(home / ".gremlin_groovy_history.broken")
+        broken = run_cli(home, "--only", "gremlin-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking gremlin-history path removes the expected pairs",
+              (before - after) == {(".gremlin_groovy_history", "database_connection_url"),
+                                   (".gremlin_groovy_history", "generic_assignment")})
+        check("breaking gremlin-history path makes --only gremlin-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_pry_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -6253,6 +6294,7 @@ def main() -> int:
     test_leiningen()
     test_lein_repl_history()
     test_scilab_history()
+    test_gremlin_history()
     test_ansible()
     test_zsh_history()
     test_xonsh_history()

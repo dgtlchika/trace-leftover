@@ -8293,6 +8293,37 @@ def iter_scilab_history_targets(home: Path):
                     yield candidate
 
 
+def iter_gremlin_history_targets(home: Path):
+    """Yield the Apache TinkerPop Gremlin Console history file.
+
+    Per the apache/tinkerpop source
+    (gremlin-console/src/main/groovy/org/apache/tinkerpop/
+    gremlin/console/ConsoleFs.groovy, verified
+    2026-12-15), ConsoleFs.HISTORY_FILE is
+    new File(user.home, ".gremlin_groovy_history"),
+    and the console persists the lines entered at
+    the prompt there verbatim. A Groovy line typed
+    in a session such as
+    System.setProperty("jdbc.url",
+    "postgres://user:password@host/db") or an
+    OPENAI_API_KEY = "..." assignment therefore
+    leaves the credential in plaintext in that
+    history file. No existing target reached
+    ~/.gremlin_groovy_history. A pre-implementation
+    probe confirmed the existing
+    database_connection_url and generic_assignment
+    patterns are the ones that fire on such lines
+    at this path, and that ordinary traversal lines
+    do not fire. Only the documented default
+    location is scanned. No local
+    ~/.gremlin_groovy_history existed on kohaku-01,
+    so the fixture layout is source-based.
+    """
+    candidate = home / ".gremlin_groovy_history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_coursier_targets(home: Path):
     """Yield Coursier's per-user credential property files.
 
@@ -19084,6 +19115,12 @@ def run(
             targets.extend(scilab_history_files)
         else:
             print("note: scilab history not found, skipped", file=sys.stderr)
+    if only in (None, "gremlin-history"):
+        gremlin_history_files = list(iter_gremlin_history_targets(home))
+        if gremlin_history_files:
+            targets.extend(gremlin_history_files)
+        else:
+            print("note: gremlin history not found, skipped", file=sys.stderr)
     if only in (None, "coursier"):
         coursier_files = list(iter_coursier_targets(home))
         if coursier_files:
@@ -21941,6 +21978,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("chez-history")
     only_argument.choices.append("lein-repl-history")
     only_argument.choices.append("scilab-history")
+    only_argument.choices.append("gremlin-history")
     only_argument.choices.append("octave-history")
     only_argument.choices.append("ghci-history")
     only_argument.choices.append("groovysh-history")

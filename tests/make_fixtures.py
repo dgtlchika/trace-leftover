@@ -124,6 +124,8 @@ DUMMIES: dict[str, str] = {
     "lein_repl_history_password": "Lp" * 20,
     "scilab_history_uri_password": "Sb" * 20,
     "scilab_history_api_key": "Sk" * 20,
+    "gremlin_history_uri_password": "Gp" * 20,
+    "gremlin_history_api_key": "Gk" * 20,
     "coursier_password": "Cs" * 13,
     "ansible_cfg_token": "Gc" * 20,
     "xonsh_history_uri_password": "Xo" * 20,
@@ -2424,6 +2426,25 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + DUMMIES["scilab_history_api_key"]
         + '"\n'
         'x = 1 + 2\n',
+        encoding="utf-8",
+    )
+
+    # --- gremlin-history (gremlin-history): ~/.gremlin_groovy_history
+    # Per the apache/tinkerpop source
+    # (ConsoleFs.groovy), the Gremlin Console
+    # history file is ~/.gremlin_groovy_history
+    # and entered lines are persisted verbatim,
+    # so a connection string or an API key
+    # assignment typed at the prompt leaves the
+    # credential in plaintext there.
+    (root / ".gremlin_groovy_history").write_text(
+        'System.setProperty("jdbc.url", "postgres://tracefixture:'
+        + DUMMIES["gremlin_history_uri_password"]
+        + '@db.example.invalid:5432/app")\n'
+        'OPENAI_API_KEY = "'
+        + DUMMIES["gremlin_history_api_key"]
+        + '"\n'
+        "g = traversal().withRemote('localhost')\n",
         encoding="utf-8",
     )
 
@@ -8149,6 +8170,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("repl-history", "database_connection_url"),
     (".history.scilab", "database_connection_url"),
     (".history.scilab", "generic_assignment"),
+    (".gremlin_groovy_history", "database_connection_url"),
+    (".gremlin_groovy_history", "generic_assignment"),
     ("repl-history", "fetchmail_password"),
     ("credentials.properties", "generic_assignment"),
     ("extra.properties", "generic_assignment"),
