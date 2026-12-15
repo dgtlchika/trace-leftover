@@ -96,6 +96,7 @@ DUMMIES: dict[str, str] = {
     "cbq_history_password": "Cb" * 20,
     "rabbitmqadmin_password": "Rb" * 20,
     "psql_uri_password": "Ps" * 20,
+    "murex_history_api_key": "tl-" + "fixture-" + "murex-" + "key",
     "irb_history_uri_password": "Rb" * 20,
     "irb_history_api_key": "Rk" * 20,
     "julia_history_uri_password": "Jl" * 20,
@@ -4211,6 +4212,15 @@ def build_fixture_home(root: Path) -> dict[str, str]:
             "1 + 1\n",
             encoding="utf-8",
         )
+    # --- murex-history (murex-history): ~/.murex.history
+    (root / ".murex.history").write_text(
+        json.dumps({"datetime": "2026-12-15T12:34:56Z",
+                    "block": "export EXAMPLE_API_KEY=" + DUMMIES["murex_history_api_key"]})
+        + "\n"
+        + json.dumps({"datetime": "2026-12-15T12:35:00Z", "block": "echo hello"})
+        + "\n",
+        encoding="utf-8",
+    )
     # --- php-history (php-history): ~/.php_history
     # Per the PHP manual, the interactive shell
     # (php -a) saves its history verbatim to
@@ -8406,6 +8416,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("groovysh_history", "generic_assignment"),
     (".php_history", "database_connection_url"),
     (".php_history", "generic_assignment"),
+    (".murex.history", "generic_assignment"),
     (".Rhistory", "database_connection_url"),
     (".Rhistory", "generic_assignment"),
     ("repl_history.jl", "database_connection_url"),

@@ -4262,6 +4262,47 @@ def test_irb_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_murex_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        hist = home / ".murex.history"
+        record = json.dumps({"datetime": "2026-12-15T12:34:56Z",
+                             "block": "export EXAMPLE_API_KEY=" + DUMMIES["murex_history_api_key"]}) + "\n"
+        hist.write_text(record, encoding="utf-8")
+        codex = home / ".codex"
+        codex.mkdir()
+        (codex / "records.jsonl").write_text(record, encoding="utf-8")
+
+        result = run_cli(home, "--only", "murex-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only murex-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        check("murex-history detects the assignment and isolates the target",
+              result.returncode == 1 and len(findings) == 1
+              and findings[0]["pattern"] == "generic_assignment"
+              and findings[0]["count"] == 1
+              and Path(findings[0]["path"]).name == ".murex.history")
+        check("murex-history value is masked", DUMMIES["murex_history_api_key"] not in result.stdout)
+        check("murex-history is excluded by another selector",
+              all(Path(f["path"]).name != ".murex.history"
+                  for f in json.loads(run_cli(home, "--only", "codex", "--json").stdout)["findings"]))
+
+        original_patterns = trace_leftover.PATTERNS
+        try:
+            trace_leftover.PATTERNS = [p for p in original_patterns if p[0] != "generic_assignment"]
+            check("removing generic_assignment removes the murex-history hit",
+                  not trace_leftover.scan_bytes(hist.read_bytes(), ".murex.history"))
+        finally:
+            trace_leftover.PATTERNS = original_patterns
+
+        hist.write_text(json.dumps({"datetime": "2026-12-15T12:35:00Z",
+                                    "block": "echo hello"}) + "\n", encoding="utf-8")
+        clean = run_cli(home, "--only", "murex-history", "--json")
+        check("clean murex-history produces no findings",
+              clean.returncode == 0 and not json.loads(clean.stdout)["findings"])
+
+
 def test_psql() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -6401,6 +6442,7 @@ def main() -> int:
     test_r_history()
     test_julia_history()
     test_irb_history()
+    test_murex_history()
     test_psql()
     test_rediscli()
     test_gnuplot_history()
