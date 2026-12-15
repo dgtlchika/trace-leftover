@@ -149,6 +149,7 @@ DUMMIES: dict[str, str] = {
     "iredis_history_password": "Ih" * 20,
     "valkey_history_password": "Vk" * 20,
     "henplus_history_password": "Hp" * 20,
+    "sybase_isql_history_password": "Sy" * 20,
     "arangosh_history_password": "Ag" * 20,
     "code_server_password": "Cs" * 20,
     "bazaar_password": "Bz" * 20,
@@ -3859,6 +3860,21 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         'AUTH default '
         + DUMMIES["rediscli_auth_password"]
         + '\n',
+        encoding="utf-8",
+    )
+    # --- sybase-isql-history (sybase-isql-history): ~/.sybase/isql/isqlCmdHistory.log
+    # Per the SAP/Sybase ASE isql documentation,
+    # with history persistence the default UNIX
+    # history log is $HOME/.sybase/isql/isqlCmdHistory.log;
+    # commands are stored verbatim, so a CREATE LOGIN
+    # ... WITH PASSWORD line leaves the login
+    # password there in plaintext.
+    (root / ".sybase" / "isql").mkdir(parents=True, exist_ok=True)
+    (root / ".sybase" / "isql" / "isqlCmdHistory.log").write_text(
+        "create login app with password = '"
+        + DUMMIES["sybase_isql_history_password"]
+        + "'\n"
+        "select 1\n",
         encoding="utf-8",
     )
     # --- henplus-history (henplus-history): ~/.henplus/history
@@ -7910,6 +7926,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config", "snowsql_password"),
     ("history", "snowsql_user_password"),
     ("history", "generic_assignment"),
+    ("isqlCmdHistory.log", "generic_assignment"),
     ("spotifyd.conf", "spotifyd_password"),
     (".authinfo", "authinfo_password"),
     ("one_auth", "opennebula_auth_secret"),

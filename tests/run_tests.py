@@ -3543,6 +3543,40 @@ def test_rediscli() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_sybase_isql_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        histdir = home / ".sybase" / "isql"
+        histdir.mkdir(parents=True)
+        hist = histdir / "isqlCmdHistory.log"
+        hist.write_text(
+            "create login app with password = '"
+            + DUMMIES["sybase_isql_history_password"]
+            + "'\n"
+            "select 1\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "sybase-isql-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only sybase-isql-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("sybase-isql-history detects the CREATE LOGIN password", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == "isqlCmdHistory.log" for f in matches))
+        check("sybase-isql-history values are masked", DUMMIES["sybase_isql_history_password"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(histdir / "isqlCmdHistory.log.broken")
+        broken = run_cli(home, "--only", "sybase-isql-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking sybase-isql-history path removes the expected pairs",
+              (before - after) == {("isqlCmdHistory.log", "generic_assignment")})
+        check("breaking sybase-isql-history path makes --only sybase-isql-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_henplus_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -5460,6 +5494,7 @@ def main() -> int:
     test_irb_history()
     test_psql()
     test_rediscli()
+    test_sybase_isql_history()
     test_henplus_history()
     test_valkey_history()
     test_iredis_history()

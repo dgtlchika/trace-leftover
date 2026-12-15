@@ -11555,6 +11555,36 @@ def iter_henplus_history_targets(home: Path):
         yield candidate
 
 
+
+def iter_sybase_isql_history_targets(home: Path):
+    """Yield the Sybase isql command history log.
+
+    Per the SAP/Sybase ASE isql documentation
+    (Activating command history, infocenter.sybase.com,
+    verified 2026-12-15), when command history
+    persistence is enabled with --history p, isql
+    retrieves and stores the command history log in a
+    default file: on UNIX that is
+    $HOME/.sybase/isql/isqlCmdHistory.log. Commands
+    issued interactively are stored verbatim, so a
+    statement typed in a session such as CREATE LOGIN
+    app WITH PASSWORD = '...' leaves the login
+    password in plaintext in that file. No existing
+    target reached it. The password is caught by the
+    existing generic_assignment pattern; a
+    pre-implementation probe confirmed that pattern
+    fires on such a line at that path (and that
+    ordinary statements do not fire). Only the
+    documented default UNIX history path is scanned.
+    No local Sybase isql history existed on
+    kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    candidate = home / ".sybase" / "isql" / "isqlCmdHistory.log"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_arangosh_history_targets(home: Path):
     """Yield the arangosh (ArangoDB Shell) history file.
 
@@ -19354,6 +19384,12 @@ def run(
             targets.extend(henplus_history_files)
         else:
             print("note: henplus history not found, skipped", file=sys.stderr)
+    if only in (None, "sybase-isql-history"):
+        sybase_isql_history_files = list(iter_sybase_isql_history_targets(home))
+        if sybase_isql_history_files:
+            targets.extend(sybase_isql_history_files)
+        else:
+            print("note: sybase isql history not found, skipped", file=sys.stderr)
     if only in (None, "arangosh-history"):
         arangosh_history_files = list(iter_arangosh_history_targets(home))
         if arangosh_history_files:
@@ -21130,6 +21166,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("iredis-history")
     only_argument.choices.append("valkey-history")
     only_argument.choices.append("henplus-history")
+    only_argument.choices.append("sybase-isql-history")
     only_argument.choices.append("arangosh-history")
     only_argument.choices.append("code-server")
     only_argument.choices.append("bazaar")
