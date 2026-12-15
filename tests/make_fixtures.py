@@ -145,6 +145,8 @@ DUMMIES: dict[str, str] = {
     "node_history_api_key": "Nk" * 20,
     "bun_repl_history_uri_password": "Bu" * 20,
     "bun_repl_history_api_key": "Bg" * 20,
+    "deno_repl_history_uri_password": "Dn" * 20,
+    "deno_repl_history_api_key": "Dk" * 20,
     "python_history_uri_password": "Py" * 20,
     "python_history_api_key": "Ph" * 20,
     "bpython_history_uri_password": "Bp" * 20,
@@ -3541,6 +3543,32 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "1 + 1\n",
         encoding="utf-8",
     )
+    # --- deno-repl-history (deno-repl-history): deno_history.txt under DENO_DIR
+    # Per the Deno documentation, the REPL stores
+    # history by default in deno_history.txt inside
+    # DENO_DIR (~/.cache/deno on Linux,
+    # ~/Library/Caches/deno on macOS,
+    # %LOCALAPPDATA%/deno on Windows) with entered
+    # lines stored verbatim, so a connection string
+    # or an API key assignment typed at the Deno
+    # prompt leaves the credential in plaintext
+    # there.
+    _deno_body = (
+        "const conn = new URL('postgres://tracefixture:"
+        + DUMMIES["deno_repl_history_uri_password"]
+        + "@db.example.invalid:5432/app')\n"
+        "const API_KEY = '"
+        + DUMMIES["deno_repl_history_api_key"]
+        + "'\n"
+        "1 + 1\n"
+    )
+    for _deno_dir in (
+        root / ".cache" / "deno",
+        root / "Library" / "Caches" / "deno",
+        root / "AppData" / "Local" / "deno",
+    ):
+        _deno_dir.mkdir(parents=True, exist_ok=True)
+        (_deno_dir / "deno_history.txt").write_text(_deno_body, encoding="utf-8")
     # --- pry-history (pry-history): ~/.pry_history
     # Per the Pry wiki, Pry.config.history_file
     # defaults to ~/.pry_history and inputs are
@@ -7970,6 +7998,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".node_repl_history", "generic_assignment"),
     (".bun_repl_history", "database_connection_url"),
     (".bun_repl_history", "generic_assignment"),
+    ("deno_history.txt", "database_connection_url"),
+    ("deno_history.txt", "generic_assignment"),
     (".pry_history", "database_connection_url"),
     (".pry_history", "generic_assignment"),
     ("sqlite_history", "database_connection_url"),

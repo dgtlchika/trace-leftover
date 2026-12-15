@@ -10950,6 +10950,47 @@ def iter_bun_repl_history_targets(home: Path):
         yield candidate
 
 
+def iter_deno_repl_history_targets(home: Path):
+    """Yield the Deno REPL history files.
+
+    Per the Deno documentation (docs.deno.com,
+    runtime/reference/cli/repl and
+    runtime/reference/env_variables, verified
+    2026-12-15), the REPL stores its history by
+    default in a file named deno_history.txt inside
+    DENO_DIR; DENO_DIR defaults to ~/.cache/deno on
+    Linux, ~/Library/Caches/deno on macOS and
+    %LOCALAPPDATA%/deno on Windows, and the
+    DENO_REPL_HISTORY variable can move the file
+    (an override is out of scope). Entered lines
+    are stored verbatim, so a connection string
+    with an embedded password typed at the Deno
+    prompt -- const conn = new
+    URL('postgres://user:password@host/db') -- or
+    an API key assigned to a variable leaves the
+    credential in plaintext in that file. The
+    existing deno_deploy_token pattern matches
+    token values wherever they appear, but no
+    existing target reached deno_history.txt at
+    any of the three default locations. A
+    pre-implementation probe confirmed the existing
+    database_connection_url and generic_assignment
+    patterns are the ones that fire on such lines
+    at all three paths (and that ordinary lines do
+    not fire). Only the documented default history
+    paths are scanned. No local deno_history.txt
+    existed on kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    for candidate in (
+        home / ".cache" / "deno" / "deno_history.txt",
+        home / "Library" / "Caches" / "deno" / "deno_history.txt",
+        home / "AppData" / "Local" / "deno" / "deno_history.txt",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_irb_history_targets(home: Path):
     """Yield the Ruby IRB history file.
 
@@ -19458,6 +19499,12 @@ def run(
             targets.extend(bun_repl_history_files)
         else:
             print("note: bun repl history not found, skipped", file=sys.stderr)
+    if only in (None, "deno-repl-history"):
+        deno_repl_history_files = list(iter_deno_repl_history_targets(home))
+        if deno_repl_history_files:
+            targets.extend(deno_repl_history_files)
+        else:
+            print("note: deno repl history not found, skipped", file=sys.stderr)
     if only in (None, "irb-history"):
         irb_history_files = list(iter_irb_history_targets(home))
         if irb_history_files:
@@ -21381,6 +21428,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("ptpython-history")
     only_argument.choices.append("node-history")
     only_argument.choices.append("bun-repl-history")
+    only_argument.choices.append("deno-repl-history")
     only_argument.choices.append("irb-history")
     only_argument.choices.append("julia-history")
     only_argument.choices.append("r-history")

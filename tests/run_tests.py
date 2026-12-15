@@ -2466,6 +2466,56 @@ def test_bun_repl_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_deno_repl_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        body = (
+            "const conn = new URL('postgres://tracefixture:"
+            + DUMMIES["deno_repl_history_uri_password"]
+            + "@db.example.invalid:5432/app')\n"
+            "const API_KEY = '"
+            + DUMMIES["deno_repl_history_api_key"]
+            + "'\n"
+            "1 + 1\n"
+        )
+        hists = []
+        for rel in (
+            Path(".cache") / "deno" / "deno_history.txt",
+            Path("Library") / "Caches" / "deno" / "deno_history.txt",
+            Path("AppData") / "Local" / "deno" / "deno_history.txt",
+        ):
+            hist = home / rel
+            hist.parent.mkdir(parents=True, exist_ok=True)
+            hist.write_text(body, encoding="utf-8")
+            hists.append(hist)
+        result = run_cli(home, "--only", "deno-repl-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only deno-repl-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "database_connection_url"]
+        check("deno-repl-history detects the connection-string passwords", result.returncode == 1
+              and len(matches) == 3 and all(m["count"] == 1 for m in matches)
+              and all(Path(f["path"]).name == "deno_history.txt" for f in matches))
+        keys = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("deno-repl-history detects the API key assignments",
+              len(keys) == 3 and all(k["count"] == 1 for k in keys))
+        check("deno-repl-history values are masked",
+              DUMMIES["deno_repl_history_uri_password"] not in result.stdout
+              and DUMMIES["deno_repl_history_api_key"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        for hist in hists:
+            hist.rename(hist.with_name("deno_history.txt.broken"))
+        broken = run_cli(home, "--only", "deno-repl-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking deno-repl-history paths removes the expected pairs",
+              (before - after) == {("deno_history.txt", "database_connection_url"),
+                                   ("deno_history.txt", "generic_assignment")})
+        check("breaking deno-repl-history paths makes --only deno-repl-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_pry_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -5698,6 +5748,7 @@ def main() -> int:
     test_python_history()
     test_node_history()
     test_bun_repl_history()
+    test_deno_repl_history()
     test_pry_history()
     test_sqlite_history()
     test_fish_history()
