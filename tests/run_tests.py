@@ -2120,6 +2120,42 @@ def test_impala_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_jboss_cli_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        hist = home / ".jboss-cli-history"
+        hist.write_text(
+            "data-source add --name=ExampleDS "
+            "--jndi-name=java:jboss/datasources/ExampleDS "
+            "--driver-name=h2 "
+            "--connection-url=jdbc:h2:mem:test "
+            "--user-name=fixtureuser --password="
+            + DUMMIES["jboss_cli_history_password"]
+            + "\n"
+            "ls\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "jboss-cli-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only jboss-cli-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("jboss-cli-history detects the datasource password", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == ".jboss-cli-history" for f in matches))
+        check("jboss-cli-history values are masked", DUMMIES["jboss_cli_history_password"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(home / ".jboss-cli-history.broken")
+        broken = run_cli(home, "--only", "jboss-cli-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking jboss-cli-history path removes the expected pairs",
+              (before - after) == {(".jboss-cli-history", "generic_assignment")})
+        check("breaking jboss-cli-history path makes --only jboss-cli-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_python_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -5022,6 +5058,7 @@ def main() -> int:
     test_dbshell_history()
     test_flink_sql_history()
     test_impala_history()
+    test_jboss_cli_history()
     test_python_history()
     test_node_history()
     test_pry_history()

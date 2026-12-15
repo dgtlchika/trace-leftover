@@ -10638,6 +10638,36 @@ def iter_impala_history_targets(home: Path):
         yield candidate
 
 
+def iter_jboss_cli_history_targets(home: Path):
+    """Yield the WildFly / JBoss CLI command history file.
+
+    Per the WildFly documentation (Command Line
+    Interface, docs.jboss.org / docs.wildfly.org,
+    verified 2026-12-15), command (and operation
+    request) history is enabled by default, is kept
+    both in memory and in a file on disk so it is
+    preserved between CLI sessions, and the history
+    file is named .jboss-cli-history and is
+    automatically created in the user's home
+    directory. Commands are stored verbatim, so a
+    high-level command such as data-source add with
+    a --password argument, or an operation request
+    carrying a password attribute, leaves that
+    password in plaintext in that file. No existing
+    target reached ~/.jboss-cli-history. The
+    password is caught by the existing
+    generic_assignment pattern; a pre-implementation
+    probe confirmed that pattern fires on such
+    data-source / operation lines at this path,
+    while ordinary commands do not fire. No local
+    .jboss-cli-history existed on kohaku-01, so the
+    fixture layout is documentation-based.
+    """
+    candidate = home / ".jboss-cli-history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_python_history_targets(home: Path):
     """Yield the Python interactive interpreter history file.
 
@@ -18759,6 +18789,12 @@ def run(
             targets.extend(impala_history_files)
         else:
             print("note: impala history not found, skipped", file=sys.stderr)
+    if only in (None, "jboss-cli-history"):
+        jboss_cli_history_files = list(iter_jboss_cli_history_targets(home))
+        if jboss_cli_history_files:
+            targets.extend(jboss_cli_history_files)
+        else:
+            print("note: jboss cli history not found, skipped", file=sys.stderr)
     if only in (None, "python-history"):
         python_history_files = list(iter_python_history_targets(home))
         if python_history_files:
@@ -20613,6 +20649,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("dbshell-history")
     only_argument.choices.append("flink-sql-history")
     only_argument.choices.append("impala-history")
+    only_argument.choices.append("jboss-cli-history")
     only_argument.choices.append("python-history")
     only_argument.choices.append("node-history")
     only_argument.choices.append("irb-history")

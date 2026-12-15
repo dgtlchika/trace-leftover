@@ -91,6 +91,7 @@ DUMMIES: dict[str, str] = {
     "dbshell_uri_password": "Db" * 20,
     "flink_sql_history_password": "Fk" * 20,
     "impala_history_password": "Ip" * 20,
+    "jboss_cli_history_password": "Jb" * 20,
     "psql_uri_password": "Ps" * 20,
     "irb_history_uri_password": "Rb" * 20,
     "irb_history_api_key": "Rk" * 20,
@@ -3360,6 +3361,23 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "'jdbc.user' = 'fixtureuser', 'jdbc.password' = '"
         + DUMMIES["impala_history_password"]
         + "');\n",
+        encoding="utf-8",
+    )
+    # --- jboss-cli-history (jboss-cli-history): ~/.jboss-cli-history
+    # Per the WildFly documentation, CLI command
+    # history is enabled by default and preserved
+    # between sessions in ~/.jboss-cli-history, so a
+    # data-source add command carrying a --password
+    # argument leaves that password in plaintext
+    # there.
+    (root / ".jboss-cli-history").write_text(
+        "data-source add --name=ExampleDS "
+        "--jndi-name=java:jboss/datasources/ExampleDS "
+        "--driver-name=h2 "
+        "--connection-url=jdbc:h2:mem:test "
+        "--user-name=fixtureuser --password="
+        + DUMMIES["jboss_cli_history_password"]
+        + "\n",
         encoding="utf-8",
     )
     # --- python-history (python-history): ~/.python_history
@@ -7649,6 +7667,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".dbshell", "database_connection_url"),
     (".flink-sql-history", "generic_assignment"),
     (".impalahistory", "generic_assignment"),
+    (".jboss-cli-history", "generic_assignment"),
     (".python_history", "database_connection_url"),
     (".python_history", "generic_assignment"),
     (".node_repl_history", "database_connection_url"),
