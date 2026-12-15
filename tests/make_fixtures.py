@@ -133,6 +133,7 @@ DUMMIES: dict[str, str] = {
     "crash_history_password": "Cw" * 20,
     "ionosctl_password": "Iw" * 20,
     "ionosctl_token": "It" * 20,
+    "stackit_token": "St" * 20,
     "coursier_password": "Cs" * 13,
     "ansible_cfg_token": "Gc" * 20,
     "xonsh_history_uri_password": "Xo" * 20,
@@ -1495,6 +1496,23 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "    credentials:\n"
         "      token: " + DUMMIES["ionosctl_token"] + "\n"
         "      password: " + DUMMIES["ionosctl_password"] + "\n",
+        encoding="utf-8",
+    )
+
+    # --- STACKIT (stackit): ~/.stackit/credentials.json
+    # The STACKIT SDK/CLI read service-account credentials
+    # from a plaintext JSON file whose keys are env-var
+    # names; the token flow stores a long-lived
+    # STACKIT_SERVICE_ACCOUNT_TOKEN there (STACKIT SDK
+    # documentation).
+    stackit_dir = root / ".stackit"
+    stackit_dir.mkdir(parents=True, exist_ok=True)
+    (stackit_dir / "credentials.json").write_text(
+        "{\n"
+        '  "STACKIT_SERVICE_ACCOUNT_EMAIL": "sa@sa-stackit.cloud",\n'
+        '  "STACKIT_SERVICE_ACCOUNT_TOKEN": "'
+        + DUMMIES["stackit_token"] + '"\n'
+        "}\n",
         encoding="utf-8",
     )
 
@@ -8048,6 +8066,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("linode-cli", "generic_assignment"),
     (".vultr-cli.yaml", "generic_assignment"),
     ("config.yaml", "generic_assignment"),
+    ("credentials.json", "generic_assignment"),
     ("config.yaml", "digitalocean_token"),
     ("credentials.tfrc.json", "openai_api_key"),
     (".terraformrc", "hashicorp_tf_api_token"),

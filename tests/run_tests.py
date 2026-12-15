@@ -3204,6 +3204,40 @@ def test_ionosctl() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_stackit() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cred_dir = home / ".stackit"
+        cred_dir.mkdir(parents=True)
+        cred = cred_dir / "credentials.json"
+        cred.write_text(
+            "{\n"
+            '  "STACKIT_SERVICE_ACCOUNT_EMAIL": "sa@sa-stackit.cloud",\n'
+            '  "STACKIT_SERVICE_ACCOUNT_TOKEN": "'
+            + DUMMIES["stackit_token"] + '"\n'
+            "}\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "stackit", "--json")
+        if result.returncode not in (0, 1):
+            check("--only stackit accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        ga_files = {Path(f["path"]).name for f in findings
+                    if f["pattern"] == "generic_assignment"}
+        check("stackit detects the credentials.json token",
+              result.returncode == 1
+              and ga_files == {"credentials.json"})
+        check("stackit values are masked",
+              DUMMIES["stackit_token"] not in result.stdout)
+        cred.rename(cred_dir / "credentials.json.broken")
+        broken = run_cli(home, "--only", "stackit", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking the stackit path makes --only stackit empty",
+              broken.returncode == 0 and not after)
+
+
 def test_pry_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -6464,6 +6498,7 @@ def main() -> int:
     test_gp_history()
     test_crash_history()
     test_ionosctl()
+    test_stackit()
     test_ansible()
     test_zsh_history()
     test_xonsh_history()
