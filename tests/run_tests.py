@@ -2955,6 +2955,49 @@ def test_lein_repl_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_scilab_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        ver_dir = home / ".Scilab" / "scilab-2026.1.0"
+        ver_dir.mkdir(parents=True, exist_ok=True)
+        hist = ver_dir / ".history.scilab"
+        hist.write_text(
+            'conn = "postgres://tracefixture:'
+            + DUMMIES["scilab_history_uri_password"]
+            + '@db.example.invalid:5432/app"\n'
+            'api_key = "'
+            + DUMMIES["scilab_history_api_key"]
+            + '"\n'
+            'x = 1 + 2\n',
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "scilab-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only scilab-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "database_connection_url"]
+        check("scilab-history detects the connection-string password",
+              result.returncode == 1 and len(matches) == 1
+              and matches[0]["count"] == 1)
+        keys = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("scilab-history detects the API key assignment",
+              len(keys) == 1 and keys[0]["count"] == 1)
+        check("scilab-history values are masked",
+              DUMMIES["scilab_history_uri_password"] not in result.stdout
+              and DUMMIES["scilab_history_api_key"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(ver_dir / ".history.scilab.broken")
+        broken = run_cli(home, "--only", "scilab-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking scilab-history path removes the expected pairs",
+              (before - after) == {(".history.scilab", "database_connection_url"),
+                                   (".history.scilab", "generic_assignment")})
+        check("breaking scilab-history path makes --only scilab-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_pry_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -6209,6 +6252,7 @@ def main() -> int:
     test_ivy_credentials()
     test_leiningen()
     test_lein_repl_history()
+    test_scilab_history()
     test_ansible()
     test_zsh_history()
     test_xonsh_history()

@@ -122,6 +122,8 @@ DUMMIES: dict[str, str] = {
     "leiningen_password": "Le" * 12,
     "lein_repl_history_uri_password": "Lr" * 20,
     "lein_repl_history_password": "Lp" * 20,
+    "scilab_history_uri_password": "Sb" * 20,
+    "scilab_history_api_key": "Sk" * 20,
     "coursier_password": "Cs" * 13,
     "ansible_cfg_token": "Gc" * 20,
     "xonsh_history_uri_password": "Xo" * 20,
@@ -2401,6 +2403,27 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + DUMMIES["lein_repl_history_password"]
         + '")\n'
         '(+ 1 2)\n',
+        encoding="utf-8",
+    )
+
+    # --- scilab-history (scilab-history): ~/.Scilab/<version>/.history.scilab
+    # Per the scilab(1) man page (FILES section),
+    # the history of commands is the .history.scilab
+    # file inside SCIHOME, and SCIHOME is
+    # ~/.Scilab/<Scilab_version> on Unix; commands
+    # are recorded verbatim, so a connection string
+    # or an API key assignment typed at the prompt
+    # leaves the credential in plaintext there.
+    _scilab_dir = root / ".Scilab" / "scilab-2026.1.0"
+    _scilab_dir.mkdir(parents=True, exist_ok=True)
+    (_scilab_dir / ".history.scilab").write_text(
+        'conn = "postgres://tracefixture:'
+        + DUMMIES["scilab_history_uri_password"]
+        + '@db.example.invalid:5432/app"\n'
+        'api_key = "'
+        + DUMMIES["scilab_history_api_key"]
+        + '"\n'
+        'x = 1 + 2\n',
         encoding="utf-8",
     )
 
@@ -8124,6 +8147,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("profiles.clj", "leiningen_credential"),
     ("credentials.clj", "leiningen_credential"),
     ("repl-history", "database_connection_url"),
+    (".history.scilab", "database_connection_url"),
+    (".history.scilab", "generic_assignment"),
     ("repl-history", "fetchmail_password"),
     ("credentials.properties", "generic_assignment"),
     ("extra.properties", "generic_assignment"),

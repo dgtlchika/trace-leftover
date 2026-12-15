@@ -8255,6 +8255,44 @@ def iter_lein_repl_history_targets(home: Path):
         yield candidate
 
 
+def iter_scilab_history_targets(home: Path):
+    """Yield the Scilab command history files.
+
+    Per the scilab(1) man page (FILES section,
+    verified 2026-12-16), the history of commands
+    is stored in the file .history.scilab inside
+    SCIHOME, and SCIHOME -- the directory holding
+    the preferences and history files of a Scilab
+    session, per Scilab's own documentation of the
+    SCIHOME variable -- is ~/.Scilab/<Scilab_version>
+    on Unix (the version component varies, so every
+    subdirectory of ~/.Scilab is considered).
+    Commands sent to the console are recorded
+    verbatim by the history manager, so a statement
+    typed at the prompt such as
+    conn = "postgres://user:password@host/db" or
+    api_key = "..." leaves that credential in
+    plaintext in the history file. No existing
+    target reached ~/.Scilab. A pre-implementation
+    probe confirmed the existing
+    database_connection_url and generic_assignment
+    patterns are the ones that fire on such lines
+    at this path, and that ordinary statements do
+    not fire. Only the documented default location
+    is scanned (a sethistoryfile override is out of
+    scope). No local ~/.Scilab existed on
+    kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    scihome_root = home / ".Scilab"
+    if scihome_root.is_dir():
+        for version_dir in sorted(scihome_root.iterdir()):
+            if version_dir.is_dir():
+                candidate = version_dir / ".history.scilab"
+                if candidate.is_file():
+                    yield candidate
+
+
 def iter_coursier_targets(home: Path):
     """Yield Coursier's per-user credential property files.
 
@@ -19040,6 +19078,12 @@ def run(
             targets.extend(lein_repl_history_files)
         else:
             print("note: lein repl history not found, skipped", file=sys.stderr)
+    if only in (None, "scilab-history"):
+        scilab_history_files = list(iter_scilab_history_targets(home))
+        if scilab_history_files:
+            targets.extend(scilab_history_files)
+        else:
+            print("note: scilab history not found, skipped", file=sys.stderr)
     if only in (None, "coursier"):
         coursier_files = list(iter_coursier_targets(home))
         if coursier_files:
@@ -21896,6 +21940,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("racket-history")
     only_argument.choices.append("chez-history")
     only_argument.choices.append("lein-repl-history")
+    only_argument.choices.append("scilab-history")
     only_argument.choices.append("octave-history")
     only_argument.choices.append("ghci-history")
     only_argument.choices.append("groovysh-history")
