@@ -151,6 +151,7 @@ DUMMIES: dict[str, str] = {
     "henplus_history_password": "Hp" * 20,
     "sybase_isql_history_password": "Sy" * 20,
     "tclsh_history_password": "Tc" * 20,
+    "xmaxima_history_password": "Xc" * 20,
     "arangosh_history_password": "Ag" * 20,
     "code_server_password": "Cs" * 20,
     "bazaar_password": "Bz" * 20,
@@ -3887,6 +3888,26 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (root / ".tclsh-history").write_text(
         "set db-password \"" + DUMMIES["tclsh_history_password"] + "\"\n"
         "puts \"hello\"\n",
+        encoding="utf-8",
+    )
+    # --- xmaxima-history (xmaxima-history): ~/.config/maxima/xmaxima_history and ~/.xmaxima_history
+    # Per the Maxima manual (Runtime Environment) and
+    # the maxima(1) man page, Xmaxima saves the history
+    # of the last 200 commands in xmaxima_history under
+    # the maxima sub-directory of the local config dir
+    # (usually ~/.config), falling back to
+    # ~/.xmaxima_history in the home directory; commands
+    # are stored verbatim, so a password: "..."; line
+    # leaves the secret there in plaintext.
+    (root / ".config" / "maxima").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "maxima" / "xmaxima_history").write_text(
+        "password: \"" + DUMMIES["xmaxima_history_password"] + "\";\n"
+        "print(\"hello\");\n",
+        encoding="utf-8",
+    )
+    (root / ".xmaxima_history").write_text(
+        "password: \"" + DUMMIES["xmaxima_history_password"] + "\";\n"
+        "print(\"hello\");\n",
         encoding="utf-8",
     )
     # --- henplus-history (henplus-history): ~/.henplus/history
@@ -7940,6 +7961,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("history", "generic_assignment"),
     ("isqlCmdHistory.log", "generic_assignment"),
     (".tclsh-history", "fetchmail_password"),
+    ("xmaxima_history", "generic_assignment"),
+    (".xmaxima_history", "generic_assignment"),
     ("spotifyd.conf", "spotifyd_password"),
     (".authinfo", "authinfo_password"),
     ("one_auth", "opennebula_auth_secret"),

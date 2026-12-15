@@ -11613,6 +11613,44 @@ def iter_tclsh_history_targets(home: Path):
         yield candidate
 
 
+def iter_xmaxima_history_targets(home: Path):
+    """Yield the Xmaxima (Maxima GUI) history files.
+
+    Per the Maxima manual's Runtime Environment chapter
+    (maxima.sourceforge.io, verified 2026-12-15), the
+    history of the last 200 commands entered in Xmaxima
+    is saved in a file named xmaxima_history inside a
+    maxima sub-directory of the user's local
+    configuration directory (on Linux usually
+    ~/.config, so ~/.config/maxima/xmaxima_history);
+    when the local configuration directory is not
+    found, the file is saved in the user's home
+    directory under the name .xmaxima_history, which is
+    also the location the maxima(1) man page documents
+    ("~/.xmaxima_history -- Here Xmaxima stores the
+    command history"). Commands are stored verbatim,
+    so an assignment typed in a session such as
+    password: "..."; -- the shape of an ad-hoc
+    credential kept in a Maxima variable while working
+    against a database or API -- leaves that secret in
+    plaintext in the history file. No existing target
+    reached either path. The secret is caught by the
+    existing generic_assignment pattern; a
+    pre-implementation probe confirmed that pattern
+    fires on such a line at those paths (and that
+    ordinary statements do not fire). Only the
+    documented history paths are scanned. No local
+    Xmaxima history existed on kohaku-01, so the
+    fixture layout is documentation-based.
+    """
+    for candidate in (
+        home / ".config" / "maxima" / "xmaxima_history",
+        home / ".xmaxima_history",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_arangosh_history_targets(home: Path):
     """Yield the arangosh (ArangoDB Shell) history file.
 
@@ -19424,6 +19462,12 @@ def run(
             targets.extend(tclsh_history_files)
         else:
             print("note: tclsh history not found, skipped", file=sys.stderr)
+    if only in (None, "xmaxima-history"):
+        xmaxima_history_files = list(iter_xmaxima_history_targets(home))
+        if xmaxima_history_files:
+            targets.extend(xmaxima_history_files)
+        else:
+            print("note: xmaxima history not found, skipped", file=sys.stderr)
     if only in (None, "arangosh-history"):
         arangosh_history_files = list(iter_arangosh_history_targets(home))
         if arangosh_history_files:
@@ -21202,6 +21246,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("henplus-history")
     only_argument.choices.append("sybase-isql-history")
     only_argument.choices.append("tclsh-history")
+    only_argument.choices.append("xmaxima-history")
     only_argument.choices.append("arangosh-history")
     only_argument.choices.append("code-server")
     only_argument.choices.append("bazaar")

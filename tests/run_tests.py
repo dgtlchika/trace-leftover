@@ -3543,6 +3543,45 @@ def test_rediscli() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_xmaxima_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        hist1 = home / ".config" / "maxima" / "xmaxima_history"
+        hist1.parent.mkdir(parents=True)
+        hist1.write_text(
+            "password: \"" + DUMMIES["xmaxima_history_password"] + "\";\n"
+            "print(\"hello\");\n",
+            encoding="utf-8",
+        )
+        hist2 = home / ".xmaxima_history"
+        hist2.write_text(
+            "password: \"" + DUMMIES["xmaxima_history_password"] + "\";\n"
+            "print(\"hello\");\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "xmaxima-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only xmaxima-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("xmaxima-history detects the password assignment values", result.returncode == 1
+              and len(matches) == 2 and all(m["count"] == 1 for m in matches)
+              and {Path(f["path"]).name for f in matches} == {"xmaxima_history", ".xmaxima_history"})
+        check("xmaxima-history values are masked", DUMMIES["xmaxima_history_password"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist1.rename(home / ".config" / "maxima" / "xmaxima_history.broken")
+        hist2.rename(home / ".xmaxima_history.broken")
+        broken = run_cli(home, "--only", "xmaxima-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking xmaxima-history paths removes the expected pairs",
+              (before - after) == {("xmaxima_history", "generic_assignment"),
+                                   (".xmaxima_history", "generic_assignment")})
+        check("breaking xmaxima-history paths makes --only xmaxima-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_tclsh_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -5524,6 +5563,7 @@ def main() -> int:
     test_irb_history()
     test_psql()
     test_rediscli()
+    test_xmaxima_history()
     test_tclsh_history()
     test_sybase_isql_history()
     test_henplus_history()
