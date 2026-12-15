@@ -3543,6 +3543,40 @@ def test_rediscli() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_henplus_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        histdir = home / ".henplus"
+        histdir.mkdir(parents=True)
+        hist = histdir / "history"
+        hist.write_text(
+            "ALTER LOGIN app WITH PASSWORD = '"
+            + DUMMIES["henplus_history_password"]
+            + "';\n"
+            "SELECT 1;\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "henplus-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only henplus-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("henplus-history detects the ALTER LOGIN password", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == "history" for f in matches))
+        check("henplus-history values are masked", DUMMIES["henplus_history_password"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(histdir / "history.broken")
+        broken = run_cli(home, "--only", "henplus-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking henplus-history path removes the expected pairs",
+              (before - after) == {("history", "generic_assignment")})
+        check("breaking henplus-history path makes --only henplus-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_valkey_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -5426,6 +5460,7 @@ def main() -> int:
     test_irb_history()
     test_psql()
     test_rediscli()
+    test_henplus_history()
     test_valkey_history()
     test_iredis_history()
     test_arangosh_history()

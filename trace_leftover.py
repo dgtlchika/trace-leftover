@@ -11526,6 +11526,35 @@ def iter_valkey_history_targets(home: Path):
         yield candidate
 
 
+
+def iter_henplus_history_targets(home: Path):
+    """Yield the HenPlus command history file.
+
+    Per the HenPlus source (neurolabs/henplus
+    HenPlus.java, verified 2026-12-15), HISTORY_NAME
+    is "history" and HENPLUSDIR is ".henplus", with
+    the config directory defaulting to the user
+    home, so the default history path is
+    ~/.henplus/history; the HenPlus documentation
+    says it stores the commandline history in that
+    directory. Commands are stored verbatim, so a
+    statement typed in a session such as ALTER LOGIN
+    app WITH PASSWORD = '...' leaves the account
+    password in plaintext in that file. No existing
+    target reached it. The password is caught by the
+    existing generic_assignment pattern; a
+    pre-implementation probe confirmed that pattern
+    fires on such a line at that path (and that
+    ordinary statements do not fire). Only the
+    documented default history path is scanned. No
+    local HenPlus history existed on kohaku-01, so
+    the fixture layout is source-based.
+    """
+    candidate = home / ".henplus" / "history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_arangosh_history_targets(home: Path):
     """Yield the arangosh (ArangoDB Shell) history file.
 
@@ -19319,6 +19348,12 @@ def run(
             targets.extend(valkey_history_files)
         else:
             print("note: valkey history not found, skipped", file=sys.stderr)
+    if only in (None, "henplus-history"):
+        henplus_history_files = list(iter_henplus_history_targets(home))
+        if henplus_history_files:
+            targets.extend(henplus_history_files)
+        else:
+            print("note: henplus history not found, skipped", file=sys.stderr)
     if only in (None, "arangosh-history"):
         arangosh_history_files = list(iter_arangosh_history_targets(home))
         if arangosh_history_files:
@@ -21094,6 +21129,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("redis-cli")
     only_argument.choices.append("iredis-history")
     only_argument.choices.append("valkey-history")
+    only_argument.choices.append("henplus-history")
     only_argument.choices.append("arangosh-history")
     only_argument.choices.append("code-server")
     only_argument.choices.append("bazaar")

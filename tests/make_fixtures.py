@@ -148,6 +148,7 @@ DUMMIES: dict[str, str] = {
     "rediscli_auth_password": "Re" * 20,
     "iredis_history_password": "Ih" * 20,
     "valkey_history_password": "Vk" * 20,
+    "henplus_history_password": "Hp" * 20,
     "arangosh_history_password": "Ag" * 20,
     "code_server_password": "Cs" * 20,
     "bazaar_password": "Bz" * 20,
@@ -3858,6 +3859,21 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         'AUTH default '
         + DUMMIES["rediscli_auth_password"]
         + '\n',
+        encoding="utf-8",
+    )
+    # --- henplus-history (henplus-history): ~/.henplus/history
+    # Per the HenPlus source (HenPlus.java),
+    # HENPLUSDIR is ".henplus" and HISTORY_NAME is
+    # "history", with the config dir defaulting to
+    # the user home; commands are stored verbatim,
+    # so an ALTER LOGIN ... PASSWORD line leaves
+    # the account password there in plaintext.
+    (root / ".henplus").mkdir(parents=True, exist_ok=True)
+    (root / ".henplus" / "history").write_text(
+        "ALTER LOGIN app WITH PASSWORD = '"
+        + DUMMIES["henplus_history_password"]
+        + "';\n"
+        "SELECT 1;\n",
         encoding="utf-8",
     )
     # --- valkey-history (valkey-history): ~/.valkeycli_history
