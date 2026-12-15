@@ -96,6 +96,7 @@ DUMMIES: dict[str, str] = {
     "cbq_history_password": "Cb" * 20,
     "rabbitmqadmin_password": "Rb" * 20,
     "psql_uri_password": "Ps" * 20,
+    "ysqlsh_history_password": "tl-fixture-ysql-" + "pass",
     "irb_history_uri_password": "Rb" * 20,
     "irb_history_api_key": "Rk" * 20,
     "julia_history_uri_password": "Jl" * 20,
@@ -4280,6 +4281,11 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "1 + 1\n",
         encoding="utf-8",
     )
+    # --- ysqlsh history (ysqlsh-history): ~/.ysqlsh_history
+    (root / ".ysqlsh_history").write_text(
+        "ALTER USER app PASSWORD '" + DUMMIES["ysqlsh_history_password"] + "';\n",
+        encoding="utf-8",
+    )
     # --- psql (psql): ~/.psql_history
     # Per PostgreSQL's official psql documentation,
     # the history list is stored in ~/.psql_history
@@ -8412,6 +8418,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("repl_history.jl", "generic_assignment"),
     (".irb_history", "database_connection_url"),
     (".irb_history", "generic_assignment"),
+    (".ysqlsh_history", "fetchmail_password"),
     (".psql_history", "database_connection_url"),
     (".rediscli_history", "rediscli_auth_password"),
     (".iredis_history", "rediscli_auth_password"),

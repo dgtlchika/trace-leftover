@@ -71,6 +71,7 @@ In other words: "deleted" sessions can leave secrets behind. This tool exists to
 
 ## Scope
 
+- **ysqlsh history (ysqlsh-history)** — scan `~/.ysqlsh_history`, where YugabyteDB's YSQL shell saves command history; a statement such as `ALTER USER ... PASSWORD '...'` can leave a password in plaintext (caught by the existing `fetchmail_password` pattern). *(Unreleased)*
 - **DBeaver (dbeaver)** — report non-empty `credentials-config.json` stores in `DBeaverData/workspace6/<project>/.dbeaver` under the Linux, macOS and Windows user-data roots, and count connections with `save-password: true` in the sibling `data-sources.json`. Stores are opaque and may be empty or master-password protected; credential-store counts are per file and save-password counts are per connection, with no decryption and no credential values or connection details shown. *(Unreleased)*
 - **kafkactl (kafkactl)** — scan per-user `config.yml` files for plaintext context SASL, TLS and Schema Registry credentials. *(Unreleased)*
 - **Nix (nix)** — scan `~/.config/nix/nix.conf` for `access-tokens` host/token pairs, reporting hosts with masked tokens. *(Unreleased)*

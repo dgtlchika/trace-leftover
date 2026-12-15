@@ -12060,6 +12060,13 @@ def iter_php_history_targets(home: Path):
         yield candidate
 
 
+def iter_ysqlsh_history_targets(home: Path):
+    """Yield the YugabyteDB ysqlsh command history file."""
+    candidate = home / ".ysqlsh_history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_psql_targets(home: Path):
     """Yield the psql command history file.
 
@@ -20224,6 +20231,12 @@ def run(
             targets.extend(php_history_files)
         else:
             print("note: php history not found, skipped", file=sys.stderr)
+    if only in (None, "ysqlsh-history"):
+        ysqlsh_history_files = list(iter_ysqlsh_history_targets(home))
+        if ysqlsh_history_files:
+            targets.extend(ysqlsh_history_files)
+        else:
+            print("note: ysqlsh history not found, skipped", file=sys.stderr)
     if only in (None, "psql"):
         psql_files = list(iter_psql_targets(home))
         if psql_files:
@@ -22067,6 +22080,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("ghci-history")
     only_argument.choices.append("groovysh-history")
     only_argument.choices.append("php-history")
+    only_argument.choices.append("ysqlsh-history")
     only_argument.choices.append("psql")
     only_argument.choices.append("redis-cli")
     only_argument.choices.append("iredis-history")

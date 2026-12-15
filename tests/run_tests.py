@@ -4262,6 +4262,45 @@ def test_irb_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_ysqlsh_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        hist = home / ".ysqlsh_history"
+        hist.write_text("ALTER USER app PASSWORD '" + DUMMIES["ysqlsh_history_password"] + "';\n",
+                        encoding="utf-8")
+        (home / ".psql_history").write_text(
+            "\\connect postgresql://app:" + DUMMIES["psql_uri_password"] + "@db.example.invalid/app\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "ysqlsh-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only ysqlsh-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        check("ysqlsh-history detects the SQL password and isolates its target",
+              result.returncode == 1 and len(findings) == 1
+              and Path(findings[0]["path"]).name == ".ysqlsh_history"
+              and findings[0]["pattern"] == "fetchmail_password" and findings[0]["count"] == 1)
+        check("ysqlsh-history value is masked", DUMMIES["ysqlsh_history_password"] not in result.stdout)
+        psql = run_cli(home, "--only", "psql", "--json")
+        check("psql selector excludes ysqlsh history", psql.returncode == 1
+              and {Path(f["path"]).name for f in json.loads(psql.stdout)["findings"]} == {".psql_history"})
+
+        patterns = trace_leftover.PATTERNS
+        try:
+            trace_leftover.PATTERNS = [p for p in patterns if p[0] != "fetchmail_password"]
+            mutated, error = trace_leftover.scan_file(hist, ".ysqlsh_history")
+            check("removing the catching pattern removes the ysqlsh hit",
+                  error is None and not mutated)
+        finally:
+            trace_leftover.PATTERNS = patterns
+
+        hist.write_text("SELECT 1;\n", encoding="utf-8")
+        clean = run_cli(home, "--only", "ysqlsh-history", "--json")
+        check("clean ysqlsh history produces no findings",
+              clean.returncode == 0 and not json.loads(clean.stdout)["findings"])
+
+
 def test_psql() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -6401,6 +6440,7 @@ def main() -> int:
     test_r_history()
     test_julia_history()
     test_irb_history()
+    test_ysqlsh_history()
     test_psql()
     test_rediscli()
     test_gnuplot_history()
