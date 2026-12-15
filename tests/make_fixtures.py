@@ -152,6 +152,7 @@ DUMMIES: dict[str, str] = {
     "sybase_isql_history_password": "Sy" * 20,
     "tclsh_history_password": "Tc" * 20,
     "xmaxima_history_password": "Xc" * 20,
+    "gnuplot_history_password": "Gc" * 20,
     "arangosh_history_password": "Ag" * 20,
     "code_server_password": "Cs" * 20,
     "bazaar_password": "Bz" * 20,
@@ -3888,6 +3889,26 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (root / ".tclsh-history").write_text(
         "set db-password \"" + DUMMIES["tclsh_history_password"] + "\"\n"
         "puts \"hello\"\n",
+        encoding="utf-8",
+    )
+    # --- gnuplot-history (gnuplot-history): ~/.local/state/gnuplot_history and ~/.gnuplot_history
+    # Per the gnuplot manual and the 5.4.6 release
+    # notes, session command history is saved to
+    # $XDG_STATE_HOME/gnuplot_history (XDG_STATE_HOME
+    # defaults to ~/.local/state), falling back to
+    # ~/.gnuplot_history as in previous versions;
+    # commands are stored verbatim, so a
+    # password = "..." line leaves the secret there
+    # in plaintext.
+    (root / ".local" / "state").mkdir(parents=True, exist_ok=True)
+    (root / ".local" / "state" / "gnuplot_history").write_text(
+        "password = \"" + DUMMIES["gnuplot_history_password"] + "\"\n"
+        "plot sin(x)\n",
+        encoding="utf-8",
+    )
+    (root / ".gnuplot_history").write_text(
+        "password = \"" + DUMMIES["gnuplot_history_password"] + "\"\n"
+        "plot sin(x)\n",
         encoding="utf-8",
     )
     # --- xmaxima-history (xmaxima-history): ~/.config/maxima/xmaxima_history and ~/.xmaxima_history
@@ -7962,6 +7983,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("isqlCmdHistory.log", "generic_assignment"),
     (".tclsh-history", "fetchmail_password"),
     ("xmaxima_history", "generic_assignment"),
+    ("gnuplot_history", "generic_assignment"),
+    (".gnuplot_history", "generic_assignment"),
     (".xmaxima_history", "generic_assignment"),
     ("spotifyd.conf", "spotifyd_password"),
     (".authinfo", "authinfo_password"),

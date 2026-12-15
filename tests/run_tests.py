@@ -3543,6 +3543,45 @@ def test_rediscli() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_gnuplot_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        hist1 = home / ".local" / "state" / "gnuplot_history"
+        hist1.parent.mkdir(parents=True)
+        hist1.write_text(
+            "password = \"" + DUMMIES["gnuplot_history_password"] + "\"\n"
+            "plot sin(x)\n",
+            encoding="utf-8",
+        )
+        hist2 = home / ".gnuplot_history"
+        hist2.write_text(
+            "password = \"" + DUMMIES["gnuplot_history_password"] + "\"\n"
+            "plot sin(x)\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "gnuplot-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only gnuplot-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("gnuplot-history detects the password assignment values", result.returncode == 1
+              and len(matches) == 2 and all(m["count"] == 1 for m in matches)
+              and {Path(f["path"]).name for f in matches} == {"gnuplot_history", ".gnuplot_history"})
+        check("gnuplot-history values are masked", DUMMIES["gnuplot_history_password"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist1.rename(home / ".local" / "state" / "gnuplot_history.broken")
+        hist2.rename(home / ".gnuplot_history.broken")
+        broken = run_cli(home, "--only", "gnuplot-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking gnuplot-history paths removes the expected pairs",
+              (before - after) == {("gnuplot_history", "generic_assignment"),
+                                   (".gnuplot_history", "generic_assignment")})
+        check("breaking gnuplot-history paths makes --only gnuplot-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_xmaxima_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -5563,6 +5602,7 @@ def main() -> int:
     test_irb_history()
     test_psql()
     test_rediscli()
+    test_gnuplot_history()
     test_xmaxima_history()
     test_tclsh_history()
     test_sybase_isql_history()
