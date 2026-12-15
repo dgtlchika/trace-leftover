@@ -71,6 +71,7 @@ In other words: "deleted" sessions can leave secrets behind. This tool exists to
 
 ## Scope
 
+- **Murex shell history (murex-history)** — scan the default `~/.murex.history` JSON Lines file for secrets in recorded commands. Custom `MUREX_HISTORY` paths are not scanned. *(Unreleased)*
 - **DBeaver (dbeaver)** — report non-empty `credentials-config.json` stores in `DBeaverData/workspace6/<project>/.dbeaver` under the Linux, macOS and Windows user-data roots, and count connections with `save-password: true` in the sibling `data-sources.json`. Stores are opaque and may be empty or master-password protected; credential-store counts are per file and save-password counts are per connection, with no decryption and no credential values or connection details shown. *(Unreleased)*
 - **kafkactl (kafkactl)** — scan per-user `config.yml` files for plaintext context SASL, TLS and Schema Registry credentials. *(Unreleased)*
 - **Nix (nix)** — scan `~/.config/nix/nix.conf` for `access-tokens` host/token pairs, reporting hosts with masked tokens. *(Unreleased)*
