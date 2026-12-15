@@ -145,6 +145,8 @@ DUMMIES: dict[str, str] = {
     "node_history_api_key": "Nk" * 20,
     "python_history_uri_password": "Py" * 20,
     "python_history_api_key": "Ph" * 20,
+    "bpython_history_uri_password": "Bp" * 20,
+    "bpython_history_api_key": "Bk" * 20,
     "rediscli_auth_password": "Re" * 20,
     "iredis_history_password": "Ih" * 20,
     "valkey_history_password": "Vk" * 20,
@@ -3433,6 +3435,23 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + DUMMIES["rabbitmqadmin_password"]
         + "\n"
         "vhost = /\n",
+        encoding="utf-8",
+    )
+    # --- bpython-history (bpython-history): ~/.pythonhist
+    # Per the bpython-config(5) man page, bpython's
+    # hist_file option defaults to ~/.pythonhist and
+    # entered lines are stored verbatim, so a
+    # connection string or an API key assignment
+    # typed at the bpython prompt leaves the
+    # credential in plaintext there.
+    (root / ".pythonhist").write_text(
+        "conn = psycopg2.connect('postgres://tracefixture:"
+        + DUMMIES["bpython_history_uri_password"]
+        + "@db.example.invalid:5432/app')\n"
+        "API_KEY = '"
+        + DUMMIES["bpython_history_api_key"]
+        + "'\n"
+        "print(42)\n",
         encoding="utf-8",
     )
     # --- python-history (python-history): ~/.python_history
@@ -7889,6 +7908,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".sh_history", "generic_assignment"),
     (".cbq_history", "fetchmail_password"),
     (".rabbitmqadmin.conf", "generic_assignment"),
+    (".pythonhist", "database_connection_url"),
+    (".pythonhist", "generic_assignment"),
     (".python_history", "database_connection_url"),
     (".python_history", "generic_assignment"),
     (".node_repl_history", "database_connection_url"),

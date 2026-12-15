@@ -10826,6 +10826,37 @@ def iter_python_history_targets(home: Path):
         yield candidate
 
 
+def iter_bpython_history_targets(home: Path):
+    """Yield the bpython session history file.
+
+    Per the bpython configuration documentation
+    (the bpython-config(5) man page, verified
+    2026-12-15), the hist_file option -- the file
+    bpython saves its session history to -- defaults
+    to ~/.pythonhist, and entered lines are stored
+    there verbatim. A connection string with an
+    embedded password typed at the bpython prompt --
+    psycopg2.connect('postgres://user:password@host/db')
+    -- or an API key assigned to a variable therefore
+    leaves the credential in plaintext in that file.
+    The existing python-history target reaches only
+    ~/.python_history (with an underscore), so no
+    existing target reached ~/.pythonhist. A
+    pre-implementation probe confirmed the existing
+    database_connection_url and generic_assignment
+    patterns are the ones that fire on such lines at
+    that path (and that ordinary lines do not fire).
+    Only the documented default history path is
+    scanned (a custom hist_file override is out of
+    scope). No local .pythonhist existed on
+    kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    candidate = home / ".pythonhist"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_node_history_targets(home: Path):
     """Yield the Node.js REPL history file.
 
@@ -19337,6 +19368,12 @@ def run(
             targets.extend(python_history_files)
         else:
             print("note: python history not found, skipped", file=sys.stderr)
+    if only in (None, "bpython-history"):
+        bpython_history_files = list(iter_bpython_history_targets(home))
+        if bpython_history_files:
+            targets.extend(bpython_history_files)
+        else:
+            print("note: bpython history not found, skipped", file=sys.stderr)
     if only in (None, "node-history"):
         node_history_files = list(iter_node_history_targets(home))
         if node_history_files:
@@ -21262,6 +21299,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("cbq-history")
     only_argument.choices.append("rabbitmqadmin")
     only_argument.choices.append("python-history")
+    only_argument.choices.append("bpython-history")
     only_argument.choices.append("node-history")
     only_argument.choices.append("irb-history")
     only_argument.choices.append("julia-history")
