@@ -2647,6 +2647,52 @@ def test_psysh_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_atuin_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        hist_dir = home / ".local" / "share" / "atuin"
+        hist_dir.mkdir(parents=True, exist_ok=True)
+        hist = hist_dir / "history.db"
+        hist.write_bytes(
+            b"SQLite format 3\x00"
+            + b"\x00" * 64
+            + (
+                "psql postgres://tracefixture:"
+                + DUMMIES["atuin_history_uri_password"]
+                + "@db.example.invalid:5432/app\n"
+                "export OPENAI_API_KEY="
+                + DUMMIES["atuin_history_api_key"]
+                + "\n"
+                "ls -la ~/workspace\n"
+            ).encode("utf-8"),
+        )
+        result = run_cli(home, "--only", "atuin-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only atuin-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "database_connection_url"]
+        check("atuin-history detects the connection-string password", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == "history.db" for f in matches))
+        keys = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("atuin-history detects the API key assignment",
+              len(keys) == 1 and keys[0]["count"] == 1)
+        check("atuin-history values are masked",
+              DUMMIES["atuin_history_uri_password"] not in result.stdout
+              and DUMMIES["atuin_history_api_key"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(hist.with_name("history.db.broken"))
+        broken = run_cli(home, "--only", "atuin-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking atuin-history path removes the expected pairs",
+              (before - after) == {("history.db", "database_connection_url"),
+                                   ("history.db", "generic_assignment")})
+        check("breaking atuin-history path makes --only atuin-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_pry_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -5909,6 +5955,7 @@ def main() -> int:
     test_lldb_history()
     test_ammonite_history()
     test_psysh_history()
+    test_atuin_history()
     test_octave_history()
     test_ghci_history()
     test_groovysh_history()

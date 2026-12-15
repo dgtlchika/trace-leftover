@@ -136,6 +136,8 @@ DUMMIES: dict[str, str] = {
     "ammonite_history_api_key": "Ak" * 20,
     "psysh_history_uri_password": "Pp" * 20,
     "psysh_history_api_key": "Pk" * 20,
+    "atuin_history_uri_password": "Au" * 20,
+    "atuin_history_api_key": "At" * 20,
     "octave_history_uri_password": "Ov" * 20,
     "octave_history_api_key": "Oa" * 20,
     "ghci_history_uri_password": "Hc" * 20,
@@ -3636,6 +3638,34 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + '";\n'
         "$x = 1 + 1;\n",
         encoding="utf-8",
+    )
+    # --- atuin-history (atuin-history): ~/.local/share/atuin/history.db
+    # Per the Atuin documentation (docs.atuin.sh,
+    # Configuration), the shell history database
+    # defaults to history.db in the Atuin data
+    # directory (~/.local/share/atuin) and records
+    # every reported command with the command text
+    # stored as typed in the local SQLite database,
+    # so a connection string or an API key
+    # assignment typed at the prompt leaves the
+    # credential in plaintext there. The fixture
+    # writes a SQLite-shaped blob (header plus the
+    # command strings, as the database pages hold
+    # them).
+    _atuin_dir = root / ".local" / "share" / "atuin"
+    _atuin_dir.mkdir(parents=True, exist_ok=True)
+    (_atuin_dir / "history.db").write_bytes(
+        b"SQLite format 3\x00"
+        + b"\x00" * 64
+        + (
+            "psql postgres://tracefixture:"
+            + DUMMIES["atuin_history_uri_password"]
+            + "@db.example.invalid:5432/app\n"
+            "export OPENAI_API_KEY="
+            + DUMMIES["atuin_history_api_key"]
+            + "\n"
+            "ls -la ~/workspace\n"
+        ).encode("utf-8")
     )
     # --- pry-history (pry-history): ~/.pry_history
     # Per the Pry wiki, Pry.config.history_file
@@ -8104,6 +8134,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("history", "generic_assignment"),
     ("psysh_history", "database_connection_url"),
     ("psysh_history", "generic_assignment"),
+    ("history.db", "database_connection_url"),
+    ("history.db", "generic_assignment"),
     (".octave_hist", "database_connection_url"),
     (".octave_hist", "generic_assignment"),
     ("ghci_history", "database_connection_url"),

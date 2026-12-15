@@ -11541,6 +11541,43 @@ def iter_psysh_history_targets(home: Path):
             yield candidate
 
 
+def iter_atuin_history_targets(home: Path):
+    """Yield the Atuin local history database.
+
+    Per the Atuin documentation (docs.atuin.sh,
+    Configuration, verified 2026-12-15), Atuin
+    stores its data under ~/.local/share/atuin and
+    the shell history database defaults to
+    ~/.local/share/atuin/history.db (the db_path
+    setting). Every command the shell reports is
+    recorded there as a row of the local SQLite
+    database with the command text stored as
+    typed; the encryption Atuin applies covers
+    the sync upload, not the local database, so a
+    connection string with an embedded password or
+    an API key assignment typed at the prompt
+    leaves the credential in plaintext in that
+    file. No existing target reached this path
+    (the bash-history / zsh-history / fish-history
+    targets cover only the shells' own flat
+    history files, which Atuin keeps alongside
+    rather than replacing). A pre-implementation
+    probe confirmed the existing
+    database_connection_url and generic_assignment
+    patterns are the ones that fire on such
+    commands at that path, including inside a
+    SQLite-shaped blob, and that ordinary commands
+    do not fire. Only the default database path
+    is scanned (db_path and the data directory
+    are configurable). No local Atuin database
+    existed on kohaku-01, so the fixture layout
+    is documentation-based.
+    """
+    candidate = home / ".local" / "share" / "atuin" / "history.db"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_octave_history_targets(home: Path):
     """Yield the GNU Octave command history file.
 
@@ -19723,6 +19760,12 @@ def run(
             targets.extend(psysh_history_files)
         else:
             print("note: psysh history not found, skipped", file=sys.stderr)
+    if only in (None, "atuin-history"):
+        atuin_history_files = list(iter_atuin_history_targets(home))
+        if atuin_history_files:
+            targets.extend(atuin_history_files)
+        else:
+            print("note: atuin history not found, skipped", file=sys.stderr)
     if only in (None, "octave-history"):
         octave_history_files = list(iter_octave_history_targets(home))
         if octave_history_files:
@@ -21575,6 +21618,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("lldb-history")
     only_argument.choices.append("ammonite-history")
     only_argument.choices.append("psysh-history")
+    only_argument.choices.append("atuin-history")
     only_argument.choices.append("octave-history")
     only_argument.choices.append("ghci-history")
     only_argument.choices.append("groovysh-history")
