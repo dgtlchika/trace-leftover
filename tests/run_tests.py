@@ -4262,6 +4262,48 @@ def test_irb_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_taos_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        hist = home / ".taos_history"
+        secret = DUMMIES["taos_history_password"]
+        hist.write_text(
+            "ALTER USER root PASS '" + secret + "';\n"
+            "CREATE USER app PASS '" + secret + "';\n"
+            "SELECT 1;\n",
+            encoding="utf-8",
+        )
+        (home / ".psql_history").write_text("PASS '" + secret + "'\n", encoding="utf-8")
+        before = file_hashes(home)
+        result = run_cli(home, "--only", "taos-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only taos-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        check("taos-history detects both SQL password statements",
+              result.returncode == 1 and len(findings) == 1
+              and findings[0]["pattern"] == "fetchmail_password"
+              and findings[0]["count"] == 2
+              and Path(findings[0]["path"]).name == ".taos_history")
+        check("taos-history masks values and leaves files unchanged",
+              secret not in result.stdout and file_hashes(home) == before)
+        other = run_cli(home, "--only", "psql", "--json")
+        check("--only psql excludes taos-history",
+              all(Path(f["path"]).name != ".taos_history"
+                  for f in json.loads(other.stdout)["findings"]))
+        patterns = trace_leftover.PATTERNS
+        try:
+            trace_leftover.PATTERNS = [p for p in patterns if p[0] != "fetchmail_password"]
+            mutated, _, _ = trace_leftover.run(home, "taos-history")
+            check("removing fetchmail_password removes taos-history hits", not mutated)
+        finally:
+            trace_leftover.PATTERNS = patterns
+        hist.write_text("SELECT 1;\n", encoding="utf-8")
+        clean = run_cli(home, "--only", "taos-history", "--json")
+        check("clean taos-history produces no findings",
+              clean.returncode == 0 and not json.loads(clean.stdout)["findings"])
+
+
 def test_psql() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -6401,6 +6443,7 @@ def main() -> int:
     test_r_history()
     test_julia_history()
     test_irb_history()
+    test_taos_history()
     test_psql()
     test_rediscli()
     test_gnuplot_history()

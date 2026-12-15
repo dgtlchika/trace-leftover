@@ -12060,6 +12060,18 @@ def iter_php_history_targets(home: Path):
         yield candidate
 
 
+def iter_taos_history_targets(home: Path):
+    """Yield the TDengine taos shell's default history file.
+
+    The taosTools shell writes interactive SQL to ~/.taos_history.
+    A pre-implementation probe found that PASS literals are caught
+    by the existing fetchmail_password pattern.
+    """
+    candidate = home / ".taos_history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_psql_targets(home: Path):
     """Yield the psql command history file.
 
@@ -20224,6 +20236,12 @@ def run(
             targets.extend(php_history_files)
         else:
             print("note: php history not found, skipped", file=sys.stderr)
+    if only in (None, "taos-history"):
+        taos_history_files = list(iter_taos_history_targets(home))
+        if taos_history_files:
+            targets.extend(taos_history_files)
+        else:
+            print("note: taos history not found, skipped", file=sys.stderr)
     if only in (None, "psql"):
         psql_files = list(iter_psql_targets(home))
         if psql_files:
@@ -22067,6 +22085,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("ghci-history")
     only_argument.choices.append("groovysh-history")
     only_argument.choices.append("php-history")
+    only_argument.choices.append("taos-history")
     only_argument.choices.append("psql")
     only_argument.choices.append("redis-cli")
     only_argument.choices.append("iredis-history")
