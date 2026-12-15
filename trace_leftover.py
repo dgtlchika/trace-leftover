@@ -11523,6 +11523,38 @@ def iter_arangosh_history_targets(home: Path):
         yield candidate
 
 
+def iter_code_server_targets(home: Path):
+    """Yield the code-server configuration file.
+
+    Per code-server's official FAQ (coder.com/docs/
+    code-server, verified 2026-12-15), the first
+    start writes a configuration file at
+    ~/.config/code-server/config.yaml (following
+    $XDG_CONFIG_HOME) holding bind-addr, auth,
+    password and cert; the password line holds the
+    login password in plaintext (a random password
+    is generated for each new config.yaml), and the
+    login it gates gives a full shell as the user.
+    A hashed-password line (argon2) may replace it,
+    but the plaintext form is the default. No
+    existing target reached that file. The password
+    is caught by the existing generic_assignment
+    pattern; a pre-implementation probe confirmed
+    that pattern fires exactly once on the password
+    line at this path, does not fire on the
+    hashed-password line, and does not fire on the
+    bind-addr / auth / cert lines. Only the
+    documented default path is scanned
+    ($CODE_SERVER_CONFIG / --config overrides are
+    out of scope). No local code-server config
+    existed on kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    candidate = home / ".config" / "code-server" / "config.yaml"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_bazaar_targets(home: Path):
     """Yield the Bazaar authentication file.
 
@@ -19127,6 +19159,12 @@ def run(
             targets.extend(arangosh_history_files)
         else:
             print("note: arangosh history not found, skipped", file=sys.stderr)
+    if only in (None, "code-server"):
+        code_server_files = list(iter_code_server_targets(home))
+        if code_server_files:
+            targets.extend(code_server_files)
+        else:
+            print("note: code-server config not found, skipped", file=sys.stderr)
     if only in (None, "bazaar"):
         bazaar_files = list(iter_bazaar_targets(home))
         if bazaar_files:
@@ -20866,6 +20904,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("redis-cli")
     only_argument.choices.append("iredis-history")
     only_argument.choices.append("arangosh-history")
+    only_argument.choices.append("code-server")
     only_argument.choices.append("bazaar")
     only_argument.choices.append("cvs")
     only_argument.choices.append("flexget")

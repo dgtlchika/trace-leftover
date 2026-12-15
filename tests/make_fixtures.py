@@ -148,6 +148,7 @@ DUMMIES: dict[str, str] = {
     "rediscli_auth_password": "Re" * 20,
     "iredis_history_password": "Ih" * 20,
     "arangosh_history_password": "Ag" * 20,
+    "code_server_password": "Cs" * 20,
     "bazaar_password": "Bz" * 20,
     "cvs_password": "Cv" * 20,
     "flexget_password": "Fg" * 20,
@@ -3874,6 +3875,21 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "users.save('fixtureuser', '"
         + DUMMIES["arangosh_history_password"]
         + "');\n",
+        encoding="utf-8",
+    )
+    # --- code-server (code-server): ~/.config/code-server/config.yaml
+    # Per code-server's official FAQ, the first start
+    # writes config.yaml with a plaintext password line
+    # holding the generated login password.
+    code_server_dir = root / ".config" / "code-server"
+    code_server_dir.mkdir(parents=True, exist_ok=True)
+    (code_server_dir / "config.yaml").write_text(
+        "bind-addr: 127.0.0.1:8080\n"
+        "auth: password\n"
+        "password: "
+        + DUMMIES["code_server_password"]
+        + "\n"
+        "cert: false\n",
         encoding="utf-8",
     )
     # --- bazaar (bazaar): ~/.bazaar/authentication.conf

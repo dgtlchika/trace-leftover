@@ -3607,6 +3607,42 @@ def test_arangosh_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_code_server() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfg_dir = home / ".config" / "code-server"
+        cfg_dir.mkdir(parents=True)
+        cfg = cfg_dir / "config.yaml"
+        cfg.write_text(
+            "bind-addr: 127.0.0.1:8080\n"
+            "auth: password\n"
+            "password: "
+            + DUMMIES["code_server_password"]
+            + "\n"
+            "cert: false\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "code-server", "--json")
+        if result.returncode not in (0, 1):
+            check("--only code-server accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("code-server detects the plaintext password", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == "config.yaml" for f in matches))
+        check("code-server values are masked", DUMMIES["code_server_password"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        cfg.rename(cfg_dir / "config.yaml.broken")
+        broken = run_cli(home, "--only", "code-server", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking code-server path removes the expected pairs",
+              (before - after) == {("config.yaml", "generic_assignment")})
+        check("breaking code-server path makes --only code-server empty",
+              broken.returncode == 0 and not after)
+
+
 def test_bazaar() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -5233,6 +5269,7 @@ def main() -> int:
     test_rediscli()
     test_iredis_history()
     test_arangosh_history()
+    test_code_server()
     test_bazaar()
     test_cvs()
     test_flexget()
