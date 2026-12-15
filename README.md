@@ -71,6 +71,7 @@ In other words: "deleted" sessions can leave secrets behind. This tool exists to
 
 ## Scope
 
+- **radare2 history (radare2-history)** — scan `~/.cache/radare2/history` and `~/.config/radare2/history` for secrets in interactive commands. *(Unreleased)*
 - **DBeaver (dbeaver)** — report non-empty `credentials-config.json` stores in `DBeaverData/workspace6/<project>/.dbeaver` under the Linux, macOS and Windows user-data roots, and count connections with `save-password: true` in the sibling `data-sources.json`. Stores are opaque and may be empty or master-password protected; credential-store counts are per file and save-password counts are per connection, with no decryption and no credential values or connection details shown. *(Unreleased)*
 - **kafkactl (kafkactl)** — scan per-user `config.yml` files for plaintext context SASL, TLS and Schema Registry credentials. *(Unreleased)*
 - **Nix (nix)** — scan `~/.config/nix/nix.conf` for `access-tokens` host/token pairs, reporting hosts with masked tokens. *(Unreleased)*
