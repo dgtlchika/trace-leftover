@@ -11481,6 +11481,34 @@ def iter_gosh_history_targets(home: Path):
         yield candidate
 
 
+def iter_hy_history_targets(home: Path):
+    """Yield the Hy REPL history file.
+
+    Per Hy's own documentation (docs/env_var.rst in
+    hylang/hy, verified 2026-12-16), the HY_HISTORY
+    environment variable is the path to which REPL
+    input history will be saved, and it defaults to
+    ~/.hy-history; hy/completer.py loads and saves
+    that file through readline (custom HY_HISTORY
+    locations are out of scope). Input lines are
+    saved as entered, so a connection string with
+    an embedded password or an API key assignment
+    typed at the Hy prompt therefore leaves the
+    credential in plaintext there. No existing
+    target reached that path. A pre-implementation
+    probe confirmed the existing
+    database_connection_url pattern fires on a
+    `dsn = "postgres://..."` line and the
+    generic_assignment pattern fires on an
+    `api_key = "..."` line, while ordinary Hy
+    input does not fire. Only the documented
+    default home-directory location is scanned.
+    """
+    candidate = home / ".hy-history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_sqlite_history_targets(home: Path):
     """Yield the sqlite3 CLI history files.
 
@@ -20337,6 +20365,12 @@ def run(
             targets.extend(gosh_history_files)
         else:
             print("note: gosh history not found, skipped", file=sys.stderr)
+    if only in (None, "hy-history"):
+        hy_history_files = list(iter_hy_history_targets(home))
+        if hy_history_files:
+            targets.extend(hy_history_files)
+        else:
+            print("note: hy history not found, skipped", file=sys.stderr)
     if only in (None, "sqlite-history"):
         sqlite_history_files = list(iter_sqlite_history_targets(home))
         if sqlite_history_files:
@@ -22299,6 +22333,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("qalc-history")
     only_argument.choices.append("csi-history")
     only_argument.choices.append("gosh-history")
+    only_argument.choices.append("hy-history")
     only_argument.choices.append("sqlite-history")
     only_argument.choices.append("fish-history")
     only_argument.choices.append("nushell-history")

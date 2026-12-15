@@ -180,6 +180,8 @@ DUMMIES: dict[str, str] = {
     "csi_history_api_key": "Ca" * 20,
     "gosh_history_uri_password": "Gp" * 20,
     "gosh_history_api_key": "Ga" * 20,
+    "hy_history_uri_password": "Hp" * 20,
+    "hy_history_api_key": "Ha" * 20,
     "php_history_api_key": "Pk" * 20,
     "node_history_uri_password": "Nd" * 20,
     "node_history_api_key": "Nk" * 20,
@@ -4061,6 +4063,24 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + '@db.example.invalid:5432/app"\n'
         'api_key = "'
         + DUMMIES["gosh_history_api_key"]
+        + '"\n'
+        "(+ 1 2)\n",
+        encoding="utf-8",
+    )
+    # --- hy-history (hy-history):
+    # ~/.hy-history
+    # Per Hy's documentation (docs/env_var.rst),
+    # HY_HISTORY defaults to ~/.hy-history, the
+    # path to which REPL input history is saved,
+    # so a connection string or an API key
+    # assignment typed at the Hy prompt leaves
+    # the credential in plaintext there.
+    (root / ".hy-history").write_text(
+        'dsn = "postgres://tracefixture:'
+        + DUMMIES["hy_history_uri_password"]
+        + '@db.example.invalid:5432/app"\n'
+        'api_key = "'
+        + DUMMIES["hy_history_api_key"]
         + '"\n'
         "(+ 1 2)\n",
         encoding="utf-8",
@@ -8511,6 +8531,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".csi_history", "generic_assignment"),
     (".gosh_history", "database_connection_url"),
     (".gosh_history", "generic_assignment"),
+    (".hy-history", "database_connection_url"),
+    (".hy-history", "generic_assignment"),
     ("sqlite_history", "database_connection_url"),
     ("sqlite_history", "generic_assignment"),
     (".sqlite_history", "database_connection_url"),
