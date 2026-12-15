@@ -3404,6 +3404,47 @@ def test_csi_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_gosh_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        hist = home / ".gosh_history"
+        hist.write_text(
+            'dsn = "postgres://tracefixture:'
+            + DUMMIES["gosh_history_uri_password"]
+            + '@db.example.invalid:5432/app"\n'
+            'api_key = "'
+            + DUMMIES["gosh_history_api_key"]
+            + '"\n'
+            "(+ 1 2)\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "gosh-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only gosh-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "database_connection_url"]
+        check("gosh-history detects the connection-string password", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == ".gosh_history" for f in matches))
+        keys = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("gosh-history detects the API key assignment",
+              len(keys) == 1 and keys[0]["count"] == 1)
+        check("gosh-history values are masked",
+              DUMMIES["gosh_history_uri_password"] not in result.stdout
+              and DUMMIES["gosh_history_api_key"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(home / ".gosh_history.broken")
+        broken = run_cli(home, "--only", "gosh-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking gosh-history path removes the expected pairs",
+              (before - after) == {(".gosh_history", "database_connection_url"),
+                                   (".gosh_history", "generic_assignment")})
+        check("breaking gosh-history path makes --only gosh-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_sqlite_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -6600,6 +6641,7 @@ def main() -> int:
     test_yacas_history()
     test_qalc_history()
     test_csi_history()
+    test_gosh_history()
     test_sqlite_history()
     test_fish_history()
     test_nushell_history()

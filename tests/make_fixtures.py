@@ -178,6 +178,8 @@ DUMMIES: dict[str, str] = {
     "qalc_history_api_key": "Qa" * 20,
     "csi_history_uri_password": "Cp" * 20,
     "csi_history_api_key": "Ca" * 20,
+    "gosh_history_uri_password": "Gp" * 20,
+    "gosh_history_api_key": "Ga" * 20,
     "php_history_api_key": "Pk" * 20,
     "node_history_uri_password": "Nd" * 20,
     "node_history_api_key": "Nk" * 20,
@@ -4042,6 +4044,23 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + '@db.example.invalid:5432/app"\n'
         'api_key = "'
         + DUMMIES["csi_history_api_key"]
+        + '"\n'
+        "(+ 1 2)\n",
+        encoding="utf-8",
+    )
+    # --- gosh-history (gosh-history):
+    # ~/.gosh_history
+    # Per the Gauche Users' Reference, the gosh
+    # REPL saves its input history by default to
+    # ~/.gosh_history, so a connection string or an
+    # API key assignment typed at the gosh prompt
+    # leaves the credential in plaintext there.
+    (root / ".gosh_history").write_text(
+        'dsn = "postgres://tracefixture:'
+        + DUMMIES["gosh_history_uri_password"]
+        + '@db.example.invalid:5432/app"\n'
+        'api_key = "'
+        + DUMMIES["gosh_history_api_key"]
         + '"\n'
         "(+ 1 2)\n",
         encoding="utf-8",
@@ -8490,6 +8509,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("qalc.history", "generic_assignment"),
     (".csi_history", "database_connection_url"),
     (".csi_history", "generic_assignment"),
+    (".gosh_history", "database_connection_url"),
+    (".gosh_history", "generic_assignment"),
     ("sqlite_history", "database_connection_url"),
     ("sqlite_history", "generic_assignment"),
     (".sqlite_history", "database_connection_url"),

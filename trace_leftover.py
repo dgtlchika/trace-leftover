@@ -11455,6 +11455,32 @@ def iter_csi_history_targets(home: Path):
             yield candidate
 
 
+def iter_gosh_history_targets(home: Path):
+    """Yield the Gauche Scheme gosh history file.
+
+    Per the Gauche Users' Reference (Invoking Gosh and
+    Interactive development, verified 2026-12-16),
+    the gosh REPL saves its input history by default
+    to ~/.gosh_history; the GAUCHE_HISTORY_FILE
+    environment variable can override the location
+    (custom locations are out of scope). Input lines
+    are saved as entered, so a connection string with
+    an embedded password or an API key assignment
+    typed at the gosh prompt therefore leaves the
+    credential in plaintext there. No existing target
+    reached that path. A pre-implementation probe
+    confirmed the existing database_connection_url
+    pattern fires on a `dsn = "postgres://..."` line
+    and the generic_assignment pattern fires on an
+    `api_key = "..."` line, while ordinary Scheme
+    input does not fire. Only the documented default
+    home-directory location is scanned.
+    """
+    candidate = home / ".gosh_history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_sqlite_history_targets(home: Path):
     """Yield the sqlite3 CLI history files.
 
@@ -20305,6 +20331,12 @@ def run(
             targets.extend(csi_history_files)
         else:
             print("note: csi history not found, skipped", file=sys.stderr)
+    if only in (None, "gosh-history"):
+        gosh_history_files = list(iter_gosh_history_targets(home))
+        if gosh_history_files:
+            targets.extend(gosh_history_files)
+        else:
+            print("note: gosh history not found, skipped", file=sys.stderr)
     if only in (None, "sqlite-history"):
         sqlite_history_files = list(iter_sqlite_history_targets(home))
         if sqlite_history_files:
@@ -22266,6 +22298,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("yacas-history")
     only_argument.choices.append("qalc-history")
     only_argument.choices.append("csi-history")
+    only_argument.choices.append("gosh-history")
     only_argument.choices.append("sqlite-history")
     only_argument.choices.append("fish-history")
     only_argument.choices.append("nushell-history")
