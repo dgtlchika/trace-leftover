@@ -12089,6 +12089,16 @@ def iter_psql_targets(home: Path):
         yield candidate
 
 
+def iter_frida_history_targets(home: Path):
+    """Yield the Frida REPL history files in current and legacy locations."""
+    for candidate in (
+        home / ".local" / "state" / "frida" / "history",
+        home / ".frida" / "history",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_rediscli_targets(home: Path):
     """Yield the redis-cli command history file.
 
@@ -20230,6 +20240,12 @@ def run(
             targets.extend(psql_files)
         else:
             print("note: psql history not found, skipped", file=sys.stderr)
+    if only in (None, "frida-history"):
+        frida_history_files = list(iter_frida_history_targets(home))
+        if frida_history_files:
+            targets.extend(frida_history_files)
+        else:
+            print("note: Frida history not found, skipped", file=sys.stderr)
     if only in (None, "redis-cli"):
         rediscli_files = list(iter_rediscli_targets(home))
         if rediscli_files:
@@ -21971,6 +21987,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("legendary")
     only_argument.choices.append("obsstudio")
     only_argument.choices.append("neomutt")
+    only_argument.choices.append("frida-history")
     only_argument.choices.append("netrc")
     only_argument.choices.append("mailrc")
     only_argument.choices.append("clash")

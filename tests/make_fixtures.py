@@ -96,6 +96,7 @@ DUMMIES: dict[str, str] = {
     "cbq_history_password": "Cb" * 20,
     "rabbitmqadmin_password": "Rb" * 20,
     "psql_uri_password": "Ps" * 20,
+    "frida_history_api_key": "tl-fixture-" + "frida-key",
     "irb_history_uri_password": "Rb" * 20,
     "irb_history_api_key": "Rk" * 20,
     "julia_history_uri_password": "Jl" * 20,
@@ -4293,6 +4294,14 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + '@db.example.invalid:5432/app\n',
         encoding="utf-8",
     )
+    # --- frida-history: XDG state and legacy REPL history
+    frida_history = 'const apiKey = "' + DUMMIES["frida_history_api_key"] + '";\n'
+    for path in (
+        root / ".local" / "state" / "frida" / "history",
+        root / ".frida" / "history",
+    ):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(frida_history, encoding="utf-8")
     # --- redis-cli (redis-cli): ~/.rediscli_history
     # Per the official Redis CLI documentation, the
     # interactive command history is preserved in
@@ -8413,6 +8422,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".irb_history", "database_connection_url"),
     (".irb_history", "generic_assignment"),
     (".psql_history", "database_connection_url"),
+    ("history", "generic_assignment"),
     (".rediscli_history", "rediscli_auth_password"),
     (".iredis_history", "rediscli_auth_password"),
     (".valkeycli_history", "rediscli_auth_password"),

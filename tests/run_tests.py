@@ -4294,6 +4294,56 @@ def test_psql() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_frida_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        xdg_history = home / ".local" / "state" / "frida" / "history"
+        legacy_history = home / ".frida" / "history"
+        content = 'const apiKey = "' + DUMMIES["frida_history_api_key"] + '";\n'
+        for hist in (xdg_history, legacy_history):
+            hist.parent.mkdir(parents=True, exist_ok=True)
+            hist.write_text(content, encoding="utf-8")
+        unrelated = home / ".codex" / "records.jsonl"
+        unrelated.parent.mkdir(parents=True)
+        unrelated.write_text(DUMMIES["openai_api_key"], encoding="utf-8")
+
+        result = run_cli(home, "--only", "frida-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only frida-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "generic_assignment"]
+        paths = {f["path"] for f in matches}
+        check("Frida history detects API key assignments in both locations",
+              result.returncode == 1 and len(matches) == 2
+              and paths == {str(xdg_history), str(legacy_history)})
+        check("--only frida-history excludes unrelated targets",
+              all(f["path"] in paths for f in findings))
+        check("Frida history values are masked",
+              DUMMIES["frida_history_api_key"] not in result.stdout)
+
+        clean_home = home / "clean"
+        clean_history = clean_home / ".local" / "state" / "frida" / "history"
+        clean_history.parent.mkdir(parents=True)
+        clean_history.write_text("const answer = 42;\n", encoding="utf-8")
+        clean = run_cli(clean_home, "--only", "frida-history", "--json")
+        check("clean Frida history produces no findings",
+              clean.returncode == 0 and not json.loads(clean.stdout)["findings"])
+
+        original_patterns = trace_leftover.PATTERNS[:]
+        try:
+            trace_leftover.PATTERNS[:] = [
+                pattern for pattern in original_patterns
+                if pattern[0] != "generic_assignment"
+            ]
+            without_catcher = trace_leftover.scan_bytes(
+                content.encode(), ".local/state/frida/history")
+        finally:
+            trace_leftover.PATTERNS[:] = original_patterns
+        check("Frida history hit disappears when generic_assignment is removed",
+              "generic_assignment" not in without_catcher)
+
+
 def test_rediscli() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -6402,6 +6452,7 @@ def main() -> int:
     test_julia_history()
     test_irb_history()
     test_psql()
+    test_frida_history()
     test_rediscli()
     test_gnuplot_history()
     test_xmaxima_history()
