@@ -10919,6 +10919,37 @@ def iter_node_history_targets(home: Path):
         yield candidate
 
 
+def iter_bun_repl_history_targets(home: Path):
+    """Yield the Bun REPL history file.
+
+    Per the Bun REPL documentation (oven-sh/bun,
+    docs/runtime/repl.mdx, verified 2026-12-15),
+    the REPL automatically saves history to
+    ~/.bun_repl_history (up to 1000 entries) and
+    loads it at the start of each session, with
+    entered lines stored verbatim. A connection
+    string with an embedded password typed at the
+    Bun prompt -- const conn = new
+    URL('postgres://user:password@host/db') -- or
+    an API key assigned to a variable therefore
+    leaves the credential in plaintext in that
+    file. The existing node-history target reaches
+    only ~/.node_repl_history, so no existing
+    target reached ~/.bun_repl_history. A
+    pre-implementation probe confirmed the existing
+    database_connection_url and generic_assignment
+    patterns are the ones that fire on such lines
+    at that path (and that ordinary lines do not
+    fire). Only the documented default history
+    path is scanned. No local .bun_repl_history
+    existed on kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    candidate = home / ".bun_repl_history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_irb_history_targets(home: Path):
     """Yield the Ruby IRB history file.
 
@@ -19421,6 +19452,12 @@ def run(
             targets.extend(node_history_files)
         else:
             print("note: node repl history not found, skipped", file=sys.stderr)
+    if only in (None, "bun-repl-history"):
+        bun_repl_history_files = list(iter_bun_repl_history_targets(home))
+        if bun_repl_history_files:
+            targets.extend(bun_repl_history_files)
+        else:
+            print("note: bun repl history not found, skipped", file=sys.stderr)
     if only in (None, "irb-history"):
         irb_history_files = list(iter_irb_history_targets(home))
         if irb_history_files:
@@ -21343,6 +21380,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("bpython-history")
     only_argument.choices.append("ptpython-history")
     only_argument.choices.append("node-history")
+    only_argument.choices.append("bun-repl-history")
     only_argument.choices.append("irb-history")
     only_argument.choices.append("julia-history")
     only_argument.choices.append("r-history")

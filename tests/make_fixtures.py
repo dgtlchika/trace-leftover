@@ -143,6 +143,8 @@ DUMMIES: dict[str, str] = {
     "php_history_api_key": "Pk" * 20,
     "node_history_uri_password": "Nd" * 20,
     "node_history_api_key": "Nk" * 20,
+    "bun_repl_history_uri_password": "Bu" * 20,
+    "bun_repl_history_api_key": "Bg" * 20,
     "python_history_uri_password": "Py" * 20,
     "python_history_api_key": "Ph" * 20,
     "bpython_history_uri_password": "Bp" * 20,
@@ -3518,6 +3520,23 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + "@db.example.invalid:5432/app'\n"
         "const API_KEY = '"
         + DUMMIES["node_history_api_key"]
+        + "'\n"
+        "1 + 1\n",
+        encoding="utf-8",
+    )
+    # --- bun-repl-history (bun-repl-history): ~/.bun_repl_history
+    # Per the Bun REPL documentation, the REPL
+    # automatically saves history to
+    # ~/.bun_repl_history with entered lines stored
+    # verbatim, so a connection string or an API key
+    # assignment typed at the Bun prompt leaves the
+    # credential in plaintext there.
+    (root / ".bun_repl_history").write_text(
+        "const conn = new URL('postgres://tracefixture:"
+        + DUMMIES["bun_repl_history_uri_password"]
+        + "@db.example.invalid:5432/app')\n"
+        "const API_KEY = '"
+        + DUMMIES["bun_repl_history_api_key"]
         + "'\n"
         "1 + 1\n",
         encoding="utf-8",
@@ -7949,6 +7968,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".python_history", "generic_assignment"),
     (".node_repl_history", "database_connection_url"),
     (".node_repl_history", "generic_assignment"),
+    (".bun_repl_history", "database_connection_url"),
+    (".bun_repl_history", "generic_assignment"),
     (".pry_history", "database_connection_url"),
     (".pry_history", "generic_assignment"),
     ("sqlite_history", "database_connection_url"),

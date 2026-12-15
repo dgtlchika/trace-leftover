@@ -2425,6 +2425,47 @@ def test_node_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_bun_repl_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        hist = home / ".bun_repl_history"
+        hist.write_text(
+            "const conn = new URL('postgres://tracefixture:"
+            + DUMMIES["bun_repl_history_uri_password"]
+            + "@db.example.invalid:5432/app')\n"
+            "const API_KEY = '"
+            + DUMMIES["bun_repl_history_api_key"]
+            + "'\n"
+            "1 + 1\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "bun-repl-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only bun-repl-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "database_connection_url"]
+        check("bun-repl-history detects the connection-string password", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == ".bun_repl_history" for f in matches))
+        keys = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("bun-repl-history detects the API key assignment",
+              len(keys) == 1 and keys[0]["count"] == 1)
+        check("bun-repl-history values are masked",
+              DUMMIES["bun_repl_history_uri_password"] not in result.stdout
+              and DUMMIES["bun_repl_history_api_key"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(home / ".bun_repl_history.broken")
+        broken = run_cli(home, "--only", "bun-repl-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking bun-repl-history path removes the expected pairs",
+              (before - after) == {(".bun_repl_history", "database_connection_url"),
+                                   (".bun_repl_history", "generic_assignment")})
+        check("breaking bun-repl-history path makes --only bun-repl-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_pry_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -5656,6 +5697,7 @@ def main() -> int:
     test_ptpython_history()
     test_python_history()
     test_node_history()
+    test_bun_repl_history()
     test_pry_history()
     test_sqlite_history()
     test_fish_history()
