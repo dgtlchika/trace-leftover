@@ -146,6 +146,8 @@ DUMMIES: dict[str, str] = {
     "erlang_history_api_key": "El" * 20,
     "racket_history_uri_password": "Rp" * 20,
     "racket_history_api_key": "Rk" * 20,
+    "chez_history_uri_password": "Cz" * 20,
+    "chez_history_api_key": "Ck" * 20,
     "octave_history_uri_password": "Ov" * 20,
     "octave_history_api_key": "Oa" * 20,
     "ghci_history_uri_password": "Hc" * 20,
@@ -3777,6 +3779,25 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + "   " + _q + "(list->string (reverse (string->list " + _bs + _q + "abc" + _bs + _q + ")))" + _q + "))\n"
     )
     (_racket_dir / "racket-prefs.rktd").write_text(_racket_text, encoding="utf-8")
+    # --- chez-history (chez-history): ~/.chezscheme_history
+    # Per the Chez Scheme User's Guide and the
+    # scheme(1) manual page, the expression editor's
+    # history is saved across sessions by default in
+    # $HOME/.chezscheme_history, exactly as entered,
+    # so a connection string or an API key assignment
+    # typed at the prompt leaves the credential in
+    # plaintext there.
+    _hist = root / ".chezscheme_history"
+    _hist.write_text(
+        '(define conn "postgres://tracefixture:'
+        + DUMMIES["chez_history_uri_password"]
+        + '@db.example.invalid:5432/app")\n'
+        '(system "OPENAI_API_KEY='
+        + DUMMIES["chez_history_api_key"]
+        + ' ./run-tests")\n'
+        '(reverse (string->list "abc"))\n',
+        encoding="utf-8",
+    )
     # --- pry-history (pry-history): ~/.pry_history
     # Per the Pry wiki, Pry.config.history_file
     # defaults to ~/.pry_history and inputs are
@@ -7835,6 +7856,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("erlang-shell-log.1", "generic_assignment"),
     ("racket-prefs.rktd", "database_connection_url"),
     ("racket-prefs.rktd", "generic_assignment"),
+    (".chezscheme_history", "database_connection_url"),
+    (".chezscheme_history", "generic_assignment"),
     ("config", "cloudmonkey_apikey"),
     ("config", "cloudmonkey_secretkey"),
     ("config", "cloudmonkey_password"),
