@@ -250,6 +250,8 @@ DUMMIES: dict[str, str] = {
     "taos_history_api_key": "Ta" * 20,
     "ladybug_history_uri_password": "Lb" * 20,
     "ladybug_history_api_key": "Lk" * 20,
+    "viminfo_uri_password": "Vp" * 20,
+    "viminfo_api_key": "Vk" * 20,
     "kuzu_history_uri_password": "Kz" * 20,
     "kuzu_history_api_key": "Ku" * 20,
     "athenacli_history_uri_password": "Ac" * 20,
@@ -5051,6 +5053,30 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     _ladybug_dir.mkdir(parents=True, exist_ok=True)
     (_ladybug_dir / "history.txt").write_text(
         _ladybug_lines, encoding="utf-8")
+    # --- viminfo (viminfo):
+    # ~/.viminfo
+    # Per Vim's documentation (:help viminfo),
+    # Vim writes the command-line history, the
+    # search string history, the input-line
+    # history and the contents of registers to
+    # ~/.viminfo in plaintext, with history
+    # entries stored as entered. A shell escape
+    # running a database client with a
+    # connection string, or a :let assignment of
+    # an API key, therefore leaves the credential
+    # in plaintext there.
+    _viminfo_lines = (
+        "# Command Line History (newest to oldest):\n"
+        ":!psql postgres://tracefixture:"
+        + DUMMIES["viminfo_uri_password"]
+        + "@db.example.invalid:5432/app\n"
+        ':let api_key = "'
+        + DUMMIES["viminfo_api_key"]
+        + '"\n'
+        ":wq\n"
+    )
+    (root / ".viminfo").write_text(
+        _viminfo_lines, encoding="utf-8")
     # --- athenacli-history (athenacli-history):
     # ~/.athenacli/history
     # Per athenacli's bundled athenaclirc, the
@@ -9631,6 +9657,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("fish_history", "openai_api_key"),
     ("history.txt", "database_connection_url"),
     ("history.txt", "generic_assignment"),
+    (".viminfo", "database_connection_url"),
+    (".viminfo", "generic_assignment"),
     ("history.sqlite3", "database_connection_url"),
     ("history.sqlite3", "generic_assignment"),
     ("db.bolt", "database_connection_url"),

@@ -12750,6 +12750,37 @@ def iter_ladybug_history_targets(home: Path):
         yield candidate
 
 
+def iter_viminfo_targets(home: Path):
+    """Yield the Vim viminfo file.
+
+    Per Vim's documentation (``:help viminfo``),
+    Vim writes the command-line history, the
+    search string history, the input-line history
+    and the contents of registers to the viminfo
+    file, whose default location is
+    ``~/.viminfo``. The file is plaintext and the
+    histories are stored as entered, so an Ex
+    command carrying a credential -- a shell
+    escape running a database client with a
+    connection string, or a ``:let`` assignment of
+    an API key -- and any credential-bearing line
+    yanked or deleted into a register leave the
+    credential in plaintext there. No existing
+    target reached this file. A pre-implementation
+    probe confirmed the existing
+    database_connection_url pattern fires on a
+    ``:!psql postgres://...`` command-history line
+    and the generic_assignment pattern fires on a
+    ``:let api_key = "..."`` line, while ordinary
+    Ex commands (``:wq``, ``:set number``) do not
+    fire. Only the documented default home
+    location is scanned.
+    """
+    candidate = home / ".viminfo"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_athenacli_history_targets(home: Path):
     """Yield the athenacli command history file.
 
@@ -21907,6 +21938,12 @@ def run(
             targets.extend(ladybug_history_files)
         else:
             print("note: ladybug history not found, skipped", file=sys.stderr)
+    if only in (None, "viminfo"):
+        viminfo_files = list(iter_viminfo_targets(home))
+        if viminfo_files:
+            targets.extend(viminfo_files)
+        else:
+            print("note: viminfo not found, skipped", file=sys.stderr)
     if only in (None, "kuzu-history"):
         kuzu_history_files = list(iter_kuzu_history_targets(home))
         if kuzu_history_files:
@@ -23922,6 +23959,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("isql-history")
     only_argument.choices.append("taos-history")
     only_argument.choices.append("ladybug-history")
+    only_argument.choices.append("viminfo")
     only_argument.choices.append("kuzu-history")
     only_argument.choices.append("athenacli-history")
     only_argument.choices.append("vcli-history")
