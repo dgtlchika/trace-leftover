@@ -216,6 +216,8 @@ DUMMIES: dict[str, str] = {
     "osquery_history_api_key": "Os" * 20,
     "bendsql_history_uri_password": "Bd" * 20,
     "bendsql_history_api_key": "Bs" * 20,
+    "isql_history_uri_password": "Is" * 20,
+    "isql_history_api_key": "Ik" * 20,
     "taos_history_uri_password": "Ts" * 20,
     "taos_history_api_key": "Ta" * 20,
     "kuzu_history_uri_password": "Kz" * 20,
@@ -4577,6 +4579,25 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     )
     (root / ".bendsql_history").write_text(
         _bendsql_lines, encoding="utf-8")
+    # --- isql-history (isql-history):
+    # ~/.isql_history
+    # Per the unixODBC source (lurcher/unixODBC),
+    # exe/isql.c builds the history path as
+    # $HOME/.isql_history, so the isql shell saves
+    # entered statements there. A connection string
+    # or an API key typed at the isql prompt leaves
+    # the credential in plaintext there.
+    _isql_lines = (
+        "SELECT 'postgres://tracefixture:"
+        + DUMMIES["isql_history_uri_password"]
+        + "@db.example.invalid:5432/app';\n"
+        'api_key = "'
+        + DUMMIES["isql_history_api_key"]
+        + '"\n'
+        "SELECT * FROM users;\n"
+    )
+    (root / ".isql_history").write_text(
+        _isql_lines, encoding="utf-8")
     # --- taos-history (taos-history):
     # ~/.taos_history
     # Per TDengine's source (taosdata/TDengine),
@@ -8731,6 +8752,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("racket-prefs.rktd", "generic_assignment"),
     (".chezscheme_history", "database_connection_url"),
     (".chezscheme_history", "generic_assignment"),
+    (".isql_history", "database_connection_url"),
+    (".isql_history", "generic_assignment"),
     (".taos_history", "database_connection_url"),
     (".taos_history", "generic_assignment"),
     ("config", "cloudmonkey_apikey"),
