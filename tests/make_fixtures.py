@@ -184,6 +184,8 @@ DUMMIES: dict[str, str] = {
     "hy_history_api_key": "Ha" * 20,
     "macaulay2_history_uri_password": "Mp" * 20,
     "macaulay2_history_api_key": "Ma" * 20,
+    "ksql_history_uri_password": "Kp" * 20,
+    "ksql_history_api_key": "Ka" * 20,
     "php_history_api_key": "Pk" * 20,
     "node_history_uri_password": "Nd" * 20,
     "node_history_api_key": "Nk" * 20,
@@ -4104,6 +4106,24 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + DUMMIES["macaulay2_history_api_key"]
         + '"\n'
         "R = QQ[x,y]\n",
+        encoding="utf-8",
+    )
+    # --- ksql-history (ksql-history):
+    # ~/.ksql-history
+    # Per the ksqlDB CLI source (Console.java), the
+    # command history file defaults to
+    # ~/.ksql-history and every entered line is
+    # saved there, so a connection URL or an API
+    # key assignment typed at the ksql prompt
+    # leaves the credential in plaintext there.
+    (root / ".ksql-history").write_text(
+        'connection_url = "postgres://tracefixture:'
+        + DUMMIES["ksql_history_uri_password"]
+        + '@db.example.invalid:5432/app"\n'
+        'api_key = "'
+        + DUMMIES["ksql_history_api_key"]
+        + '"\n'
+        "SELECT * FROM s EMIT CHANGES;\n",
         encoding="utf-8",
     )
     # --- sqlite-history (sqlite-history):
@@ -8556,6 +8576,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".hy-history", "generic_assignment"),
     ("history.m2", "database_connection_url"),
     ("history.m2", "generic_assignment"),
+    (".ksql-history", "database_connection_url"),
+    (".ksql-history", "generic_assignment"),
     ("sqlite_history", "database_connection_url"),
     ("sqlite_history", "generic_assignment"),
     (".sqlite_history", "database_connection_url"),
