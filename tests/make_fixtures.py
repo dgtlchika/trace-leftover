@@ -216,6 +216,8 @@ DUMMIES: dict[str, str] = {
     "osquery_history_api_key": "Os" * 20,
     "bendsql_history_uri_password": "Bd" * 20,
     "bendsql_history_api_key": "Bs" * 20,
+    "taos_history_uri_password": "Ts" * 20,
+    "taos_history_api_key": "Ta" * 20,
     "kuzu_history_uri_password": "Kz" * 20,
     "kuzu_history_api_key": "Ku" * 20,
     "athenacli_history_uri_password": "Ac" * 20,
@@ -4575,6 +4577,26 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     )
     (root / ".bendsql_history").write_text(
         _bendsql_lines, encoding="utf-8")
+    # --- taos-history (taos-history):
+    # ~/.taos_history
+    # Per TDengine's source (taosdata/TDengine),
+    # tools/shell/inc/shellInt.h defines
+    # SHELL_HISTORY_FILE as ".taos_history", so
+    # the taos shell saves entered statements
+    # there. A connection string or an API key
+    # typed at the taos prompt leaves the
+    # credential in plaintext there.
+    _taos_lines = (
+        "SELECT 'postgres://tracefixture:"
+        + DUMMIES["taos_history_uri_password"]
+        + "@db.example.invalid:5432/app';\n"
+        'api_key = "'
+        + DUMMIES["taos_history_api_key"]
+        + '"\n'
+        "SHOW DATABASES;\n"
+    )
+    (root / ".taos_history").write_text(
+        _taos_lines, encoding="utf-8")
     # --- kuzu-history (kuzu-history):
     # ~/.kuzu/history.txt
     # Per Kuzu's source (kuzudb/kuzu),
@@ -8709,6 +8731,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("racket-prefs.rktd", "generic_assignment"),
     (".chezscheme_history", "database_connection_url"),
     (".chezscheme_history", "generic_assignment"),
+    (".taos_history", "database_connection_url"),
+    (".taos_history", "generic_assignment"),
     ("config", "cloudmonkey_apikey"),
     ("config", "cloudmonkey_secretkey"),
     ("config", "cloudmonkey_password"),

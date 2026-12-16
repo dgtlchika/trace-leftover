@@ -12142,6 +12142,36 @@ def iter_bendsql_history_targets(home: Path):
         yield candidate
 
 
+def iter_taos_history_targets(home: Path):
+    """Yield the TDengine taos shell command history file.
+
+    Per TDengine's source (taosdata/TDengine, verified
+    2026-12-16 via GitHub code search),
+    tools/shell/inc/shellInt.h defines
+    SHELL_HISTORY_FILE as ``.taos_history``, so the
+    taos shell saves the entered statements to
+    ``~/.taos_history`` in the user home (recent
+    release notes also describe that file's
+    permissions being tightened to 0600, and state
+    that entered statements are written to it).
+    Statements are recorded as entered, so a line
+    carrying a credential -- a connection string with
+    an embedded password in a string literal, or an
+    API key assignment pasted into a statement --
+    leaves the credential in plaintext there. No
+    existing target reached this file. A
+    pre-implementation probe confirmed the existing
+    database_connection_url pattern fires on a
+    connection-string line and the generic_assignment
+    pattern fires on an API key line, while ordinary
+    TDengine statements do not fire. Only the
+    documented default home location is scanned.
+    """
+    candidate = home / ".taos_history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_kuzu_history_targets(home: Path):
     """Yield the Kuzu shell command history file.
 
@@ -21228,6 +21258,12 @@ def run(
             targets.extend(bendsql_history_files)
         else:
             print("note: bendsql history not found, skipped", file=sys.stderr)
+    if only in (None, "taos-history"):
+        taos_history_files = list(iter_taos_history_targets(home))
+        if taos_history_files:
+            targets.extend(taos_history_files)
+        else:
+            print("note: taos history not found, skipped", file=sys.stderr)
     if only in (None, "kuzu-history"):
         kuzu_history_files = list(iter_kuzu_history_targets(home))
         if kuzu_history_files:
@@ -23226,6 +23262,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("aws-shell-history")
     only_argument.choices.append("osquery-history")
     only_argument.choices.append("bendsql-history")
+    only_argument.choices.append("taos-history")
     only_argument.choices.append("kuzu-history")
     only_argument.choices.append("athenacli-history")
     only_argument.choices.append("vcli-history")

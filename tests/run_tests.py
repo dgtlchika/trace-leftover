@@ -4377,6 +4377,48 @@ def test_bendsql_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_taos_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        lines = (
+            "SELECT 'postgres://tracefixture:"
+            + DUMMIES["taos_history_uri_password"]
+            + "@db.example.invalid:5432/app';\n"
+            'api_key = "'
+            + DUMMIES["taos_history_api_key"]
+            + '"\n'
+            "SHOW DATABASES;\n"
+        )
+        hist1 = home / ".taos_history"
+        hist1.write_text(lines, encoding="utf-8")
+        result = run_cli(home, "--only", "taos-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only taos-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "database_connection_url"]
+        check("taos-history detects the connection-string password",
+              result.returncode == 1 and len(matches) == 1
+              and all(m["count"] == 1 for m in matches)
+              and all(Path(f["path"]).name == ".taos_history" for f in matches))
+        keys = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("taos-history detects the API key assignment",
+              len(keys) == 1 and all(k["count"] == 1 for k in keys))
+        check("taos-history values are masked",
+              DUMMIES["taos_history_uri_password"] not in result.stdout
+              and DUMMIES["taos_history_api_key"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist1.rename(home / ".taos_history.broken")
+        broken = run_cli(home, "--only", "taos-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking taos-history path removes the expected pairs",
+              (before - after) == {(".taos_history", "database_connection_url"),
+                                   (".taos_history", "generic_assignment")})
+        check("breaking taos-history path makes --only taos-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_kuzu_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -7747,6 +7789,7 @@ def main() -> int:
     test_aws_shell_history()
     test_osquery_history()
     test_bendsql_history()
+    test_taos_history()
     test_kuzu_history()
     test_athenacli_history()
     test_litecli_history()
