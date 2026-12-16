@@ -212,6 +212,8 @@ DUMMIES: dict[str, str] = {
     "litecli_history_api_key": "La" * 20,
     "athenacli_history_uri_password": "Ac" * 20,
     "athenacli_history_api_key": "Ak" * 20,
+    "vcli_history_uri_password": "Vc" * 20,
+    "vcli_history_api_key": "Vk" * 20,
     "php_history_api_key": "Pk" * 20,
     "node_history_uri_password": "Nd" * 20,
     "node_history_api_key": "Nk" * 20,
@@ -4397,6 +4399,25 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     _perl6_dir.mkdir(parents=True, exist_ok=True)
     (_perl6_dir / "rakudo-history").write_text(
         _rakudo_lines, encoding="utf-8")
+    # --- vcli-history (vcli-history):
+    # ~/.vcli-history
+    # Per vcli's bundled vclirc, the default
+    # history_file is ~/.vcli-history. Entered
+    # queries are saved there verbatim, so a
+    # connection string or API key typed at the
+    # vcli prompt leaves the credential in
+    # plaintext there.
+    _vcli_lines = (
+        "SELECT 'postgres://tracefixture:"
+        + DUMMIES["vcli_history_uri_password"]
+        + "@db.example.invalid:5432/app';\n"
+        'api_key = "'
+        + DUMMIES["vcli_history_api_key"]
+        + '"\n'
+        "SELECT 1;\n"
+    )
+    (root / ".vcli-history").write_text(
+        _vcli_lines, encoding="utf-8")
     # --- athenacli-history (athenacli-history):
     # ~/.athenacli/history
     # Per athenacli's bundled athenaclirc, the
@@ -8910,6 +8931,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".basexhistory", "generic_assignment"),
     ("rakudo-history", "database_connection_url"),
     ("rakudo-history", "generic_assignment"),
+    (".vcli-history", "database_connection_url"),
+    (".vcli-history", "generic_assignment"),
     (".yacas_history", "database_connection_url"),
     (".yacas_history", "generic_assignment"),
     ("qalc.history", "database_connection_url"),

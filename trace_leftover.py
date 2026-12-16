@@ -11931,6 +11931,36 @@ def iter_rakudo_history_targets(home: Path):
             yield candidate
 
 
+def iter_vcli_history_targets(home: Path):
+    """Yield the vcli command history file.
+
+    Per vcli's bundled vclirc (dbcli/vcli,
+    verified 2026-12-16 via the GitHub API),
+    the default history_file is
+    ``~/.vcli-history``, and vcli's main.py
+    hands that path to prompt_toolkit's
+    FileHistory. vcli saves every query entered
+    at its prompt to that file verbatim, so a
+    query carrying a credential -- a connection
+    string with an embedded password in a
+    string literal, or an API key assignment
+    pasted into a statement -- leaves the
+    credential in plaintext there. No existing
+    target reached that location. A
+    pre-implementation probe confirmed the
+    existing database_connection_url pattern
+    fires on a connection-string line and the
+    generic_assignment pattern fires on an API
+    key line, while ordinary queries do not
+    fire. Only the documented default location
+    is scanned; a user-configured history_file
+    override is out of scope.
+    """
+    candidate = home / ".vcli-history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_athenacli_history_targets(home: Path):
     """Yield the athenacli command history file.
 
@@ -20944,6 +20974,12 @@ def run(
             targets.extend(rakudo_history_files)
         else:
             print("note: rakudo history not found, skipped", file=sys.stderr)
+    if only in (None, "vcli-history"):
+        vcli_history_files = list(iter_vcli_history_targets(home))
+        if vcli_history_files:
+            targets.extend(vcli_history_files)
+        else:
+            print("note: vcli history not found, skipped", file=sys.stderr)
     if only in (None, "athenacli-history"):
         athenacli_history_files = list(iter_athenacli_history_targets(home))
         if athenacli_history_files:
@@ -22934,6 +22970,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("rakudo-history")
     only_argument.choices.append("litecli-history")
     only_argument.choices.append("athenacli-history")
+    only_argument.choices.append("vcli-history")
     only_argument.choices.append("sqlite-history")
     only_argument.choices.append("fish-history")
     only_argument.choices.append("nushell-history")
