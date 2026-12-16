@@ -202,6 +202,8 @@ DUMMIES: dict[str, str] = {
     "hilbish_history_api_key": "Hk" * 20,
     "osh_history_uri_password": "Os" * 20,
     "osh_history_api_key": "Ok" * 20,
+    "ion_history_uri_password": "Io" * 20,
+    "ion_history_api_key": "Ik" * 20,
     "php_history_api_key": "Pk" * 20,
     "node_history_uri_password": "Nd" * 20,
     "node_history_api_key": "Nk" * 20,
@@ -4316,6 +4318,27 @@ def build_fixture_home(root: Path) -> dict[str, str]:
             'ls -la\n',
             encoding="utf-8",
         )
+    # --- ion-history (ion-history):
+    # ~/.local/share/ion/history
+    # Per the Ion documentation, the history
+    # file is located by default in
+    # $HOME/.local/share/ion/history; entered
+    # command lines are saved there, so an
+    # exported connection string or API key typed
+    # at the Ion prompt leaves the credential
+    # in plaintext there.
+    _ion_dir = root / ".local" / "share" / "ion"
+    _ion_dir.mkdir(parents=True, exist_ok=True)
+    (_ion_dir / "history").write_text(
+        'export DSN="postgres://tracefixture:'
+        + DUMMIES["ion_history_uri_password"]
+        + '@db.example.invalid:5432/app"\n'
+        'export API_KEY="'
+        + DUMMIES["ion_history_api_key"]
+        + '"\n'
+        'ls -la\n',
+        encoding="utf-8",
+    )
     # --- sqlite-history (sqlite-history):
     # ~/.local/state/sqlite_history and ~/.sqlite_history
     # Per the sqlite3(1) man page's HISTORY FILE
@@ -8770,6 +8793,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".hilbish-history", "generic_assignment"),
     ("osh_history", "database_connection_url"),
     ("osh_history", "generic_assignment"),
+    ("history", "database_connection_url"),
+    ("history", "generic_assignment"),
     (".yacas_history", "database_connection_url"),
     (".yacas_history", "generic_assignment"),
     ("qalc.history", "database_connection_url"),

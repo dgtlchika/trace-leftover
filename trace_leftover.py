@@ -11837,6 +11837,36 @@ def iter_osh_history_targets(home: Path):
             yield candidate
 
 
+def iter_ion_history_targets(home: Path):
+    """Yield the Ion shell history file.
+
+    Per the Ion documentation (Command History,
+    verified 2026-12-16 via doc.redox-os.org),
+    Ion's history file is located by default in
+    $HOME/.local/share/ion/history: at startup
+    the history is read from the file given by
+    HISTFILE (default
+    $HOME/.local/share/ion/history), and when it
+    exits the session's history is appended to
+    that file. Command lines are saved as
+    entered, so an exported connection string
+    with an embedded password or an API key
+    assignment typed at the Ion prompt therefore
+    leaves the credential in plaintext there. No
+    existing target reached that location. A
+    pre-implementation probe confirmed the
+    existing database_connection_url pattern
+    fires on an exported connection-string line
+    and the generic_assignment pattern fires on
+    an exported API key line, while ordinary
+    shell commands do not fire. Only the
+    documented default location is scanned.
+    """
+    candidate = home / ".local" / "share" / "ion" / "history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_sqlite_history_targets(home: Path):
     """Yield the sqlite3 CLI history files.
 
@@ -20771,6 +20801,12 @@ def run(
             targets.extend(osh_history_files)
         else:
             print("note: osh history not found, skipped", file=sys.stderr)
+    if only in (None, "ion-history"):
+        ion_history_files = list(iter_ion_history_targets(home))
+        if ion_history_files:
+            targets.extend(ion_history_files)
+        else:
+            print("note: ion history not found, skipped", file=sys.stderr)
     if only in (None, "sqlite-history"):
         sqlite_history_files = list(iter_sqlite_history_targets(home))
         if sqlite_history_files:
@@ -22744,6 +22780,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("gambit-history")
     only_argument.choices.append("hilbish-history")
     only_argument.choices.append("osh-history")
+    only_argument.choices.append("ion-history")
     only_argument.choices.append("sqlite-history")
     only_argument.choices.append("fish-history")
     only_argument.choices.append("nushell-history")

@@ -3928,6 +3928,50 @@ def test_osh_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_ion_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        d = home / ".local" / "share" / "ion"
+        d.mkdir(parents=True)
+        hist = d / "history"
+        hist.write_text(
+            'export DSN="postgres://tracefixture:'
+            + DUMMIES["ion_history_uri_password"]
+            + '@db.example.invalid:5432/app"\n'
+            'export API_KEY="'
+            + DUMMIES["ion_history_api_key"]
+            + '"\n'
+            'ls -la\n',
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "ion-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only ion-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "database_connection_url"]
+        check("ion-history detects the connection-string password",
+              result.returncode == 1 and len(matches) == 1
+              and all(m["count"] == 1 for m in matches)
+              and all(Path(f["path"]).name == "history" for f in matches))
+        keys = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("ion-history detects the API key assignment",
+              len(keys) == 1 and all(k["count"] == 1 for k in keys))
+        check("ion-history values are masked",
+              DUMMIES["ion_history_uri_password"] not in result.stdout
+              and DUMMIES["ion_history_api_key"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(d / "history.broken")
+        broken = run_cli(home, "--only", "ion-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking ion-history path removes the expected pairs",
+              (before - after) == {("history", "database_connection_url"),
+                                   ("history", "generic_assignment")})
+        check("breaking ion-history path makes --only ion-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_sqlite_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -7151,6 +7195,7 @@ def main() -> int:
     test_gambit_history()
     test_hilbish_history()
     test_osh_history()
+    test_ion_history()
     test_sqlite_history()
     test_fish_history()
     test_nushell_history()
