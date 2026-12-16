@@ -11991,6 +11991,36 @@ def iter_babashka_history_targets(home: Path):
         yield candidate
 
 
+def iter_lftp_history_targets(home: Path):
+    """Yield the lftp readline history files.
+
+    Per the lftp man page (lavv17/lftp doc/lftp.1,
+    verified 2026-12-16), the setting
+    ``cmd:save-rl-history`` makes lftp save its
+    readline history on exit to
+    ``~/.local/share/lftp/rl_history`` (legacy:
+    ``~/.lftp/rl_history``). Entered commands are
+    saved verbatim, so an ``open`` command carrying
+    a password in the URL userinfo -- ``open
+    ftp://user:password@host/path`` -- leaves the
+    password in plaintext there. The existing lftp
+    target reads the bookmarks files only, so no
+    existing target reached either history file. A
+    pre-implementation probe confirmed the existing
+    lftp_password pattern fires on such an open line
+    and the generic_assignment pattern fires on an
+    API key line, while ordinary lftp commands do
+    not fire. Only the documented default locations
+    are scanned.
+    """
+    for candidate in (
+        home / ".local" / "share" / "lftp" / "rl_history",
+        home / ".lftp" / "rl_history",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_athenacli_history_targets(home: Path):
     """Yield the athenacli command history file.
 
@@ -21016,6 +21046,12 @@ def run(
             targets.extend(babashka_history_files)
         else:
             print("note: babashka history not found, skipped", file=sys.stderr)
+    if only in (None, "lftp-history"):
+        lftp_history_files = list(iter_lftp_history_targets(home))
+        if lftp_history_files:
+            targets.extend(lftp_history_files)
+        else:
+            print("note: lftp history not found, skipped", file=sys.stderr)
     if only in (None, "athenacli-history"):
         athenacli_history_files = list(iter_athenacli_history_targets(home))
         if athenacli_history_files:
@@ -23008,6 +23044,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("athenacli-history")
     only_argument.choices.append("vcli-history")
     only_argument.choices.append("babashka-history")
+    only_argument.choices.append("lftp-history")
     only_argument.choices.append("sqlite-history")
     only_argument.choices.append("fish-history")
     only_argument.choices.append("nushell-history")

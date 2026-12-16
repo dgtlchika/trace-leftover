@@ -4152,6 +4152,59 @@ def test_babashka_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_lftp_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        lines = (
+            "open ftp://tracefixture:"
+            + DUMMIES["lftp_history_uri_password"]
+            + "@ftp.example.invalid/pub\n"
+            'api_key = "'
+            + DUMMIES["lftp_history_api_key"]
+            + '"\n'
+            "ls\n"
+        )
+        hist1_dir = home / ".local" / "share" / "lftp"
+        hist1_dir.mkdir(parents=True)
+        hist1 = hist1_dir / "rl_history"
+        hist1.write_text(lines, encoding="utf-8")
+        hist2_dir = home / ".lftp"
+        hist2_dir.mkdir(parents=True)
+        hist2 = hist2_dir / "rl_history"
+        hist2.write_text(
+            "open ftp://tracefixture:"
+            + DUMMIES["lftp_history_uri_password"]
+            + "@ftp.example.invalid/pub\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "lftp-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only lftp-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "lftp_password"]
+        check("lftp-history detects the open-line password in both locations",
+              result.returncode == 1 and len(matches) == 2
+              and all(m["count"] == 1 for m in matches)
+              and all(Path(f["path"]).name == "rl_history" for f in matches))
+        keys = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("lftp-history detects the API key assignment",
+              len(keys) == 1 and all(k["count"] == 1 for k in keys))
+        check("lftp-history values are masked",
+              DUMMIES["lftp_history_uri_password"] not in result.stdout
+              and DUMMIES["lftp_history_api_key"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist1.rename(hist1_dir / "rl_history.broken")
+        hist2.rename(hist2_dir / "rl_history.broken")
+        broken = run_cli(home, "--only", "lftp-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking lftp-history paths removes the expected pairs",
+              (before - after) == {("rl_history", "lftp_password"),
+                                   ("rl_history", "generic_assignment")})
+        check("breaking lftp-history paths makes --only lftp-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_athenacli_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -7473,6 +7526,7 @@ def main() -> int:
     test_rakudo_history()
     test_vcli_history()
     test_babashka_history()
+    test_lftp_history()
     test_athenacli_history()
     test_litecli_history()
     test_sqlite_history()

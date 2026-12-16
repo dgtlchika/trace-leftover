@@ -216,6 +216,8 @@ DUMMIES: dict[str, str] = {
     "vcli_history_api_key": "Vk" * 20,
     "babashka_history_uri_password": "Bb" * 20,
     "babashka_history_api_key": "Bk" * 20,
+    "lftp_history_uri_password": "Lf" * 20,
+    "lftp_history_api_key": "Lk" * 20,
     "php_history_api_key": "Pk" * 20,
     "node_history_uri_password": "Nd" * 20,
     "node_history_api_key": "Nk" * 20,
@@ -4440,6 +4442,36 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     )
     (root / ".bb_repl_history").write_text(
         _babashka_lines, encoding="utf-8")
+    # --- lftp-history (lftp-history):
+    # ~/.local/share/lftp/rl_history and
+    # ~/.lftp/rl_history
+    # Per the lftp man page, cmd:save-rl-history
+    # saves the readline history on exit to
+    # ~/.local/share/lftp/rl_history (legacy:
+    # ~/.lftp/rl_history). Entered commands are
+    # saved there verbatim, so an open command
+    # with a password in the URL userinfo leaves
+    # the credential in plaintext there.
+    _lftp_lines = (
+        "open ftp://tracefixture:"
+        + DUMMIES["lftp_history_uri_password"]
+        + "@ftp.example.invalid/pub\n"
+        'api_key = "'
+        + DUMMIES["lftp_history_api_key"]
+        + '"\n'
+        "ls\n"
+    )
+    _lftp_dir = root / ".local" / "share" / "lftp"
+    _lftp_dir.mkdir(parents=True, exist_ok=True)
+    (_lftp_dir / "rl_history").write_text(
+        _lftp_lines, encoding="utf-8")
+    _lftp_legacy_dir = root / ".lftp"
+    _lftp_legacy_dir.mkdir(parents=True, exist_ok=True)
+    (_lftp_legacy_dir / "rl_history").write_text(
+        "open ftp://tracefixture:"
+        + DUMMIES["lftp_history_uri_password"]
+        + "@ftp.example.invalid/pub\n",
+        encoding="utf-8")
     # --- athenacli-history (athenacli-history):
     # ~/.athenacli/history
     # Per athenacli's bundled athenaclirc, the
@@ -8957,6 +8989,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".vcli-history", "generic_assignment"),
     (".bb_repl_history", "database_connection_url"),
     (".bb_repl_history", "generic_assignment"),
+    ("rl_history", "lftp_password"),
+    ("rl_history", "generic_assignment"),
     (".yacas_history", "database_connection_url"),
     (".yacas_history", "generic_assignment"),
     ("qalc.history", "database_connection_url"),
