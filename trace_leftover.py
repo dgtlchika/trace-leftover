@@ -11867,6 +11867,38 @@ def iter_ion_history_targets(home: Path):
         yield candidate
 
 
+def iter_basex_history_targets(home: Path):
+    """Yield the BaseX command history files.
+
+    Per the BaseX Documentation (Configuration,
+    verified 2026-12-16 via docs.basex.org),
+    BaseX maintains configuration files in its
+    home directory, and ".basexhistory contains
+    the most recently entered commands"; the
+    Debian basex(1) manpage likewise lists the
+    history file as ~/.basexhistory, and the
+    documentation's home-directory fallback is
+    a "basex" subdirectory in the user home
+    directory. Entered commands are saved as
+    entered, so a connection string with an
+    embedded password or an API key assignment
+    typed at the BaseX console therefore leaves
+    the credential in plaintext there. No
+    existing target reached either location. A
+    pre-implementation probe confirmed the
+    existing database_connection_url pattern
+    fires on a connection-string line and the
+    generic_assignment pattern fires on an API
+    key line, while ordinary XQuery and command
+    lines do not fire. Only the documented
+    locations are scanned.
+    """
+    for candidate in (home / ".basexhistory",
+                      home / "basex" / ".basexhistory"):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_sqlite_history_targets(home: Path):
     """Yield the sqlite3 CLI history files.
 
@@ -20807,6 +20839,12 @@ def run(
             targets.extend(ion_history_files)
         else:
             print("note: ion history not found, skipped", file=sys.stderr)
+    if only in (None, "basex-history"):
+        basex_history_files = list(iter_basex_history_targets(home))
+        if basex_history_files:
+            targets.extend(basex_history_files)
+        else:
+            print("note: basex history not found, skipped", file=sys.stderr)
     if only in (None, "sqlite-history"):
         sqlite_history_files = list(iter_sqlite_history_targets(home))
         if sqlite_history_files:
@@ -22781,6 +22819,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("hilbish-history")
     only_argument.choices.append("osh-history")
     only_argument.choices.append("ion-history")
+    only_argument.choices.append("basex-history")
     only_argument.choices.append("sqlite-history")
     only_argument.choices.append("fish-history")
     only_argument.choices.append("nushell-history")

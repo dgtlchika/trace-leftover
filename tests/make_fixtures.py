@@ -204,6 +204,8 @@ DUMMIES: dict[str, str] = {
     "osh_history_api_key": "Ok" * 20,
     "ion_history_uri_password": "Io" * 20,
     "ion_history_api_key": "Ik" * 20,
+    "basex_history_uri_password": "Bx" * 20,
+    "basex_history_api_key": "Bk" * 20,
     "php_history_api_key": "Pk" * 20,
     "node_history_uri_password": "Nd" * 20,
     "node_history_api_key": "Nk" * 20,
@@ -4339,6 +4341,30 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         'ls -la\n',
         encoding="utf-8",
     )
+    # --- basex-history (basex-history):
+    # ~/.basexhistory and ~/basex/.basexhistory
+    # Per the BaseX Documentation, the
+    # .basexhistory file in the BaseX home
+    # directory contains the most recently
+    # entered commands; entered commands are
+    # saved there, so a connection string or
+    # API key typed at the BaseX console leaves
+    # the credential in plaintext there.
+    _basex_lines = (
+        'declare variable $dsn := "postgres://tracefixture:'
+        + DUMMIES["basex_history_uri_password"]
+        + '@db.example.invalid:5432/app";\n'
+        'api_key = "'
+        + DUMMIES["basex_history_api_key"]
+        + '"\n'
+        'for $x in 1 to 10 return $x\n'
+    )
+    (root / ".basexhistory").write_text(
+        _basex_lines, encoding="utf-8")
+    _basex_dir = root / "basex"
+    _basex_dir.mkdir(parents=True, exist_ok=True)
+    (_basex_dir / ".basexhistory").write_text(
+        _basex_lines, encoding="utf-8")
     # --- sqlite-history (sqlite-history):
     # ~/.local/state/sqlite_history and ~/.sqlite_history
     # Per the sqlite3(1) man page's HISTORY FILE
@@ -8795,6 +8821,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("osh_history", "generic_assignment"),
     ("history", "database_connection_url"),
     ("history", "generic_assignment"),
+    (".basexhistory", "database_connection_url"),
+    (".basexhistory", "generic_assignment"),
     (".yacas_history", "database_connection_url"),
     (".yacas_history", "generic_assignment"),
     ("qalc.history", "database_connection_url"),
