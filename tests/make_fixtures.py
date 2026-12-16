@@ -218,6 +218,8 @@ DUMMIES: dict[str, str] = {
     "bendsql_history_api_key": "Bs" * 20,
     "nebula_history_uri_password": "Ne" * 20,
     "nebula_history_api_key": "Nk" * 20,
+    "gdasql_history_uri_password": "Gd" * 20,
+    "gdasql_history_api_key": "Gk" * 20,
     "fdbcli_history_uri_password": "Fd" * 20,
     "fdbcli_history_api_key": "Fk" * 20,
     "rqlite_history_uri_password": "Rq" * 20,
@@ -4611,6 +4613,40 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     )
     (root / ".nebula_history").write_text(
         _nebula_lines, encoding="utf-8")
+    # --- gdasql-history (gdasql-history):
+    # ~/.cache/libgda/gdadsl_history and
+    # ~/.gdasql_history
+    # Per the libgda source (GNOME/libgda),
+    # tools/base/base-tool-input.c builds
+    # the history file path as the user
+    # cache dir / "libgda" /
+    # BASE_TOOL_HISTORY_FILE, and
+    # base-tool-defines.h defines that name
+    # as "gdadsl_history"; the gda-sql man
+    # page documents the default history
+    # file name as .gdasql_history. Entered
+    # SQL is saved there as entered, so a
+    # connection string or an API key typed
+    # at the gda-sql prompt leaves the
+    # credential in plaintext there.
+    _gdasql_lines = (
+        "SELECT set_config('conn', 'postgres://tracefixture:"
+        + DUMMIES["gdasql_history_uri_password"]
+        + "@db.example.invalid:5432/app');\n"
+        'api_key = "'
+        + DUMMIES["gdasql_history_api_key"]
+        + '"\n'
+        "SELECT 1;\n"
+    )
+    _gdasql_dir = root / ".cache" / "libgda"
+    _gdasql_dir.mkdir(parents=True, exist_ok=True)
+    (_gdasql_dir / "gdadsl_history").write_text(
+        _gdasql_lines, encoding="utf-8")
+    (root / ".gdasql_history").write_text(
+        "SELECT set_config('conn', 'postgres://tracefixture:"
+        + DUMMIES["gdasql_history_uri_password"]
+        + "@db.example.invalid:5432/app');\n"
+        "SELECT 1;\n", encoding="utf-8")
     # --- fdbcli-history (fdbcli-history):
     # ~/.fdbcli_history
     # Per the FoundationDB source
@@ -8875,6 +8911,9 @@ EXPECTED: set[tuple[str, str]] = {
     (".chezscheme_history", "generic_assignment"),
     (".nebula_history", "database_connection_url"),
     (".nebula_history", "generic_assignment"),
+    ("gdadsl_history", "database_connection_url"),
+    ("gdadsl_history", "generic_assignment"),
+    (".gdasql_history", "database_connection_url"),
     (".fdbcli_history", "database_connection_url"),
     (".fdbcli_history", "generic_assignment"),
     (".rqlite_history", "database_connection_url"),

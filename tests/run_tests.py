@@ -4419,6 +4419,58 @@ def test_nebula_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_gdasql_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        lines = (
+            "SELECT set_config('conn', 'postgres://tracefixture:"
+            + DUMMIES["gdasql_history_uri_password"]
+            + "@db.example.invalid:5432/app');\n"
+            'api_key = "'
+            + DUMMIES["gdasql_history_api_key"]
+            + '"\n'
+            "SELECT 1;\n"
+        )
+        cache_dir = home / ".cache" / "libgda"
+        cache_dir.mkdir(parents=True)
+        hist1 = cache_dir / "gdadsl_history"
+        hist1.write_text(lines, encoding="utf-8")
+        hist2 = home / ".gdasql_history"
+        hist2.write_text(
+            "SELECT set_config('conn', 'postgres://tracefixture:"
+            + DUMMIES["gdasql_history_uri_password"]
+            + "@db.example.invalid:5432/app');\n"
+            "SELECT 1;\n", encoding="utf-8")
+        result = run_cli(home, "--only", "gdasql-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only gdasql-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "database_connection_url"]
+        check("gdasql-history detects the connection-string password in both files",
+              result.returncode == 1 and len(matches) == 2
+              and all(m["count"] == 1 for m in matches)
+              and {Path(f["path"]).name for f in matches} == {"gdadsl_history", ".gdasql_history"})
+        keys = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("gdasql-history detects the API key assignment",
+              len(keys) == 1 and all(k["count"] == 1 for k in keys))
+        check("gdasql-history values are masked",
+              DUMMIES["gdasql_history_uri_password"] not in result.stdout
+              and DUMMIES["gdasql_history_api_key"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist1.rename(cache_dir / "gdadsl_history.broken")
+        hist2.rename(home / ".gdasql_history.broken")
+        broken = run_cli(home, "--only", "gdasql-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking gdasql-history paths removes the expected pairs",
+              (before - after) == {("gdadsl_history", "database_connection_url"),
+                                   ("gdadsl_history", "generic_assignment"),
+                                   (".gdasql_history", "database_connection_url")})
+        check("breaking gdasql-history paths makes --only gdasql-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_fdbcli_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -8044,6 +8096,7 @@ def main() -> int:
     test_osquery_history()
     test_bendsql_history()
     test_nebula_history()
+    test_gdasql_history()
     test_fdbcli_history()
     test_rqlite_history()
     test_mgconsole_history()

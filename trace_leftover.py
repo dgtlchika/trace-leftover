@@ -12175,6 +12175,56 @@ def iter_nebula_history_targets(home: Path):
         yield candidate
 
 
+def iter_gdasql_history_targets(home: Path):
+    """Yield the libgda gda-sql console history files.
+
+    Per the libgda source (GNOME/libgda,
+    LIBGDA_6.0 branch, verified 2026-12-17
+    via the GitHub API), tools/base/
+    base-tool-input.c builds the history file
+    path as g_get_user_cache_dir() / "libgda"
+    / BASE_TOOL_HISTORY_FILE and reads it on
+    startup and saves it on exit with GNU
+    readline history (the GDA_SQL_HISTFILE
+    environment variable overrides the name
+    and NO_HISTORY disables it), and
+    tools/base/base-tool-defines.h defines
+    BASE_TOOL_HISTORY_FILE as
+    "gdadsl_history", so commands entered at
+    the gda-sql prompt are saved to
+    ``~/.cache/libgda/gdadsl_history``. The
+    gda-sql man page (tools/gda-sql.1.in)
+    documents the default history file name
+    as .gdasql_history, so
+    ``~/.gdasql_history`` is scanned as the
+    documented variant. Entered SQL is
+    recorded as entered, so a line carrying a
+    credential -- a value holding a
+    connection string with an embedded
+    password, or an API key assignment pasted
+    at the prompt -- leaves the credential in
+    plaintext there. No existing target
+    reached either file. A pre-implementation
+    probe confirmed the existing
+    database_connection_url pattern fires on a
+    connection-string line and the
+    generic_assignment pattern fires on an API
+    key line for both file names, while
+    ordinary SQL (SELECT 1;) and console
+    commands (.tables) do not fire. Only the
+    source-defined cache location and the
+    man-page-documented home location are
+    scanned (a GDA_SQL_HISTFILE override is
+    out of scope).
+    """
+    for candidate in (
+        home / ".cache" / "libgda" / "gdadsl_history",
+        home / ".gdasql_history",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_fdbcli_history_targets(home: Path):
     """Yield the FoundationDB fdbcli command history file.
 
@@ -21446,6 +21496,12 @@ def run(
             targets.extend(nebula_history_files)
         else:
             print("note: nebula history not found, skipped", file=sys.stderr)
+    if only in (None, "gdasql-history"):
+        gdasql_history_files = list(iter_gdasql_history_targets(home))
+        if gdasql_history_files:
+            targets.extend(gdasql_history_files)
+        else:
+            print("note: gda-sql history not found, skipped", file=sys.stderr)
     if only in (None, "fdbcli-history"):
         fdbcli_history_files = list(iter_fdbcli_history_targets(home))
         if fdbcli_history_files:
@@ -23481,6 +23537,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("osquery-history")
     only_argument.choices.append("bendsql-history")
     only_argument.choices.append("nebula-history")
+    only_argument.choices.append("gdasql-history")
     only_argument.choices.append("fdbcli-history")
     only_argument.choices.append("rqlite-history")
     only_argument.choices.append("mgconsole-history")
