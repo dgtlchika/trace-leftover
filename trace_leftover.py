@@ -13261,7 +13261,11 @@ def iter_scala_history_targets(home: Path):
     file defaults to .scala_history in the user's home
     directory, and the Scala 3 (dotty) scala(1) man page
     lists ~/.dotty_history as the history of the lines
-    entered in the REPL. Both files save the lines typed
+    entered in the REPL. The current scala/scala REPL
+    frontend source (ShellConfig.scala, verified
+    2026-12-16 via the GitHub API) sets its history file
+    to $userHome/.scala_history_jline3, the JLine3-based
+    REPL's history file, which no target reached. Both files save the lines typed
     at the prompt verbatim, so a definition typed in a
     session such as val dbPassword = "..." -- the shape
     of an ad-hoc database or API credential kept in a
@@ -13279,6 +13283,7 @@ def iter_scala_history_targets(home: Path):
     for candidate in (
         home / ".scala_history",
         home / ".dotty_history",
+        home / ".scala_history_jline3",
     ):
         if candidate.is_file():
             yield candidate

@@ -4900,7 +4900,7 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     # as the history of lines entered in the REPL; a
     # val dbPassword = "..." line typed in a session
     # leaves the secret there.
-    for _scala_hist in (".scala_history", ".dotty_history"):
+    for _scala_hist in (".scala_history", ".dotty_history", ".scala_history_jline3"):
         (root / _scala_hist).write_text(
             "val dbPassword = \"" + DUMMIES["scala_history_password"] + "\"\n"
             "val greeting = \"hello\"\n",
@@ -8649,6 +8649,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".presto_history", "generic_assignment"),
     (".scala_history", "generic_assignment"),
     (".dotty_history", "generic_assignment"),
+    (".scala_history_jline3", "generic_assignment"),
     (".clj_history", "fetchmail_password"),
     (".utop-history", "generic_assignment"),
     (".guile_history", "fetchmail_password"),

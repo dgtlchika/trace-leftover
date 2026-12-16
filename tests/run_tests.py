@@ -5709,7 +5709,7 @@ def test_presto_history() -> None:
 def test_scala_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
-        names = (".scala_history", ".dotty_history")
+        names = (".scala_history", ".dotty_history", ".scala_history_jline3")
         for name in names:
             (home / name).write_text(
                 "val dbPassword = \"" + DUMMIES["scala_history_password"] + "\"\n"
@@ -5722,8 +5722,8 @@ def test_scala_history() -> None:
             return
         findings = json.loads(result.stdout)["findings"]
         matches = [f for f in findings if f["pattern"] == "generic_assignment"]
-        check("scala-history detects the password value in both history files",
-              result.returncode == 1 and len(matches) == 2
+        check("scala-history detects the password value in all history files",
+              result.returncode == 1 and len(matches) == 3
               and all(m["count"] == 1 for m in matches)
               and {Path(f["path"]).name for f in matches} == set(names))
         check("scala-history values are masked", DUMMIES["scala_history_password"] not in result.stdout)
@@ -5735,7 +5735,8 @@ def test_scala_history() -> None:
                  for f in json.loads(broken.stdout)["findings"]}
         check("breaking scala-history paths removes the expected pairs",
               (before - after) == {(".scala_history", "generic_assignment"),
-                                   (".dotty_history", "generic_assignment")})
+                                   (".dotty_history", "generic_assignment"),
+                                   (".scala_history_jline3", "generic_assignment")})
         check("breaking scala-history paths makes --only scala-history empty",
               broken.returncode == 0 and not after)
 
