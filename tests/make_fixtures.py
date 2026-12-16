@@ -210,6 +210,8 @@ DUMMIES: dict[str, str] = {
     "rakudo_history_api_key": "Ra" * 20,
     "litecli_history_uri_password": "Lc" * 20,
     "litecli_history_api_key": "La" * 20,
+    "aws_shell_history_uri_password": "As" * 20,
+    "aws_shell_history_api_key": "Aw" * 20,
     "athenacli_history_uri_password": "Ac" * 20,
     "athenacli_history_api_key": "Ak" * 20,
     "vcli_history_uri_password": "Vc" * 20,
@@ -4493,6 +4495,31 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     )
     (root / ".sqsh_history").write_text(
         _sqsh_lines, encoding="utf-8")
+    # --- aws-shell-history (aws-shell-history):
+    # ~/.aws/shell/history
+    # Per the aws-shell README (awslabs/aws-shell),
+    # the aws-shell records the commands you run
+    # and writes them to ~/.aws/shell/history.
+    # Commands are saved there as entered, so a
+    # connection string or API key typed at the
+    # aws-shell prompt leaves the credential in
+    # plaintext there. (The ("history", ...)
+    # EXPECTED pairs are already covered by the
+    # other history targets that use the same file
+    # name.)
+    _aws_shell_lines = (
+        'ec2 run-instances --user-data "postgres://tracefixture:'
+        + DUMMIES["aws_shell_history_uri_password"]
+        + '@db.example.invalid:5432/app"\n'
+        'api_key = "'
+        + DUMMIES["aws_shell_history_api_key"]
+        + '"\n'
+        "ec2 describe-instances\n"
+    )
+    _aws_shell_dir = root / ".aws" / "shell"
+    _aws_shell_dir.mkdir(parents=True, exist_ok=True)
+    (_aws_shell_dir / "history").write_text(
+        _aws_shell_lines, encoding="utf-8")
     # --- athenacli-history (athenacli-history):
     # ~/.athenacli/history
     # Per athenacli's bundled athenaclirc, the

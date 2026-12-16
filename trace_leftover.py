@@ -12052,6 +12052,38 @@ def iter_sqsh_history_targets(home: Path):
         yield candidate
 
 
+def iter_aws_shell_history_targets(home: Path):
+    """Yield the aws-shell command history file.
+
+    Per the aws-shell README (awslabs/aws-shell,
+    verified 2026-12-16 via the GitHub API), "The
+    aws-shell records the commands you run and
+    writes them to ``~/.aws/shell/history``"; the
+    source (awsshell/app.py) builds that path with
+    ``FileHistory(build_config_file_path('history'))``
+    and awsshell/utils.py resolves it to
+    ``~/.aws/shell/history`` as a file. Commands are
+    recorded as entered, so a command carrying a
+    credential -- a ``--user-data`` value holding a
+    connection string with an embedded password, or
+    an API key assignment pasted into a command --
+    leaves the credential in plaintext there. The
+    existing aws target covers ~/.aws/credentials,
+    config and the sso/cli caches, not the shell
+    subtree, and no existing target reached this
+    file. A pre-implementation probe confirmed the
+    existing database_connection_url pattern fires
+    on a connection-string line and the
+    generic_assignment pattern fires on an API key
+    line, while ordinary aws-shell commands do not
+    fire. Only the documented default location is
+    scanned.
+    """
+    candidate = home / ".aws" / "shell" / "history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_athenacli_history_targets(home: Path):
     """Yield the athenacli command history file.
 
@@ -21089,6 +21121,12 @@ def run(
             targets.extend(sqsh_history_files)
         else:
             print("note: sqsh history not found, skipped", file=sys.stderr)
+    if only in (None, "aws-shell-history"):
+        aws_shell_history_files = list(iter_aws_shell_history_targets(home))
+        if aws_shell_history_files:
+            targets.extend(aws_shell_history_files)
+        else:
+            print("note: aws-shell history not found, skipped", file=sys.stderr)
     if only in (None, "athenacli-history"):
         athenacli_history_files = list(iter_athenacli_history_targets(home))
         if athenacli_history_files:
@@ -23078,6 +23116,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("basex-history")
     only_argument.choices.append("rakudo-history")
     only_argument.choices.append("litecli-history")
+    only_argument.choices.append("aws-shell-history")
     only_argument.choices.append("athenacli-history")
     only_argument.choices.append("vcli-history")
     only_argument.choices.append("babashka-history")
