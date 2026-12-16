@@ -186,6 +186,8 @@ DUMMIES: dict[str, str] = {
     "macaulay2_history_api_key": "Ma" * 20,
     "ksql_history_uri_password": "Kp" * 20,
     "ksql_history_api_key": "Ka" * 20,
+    "pig_history_uri_password": "Pg" * 20,
+    "pig_history_api_key": "Pa" * 20,
     "php_history_api_key": "Pk" * 20,
     "node_history_uri_password": "Nd" * 20,
     "node_history_api_key": "Nk" * 20,
@@ -4124,6 +4126,25 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + DUMMIES["ksql_history_api_key"]
         + '"\n'
         "SELECT * FROM s EMIT CHANGES;\n",
+        encoding="utf-8",
+    )
+    # --- pig-history (pig-history):
+    # ~/.pig_history
+    # Per Apache Pig's own source (Main.java), the
+    # Grunt shell's history file is .pig_history in
+    # the user's home directory and Pig Latin
+    # statements are saved there, so a connection
+    # string or an API key assignment typed at the
+    # grunt> prompt leaves the credential in
+    # plaintext there.
+    (root / ".pig_history").write_text(
+        'dsn = "postgres://tracefixture:'
+        + DUMMIES["pig_history_uri_password"]
+        + '@db.example.invalid:5432/app"\n'
+        'api_key = "'
+        + DUMMIES["pig_history_api_key"]
+        + '"\n'
+        "customers = LOAD 'customers.txt' USING PigStorage(',');\n",
         encoding="utf-8",
     )
     # --- sqlite-history (sqlite-history):
@@ -8578,6 +8599,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("history.m2", "generic_assignment"),
     (".ksql-history", "database_connection_url"),
     (".ksql-history", "generic_assignment"),
+    (".pig_history", "database_connection_url"),
+    (".pig_history", "generic_assignment"),
     ("sqlite_history", "database_connection_url"),
     ("sqlite_history", "generic_assignment"),
     (".sqlite_history", "database_connection_url"),

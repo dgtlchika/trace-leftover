@@ -11579,6 +11579,37 @@ def iter_ksql_history_targets(home: Path):
         yield candidate
 
 
+def iter_pig_history_targets(home: Path):
+    """Yield the Apache Pig Grunt shell history file.
+
+    Per Apache Pig's own source (apache/pig,
+    src/org/apache/pig/Main.java, verified
+    2026-12-16), the interactive Grunt shell sets
+    its JLine history file to the HISTORYFILE
+    constant ".pig_history" under the user's home
+    directory (System property user.home), and the
+    ASF Jira issue PIG-5159 likewise refers to the
+    pig history file as ~/.pig_history, read on
+    startup and written as commands are entered.
+    Pig Latin statements are saved as entered, so
+    a connection string with an embedded password
+    or an API key assignment typed at the grunt>
+    prompt therefore leaves the credential in
+    plaintext there. No existing target reached
+    that path. A pre-implementation probe
+    confirmed the existing
+    database_connection_url pattern fires on a
+    `dsn = "postgres://user:password@host/db"`
+    line and the generic_assignment pattern fires
+    on an `api_key = "..."` line, while ordinary
+    Pig Latin statements do not fire. Only the
+    documented default location is scanned.
+    """
+    candidate = home / ".pig_history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_sqlite_history_targets(home: Path):
     """Yield the sqlite3 CLI history files.
 
@@ -20458,6 +20489,12 @@ def run(
             targets.extend(ksql_history_files)
         else:
             print("note: ksql history not found, skipped", file=sys.stderr)
+    if only in (None, "pig-history"):
+        pig_history_files = list(iter_pig_history_targets(home))
+        if pig_history_files:
+            targets.extend(pig_history_files)
+        else:
+            print("note: pig history not found, skipped", file=sys.stderr)
     if only in (None, "sqlite-history"):
         sqlite_history_files = list(iter_sqlite_history_targets(home))
         if sqlite_history_files:
@@ -22423,6 +22460,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("hy-history")
     only_argument.choices.append("macaulay2-history")
     only_argument.choices.append("ksql-history")
+    only_argument.choices.append("pig-history")
     only_argument.choices.append("sqlite-history")
     only_argument.choices.append("fish-history")
     only_argument.choices.append("nushell-history")
