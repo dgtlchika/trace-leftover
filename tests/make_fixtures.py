@@ -210,6 +210,8 @@ DUMMIES: dict[str, str] = {
     "rakudo_history_api_key": "Ra" * 20,
     "litecli_history_uri_password": "Lc" * 20,
     "litecli_history_api_key": "La" * 20,
+    "athenacli_history_uri_password": "Ac" * 20,
+    "athenacli_history_api_key": "Ak" * 20,
     "php_history_api_key": "Pk" * 20,
     "node_history_uri_password": "Nd" * 20,
     "node_history_api_key": "Nk" * 20,
@@ -4395,6 +4397,30 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     _perl6_dir.mkdir(parents=True, exist_ok=True)
     (_perl6_dir / "rakudo-history").write_text(
         _rakudo_lines, encoding="utf-8")
+    # --- athenacli-history (athenacli-history):
+    # ~/.athenacli/history
+    # Per athenacli's bundled athenaclirc, the
+    # default history_file is ~/.athenacli/history.
+    # Entered queries are saved there verbatim, so a
+    # connection string or API key typed at the
+    # athenacli prompt leaves the credential in
+    # plaintext there. (The ("history", ...)
+    # EXPECTED pairs are already covered by the
+    # other history targets that use the same file
+    # name.)
+    _athenacli_lines = (
+        "SELECT 'postgres://tracefixture:"
+        + DUMMIES["athenacli_history_uri_password"]
+        + "@db.example.invalid:5432/app';\n"
+        'api_key = "'
+        + DUMMIES["athenacli_history_api_key"]
+        + '"\n'
+        "SELECT 1;\n"
+    )
+    _athenacli_dir = root / ".athenacli"
+    _athenacli_dir.mkdir(parents=True, exist_ok=True)
+    (_athenacli_dir / "history").write_text(
+        _athenacli_lines, encoding="utf-8")
     # --- litecli-history (litecli-history):
     # ~/.config/litecli/history and
     # ~/AppData/Local/dbcli/litecli/history

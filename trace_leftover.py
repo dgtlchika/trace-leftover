@@ -11931,6 +11931,34 @@ def iter_rakudo_history_targets(home: Path):
             yield candidate
 
 
+def iter_athenacli_history_targets(home: Path):
+    """Yield the athenacli command history file.
+
+    Per athenacli's bundled athenaclirc
+    (dbcli/athenacli, verified 2026-12-16 via the
+    GitHub API), the default history_file is
+    ``~/.athenacli/history``. athenacli saves every
+    query entered at its prompt to that file verbatim
+    (prompt_toolkit FileHistory), so a query carrying
+    a credential -- a connection string with an
+    embedded password in a string literal, or an API
+    key assignment pasted into a statement -- leaves
+    the credential in plaintext there. No existing
+    target reached that location. A
+    pre-implementation probe confirmed the existing
+    database_connection_url pattern fires on a
+    connection-string line and the
+    generic_assignment pattern fires on an API key
+    line, while ordinary queries do not fire. Only
+    the documented default location is scanned; a
+    user-configured history_file override is out of
+    scope.
+    """
+    candidate = home / ".athenacli" / "history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_litecli_history_targets(home: Path):
     """Yield the litecli command history files.
 
@@ -20916,6 +20944,12 @@ def run(
             targets.extend(rakudo_history_files)
         else:
             print("note: rakudo history not found, skipped", file=sys.stderr)
+    if only in (None, "athenacli-history"):
+        athenacli_history_files = list(iter_athenacli_history_targets(home))
+        if athenacli_history_files:
+            targets.extend(athenacli_history_files)
+        else:
+            print("note: athenacli history not found, skipped", file=sys.stderr)
     if only in (None, "litecli-history"):
         litecli_history_files = list(iter_litecli_history_targets(home))
         if litecli_history_files:
@@ -22899,6 +22933,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("basex-history")
     only_argument.choices.append("rakudo-history")
     only_argument.choices.append("litecli-history")
+    only_argument.choices.append("athenacli-history")
     only_argument.choices.append("sqlite-history")
     only_argument.choices.append("fish-history")
     only_argument.choices.append("nushell-history")
