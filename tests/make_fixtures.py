@@ -224,6 +224,8 @@ DUMMIES: dict[str, str] = {
     "dbsqlcli_history_api_key": "Dk" * 20,
     "yash_history_uri_password": "Yu" * 20,
     "yash_history_api_key": "Yk" * 20,
+    "typedb_admin_history_uri_password": "Td" * 20,
+    "typedb_admin_history_api_key": "Tk" * 20,
     "csvq_history_uri_password": "Cs" * 20,
     "csvq_history_api_key": "Ck" * 20,
     "limbo_history_uri_password": "Lm" * 20,
@@ -4700,6 +4702,30 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     )
     (root / ".yash_history").write_text(
         _yash_lines, encoding="utf-8")
+    # --- typedb-admin-history (typedb-admin-history):
+    # ~/.typedb_admin_history
+    # Per the TypeDB source (typedb/typedb),
+    # admin/client/repl.rs defines
+    # HISTORY_FILE as .typedb_admin_history,
+    # history_path() joins it to the home
+    # directory, and run_interactive() loads
+    # and saves it with rustyline FileHistory
+    # (auto_add_history true). Entered
+    # commands are saved there as entered, so
+    # a connection string or an API key
+    # assignment typed at the admin prompt
+    # leaves the credential in plaintext there.
+    _typedb_admin_lines = (
+        "connect postgres://tracefixture:"
+        + DUMMIES["typedb_admin_history_uri_password"]
+        + "@db.example.invalid:5432/app\n"
+        'api_key = "'
+        + DUMMIES["typedb_admin_history_api_key"]
+        + '"\n'
+        "server status\n"
+    )
+    (root / ".typedb_admin_history").write_text(
+        _typedb_admin_lines, encoding="utf-8")
     # --- csvq-history (csvq-history):
     # ~/.csvq_history
     # Per the csvq source
@@ -9481,6 +9507,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".bendsql_history", "generic_assignment"),
     (".yash_history", "database_connection_url"),
     (".yash_history", "generic_assignment"),
+    (".typedb_admin_history", "database_connection_url"),
+    (".typedb_admin_history", "generic_assignment"),
     (".csvq_history", "database_connection_url"),
     (".csvq_history", "generic_assignment"),
     (".yacas_history", "database_connection_url"),

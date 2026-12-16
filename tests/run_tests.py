@@ -4549,6 +4549,48 @@ def test_yash_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_typedb_admin_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        lines = (
+            "connect postgres://tracefixture:"
+            + DUMMIES["typedb_admin_history_uri_password"]
+            + "@db.example.invalid:5432/app\n"
+            'api_key = "'
+            + DUMMIES["typedb_admin_history_api_key"]
+            + '"\n'
+            "server status\n"
+        )
+        hist1 = home / ".typedb_admin_history"
+        hist1.write_text(lines, encoding="utf-8")
+        result = run_cli(home, "--only", "typedb-admin-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only typedb-admin-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "database_connection_url"]
+        check("typedb-admin-history detects the connection-string password",
+              result.returncode == 1 and len(matches) == 1
+              and all(m["count"] == 1 for m in matches)
+              and all(Path(f["path"]).name == ".typedb_admin_history" for f in matches))
+        keys = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("typedb-admin-history detects the API key assignment",
+              len(keys) == 1 and all(k["count"] == 1 for k in keys))
+        check("typedb-admin-history values are masked",
+              DUMMIES["typedb_admin_history_uri_password"] not in result.stdout
+              and DUMMIES["typedb_admin_history_api_key"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist1.rename(home / ".typedb_admin_history.broken")
+        broken = run_cli(home, "--only", "typedb-admin-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking typedb-admin-history path removes the expected pairs",
+              (before - after) == {(".typedb_admin_history", "database_connection_url"),
+                                   (".typedb_admin_history", "generic_assignment")})
+        check("breaking typedb-admin-history path makes --only typedb-admin-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_csvq_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -8313,6 +8355,7 @@ def main() -> int:
     test_edgedb_history()
     test_dbsqlcli_history()
     test_yash_history()
+    test_typedb_admin_history()
     test_csvq_history()
     test_limbo_history()
     test_gdasql_history()
