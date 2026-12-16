@@ -216,6 +216,8 @@ DUMMIES: dict[str, str] = {
     "osquery_history_api_key": "Os" * 20,
     "bendsql_history_uri_password": "Bd" * 20,
     "bendsql_history_api_key": "Bs" * 20,
+    "rqlite_history_uri_password": "Rq" * 20,
+    "rqlite_history_api_key": "Rk" * 20,
     "mgconsole_history_uri_password": "Mg" * 20,
     "mgconsole_history_api_key": "Mk" * 20,
     "orientdb_history_uri_password": "Od" * 20,
@@ -4583,6 +4585,28 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     )
     (root / ".bendsql_history").write_text(
         _bendsql_lines, encoding="utf-8")
+    # --- rqlite-history (rqlite-history):
+    # ~/.rqlite_history
+    # Per the rqlite source
+    # (rqlite/rqlite), cmd/rqlite/history/
+    # paths.go sets the history filename to
+    # .rqlite_history and joins it with the
+    # user's home directory. Entered commands
+    # are saved there as entered, so a
+    # connection string or an API key typed
+    # at the rqlite prompt leaves the
+    # credential in plaintext there.
+    _rqlite_lines = (
+        "SELECT 'postgres://tracefixture:"
+        + DUMMIES["rqlite_history_uri_password"]
+        + "@db.example.invalid:5432/app';\n"
+        'api_key = "'
+        + DUMMIES["rqlite_history_api_key"]
+        + '"\n'
+        "SELECT * FROM foo;\n"
+    )
+    (root / ".rqlite_history").write_text(
+        _rqlite_lines, encoding="utf-8")
     # --- mgconsole-history (mgconsole-history):
     # ~/.memgraph/client_history
     # Per the mgconsole source
@@ -8800,6 +8824,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("racket-prefs.rktd", "generic_assignment"),
     (".chezscheme_history", "database_connection_url"),
     (".chezscheme_history", "generic_assignment"),
+    (".rqlite_history", "database_connection_url"),
+    (".rqlite_history", "generic_assignment"),
     ("client_history", "database_connection_url"),
     ("client_history", "generic_assignment"),
     (".orientdb_history", "database_connection_url"),

@@ -12142,6 +12142,36 @@ def iter_bendsql_history_targets(home: Path):
         yield candidate
 
 
+def iter_rqlite_history_targets(home: Path):
+    """Yield the rqlite CLI command history file.
+
+    Per the rqlite source (rqlite/rqlite,
+    verified 2026-12-17 via the GitHub API),
+    cmd/rqlite/history/paths.go sets the history
+    filename to ``".rqlite_history"`` and joins it
+    with the user's home directory, and
+    cmd/rqlite/history/file.go reads the history
+    from and writes it to that file, so entered
+    commands are saved to ``~/.rqlite_history``.
+    Commands are recorded as entered, so a line
+    carrying a credential -- a connection string
+    with an embedded password in a string literal,
+    or an API key assignment pasted into a
+    statement -- leaves the credential in
+    plaintext there. No existing target reached
+    this file. A pre-implementation probe
+    confirmed the existing database_connection_url
+    pattern fires on a connection-string line and
+    the generic_assignment pattern fires on an
+    API key line, while ordinary SQL statements
+    do not fire. Only the documented default home
+    location is scanned.
+    """
+    candidate = home / ".rqlite_history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_mgconsole_history_targets(home: Path):
     """Yield the mgconsole (Memgraph) command history file.
 
@@ -21342,6 +21372,12 @@ def run(
             targets.extend(bendsql_history_files)
         else:
             print("note: bendsql history not found, skipped", file=sys.stderr)
+    if only in (None, "rqlite-history"):
+        rqlite_history_files = list(iter_rqlite_history_targets(home))
+        if rqlite_history_files:
+            targets.extend(rqlite_history_files)
+        else:
+            print("note: rqlite history not found, skipped", file=sys.stderr)
     if only in (None, "mgconsole-history"):
         mgconsole_history_files = list(iter_mgconsole_history_targets(home))
         if mgconsole_history_files:
@@ -23364,6 +23400,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("aws-shell-history")
     only_argument.choices.append("osquery-history")
     only_argument.choices.append("bendsql-history")
+    only_argument.choices.append("rqlite-history")
     only_argument.choices.append("mgconsole-history")
     only_argument.choices.append("orientdb-history")
     only_argument.choices.append("isql-history")

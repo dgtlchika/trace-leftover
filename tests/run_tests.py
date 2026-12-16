@@ -4377,6 +4377,48 @@ def test_bendsql_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_rqlite_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        lines = (
+            "SELECT 'postgres://tracefixture:"
+            + DUMMIES["rqlite_history_uri_password"]
+            + "@db.example.invalid:5432/app';\n"
+            'api_key = "'
+            + DUMMIES["rqlite_history_api_key"]
+            + '"\n'
+            "SELECT * FROM foo;\n"
+        )
+        hist1 = home / ".rqlite_history"
+        hist1.write_text(lines, encoding="utf-8")
+        result = run_cli(home, "--only", "rqlite-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only rqlite-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "database_connection_url"]
+        check("rqlite-history detects the connection-string password",
+              result.returncode == 1 and len(matches) == 1
+              and all(m["count"] == 1 for m in matches)
+              and all(Path(f["path"]).name == ".rqlite_history" for f in matches))
+        keys = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("rqlite-history detects the API key assignment",
+              len(keys) == 1 and all(k["count"] == 1 for k in keys))
+        check("rqlite-history values are masked",
+              DUMMIES["rqlite_history_uri_password"] not in result.stdout
+              and DUMMIES["rqlite_history_api_key"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist1.rename(home / ".rqlite_history.broken")
+        broken = run_cli(home, "--only", "rqlite-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking rqlite-history path removes the expected pairs",
+              (before - after) == {(".rqlite_history", "database_connection_url"),
+                                   (".rqlite_history", "generic_assignment")})
+        check("breaking rqlite-history path makes --only rqlite-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_mgconsole_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -7917,6 +7959,7 @@ def main() -> int:
     test_aws_shell_history()
     test_osquery_history()
     test_bendsql_history()
+    test_rqlite_history()
     test_mgconsole_history()
     test_orientdb_history()
     test_isql_history()
