@@ -218,6 +218,8 @@ DUMMIES: dict[str, str] = {
     "bendsql_history_api_key": "Bs" * 20,
     "nebula_history_uri_password": "Ne" * 20,
     "nebula_history_api_key": "Nk" * 20,
+    "limbo_history_uri_password": "Lm" * 20,
+    "limbo_history_api_key": "Ln" * 20,
     "gdasql_history_uri_password": "Gd" * 20,
     "gdasql_history_api_key": "Gk" * 20,
     "fdbcli_history_uri_password": "Fd" * 20,
@@ -4613,6 +4615,28 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     )
     (root / ".nebula_history").write_text(
         _nebula_lines, encoding="utf-8")
+    # --- limbo-history (limbo-history):
+    # ~/.limbo_history
+    # Per the Turso source
+    # (tursodatabase/turso), cli/main.rs
+    # defines HISTORY_FILE as
+    # HOME_DIR.join(".limbo_history").
+    # Entered commands are saved there as
+    # entered, so a connection string or an
+    # API key typed at the tursodb prompt
+    # leaves the credential in plaintext
+    # there.
+    _limbo_lines = (
+        "SELECT 'postgres://tracefixture:"
+        + DUMMIES["limbo_history_uri_password"]
+        + "@db.example.invalid:5432/app';\n"
+        'api_key = "'
+        + DUMMIES["limbo_history_api_key"]
+        + '"\n'
+        "SELECT 1;\n"
+    )
+    (root / ".limbo_history").write_text(
+        _limbo_lines, encoding="utf-8")
     # --- gdasql-history (gdasql-history):
     # ~/.cache/libgda/gdadsl_history and
     # ~/.gdasql_history
@@ -8911,6 +8935,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".chezscheme_history", "generic_assignment"),
     (".nebula_history", "database_connection_url"),
     (".nebula_history", "generic_assignment"),
+    (".limbo_history", "database_connection_url"),
+    (".limbo_history", "generic_assignment"),
     ("gdadsl_history", "database_connection_url"),
     ("gdadsl_history", "generic_assignment"),
     (".gdasql_history", "database_connection_url"),

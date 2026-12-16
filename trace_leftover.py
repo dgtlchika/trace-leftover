@@ -12175,6 +12175,38 @@ def iter_nebula_history_targets(home: Path):
         yield candidate
 
 
+def iter_limbo_history_targets(home: Path):
+    """Yield the Turso Database shell command history file.
+
+    Per the Turso source (tursodatabase/turso,
+    verified 2026-12-17 via the GitHub API),
+    cli/main.rs defines HISTORY_FILE as
+    HOME_DIR.join(".limbo_history"), and the
+    official Turso CLI documentation says
+    command history is saved automatically to
+    ``~/.limbo_history``, so commands entered
+    at the tursodb prompt are saved to
+    ``~/.limbo_history``. Commands are recorded
+    as entered, so a line carrying a credential
+    -- a connection string with an embedded
+    password in a string literal, or an API key
+    assignment pasted at the prompt -- leaves
+    the credential in plaintext there. No
+    existing target reached this file. A
+    pre-implementation probe confirmed the
+    existing database_connection_url pattern
+    fires on a connection-string line and the
+    generic_assignment pattern fires on an API
+    key line, while ordinary SQL (SELECT 1;)
+    and shell commands (.tables) do not fire.
+    Only the documented default home location
+    is scanned.
+    """
+    candidate = home / ".limbo_history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_gdasql_history_targets(home: Path):
     """Yield the libgda gda-sql console history files.
 
@@ -21496,6 +21528,12 @@ def run(
             targets.extend(nebula_history_files)
         else:
             print("note: nebula history not found, skipped", file=sys.stderr)
+    if only in (None, "limbo-history"):
+        limbo_history_files = list(iter_limbo_history_targets(home))
+        if limbo_history_files:
+            targets.extend(limbo_history_files)
+        else:
+            print("note: Turso shell history not found, skipped", file=sys.stderr)
     if only in (None, "gdasql-history"):
         gdasql_history_files = list(iter_gdasql_history_targets(home))
         if gdasql_history_files:
@@ -23537,6 +23575,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("osquery-history")
     only_argument.choices.append("bendsql-history")
     only_argument.choices.append("nebula-history")
+    only_argument.choices.append("limbo-history")
     only_argument.choices.append("gdasql-history")
     only_argument.choices.append("fdbcli-history")
     only_argument.choices.append("rqlite-history")

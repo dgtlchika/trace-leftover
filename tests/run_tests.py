@@ -4419,6 +4419,48 @@ def test_nebula_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_limbo_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        lines = (
+            "SELECT 'postgres://tracefixture:"
+            + DUMMIES["limbo_history_uri_password"]
+            + "@db.example.invalid:5432/app';\n"
+            'api_key = "'
+            + DUMMIES["limbo_history_api_key"]
+            + '"\n'
+            "SELECT 1;\n"
+        )
+        hist1 = home / ".limbo_history"
+        hist1.write_text(lines, encoding="utf-8")
+        result = run_cli(home, "--only", "limbo-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only limbo-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "database_connection_url"]
+        check("limbo-history detects the connection-string password",
+              result.returncode == 1 and len(matches) == 1
+              and all(m["count"] == 1 for m in matches)
+              and all(Path(f["path"]).name == ".limbo_history" for f in matches))
+        keys = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("limbo-history detects the API key assignment",
+              len(keys) == 1 and all(k["count"] == 1 for k in keys))
+        check("limbo-history values are masked",
+              DUMMIES["limbo_history_uri_password"] not in result.stdout
+              and DUMMIES["limbo_history_api_key"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist1.rename(home / ".limbo_history.broken")
+        broken = run_cli(home, "--only", "limbo-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking limbo-history path removes the expected pairs",
+              (before - after) == {(".limbo_history", "database_connection_url"),
+                                   (".limbo_history", "generic_assignment")})
+        check("breaking limbo-history path makes --only limbo-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_gdasql_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -8096,6 +8138,7 @@ def main() -> int:
     test_osquery_history()
     test_bendsql_history()
     test_nebula_history()
+    test_limbo_history()
     test_gdasql_history()
     test_fdbcli_history()
     test_rqlite_history()
