@@ -208,6 +208,8 @@ DUMMIES: dict[str, str] = {
     "basex_history_api_key": "Bk" * 20,
     "rakudo_history_uri_password": "Rk" * 20,
     "rakudo_history_api_key": "Ra" * 20,
+    "litecli_history_uri_password": "Lc" * 20,
+    "litecli_history_api_key": "La" * 20,
     "php_history_api_key": "Pk" * 20,
     "node_history_uri_password": "Nd" * 20,
     "node_history_api_key": "Nk" * 20,
@@ -4393,6 +4395,35 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     _perl6_dir.mkdir(parents=True, exist_ok=True)
     (_perl6_dir / "rakudo-history").write_text(
         _rakudo_lines, encoding="utf-8")
+    # --- litecli-history (litecli-history):
+    # ~/.config/litecli/history and
+    # ~/AppData/Local/dbcli/litecli/history
+    # Per litecli's bundled liteclirc and config.py,
+    # history_file = default resolves to
+    # config_location() + "history". Entered queries
+    # are saved there verbatim, so a connection string
+    # or API key typed at the litecli prompt leaves
+    # the credential in plaintext there. (The
+    # ("history", ...) EXPECTED pairs are already
+    # covered by the other history targets that use
+    # the same file name.)
+    _litecli_lines = (
+        "SELECT 'postgres://tracefixture:"
+        + DUMMIES["litecli_history_uri_password"]
+        + "@db.example.invalid:5432/app';\n"
+        'api_key = "'
+        + DUMMIES["litecli_history_api_key"]
+        + '"\n'
+        "SELECT 1;\n"
+    )
+    _litecli_dir = root / ".config" / "litecli"
+    _litecli_dir.mkdir(parents=True, exist_ok=True)
+    (_litecli_dir / "history").write_text(
+        _litecli_lines, encoding="utf-8")
+    _litecli_win_dir = root / "AppData" / "Local" / "dbcli" / "litecli"
+    _litecli_win_dir.mkdir(parents=True, exist_ok=True)
+    (_litecli_win_dir / "history").write_text(
+        _litecli_lines, encoding="utf-8")
     # --- sqlite-history (sqlite-history):
     # ~/.local/state/sqlite_history and ~/.sqlite_history
     # Per the sqlite3(1) man page's HISTORY FILE

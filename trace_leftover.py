@@ -11931,6 +11931,39 @@ def iter_rakudo_history_targets(home: Path):
             yield candidate
 
 
+def iter_litecli_history_targets(home: Path):
+    """Yield the litecli command history files.
+
+    Per litecli's bundled liteclirc and config.py
+    (dbcli/litecli, verified 2026-12-16 via the
+    GitHub API), ``history_file = default`` resolves
+    to ``config_location() + "history"``:
+    ~/.config/litecli/history on Unix (config_location
+    honours $XDG_CONFIG_HOME, whose own default is
+    ~/.config) and
+    %USERPROFILE%\\AppData\\Local\\dbcli\\litecli\\history
+    on Windows. litecli saves every query entered at
+    its prompt to that file verbatim (prompt_toolkit
+    FileHistory), so a query carrying a credential --
+    a connection string with an embedded password in
+    a string literal, or an API key assignment pasted
+    into a statement -- leaves the credential in
+    plaintext there. No existing target reached
+    either location. A pre-implementation probe
+    confirmed the existing database_connection_url
+    pattern fires on a connection-string line and
+    the generic_assignment pattern fires on an API
+    key line, while ordinary queries do not fire.
+    Only the documented default locations are
+    scanned; a user-configured history_file override
+    is out of scope.
+    """
+    for candidate in (home / ".config" / "litecli" / "history",
+                      home / "AppData" / "Local" / "dbcli" / "litecli" / "history"):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_sqlite_history_targets(home: Path):
     """Yield the sqlite3 CLI history files.
 
@@ -20883,6 +20916,12 @@ def run(
             targets.extend(rakudo_history_files)
         else:
             print("note: rakudo history not found, skipped", file=sys.stderr)
+    if only in (None, "litecli-history"):
+        litecli_history_files = list(iter_litecli_history_targets(home))
+        if litecli_history_files:
+            targets.extend(litecli_history_files)
+        else:
+            print("note: litecli history not found, skipped", file=sys.stderr)
     if only in (None, "sqlite-history"):
         sqlite_history_files = list(iter_sqlite_history_targets(home))
         if sqlite_history_files:
@@ -22859,6 +22898,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("ion-history")
     only_argument.choices.append("basex-history")
     only_argument.choices.append("rakudo-history")
+    only_argument.choices.append("litecli-history")
     only_argument.choices.append("sqlite-history")
     only_argument.choices.append("fish-history")
     only_argument.choices.append("nushell-history")
