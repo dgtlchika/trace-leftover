@@ -12175,6 +12175,41 @@ def iter_nebula_history_targets(home: Path):
         yield candidate
 
 
+def iter_fdbcli_history_targets(home: Path):
+    """Yield the FoundationDB fdbcli command history file.
+
+    Per the FoundationDB source
+    (apple/foundationdb, verified 2026-12-17
+    via the GitHub API), fdbcli/fdbcli.cpp
+    builds the history file path as
+    joinPath(getUserHomeDirectory(),
+    ".fdbcli_history") and loads it on startup
+    and saves it on exit with linenoise (the
+    --no-history option disables both), so
+    commands entered at the fdb> prompt are
+    saved to ``~/.fdbcli_history``. Only lines
+    containing writemode, expensive_data_check
+    or unlock are withheld from the history;
+    every other line is recorded as entered, so
+    a line carrying a credential -- a value
+    holding a connection string with an embedded
+    password, or an API key assignment pasted
+    at the prompt -- leaves the credential in
+    plaintext there. No existing target reached
+    this file. A pre-implementation probe
+    confirmed the existing
+    database_connection_url pattern fires on a
+    connection-string line and the
+    generic_assignment pattern fires on an API
+    key line, while ordinary fdbcli commands
+    (status, get) do not fire. Only the
+    documented default home location is scanned.
+    """
+    candidate = home / ".fdbcli_history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_rqlite_history_targets(home: Path):
     """Yield the rqlite CLI command history file.
 
@@ -21411,6 +21446,12 @@ def run(
             targets.extend(nebula_history_files)
         else:
             print("note: nebula history not found, skipped", file=sys.stderr)
+    if only in (None, "fdbcli-history"):
+        fdbcli_history_files = list(iter_fdbcli_history_targets(home))
+        if fdbcli_history_files:
+            targets.extend(fdbcli_history_files)
+        else:
+            print("note: fdbcli history not found, skipped", file=sys.stderr)
     if only in (None, "rqlite-history"):
         rqlite_history_files = list(iter_rqlite_history_targets(home))
         if rqlite_history_files:
@@ -23440,6 +23481,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("osquery-history")
     only_argument.choices.append("bendsql-history")
     only_argument.choices.append("nebula-history")
+    only_argument.choices.append("fdbcli-history")
     only_argument.choices.append("rqlite-history")
     only_argument.choices.append("mgconsole-history")
     only_argument.choices.append("orientdb-history")

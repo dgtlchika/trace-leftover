@@ -218,6 +218,8 @@ DUMMIES: dict[str, str] = {
     "bendsql_history_api_key": "Bs" * 20,
     "nebula_history_uri_password": "Ne" * 20,
     "nebula_history_api_key": "Nk" * 20,
+    "fdbcli_history_uri_password": "Fd" * 20,
+    "fdbcli_history_api_key": "Fk" * 20,
     "rqlite_history_uri_password": "Rq" * 20,
     "rqlite_history_api_key": "Rk" * 20,
     "mgconsole_history_uri_password": "Mg" * 20,
@@ -4609,6 +4611,29 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     )
     (root / ".nebula_history").write_text(
         _nebula_lines, encoding="utf-8")
+    # --- fdbcli-history (fdbcli-history):
+    # ~/.fdbcli_history
+    # Per the FoundationDB source
+    # (apple/foundationdb), fdbcli/fdbcli.cpp
+    # builds the history file path as
+    # joinPath(getUserHomeDirectory(),
+    # ".fdbcli_history") and loads / saves
+    # it with linenoise. Entered commands
+    # are saved there as entered, so a
+    # connection string or an API key typed
+    # at the fdb> prompt leaves the
+    # credential in plaintext there.
+    _fdbcli_lines = (
+        "set app_config 'postgres://tracefixture:"
+        + DUMMIES["fdbcli_history_uri_password"]
+        + "@db.example.invalid:5432/app';\n"
+        'api_key = "'
+        + DUMMIES["fdbcli_history_api_key"]
+        + '"\n'
+        "status\n"
+    )
+    (root / ".fdbcli_history").write_text(
+        _fdbcli_lines, encoding="utf-8")
     # --- rqlite-history (rqlite-history):
     # ~/.rqlite_history
     # Per the rqlite source
@@ -8850,6 +8875,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".chezscheme_history", "generic_assignment"),
     (".nebula_history", "database_connection_url"),
     (".nebula_history", "generic_assignment"),
+    (".fdbcli_history", "database_connection_url"),
+    (".fdbcli_history", "generic_assignment"),
     (".rqlite_history", "database_connection_url"),
     (".rqlite_history", "generic_assignment"),
     ("client_history", "database_connection_url"),
