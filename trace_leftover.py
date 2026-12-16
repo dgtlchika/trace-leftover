@@ -11676,6 +11676,33 @@ def iter_numbat_history_targets(home: Path):
             yield candidate
 
 
+def iter_idris_history_targets(home: Path):
+    """Yield the Idris (1.x) REPL history file.
+
+    Per the Idris changelog (the idris package on
+    Hackage, verified 2026-12-16), the REPL stores
+    a command history in ~/.idris/repl/history.
+    Input lines are saved as entered, so a
+    connection string with an embedded password or
+    an API key assignment typed at the Idris prompt
+    therefore leaves the credential in plaintext
+    there. No existing target reached that path
+    (Idris 2's REPL has no persistent history of
+    its own, per its FAQ; this target is the
+    original Idris layout). A pre-implementation
+    probe confirmed the existing
+    database_connection_url pattern fires on a
+    `dsn = "postgres://user:password@host/db"`
+    line and the generic_assignment pattern fires
+    on an `api_key = "..."` line, while ordinary
+    Idris input does not fire. Only the documented
+    default location is scanned.
+    """
+    candidate = home / ".idris" / "repl" / "history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_sqlite_history_targets(home: Path):
     """Yield the sqlite3 CLI history files.
 
@@ -20580,6 +20607,12 @@ def run(
             targets.extend(numbat_history_files)
         else:
             print("note: numbat history not found, skipped", file=sys.stderr)
+    if only in (None, "idris-history"):
+        idris_history_files = list(iter_idris_history_targets(home))
+        if idris_history_files:
+            targets.extend(idris_history_files)
+        else:
+            print("note: idris history not found, skipped", file=sys.stderr)
     if only in (None, "sqlite-history"):
         sqlite_history_files = list(iter_sqlite_history_targets(home))
         if sqlite_history_files:
@@ -22548,6 +22581,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("pig-history")
     only_argument.choices.append("singular-history")
     only_argument.choices.append("numbat-history")
+    only_argument.choices.append("idris-history")
     only_argument.choices.append("sqlite-history")
     only_argument.choices.append("fish-history")
     only_argument.choices.append("nushell-history")

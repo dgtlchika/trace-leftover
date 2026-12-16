@@ -192,6 +192,8 @@ DUMMIES: dict[str, str] = {
     "singular_history_api_key": "Sa" * 20,
     "numbat_history_uri_password": "Nb" * 20,
     "numbat_history_api_key": "Na" * 20,
+    "idris_history_uri_password": "Id" * 20,
+    "idris_history_api_key": "Ia" * 20,
     "php_history_api_key": "Pk" * 20,
     "node_history_uri_password": "Nd" * 20,
     "node_history_api_key": "Nk" * 20,
@@ -4188,6 +4190,27 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + DUMMIES["numbat_history_api_key"]
         + '"\n'
         "2 meter -> centimeter\n",
+        encoding="utf-8",
+    )
+    # --- idris-history (idris-history):
+    # ~/.idris/repl/history
+    # Per the Idris changelog (idris package on
+    # Hackage), the REPL stores a command history
+    # in ~/.idris/repl/history and entered lines
+    # are saved there, so a connection string or
+    # an API key assignment typed at the Idris
+    # prompt leaves the credential in plaintext
+    # there. (The ("history", ...) EXPECTED pairs
+    # already exist from numbat-history.)
+    (root / ".idris" / "repl").mkdir(parents=True, exist_ok=True)
+    (root / ".idris" / "repl" / "history").write_text(
+        'dsn = "postgres://tracefixture:'
+        + DUMMIES["idris_history_uri_password"]
+        + '@db.example.invalid:5432/app"\n'
+        'api_key = "'
+        + DUMMIES["idris_history_api_key"]
+        + '"\n'
+        ":t plus\n",
         encoding="utf-8",
     )
     # --- sqlite-history (sqlite-history):
