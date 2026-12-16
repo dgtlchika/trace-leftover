@@ -188,6 +188,8 @@ DUMMIES: dict[str, str] = {
     "ksql_history_api_key": "Ka" * 20,
     "pig_history_uri_password": "Pg" * 20,
     "pig_history_api_key": "Pa" * 20,
+    "singular_history_uri_password": "Sg" * 20,
+    "singular_history_api_key": "Sa" * 20,
     "php_history_api_key": "Pk" * 20,
     "node_history_uri_password": "Nd" * 20,
     "node_history_api_key": "Nk" * 20,
@@ -4145,6 +4147,25 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + DUMMIES["pig_history_api_key"]
         + '"\n'
         "customers = LOAD 'customers.txt' USING PigStorage(',');\n",
+        encoding="utf-8",
+    )
+    # --- singular-history (singular-history):
+    # ~/.singularhistory
+    # Per the Singular manual (3.1.5), the default
+    # cross-session input history file is
+    # .singularhistory in the user's home directory
+    # and input lines are saved there, so a
+    # connection string or an API key assignment
+    # typed at the Singular prompt leaves the
+    # credential in plaintext there.
+    (root / ".singularhistory").write_text(
+        'dsn = "postgres://tracefixture:'
+        + DUMMIES["singular_history_uri_password"]
+        + '@db.example.invalid:5432/app"\n'
+        'api_key = "'
+        + DUMMIES["singular_history_api_key"]
+        + '"\n'
+        "ring r = 0, (x,y), dp;\n",
         encoding="utf-8",
     )
     # --- sqlite-history (sqlite-history):
@@ -8601,6 +8622,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".ksql-history", "generic_assignment"),
     (".pig_history", "database_connection_url"),
     (".pig_history", "generic_assignment"),
+    (".singularhistory", "database_connection_url"),
+    (".singularhistory", "generic_assignment"),
     ("sqlite_history", "database_connection_url"),
     ("sqlite_history", "generic_assignment"),
     (".sqlite_history", "database_connection_url"),

@@ -11610,6 +11610,35 @@ def iter_pig_history_targets(home: Path):
         yield candidate
 
 
+def iter_singular_history_targets(home: Path):
+    """Yield the Singular computer algebra system history file.
+
+    Per the Singular manual (section 3.1.5,
+    "Editing input", verified 2026-12-16), when
+    Singular can load the GNU Readline library the
+    input history is stored across sessions using
+    the file given in the environment variable
+    SINGULARHIST, and if SINGULARHIST is not set
+    ".singularhistory" is used (the default file in
+    the user's home directory). Input lines are
+    saved as entered, so a connection string with
+    an embedded password or an API key assignment
+    typed at the Singular prompt therefore leaves
+    the credential in plaintext there. No existing
+    target reached that path. A pre-implementation
+    probe confirmed the existing
+    database_connection_url pattern fires on a
+    `dsn = "postgres://user:password@host/db"`
+    line and the generic_assignment pattern fires
+    on an `api_key = "..."` line, while ordinary
+    Singular statements do not fire. Only the
+    documented default location is scanned.
+    """
+    candidate = home / ".singularhistory"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_sqlite_history_targets(home: Path):
     """Yield the sqlite3 CLI history files.
 
@@ -20495,6 +20524,12 @@ def run(
             targets.extend(pig_history_files)
         else:
             print("note: pig history not found, skipped", file=sys.stderr)
+    if only in (None, "singular-history"):
+        singular_history_files = list(iter_singular_history_targets(home))
+        if singular_history_files:
+            targets.extend(singular_history_files)
+        else:
+            print("note: singular history not found, skipped", file=sys.stderr)
     if only in (None, "sqlite-history"):
         sqlite_history_files = list(iter_sqlite_history_targets(home))
         if sqlite_history_files:
@@ -22461,6 +22496,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("macaulay2-history")
     only_argument.choices.append("ksql-history")
     only_argument.choices.append("pig-history")
+    only_argument.choices.append("singular-history")
     only_argument.choices.append("sqlite-history")
     only_argument.choices.append("fish-history")
     only_argument.choices.append("nushell-history")
