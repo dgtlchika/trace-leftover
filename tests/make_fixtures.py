@@ -214,6 +214,8 @@ DUMMIES: dict[str, str] = {
     "aws_shell_history_api_key": "Aw" * 20,
     "osquery_history_uri_password": "Oq" * 20,
     "osquery_history_api_key": "Os" * 20,
+    "bendsql_history_uri_password": "Bd" * 20,
+    "bendsql_history_api_key": "Bs" * 20,
     "athenacli_history_uri_password": "Ac" * 20,
     "athenacli_history_api_key": "Ak" * 20,
     "vcli_history_uri_password": "Vc" * 20,
@@ -4549,6 +4551,28 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     _osquery_dir.mkdir(parents=True, exist_ok=True)
     (_osquery_dir / ".history").write_text(
         _osquery_lines, encoding="utf-8")
+    # --- bendsql-history (bendsql-history):
+    # ~/.bendsql_history
+    # Per bendsql's source (databendlabs/
+    # bendsql), cli/src/session.rs
+    # get_history_path() builds the history
+    # path as {HOME}/.bendsql_history, and
+    # cli/src/config.rs defaults save_history
+    # to true. Statements are saved there as
+    # entered, so a connection string or an API
+    # key typed at the bendsql prompt leaves
+    # the credential in plaintext there.
+    _bendsql_lines = (
+        "SELECT 'postgres://tracefixture:"
+        + DUMMIES["bendsql_history_uri_password"]
+        + "@db.example.invalid:5432/app';\n"
+        'api_key = "'
+        + DUMMIES["bendsql_history_api_key"]
+        + '"\n'
+        "SELECT number FROM numbers(3);\n"
+    )
+    (root / ".bendsql_history").write_text(
+        _bendsql_lines, encoding="utf-8")
     # --- athenacli-history (athenacli-history):
     # ~/.athenacli/history
     # Per athenacli's bundled athenaclirc, the
@@ -9070,6 +9094,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("rl_history", "generic_assignment"),
     (".sqsh_history", "database_connection_url"),
     (".sqsh_history", "generic_assignment"),
+    (".bendsql_history", "database_connection_url"),
+    (".bendsql_history", "generic_assignment"),
     (".yacas_history", "database_connection_url"),
     (".yacas_history", "generic_assignment"),
     ("qalc.history", "database_connection_url"),
