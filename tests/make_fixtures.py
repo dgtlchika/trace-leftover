@@ -216,6 +216,8 @@ DUMMIES: dict[str, str] = {
     "osquery_history_api_key": "Os" * 20,
     "bendsql_history_uri_password": "Bd" * 20,
     "bendsql_history_api_key": "Bs" * 20,
+    "kuzu_history_uri_password": "Kz" * 20,
+    "kuzu_history_api_key": "Ku" * 20,
     "athenacli_history_uri_password": "Ac" * 20,
     "athenacli_history_api_key": "Ak" * 20,
     "vcli_history_uri_password": "Vc" * 20,
@@ -4573,6 +4575,33 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     )
     (root / ".bendsql_history").write_text(
         _bendsql_lines, encoding="utf-8")
+    # --- kuzu-history (kuzu-history):
+    # ~/.kuzu/history.txt
+    # Per Kuzu's source (kuzudb/kuzu),
+    # tools/shell/shell_runner.cpp sets the
+    # history file name to history.txt and
+    # resolves the default history path to
+    # {HOME}/.kuzu/history.txt. Entered
+    # commands are saved there as entered, so
+    # a connection string or an API key typed
+    # at the Kuzu shell prompt leaves the
+    # credential in plaintext there. (The
+    # ("history.txt", ...) EXPECTED pairs are
+    # already covered by the other history
+    # targets that use the same file name.)
+    _kuzu_lines = (
+        "SELECT 'postgres://tracefixture:"
+        + DUMMIES["kuzu_history_uri_password"]
+        + "@db.example.invalid:5432/app';\n"
+        'api_key = "'
+        + DUMMIES["kuzu_history_api_key"]
+        + '"\n'
+        "MATCH (n) RETURN n;\n"
+    )
+    _kuzu_dir = root / ".kuzu"
+    _kuzu_dir.mkdir(parents=True, exist_ok=True)
+    (_kuzu_dir / "history.txt").write_text(
+        _kuzu_lines, encoding="utf-8")
     # --- athenacli-history (athenacli-history):
     # ~/.athenacli/history
     # Per athenacli's bundled athenaclirc, the
