@@ -12713,6 +12713,43 @@ def iter_kuzu_history_targets(home: Path):
         yield candidate
 
 
+def iter_ladybug_history_targets(home: Path):
+    """Yield the LadybugDB shell command history file.
+
+    Per LadybugDB's source (ladybugdb/ladybug,
+    verified 2026-12-17 via the GitHub API),
+    tools/shell/shell_runner.cpp sets the history
+    file name to ``history.txt`` and, when no
+    history path flag is given and no
+    ``history.txt`` exists in the current
+    directory, resolves the history path to
+    ``{HOME}/.lbdb/history.txt`` (creating the
+    directory), where the linenoise-based shell
+    loads and saves the entered commands.
+    Commands are recorded as entered, so a
+    statement carrying a credential -- a
+    connection string with an embedded password
+    in a string literal, or an API key assignment
+    pasted into a statement -- leaves the
+    credential in plaintext there. No existing
+    target reached this file (the kuzu-history
+    target scans the distinct ``~/.kuzu``
+    location of the upstream Kuzu shell). A
+    pre-implementation probe confirmed the
+    existing database_connection_url pattern
+    fires on a connection-string line and the
+    generic_assignment pattern fires on an API
+    key line, while ordinary Cypher statements
+    do not fire. Only the documented default
+    home location is scanned; a history.txt in
+    the current working directory is a working
+    file, not a home leftover.
+    """
+    candidate = home / ".lbdb" / "history.txt"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_athenacli_history_targets(home: Path):
     """Yield the athenacli command history file.
 
@@ -21864,6 +21901,12 @@ def run(
             targets.extend(taos_history_files)
         else:
             print("note: taos history not found, skipped", file=sys.stderr)
+    if only in (None, "ladybug-history"):
+        ladybug_history_files = list(iter_ladybug_history_targets(home))
+        if ladybug_history_files:
+            targets.extend(ladybug_history_files)
+        else:
+            print("note: ladybug history not found, skipped", file=sys.stderr)
     if only in (None, "kuzu-history"):
         kuzu_history_files = list(iter_kuzu_history_targets(home))
         if kuzu_history_files:
@@ -23878,6 +23921,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("orientdb-history")
     only_argument.choices.append("isql-history")
     only_argument.choices.append("taos-history")
+    only_argument.choices.append("ladybug-history")
     only_argument.choices.append("kuzu-history")
     only_argument.choices.append("athenacli-history")
     only_argument.choices.append("vcli-history")

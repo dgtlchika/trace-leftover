@@ -248,6 +248,8 @@ DUMMIES: dict[str, str] = {
     "isql_history_api_key": "Ik" * 20,
     "taos_history_uri_password": "Ts" * 20,
     "taos_history_api_key": "Ta" * 20,
+    "ladybug_history_uri_password": "Lb" * 20,
+    "ladybug_history_api_key": "Lk" * 20,
     "kuzu_history_uri_password": "Kz" * 20,
     "kuzu_history_api_key": "Ku" * 20,
     "athenacli_history_uri_password": "Ac" * 20,
@@ -5021,6 +5023,34 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     _kuzu_dir.mkdir(parents=True, exist_ok=True)
     (_kuzu_dir / "history.txt").write_text(
         _kuzu_lines, encoding="utf-8")
+    # --- ladybug-history (ladybug-history):
+    # ~/.lbdb/history.txt
+    # Per LadybugDB's source
+    # (ladybugdb/ladybug),
+    # tools/shell/shell_runner.cpp sets the
+    # history file name to history.txt and
+    # resolves the default history path to
+    # {HOME}/.lbdb/history.txt. Entered
+    # commands are saved there as entered, so
+    # a connection string or an API key typed
+    # at the Ladybug shell prompt leaves the
+    # credential in plaintext there. (The
+    # ("history.txt", ...) EXPECTED pairs are
+    # already covered by the other history
+    # targets that use the same file name.)
+    _ladybug_lines = (
+        "SELECT 'postgres://tracefixture:"
+        + DUMMIES["ladybug_history_uri_password"]
+        + "@db.example.invalid:5432/app';\n"
+        'api_key = "'
+        + DUMMIES["ladybug_history_api_key"]
+        + '"\n'
+        "MATCH (n) RETURN n;\n"
+    )
+    _ladybug_dir = root / ".lbdb"
+    _ladybug_dir.mkdir(parents=True, exist_ok=True)
+    (_ladybug_dir / "history.txt").write_text(
+        _ladybug_lines, encoding="utf-8")
     # --- athenacli-history (athenacli-history):
     # ~/.athenacli/history
     # Per athenacli's bundled athenaclirc, the
