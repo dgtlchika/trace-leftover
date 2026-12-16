@@ -216,6 +216,8 @@ DUMMIES: dict[str, str] = {
     "osquery_history_api_key": "Os" * 20,
     "bendsql_history_uri_password": "Bd" * 20,
     "bendsql_history_api_key": "Bs" * 20,
+    "orientdb_history_uri_password": "Od" * 20,
+    "orientdb_history_api_key": "Ok" * 20,
     "isql_history_uri_password": "Is" * 20,
     "isql_history_api_key": "Ik" * 20,
     "taos_history_uri_password": "Ts" * 20,
@@ -4579,6 +4581,26 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     )
     (root / ".bendsql_history").write_text(
         _bendsql_lines, encoding="utf-8")
+    # --- orientdb-history (orientdb-history):
+    # ~/.orientdb_history
+    # Per the OrientDB source
+    # (orientechnologies/orientdb),
+    # TTYConsoleReader.java defines HISTORY_FILE_NAME
+    # as ".orientdb_history", so the console saves
+    # entered commands there. A connection string
+    # or an API key typed at the console prompt leaves
+    # the credential in plaintext there.
+    _orientdb_lines = (
+        "SELECT 'postgres://tracefixture:"
+        + DUMMIES["orientdb_history_uri_password"]
+        + "@db.example.invalid:5432/app';\n"
+        'api_key = "'
+        + DUMMIES["orientdb_history_api_key"]
+        + '"\n'
+        "SELECT * FROM Person;\n"
+    )
+    (root / ".orientdb_history").write_text(
+        _orientdb_lines, encoding="utf-8")
     # --- isql-history (isql-history):
     # ~/.isql_history
     # Per the unixODBC source (lurcher/unixODBC),
@@ -8752,6 +8774,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("racket-prefs.rktd", "generic_assignment"),
     (".chezscheme_history", "database_connection_url"),
     (".chezscheme_history", "generic_assignment"),
+    (".orientdb_history", "database_connection_url"),
+    (".orientdb_history", "generic_assignment"),
     (".isql_history", "database_connection_url"),
     (".isql_history", "generic_assignment"),
     (".taos_history", "database_connection_url"),
