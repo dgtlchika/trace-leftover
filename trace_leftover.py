@@ -11736,6 +11736,34 @@ def iter_gore_history_targets(home: Path):
             yield candidate
 
 
+def iter_gambit_history_targets(home: Path):
+    """Yield the Gambit Scheme (gsi) REPL history file.
+
+    Per Gambit's own source (lib/_repl.scm, verified
+    2026-12-16 via the gambit/gambit repository), the
+    REPL resolves its history path as
+    (in-homedir ".gambit_history"), i.e.
+    ~/.gambit_history, and reads its saved input
+    history from there. Input lines are saved as
+    entered, so a connection string with an embedded
+    password or an API key assignment typed at the
+    gsi prompt therefore leaves the credential in
+    plaintext there. No existing target reached
+    ~/.gambit_history. A pre-implementation probe
+    confirmed the existing database_connection_url
+    pattern fires on a connection-string line (both
+    the `dsn = "..."` form and the Scheme
+    `(define dsn "...")` form) and the
+    generic_assignment pattern fires on an
+    `api_key = "..."` line, while ordinary Scheme
+    input does not fire. Only the documented default
+    location is scanned.
+    """
+    candidate = home / ".gambit_history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_sqlite_history_targets(home: Path):
     """Yield the sqlite3 CLI history files.
 
@@ -20652,6 +20680,12 @@ def run(
             targets.extend(gore_history_files)
         else:
             print("note: gore history not found, skipped", file=sys.stderr)
+    if only in (None, "gambit-history"):
+        gambit_history_files = list(iter_gambit_history_targets(home))
+        if gambit_history_files:
+            targets.extend(gambit_history_files)
+        else:
+            print("note: gambit history not found, skipped", file=sys.stderr)
     if only in (None, "sqlite-history"):
         sqlite_history_files = list(iter_sqlite_history_targets(home))
         if sqlite_history_files:
@@ -22622,6 +22656,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("numbat-history")
     only_argument.choices.append("idris-history")
     only_argument.choices.append("gore-history")
+    only_argument.choices.append("gambit-history")
     only_argument.choices.append("sqlite-history")
     only_argument.choices.append("fish-history")
     only_argument.choices.append("nushell-history")

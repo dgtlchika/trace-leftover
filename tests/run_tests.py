@@ -3781,6 +3781,47 @@ def test_gore_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_gambit_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        hist = home / ".gambit_history"
+        hist.write_text(
+            'dsn = "postgres://tracefixture:'
+            + DUMMIES["gambit_history_uri_password"]
+            + '@db.example.invalid:5432/app"\n'
+            'api_key = "'
+            + DUMMIES["gambit_history_api_key"]
+            + '"\n'
+            '(+ 1 2)\n',
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "gambit-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only gambit-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "database_connection_url"]
+        check("gambit-history detects the connection-string password", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == ".gambit_history" for f in matches))
+        keys = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("gambit-history detects the API key assignment",
+              len(keys) == 1 and keys[0]["count"] == 1)
+        check("gambit-history values are masked",
+              DUMMIES["gambit_history_uri_password"] not in result.stdout
+              and DUMMIES["gambit_history_api_key"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(home / ".gambit_history.broken")
+        broken = run_cli(home, "--only", "gambit-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking gambit-history path removes the expected pairs",
+              (before - after) == {(".gambit_history", "database_connection_url"),
+                                   (".gambit_history", "generic_assignment")})
+        check("breaking gambit-history path makes --only gambit-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_sqlite_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -7001,6 +7042,7 @@ def main() -> int:
     test_numbat_history()
     test_idris_history()
     test_gore_history()
+    test_gambit_history()
     test_sqlite_history()
     test_fish_history()
     test_nushell_history()

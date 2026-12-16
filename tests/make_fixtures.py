@@ -196,6 +196,8 @@ DUMMIES: dict[str, str] = {
     "idris_history_api_key": "Ia" * 20,
     "gore_history_uri_password": "Go" * 20,
     "gore_history_api_key": "Gk" * 20,
+    "gambit_history_uri_password": "Gb" * 20,
+    "gambit_history_api_key": "Ga" * 20,
     "php_history_api_key": "Pk" * 20,
     "node_history_uri_password": "Nd" * 20,
     "node_history_api_key": "Nk" * 20,
@@ -4236,6 +4238,25 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + DUMMIES["gore_history_api_key"]
         + '"\n'
         'fmt.Println("hello")\n',
+        encoding="utf-8",
+    )
+    # --- gambit-history (gambit-history):
+    # ~/.gambit_history
+    # Per Gambit's own source (lib/_repl.scm),
+    # the REPL history path is
+    # (in-homedir ".gambit_history"); entered
+    # lines are saved there, so a connection
+    # string or an API key assignment typed at
+    # the gsi prompt leaves the credential in
+    # plaintext there.
+    (root / ".gambit_history").write_text(
+        'dsn = "postgres://tracefixture:'
+        + DUMMIES["gambit_history_uri_password"]
+        + '@db.example.invalid:5432/app"\n'
+        'api_key = "'
+        + DUMMIES["gambit_history_api_key"]
+        + '"\n'
+        '(+ 1 2)\n',
         encoding="utf-8",
     )
     # --- sqlite-history (sqlite-history):
@@ -8686,6 +8707,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("deno_history.txt", "generic_assignment"),
     (".pry_history", "database_connection_url"),
     (".pry_history", "generic_assignment"),
+    (".gambit_history", "database_connection_url"),
+    (".gambit_history", "generic_assignment"),
     (".yacas_history", "database_connection_url"),
     (".yacas_history", "generic_assignment"),
     ("qalc.history", "database_connection_url"),
