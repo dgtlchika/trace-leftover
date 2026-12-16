@@ -212,6 +212,8 @@ DUMMIES: dict[str, str] = {
     "litecli_history_api_key": "La" * 20,
     "aws_shell_history_uri_password": "As" * 20,
     "aws_shell_history_api_key": "Aw" * 20,
+    "osquery_history_uri_password": "Oq" * 20,
+    "osquery_history_api_key": "Os" * 20,
     "athenacli_history_uri_password": "Ac" * 20,
     "athenacli_history_api_key": "Ak" * 20,
     "vcli_history_uri_password": "Vc" * 20,
@@ -4520,6 +4522,33 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     _aws_shell_dir.mkdir(parents=True, exist_ok=True)
     (_aws_shell_dir / "history").write_text(
         _aws_shell_lines, encoding="utf-8")
+    # --- osquery-history (osquery-history):
+    # ~/.osquery/.history
+    # Per osquery's source (osquery/osquery),
+    # the osqueryi shell loads and saves its
+    # command history at
+    # osqueryHomeDirectory() / ".history", and
+    # osqueryHomeDirectory() resolves to
+    # ~/.osquery. Queries are saved there as
+    # entered, so a connection string or an API
+    # key typed at the osqueryi prompt leaves
+    # the credential in plaintext there. (The
+    # (".history", ...) EXPECTED pairs are
+    # already covered by the tcsh target, which
+    # uses the same file name.)
+    _osquery_lines = (
+        'SELECT * FROM processes WHERE name = "postgres://tracefixture:'
+        + DUMMIES["osquery_history_uri_password"]
+        + '@db.example.invalid:5432/app"\n'
+        'api_key = "'
+        + DUMMIES["osquery_history_api_key"]
+        + '"\n'
+        "SELECT pid, name FROM processes;\n"
+    )
+    _osquery_dir = root / ".osquery"
+    _osquery_dir.mkdir(parents=True, exist_ok=True)
+    (_osquery_dir / ".history").write_text(
+        _osquery_lines, encoding="utf-8")
     # --- athenacli-history (athenacli-history):
     # ~/.athenacli/history
     # Per athenacli's bundled athenaclirc, the

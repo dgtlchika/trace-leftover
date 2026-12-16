@@ -12084,6 +12084,38 @@ def iter_aws_shell_history_targets(home: Path):
         yield candidate
 
 
+def iter_osquery_history_targets(home: Path):
+    """Yield the osqueryi shell history file.
+
+    Per osquery's source (osquery/osquery, verified
+    2026-12-16 via the GitHub API), the interactive
+    shell (osquery/devtools/shell.cpp) loads and saves
+    its command history at
+    ``osqueryHomeDirectory() / ".history"`` (linenoise
+    HistoryLoad/HistorySave, max length 100), and
+    osquery/filesystem/filesystem.cpp resolves
+    osqueryHomeDirectory() to ``~/.osquery`` (falling
+    back to a temporary directory only when the home
+    directory is not writable; that fallback is out of
+    scope). Queries are recorded as entered, so a query
+    carrying a credential -- a connection string with
+    an embedded password in a string literal, or an API
+    key assignment pasted into a statement -- leaves
+    the credential in plaintext there. No existing
+    target reached this file (the tcsh target scans
+    ~/.history in the home directory itself, not the
+    .osquery subdirectory). A pre-implementation probe
+    confirmed the existing database_connection_url
+    pattern fires on a connection-string line and the
+    generic_assignment pattern fires on an API key
+    line, while ordinary osqueryi queries do not fire.
+    Only the documented default location is scanned.
+    """
+    candidate = home / ".osquery" / ".history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_athenacli_history_targets(home: Path):
     """Yield the athenacli command history file.
 
@@ -21127,6 +21159,12 @@ def run(
             targets.extend(aws_shell_history_files)
         else:
             print("note: aws-shell history not found, skipped", file=sys.stderr)
+    if only in (None, "osquery-history"):
+        osquery_history_files = list(iter_osquery_history_targets(home))
+        if osquery_history_files:
+            targets.extend(osquery_history_files)
+        else:
+            print("note: osquery history not found, skipped", file=sys.stderr)
     if only in (None, "athenacli-history"):
         athenacli_history_files = list(iter_athenacli_history_targets(home))
         if athenacli_history_files:
@@ -23117,6 +23155,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("rakudo-history")
     only_argument.choices.append("litecli-history")
     only_argument.choices.append("aws-shell-history")
+    only_argument.choices.append("osquery-history")
     only_argument.choices.append("athenacli-history")
     only_argument.choices.append("vcli-history")
     only_argument.choices.append("babashka-history")
