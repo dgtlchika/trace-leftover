@@ -12750,6 +12750,35 @@ def iter_ladybug_history_targets(home: Path):
         yield candidate
 
 
+def iter_less_history_targets(home: Path):
+    """Yield the less history file.
+
+    Per the less man page (``LESSHISTFILE``), less
+    remembers search commands and shell commands
+    between invocations in a history file whose
+    default location on Unix is ``~/.lesshst``
+    (or ``$XDG_DATA_HOME/lesshst``). The file is
+    plaintext and entries are stored as entered,
+    so a shell command run from less (the ``!``
+    command) that invokes a database client with
+    a connection string, or a search for a line
+    carrying an API key assignment, leaves the
+    credential in plaintext there. No existing
+    target reached this file. A pre-implementation
+    probe confirmed the existing
+    database_connection_url pattern fires on a
+    ``!psql postgres://...`` shell-history line
+    and the generic_assignment pattern fires on
+    an ``api_key = "..."`` search-history line,
+    while ordinary search strings do not fire.
+    Only the documented default home location is
+    scanned.
+    """
+    candidate = home / ".lesshst"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_viminfo_targets(home: Path):
     """Yield the Vim viminfo file.
 
@@ -21938,6 +21967,12 @@ def run(
             targets.extend(ladybug_history_files)
         else:
             print("note: ladybug history not found, skipped", file=sys.stderr)
+    if only in (None, "less-history"):
+        less_history_files = list(iter_less_history_targets(home))
+        if less_history_files:
+            targets.extend(less_history_files)
+        else:
+            print("note: less-history not found, skipped", file=sys.stderr)
     if only in (None, "viminfo"):
         viminfo_files = list(iter_viminfo_targets(home))
         if viminfo_files:
@@ -23959,6 +23994,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("isql-history")
     only_argument.choices.append("taos-history")
     only_argument.choices.append("ladybug-history")
+    only_argument.choices.append("less-history")
     only_argument.choices.append("viminfo")
     only_argument.choices.append("kuzu-history")
     only_argument.choices.append("athenacli-history")

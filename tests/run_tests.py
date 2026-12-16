@@ -5113,6 +5113,50 @@ def test_ladybug_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_less_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        lines = (
+            ".shell\n"
+            "!psql postgres://tracefixture:"
+            + DUMMIES["less_history_uri_password"]
+            + "@db.example.invalid:5432/app\n"
+            ".search\n"
+            'api_key = "'
+            + DUMMIES["less_history_api_key"]
+            + '"\n'
+            "TODO\n"
+        )
+        hist1 = home / ".lesshst"
+        hist1.write_text(lines, encoding="utf-8")
+        result = run_cli(home, "--only", "less-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only less-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "database_connection_url"]
+        check("less-history detects the connection-string password",
+              result.returncode == 1 and len(matches) == 1
+              and all(m["count"] == 1 for m in matches)
+              and all(Path(f["path"]).name == ".lesshst" for f in matches))
+        keys = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("less-history detects the API key assignment",
+              len(keys) == 1 and all(k["count"] == 1 for k in keys))
+        check("less-history values are masked",
+              DUMMIES["less_history_uri_password"] not in result.stdout
+              and DUMMIES["less_history_api_key"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist1.rename(home / ".lesshst.broken")
+        broken = run_cli(home, "--only", "less-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking less-history path removes the expected pairs",
+              (before - after) == {(".lesshst", "database_connection_url"),
+                                   (".lesshst", "generic_assignment")})
+        check("breaking less-history path makes --only less-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_viminfo() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -8543,6 +8587,7 @@ def main() -> int:
     test_isql_history()
     test_taos_history()
     test_ladybug_history()
+    test_less_history()
     test_viminfo()
     test_kuzu_history()
     test_athenacli_history()

@@ -250,6 +250,8 @@ DUMMIES: dict[str, str] = {
     "taos_history_api_key": "Ta" * 20,
     "ladybug_history_uri_password": "Lb" * 20,
     "ladybug_history_api_key": "Lk" * 20,
+    "less_history_uri_password": "Lp" * 20,
+    "less_history_api_key": "Lk" * 20,
     "viminfo_uri_password": "Vp" * 20,
     "viminfo_api_key": "Vk" * 20,
     "kuzu_history_uri_password": "Kz" * 20,
@@ -5053,6 +5055,30 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     _ladybug_dir.mkdir(parents=True, exist_ok=True)
     (_ladybug_dir / "history.txt").write_text(
         _ladybug_lines, encoding="utf-8")
+    # --- less-history (less-history):
+    # ~/.lesshst
+    # Per the less man page (LESSHISTFILE), less
+    # remembers search commands and shell commands
+    # between invocations in ~/.lesshst in
+    # plaintext, with entries stored as entered.
+    # A shell command run from less that invokes
+    # a database client with a connection string,
+    # or a search for an API key assignment line,
+    # therefore leaves the credential in plaintext
+    # there.
+    _lesshst_lines = (
+        ".shell\n"
+        "!psql postgres://tracefixture:"
+        + DUMMIES["less_history_uri_password"]
+        + "@db.example.invalid:5432/app\n"
+        ".search\n"
+        'api_key = "'
+        + DUMMIES["less_history_api_key"]
+        + '"\n'
+        "TODO\n"
+    )
+    (root / ".lesshst").write_text(
+        _lesshst_lines, encoding="utf-8")
     # --- viminfo (viminfo):
     # ~/.viminfo
     # Per Vim's documentation (:help viminfo),
@@ -9657,6 +9683,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("fish_history", "openai_api_key"),
     ("history.txt", "database_connection_url"),
     ("history.txt", "generic_assignment"),
+    (".lesshst", "database_connection_url"),
+    (".lesshst", "generic_assignment"),
     (".viminfo", "database_connection_url"),
     (".viminfo", "generic_assignment"),
     ("history.sqlite3", "database_connection_url"),
