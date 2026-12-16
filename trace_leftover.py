@@ -12210,6 +12210,42 @@ def iter_edgedb_history_targets(home: Path):
         yield candidate
 
 
+def iter_dbsqlcli_history_targets(home: Path):
+    """Yield the Databricks SQL CLI (dbsqlcli) history file.
+
+    Per the dbsqlcli source (databricks/
+    databricks-sql-cli, verified 2026-12-17 via
+    the GitHub API), dbsqlcli/dbsqlclirc sets
+    the default ``history_file`` to
+    ``~/.dbsqlcli/history``, and
+    dbsqlcli/main.py expands that config value
+    and loads it with prompt_toolkit's
+    FileHistory, so statements entered at the
+    dbsqlcli prompt are saved to
+    ``~/.dbsqlcli/history``. Statements are
+    recorded as entered, so a line carrying a
+    credential -- a connection string with an
+    embedded password in a string literal, or
+    an API key assignment pasted at the
+    prompt -- leaves the credential in
+    plaintext there. No existing target reached
+    this file (the databricks target reads
+    ~/.databrickscfg only). A
+    pre-implementation probe confirmed the
+    existing database_connection_url pattern
+    fires on a connection-string line and the
+    generic_assignment pattern fires on an API
+    key line, while ordinary SQL (SELECT 1; /
+    SHOW TABLES;) does not fire. Only the
+    documented default location is scanned; a
+    history_file override in dbsqlclirc is out
+    of scope.
+    """
+    candidate = home / ".dbsqlcli" / "history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_limbo_history_targets(home: Path):
     """Yield the Turso Database shell command history file.
 
@@ -21569,6 +21605,12 @@ def run(
             targets.extend(edgedb_history_files)
         else:
             print("note: Gel (EdgeDB) CLI history not found, skipped", file=sys.stderr)
+    if only in (None, "dbsqlcli-history"):
+        dbsqlcli_history_files = list(iter_dbsqlcli_history_targets(home))
+        if dbsqlcli_history_files:
+            targets.extend(dbsqlcli_history_files)
+        else:
+            print("note: Databricks SQL CLI history not found, skipped", file=sys.stderr)
     if only in (None, "limbo-history"):
         limbo_history_files = list(iter_limbo_history_targets(home))
         if limbo_history_files:
@@ -23617,6 +23659,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("bendsql-history")
     only_argument.choices.append("nebula-history")
     only_argument.choices.append("edgedb-history")
+    only_argument.choices.append("dbsqlcli-history")
     only_argument.choices.append("limbo-history")
     only_argument.choices.append("gdasql-history")
     only_argument.choices.append("fdbcli-history")

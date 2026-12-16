@@ -220,6 +220,8 @@ DUMMIES: dict[str, str] = {
     "nebula_history_api_key": "Nk" * 20,
     "edgedb_history_uri_password": "Eg" * 20,
     "edgedb_history_api_key": "Ek" * 20,
+    "dbsqlcli_history_uri_password": "Ds" * 20,
+    "dbsqlcli_history_api_key": "Dk" * 20,
     "limbo_history_uri_password": "Lm" * 20,
     "limbo_history_api_key": "Ln" * 20,
     "gdasql_history_uri_password": "Gd" * 20,
@@ -4641,6 +4643,33 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         parents=True, exist_ok=True)
     (root / ".local" / "share" / "edgedb" / "edgeql.history").write_text(
         _edgedb_lines, encoding="utf-8")
+    # --- dbsqlcli-history (dbsqlcli-history):
+    # ~/.dbsqlcli/history
+    # Per the dbsqlcli source
+    # (databricks/databricks-sql-cli),
+    # dbsqlclirc defaults history_file to
+    # ~/.dbsqlcli/history and main.py loads
+    # it with prompt_toolkit FileHistory.
+    # Entered statements are saved there as
+    # entered, so a connection string or an
+    # API key typed at the dbsqlcli prompt
+    # leaves the credential in plaintext
+    # there. (The ("history", ...) EXPECTED
+    # pairs are already covered by other
+    # targets that use the same file name.)
+    _dbsqlcli_lines = (
+        "SELECT 'postgres://tracefixture:"
+        + DUMMIES["dbsqlcli_history_uri_password"]
+        + "@db.example.invalid:5432/app';\n"
+        'api_key = "'
+        + DUMMIES["dbsqlcli_history_api_key"]
+        + '"\n'
+        "SELECT 1;\n"
+    )
+    (root / ".dbsqlcli").mkdir(
+        parents=True, exist_ok=True)
+    (root / ".dbsqlcli" / "history").write_text(
+        _dbsqlcli_lines, encoding="utf-8")
     # --- limbo-history (limbo-history):
     # ~/.limbo_history
     # Per the Turso source
