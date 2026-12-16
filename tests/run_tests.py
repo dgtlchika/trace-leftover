@@ -4980,6 +4980,16 @@ def test_sybase_isql_history() -> None:
             "select 1\n",
             encoding="utf-8",
         )
+        windir = home / "AppData" / "Roaming" / "Sybase" / "isql"
+        windir.mkdir(parents=True)
+        winhist = windir / "isqlCmdHistory.log"
+        winhist.write_text(
+            "create login app with password = '"
+            + DUMMIES["sybase_isql_history_password"]
+            + "'\n"
+            "select 1\n",
+            encoding="utf-8",
+        )
         result = run_cli(home, "--only", "sybase-isql-history", "--json")
         if result.returncode not in (0, 1):
             check("--only sybase-isql-history accepts the selector", False, result.stderr)
@@ -4987,18 +4997,22 @@ def test_sybase_isql_history() -> None:
         findings = json.loads(result.stdout)["findings"]
         matches = [f for f in findings if f["pattern"] == "generic_assignment"]
         check("sybase-isql-history detects the CREATE LOGIN password", result.returncode == 1
-              and len(matches) == 1 and matches[0]["count"] == 1
+              and len(matches) == 2 and all(m["count"] == 1 for m in matches)
               and all(Path(f["path"]).name == "isqlCmdHistory.log" for f in matches))
         check("sybase-isql-history values are masked", DUMMIES["sybase_isql_history_password"] not in result.stdout)
-        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
-        hist.rename(histdir / "isqlCmdHistory.log.broken")
+        before_paths = {f["path"] for f in findings}
+        winhist.rename(windir / "isqlCmdHistory.log.broken")
         broken = run_cli(home, "--only", "sybase-isql-history", "--json")
-        after = {(Path(f["path"]).name, f["pattern"])
-                 for f in json.loads(broken.stdout)["findings"]}
-        check("breaking sybase-isql-history path removes the expected pairs",
-              (before - after) == {("isqlCmdHistory.log", "generic_assignment")})
-        check("breaking sybase-isql-history path makes --only sybase-isql-history empty",
-              broken.returncode == 0 and not after)
+        broken_findings = json.loads(broken.stdout)["findings"]
+        after_paths = {f["path"] for f in broken_findings}
+        check("breaking the sybase-isql-history Windows path removes only that file",
+              before_paths - after_paths == {str(winhist)}
+              and len(broken_findings) == 1)
+        hist.rename(histdir / "isqlCmdHistory.log.broken")
+        empty = run_cli(home, "--only", "sybase-isql-history", "--json")
+        check("breaking sybase-isql-history paths makes --only sybase-isql-history empty",
+              empty.returncode == 0
+              and not json.loads(empty.stdout)["findings"])
 
 
 def test_henplus_history() -> None:

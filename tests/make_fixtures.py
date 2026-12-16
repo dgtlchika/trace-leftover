@@ -4585,6 +4585,16 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "select 1\n",
         encoding="utf-8",
     )
+    # Windows default from the same documentation:
+    # %APPDATA%\Sybase\isql\isqlCmdHistory.log
+    (root / "AppData" / "Roaming" / "Sybase" / "isql").mkdir(parents=True, exist_ok=True)
+    (root / "AppData" / "Roaming" / "Sybase" / "isql" / "isqlCmdHistory.log").write_text(
+        "create login app with password = '"
+        + DUMMIES["sybase_isql_history_password"]
+        + "'\n"
+        "select 1\n",
+        encoding="utf-8",
+    )
     # --- tclsh-history (tclsh-history): ~/.tclsh-history
     # Per the tclreadline man page, the default history
     # file is ~/.tclsh-history; commands are read from it

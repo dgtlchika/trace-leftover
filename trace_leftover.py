@@ -12634,7 +12634,9 @@ def iter_sybase_isql_history_targets(home: Path):
     persistence is enabled with --history p, isql
     retrieves and stores the command history log in a
     default file: on UNIX that is
-    $HOME/.sybase/isql/isqlCmdHistory.log. Commands
+    $HOME/.sybase/isql/isqlCmdHistory.log, and on
+    Windows %APPDATA%\\Sybase\\isql\\isqlCmdHistory.log.
+    Commands
     issued interactively are stored verbatim, so a
     statement typed in a session such as CREATE LOGIN
     app WITH PASSWORD = '...' leaves the login
@@ -12644,14 +12646,19 @@ def iter_sybase_isql_history_targets(home: Path):
     pre-implementation probe confirmed that pattern
     fires on such a line at that path (and that
     ordinary statements do not fire). Only the
-    documented default UNIX history path is scanned.
+    documented default history paths are scanned
+    (the UNIX path, plus the Windows path added
+    2026-12-16 on the same documentation).
     No local Sybase isql history existed on
     kohaku-01, so the fixture layout is
     documentation-based.
     """
-    candidate = home / ".sybase" / "isql" / "isqlCmdHistory.log"
-    if candidate.is_file():
-        yield candidate
+    for candidate in (
+        home / ".sybase" / "isql" / "isqlCmdHistory.log",
+        home / "AppData" / "Roaming" / "Sybase" / "isql" / "isqlCmdHistory.log",
+    ):
+        if candidate.is_file():
+            yield candidate
 
 
 def iter_tclsh_history_targets(home: Path):
