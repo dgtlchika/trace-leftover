@@ -224,6 +224,8 @@ DUMMIES: dict[str, str] = {
     "dbsqlcli_history_api_key": "Dk" * 20,
     "yash_history_uri_password": "Yu" * 20,
     "yash_history_api_key": "Yk" * 20,
+    "fauna_history_uri_password": "Fu" * 20,
+    "fauna_history_api_key": "Fn" * 20,
     "typedb_admin_history_uri_password": "Td" * 20,
     "typedb_admin_history_api_key": "Tk" * 20,
     "csvq_history_uri_password": "Cs" * 20,
@@ -4702,6 +4704,36 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     )
     (root / ".yash_history").write_text(
         _yash_lines, encoding="utf-8")
+    # --- fauna-history (fauna-history):
+    # ~/.fauna/history
+    # Per the Fauna shell source
+    # (fauna/fauna-shell), src/lib/
+    # file-util.mjs initHistoryStorage()
+    # joins the home directory with
+    # .fauna/history, and src/commands/
+    # shell.mjs passes that file to
+    # shell.setupHistory(). Entered
+    # commands are saved there as entered,
+    # so a connection string or an API key
+    # assignment typed at the shell leaves
+    # the credential in plaintext there.
+    # (The ("history", ...) EXPECTED pairs
+    # are already covered by the other
+    # history targets that use the same
+    # file name.)
+    _fauna_lines = (
+        "connect postgres://tracefixture:"
+        + DUMMIES["fauna_history_uri_password"]
+        + "@db.example.invalid:5432/app\n"
+        'api_key = "'
+        + DUMMIES["fauna_history_api_key"]
+        + '"\n'
+        "Database.all()\n"
+    )
+    _fauna_dir = root / ".fauna"
+    _fauna_dir.mkdir(parents=True, exist_ok=True)
+    (_fauna_dir / "history").write_text(
+        _fauna_lines, encoding="utf-8")
     # --- typedb-admin-history (typedb-admin-history):
     # ~/.typedb_admin_history
     # Per the TypeDB source (typedb/typedb),

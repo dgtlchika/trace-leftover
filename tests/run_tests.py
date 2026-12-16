@@ -4549,6 +4549,50 @@ def test_yash_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_fauna_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        lines = (
+            "connect postgres://tracefixture:"
+            + DUMMIES["fauna_history_uri_password"]
+            + "@db.example.invalid:5432/app\n"
+            'api_key = "'
+            + DUMMIES["fauna_history_api_key"]
+            + '"\n'
+            "Database.all()\n"
+        )
+        hist_dir = home / ".fauna"
+        hist_dir.mkdir(parents=True, exist_ok=True)
+        hist1 = hist_dir / "history"
+        hist1.write_text(lines, encoding="utf-8")
+        result = run_cli(home, "--only", "fauna-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only fauna-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "database_connection_url"]
+        check("fauna-history detects the connection-string password",
+              result.returncode == 1 and len(matches) == 1
+              and all(m["count"] == 1 for m in matches)
+              and all(Path(f["path"]).name == "history" for f in matches))
+        keys = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("fauna-history detects the API key assignment",
+              len(keys) == 1 and all(k["count"] == 1 for k in keys))
+        check("fauna-history values are masked",
+              DUMMIES["fauna_history_uri_password"] not in result.stdout
+              and DUMMIES["fauna_history_api_key"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist1.rename(hist_dir / "history.broken")
+        broken = run_cli(home, "--only", "fauna-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking fauna-history path removes the expected pairs",
+              (before - after) == {("history", "database_connection_url"),
+                                   ("history", "generic_assignment")})
+        check("breaking fauna-history path makes --only fauna-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_typedb_admin_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -8355,6 +8399,7 @@ def main() -> int:
     test_edgedb_history()
     test_dbsqlcli_history()
     test_yash_history()
+    test_fauna_history()
     test_typedb_admin_history()
     test_csvq_history()
     test_limbo_history()
