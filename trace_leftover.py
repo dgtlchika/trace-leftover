@@ -12175,6 +12175,41 @@ def iter_nebula_history_targets(home: Path):
         yield candidate
 
 
+def iter_edgedb_history_targets(home: Path):
+    """Yield the Gel (EdgeDB) CLI REPL history file.
+
+    Per the Gel CLI source (geldata/gel-cli,
+    verified 2026-12-17 via the GitHub API),
+    src/prompt.rs builds the history file path
+    as dirs::data_local_dir() joined with
+    "edgedb" and "{name}.history", and
+    create_editor loads the REPL history under
+    the name "edgeql", so on Linux -- where the
+    dirs crate resolves data_local_dir to
+    $XDG_DATA_HOME or ~/.local/share -- commands
+    entered at the gel prompt are saved to
+    ``~/.local/share/edgedb/edgeql.history``.
+    Commands are recorded as entered, so a line
+    carrying a credential -- a connection string
+    with an embedded password in a string
+    literal, or an API key assignment pasted at
+    the prompt -- leaves the credential in
+    plaintext there. No existing target reached
+    this file. A pre-implementation probe
+    confirmed the existing
+    database_connection_url pattern fires on a
+    connection-string line and the
+    generic_assignment pattern fires on an API
+    key line, while ordinary EdgeQL (SELECT 1; /
+    SELECT User;) does not fire. Only the
+    default location (XDG_DATA_HOME unset) is
+    scanned.
+    """
+    candidate = home / ".local" / "share" / "edgedb" / "edgeql.history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_limbo_history_targets(home: Path):
     """Yield the Turso Database shell command history file.
 
@@ -21528,6 +21563,12 @@ def run(
             targets.extend(nebula_history_files)
         else:
             print("note: nebula history not found, skipped", file=sys.stderr)
+    if only in (None, "edgedb-history"):
+        edgedb_history_files = list(iter_edgedb_history_targets(home))
+        if edgedb_history_files:
+            targets.extend(edgedb_history_files)
+        else:
+            print("note: Gel (EdgeDB) CLI history not found, skipped", file=sys.stderr)
     if only in (None, "limbo-history"):
         limbo_history_files = list(iter_limbo_history_targets(home))
         if limbo_history_files:
@@ -23575,6 +23616,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("osquery-history")
     only_argument.choices.append("bendsql-history")
     only_argument.choices.append("nebula-history")
+    only_argument.choices.append("edgedb-history")
     only_argument.choices.append("limbo-history")
     only_argument.choices.append("gdasql-history")
     only_argument.choices.append("fdbcli-history")

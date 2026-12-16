@@ -218,6 +218,8 @@ DUMMIES: dict[str, str] = {
     "bendsql_history_api_key": "Bs" * 20,
     "nebula_history_uri_password": "Ne" * 20,
     "nebula_history_api_key": "Nk" * 20,
+    "edgedb_history_uri_password": "Eg" * 20,
+    "edgedb_history_api_key": "Ek" * 20,
     "limbo_history_uri_password": "Lm" * 20,
     "limbo_history_api_key": "Ln" * 20,
     "gdasql_history_uri_password": "Gd" * 20,
@@ -4615,6 +4617,30 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     )
     (root / ".nebula_history").write_text(
         _nebula_lines, encoding="utf-8")
+    # --- edgedb-history (edgedb-history):
+    # ~/.local/share/edgedb/edgeql.history
+    # Per the Gel CLI source
+    # (geldata/gel-cli), src/prompt.rs
+    # builds the history path as the local
+    # data dir / "edgedb" / "edgeql.history".
+    # Entered commands are saved there as
+    # entered, so a connection string or an
+    # API key typed at the gel prompt
+    # leaves the credential in plaintext
+    # there.
+    _edgedb_lines = (
+        "SELECT 'postgres://tracefixture:"
+        + DUMMIES["edgedb_history_uri_password"]
+        + "@db.example.invalid:5432/app';\n"
+        'api_key = "'
+        + DUMMIES["edgedb_history_api_key"]
+        + '"\n'
+        "SELECT 1;\n"
+    )
+    (root / ".local" / "share" / "edgedb").mkdir(
+        parents=True, exist_ok=True)
+    (root / ".local" / "share" / "edgedb" / "edgeql.history").write_text(
+        _edgedb_lines, encoding="utf-8")
     # --- limbo-history (limbo-history):
     # ~/.limbo_history
     # Per the Turso source
@@ -8935,6 +8961,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".chezscheme_history", "generic_assignment"),
     (".nebula_history", "database_connection_url"),
     (".nebula_history", "generic_assignment"),
+    ("edgeql.history", "database_connection_url"),
+    ("edgeql.history", "generic_assignment"),
     (".limbo_history", "database_connection_url"),
     (".limbo_history", "generic_assignment"),
     ("gdadsl_history", "database_connection_url"),
