@@ -222,6 +222,8 @@ DUMMIES: dict[str, str] = {
     "edgedb_history_api_key": "Ek" * 20,
     "dbsqlcli_history_uri_password": "Ds" * 20,
     "dbsqlcli_history_api_key": "Dk" * 20,
+    "yash_history_uri_password": "Yu" * 20,
+    "yash_history_api_key": "Yk" * 20,
     "csvq_history_uri_password": "Cs" * 20,
     "csvq_history_api_key": "Ck" * 20,
     "limbo_history_uri_password": "Lm" * 20,
@@ -4672,6 +4674,32 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         parents=True, exist_ok=True)
     (root / ".dbsqlcli" / "history").write_text(
         _dbsqlcli_lines, encoding="utf-8")
+    # --- yash-history (yash-history):
+    # ~/.yash_history (legacy default; the
+    # current default is
+    # ~/.local/state/yash/history)
+    # Per the yash source (magicant/yash),
+    # share/initialization/common sets the
+    # default HISTFILE to
+    # ${XDG_STATE_HOME:-~/.local/state}/yash/history
+    # and keeps ~/.yash_history when it
+    # already exists. Entered commands are
+    # saved there as entered, so a
+    # connection string passed to a command
+    # or an API key assignment typed at the
+    # yash prompt leaves the credential in
+    # plaintext there.
+    _yash_lines = (
+        "psql postgres://tracefixture:"
+        + DUMMIES["yash_history_uri_password"]
+        + "@db.example.invalid:5432/app\n"
+        'OPENAI_API_KEY="'
+        + DUMMIES["yash_history_api_key"]
+        + '"\n'
+        "ls -la\n"
+    )
+    (root / ".yash_history").write_text(
+        _yash_lines, encoding="utf-8")
     # --- csvq-history (csvq-history):
     # ~/.csvq_history
     # Per the csvq source
@@ -9451,6 +9479,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".sqsh_history", "generic_assignment"),
     (".bendsql_history", "database_connection_url"),
     (".bendsql_history", "generic_assignment"),
+    (".yash_history", "database_connection_url"),
+    (".yash_history", "generic_assignment"),
     (".csvq_history", "database_connection_url"),
     (".csvq_history", "generic_assignment"),
     (".yacas_history", "database_connection_url"),

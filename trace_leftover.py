@@ -12245,6 +12245,45 @@ def iter_dbsqlcli_history_targets(home: Path):
     if candidate.is_file():
         yield candidate
 
+def iter_yash_history_targets(home: Path):
+    """Yield the yash shell command history files.
+
+    Per the yash source (magicant/yash,
+    verified 2026-12-17 via the GitHub API),
+    share/initialization/common sets the
+    default HISTFILE to
+    ``${XDG_STATE_HOME:-~/.local/state}/yash/history``
+    when HISTFILE is unset, and keeps the
+    legacy ``~/.yash_history`` when that file
+    already exists; doc/params.txt documents
+    HISTFILE as the pathname of the file the
+    command history is saved in, so commands
+    entered at the yash prompt are saved to
+    ``~/.local/state/yash/history`` (or the
+    legacy ``~/.yash_history``). Commands are
+    recorded as entered, so a line carrying a
+    credential -- a connection string with an
+    embedded password passed to a command, or
+    an API key assignment typed at the prompt
+    -- leaves the credential in plaintext
+    there. No existing target reached either
+    file. A pre-implementation probe confirmed
+    the existing database_connection_url
+    pattern fires on a connection-string
+    command line and the generic_assignment
+    pattern fires on an API key assignment
+    line, while ordinary shell commands
+    (ls -la / echo hello) do not fire. Only
+    the two documented default locations are
+    scanned; a HISTFILE override and a custom
+    XDG_STATE_HOME are out of scope.
+    """
+    for candidate in (home / ".local" / "state" / "yash" / "history",
+                      home / ".yash_history"):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_csvq_history_targets(home: Path):
     """Yield the csvq interactive shell history file.
 
@@ -21646,6 +21685,12 @@ def run(
             targets.extend(dbsqlcli_history_files)
         else:
             print("note: Databricks SQL CLI history not found, skipped", file=sys.stderr)
+    if only in (None, "yash-history"):
+        yash_history_files = list(iter_yash_history_targets(home))
+        if yash_history_files:
+            targets.extend(yash_history_files)
+        else:
+            print("note: yash history not found, skipped", file=sys.stderr)
     if only in (None, "csvq-history"):
         csvq_history_files = list(iter_csvq_history_targets(home))
         if csvq_history_files:
@@ -23701,6 +23746,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("nebula-history")
     only_argument.choices.append("edgedb-history")
     only_argument.choices.append("dbsqlcli-history")
+    only_argument.choices.append("yash-history")
     only_argument.choices.append("csvq-history")
     only_argument.choices.append("limbo-history")
     only_argument.choices.append("gdasql-history")

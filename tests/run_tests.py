@@ -4507,6 +4507,48 @@ def test_dbsqlcli_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_yash_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        lines = (
+            "psql postgres://tracefixture:"
+            + DUMMIES["yash_history_uri_password"]
+            + "@db.example.invalid:5432/app\n"
+            'OPENAI_API_KEY="'
+            + DUMMIES["yash_history_api_key"]
+            + '"\n'
+            "ls -la\n"
+        )
+        hist1 = home / ".yash_history"
+        hist1.write_text(lines, encoding="utf-8")
+        result = run_cli(home, "--only", "yash-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only yash-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "database_connection_url"]
+        check("yash-history detects the connection-string password",
+              result.returncode == 1 and len(matches) == 1
+              and all(m["count"] == 1 for m in matches)
+              and all(Path(f["path"]).name == ".yash_history" for f in matches))
+        keys = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("yash-history detects the API key assignment",
+              len(keys) == 1 and all(k["count"] == 1 for k in keys))
+        check("yash-history values are masked",
+              DUMMIES["yash_history_uri_password"] not in result.stdout
+              and DUMMIES["yash_history_api_key"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist1.rename(home / ".yash_history.broken")
+        broken = run_cli(home, "--only", "yash-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking yash-history path removes the expected pairs",
+              (before - after) == {(".yash_history", "database_connection_url"),
+                                   (".yash_history", "generic_assignment")})
+        check("breaking yash-history path makes --only yash-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_csvq_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -8270,6 +8312,7 @@ def main() -> int:
     test_nebula_history()
     test_edgedb_history()
     test_dbsqlcli_history()
+    test_yash_history()
     test_csvq_history()
     test_limbo_history()
     test_gdasql_history()
