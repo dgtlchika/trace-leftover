@@ -12142,6 +12142,39 @@ def iter_bendsql_history_targets(home: Path):
         yield candidate
 
 
+def iter_nebula_history_targets(home: Path):
+    """Yield the NebulaGraph console command history file.
+
+    Per the nebula-console source
+    (vesoft-inc/nebula-console, verified
+    2026-12-17 via the GitHub API), main.go
+    builds the interactive history file path as
+    path.Join(historyHome, ".nebula_history"),
+    where historyHome is $HOME, and passes it to
+    cli.NewiCli, which opens or creates that
+    file, so entered statements are saved to
+    ``~/.nebula_history``. Statements are
+    recorded as entered, so a line carrying a
+    credential -- a connection string with an
+    embedded password in a string literal, or an
+    API key assignment pasted into a statement --
+    leaves the credential in plaintext there. No
+    existing target reached this file (the
+    opennebula target covers the unrelated
+    OpenNebula CLI). A pre-implementation probe
+    confirmed the existing
+    database_connection_url pattern fires on a
+    connection-string line and the
+    generic_assignment pattern fires on an API
+    key line, while ordinary nGQL statements do
+    not fire. Only the documented default home
+    location is scanned.
+    """
+    candidate = home / ".nebula_history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_rqlite_history_targets(home: Path):
     """Yield the rqlite CLI command history file.
 
@@ -21372,6 +21405,12 @@ def run(
             targets.extend(bendsql_history_files)
         else:
             print("note: bendsql history not found, skipped", file=sys.stderr)
+    if only in (None, "nebula-history"):
+        nebula_history_files = list(iter_nebula_history_targets(home))
+        if nebula_history_files:
+            targets.extend(nebula_history_files)
+        else:
+            print("note: nebula history not found, skipped", file=sys.stderr)
     if only in (None, "rqlite-history"):
         rqlite_history_files = list(iter_rqlite_history_targets(home))
         if rqlite_history_files:
@@ -23400,6 +23439,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("aws-shell-history")
     only_argument.choices.append("osquery-history")
     only_argument.choices.append("bendsql-history")
+    only_argument.choices.append("nebula-history")
     only_argument.choices.append("rqlite-history")
     only_argument.choices.append("mgconsole-history")
     only_argument.choices.append("orientdb-history")

@@ -216,6 +216,8 @@ DUMMIES: dict[str, str] = {
     "osquery_history_api_key": "Os" * 20,
     "bendsql_history_uri_password": "Bd" * 20,
     "bendsql_history_api_key": "Bs" * 20,
+    "nebula_history_uri_password": "Ne" * 20,
+    "nebula_history_api_key": "Nk" * 20,
     "rqlite_history_uri_password": "Rq" * 20,
     "rqlite_history_api_key": "Rk" * 20,
     "mgconsole_history_uri_password": "Mg" * 20,
@@ -4585,6 +4587,28 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     )
     (root / ".bendsql_history").write_text(
         _bendsql_lines, encoding="utf-8")
+    # --- nebula-history (nebula-history):
+    # ~/.nebula_history
+    # Per the nebula-console source
+    # (vesoft-inc/nebula-console), main.go
+    # builds the interactive history file
+    # path as path.Join($HOME,
+    # ".nebula_history"). Entered statements
+    # are saved there as entered, so a
+    # connection string or an API key typed
+    # at the nebula-console prompt leaves
+    # the credential in plaintext there.
+    _nebula_lines = (
+        "RETURN 'postgres://tracefixture:"
+        + DUMMIES["nebula_history_uri_password"]
+        + "@db.example.invalid:5432/app';\n"
+        'api_key = "'
+        + DUMMIES["nebula_history_api_key"]
+        + '"\n'
+        "SHOW HOSTS;\n"
+    )
+    (root / ".nebula_history").write_text(
+        _nebula_lines, encoding="utf-8")
     # --- rqlite-history (rqlite-history):
     # ~/.rqlite_history
     # Per the rqlite source
@@ -8824,6 +8848,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("racket-prefs.rktd", "generic_assignment"),
     (".chezscheme_history", "database_connection_url"),
     (".chezscheme_history", "generic_assignment"),
+    (".nebula_history", "database_connection_url"),
+    (".nebula_history", "generic_assignment"),
     (".rqlite_history", "database_connection_url"),
     (".rqlite_history", "generic_assignment"),
     ("client_history", "database_connection_url"),
