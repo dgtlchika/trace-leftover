@@ -3738,6 +3738,49 @@ def test_idris_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_gore_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        hist_dir = home / ".gore"
+        hist_dir.mkdir(parents=True)
+        hist = hist_dir / "history"
+        hist.write_text(
+            'dsn := "postgres://tracefixture:'
+            + DUMMIES["gore_history_uri_password"]
+            + '@db.example.invalid:5432/app"\n'
+            'api_key = "'
+            + DUMMIES["gore_history_api_key"]
+            + '"\n'
+            'fmt.Println("hello")\n',
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "gore-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only gore-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "database_connection_url"]
+        check("gore-history detects the connection-string password", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == "history" for f in matches))
+        keys = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("gore-history detects the API key assignment",
+              len(keys) == 1 and keys[0]["count"] == 1)
+        check("gore-history values are masked",
+              DUMMIES["gore_history_uri_password"] not in result.stdout
+              and DUMMIES["gore_history_api_key"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(hist_dir / "history.broken")
+        broken = run_cli(home, "--only", "gore-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking gore-history path removes the expected pairs",
+              (before - after) == {("history", "database_connection_url"),
+                                   ("history", "generic_assignment")})
+        check("breaking gore-history path makes --only gore-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_sqlite_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -6957,6 +7000,7 @@ def main() -> int:
     test_singular_history()
     test_numbat_history()
     test_idris_history()
+    test_gore_history()
     test_sqlite_history()
     test_fish_history()
     test_nushell_history()

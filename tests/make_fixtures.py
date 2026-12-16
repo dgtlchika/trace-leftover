@@ -194,6 +194,8 @@ DUMMIES: dict[str, str] = {
     "numbat_history_api_key": "Na" * 20,
     "idris_history_uri_password": "Id" * 20,
     "idris_history_api_key": "Ia" * 20,
+    "gore_history_uri_password": "Go" * 20,
+    "gore_history_api_key": "Gk" * 20,
     "php_history_api_key": "Pk" * 20,
     "node_history_uri_password": "Nd" * 20,
     "node_history_api_key": "Nk" * 20,
@@ -4211,6 +4213,29 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + DUMMIES["idris_history_api_key"]
         + '"\n'
         ":t plus\n",
+        encoding="utf-8",
+    )
+    # --- gore-history (gore-history):
+    # ~/.gore/history
+    # Per gore's own source (gore.go homeDir()),
+    # gore's home is ~/.gore by default (or
+    # $XDG_DATA_HOME/gore) and its readline
+    # history is a file named "history" inside
+    # it; entered lines are saved there, so a
+    # connection string or an API key assignment
+    # typed at the gore prompt leaves the
+    # credential in plaintext there. (The
+    # ("history", ...) EXPECTED pairs already
+    # exist from numbat-history.)
+    (root / ".gore").mkdir(parents=True, exist_ok=True)
+    (root / ".gore" / "history").write_text(
+        'dsn := "postgres://tracefixture:'
+        + DUMMIES["gore_history_uri_password"]
+        + '@db.example.invalid:5432/app"\n'
+        'api_key = "'
+        + DUMMIES["gore_history_api_key"]
+        + '"\n'
+        'fmt.Println("hello")\n',
         encoding="utf-8",
     )
     # --- sqlite-history (sqlite-history):

@@ -11703,6 +11703,39 @@ def iter_idris_history_targets(home: Path):
         yield candidate
 
 
+def iter_gore_history_targets(home: Path):
+    """Yield the gore (Go REPL) history files.
+
+    Per gore's own source (gore.go, homeDir() and the
+    history handling in run(), verified 2026-12-16
+    via the motemen/gore repository), gore resolves
+    its home directory as $GORE_HOME, else
+    $XDG_DATA_HOME/gore, else ~/.gore, and reads and
+    writes a readline history file named "history"
+    directly inside it. With the usual defaults that
+    is ~/.gore/history or ~/.local/share/gore/history.
+    Input lines are saved as entered, so a connection
+    string with an embedded password or an API key
+    assignment typed at the gore prompt therefore
+    leaves the credential in plaintext there. No
+    existing target reached those paths. A
+    pre-implementation probe confirmed the existing
+    database_connection_url pattern fires on a
+    `dsn := "postgres://user:password@host/db"` line
+    and the generic_assignment pattern fires on an
+    `api_key = "..."` line, while ordinary Go input
+    does not fire. Only the documented default
+    locations are scanned ($GORE_HOME overrides are
+    out of scope).
+    """
+    for candidate in (
+        home / ".gore" / "history",
+        home / ".local" / "share" / "gore" / "history",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_sqlite_history_targets(home: Path):
     """Yield the sqlite3 CLI history files.
 
@@ -20613,6 +20646,12 @@ def run(
             targets.extend(idris_history_files)
         else:
             print("note: idris history not found, skipped", file=sys.stderr)
+    if only in (None, "gore-history"):
+        gore_history_files = list(iter_gore_history_targets(home))
+        if gore_history_files:
+            targets.extend(gore_history_files)
+        else:
+            print("note: gore history not found, skipped", file=sys.stderr)
     if only in (None, "sqlite-history"):
         sqlite_history_files = list(iter_sqlite_history_targets(home))
         if sqlite_history_files:
@@ -22582,6 +22621,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("singular-history")
     only_argument.choices.append("numbat-history")
     only_argument.choices.append("idris-history")
+    only_argument.choices.append("gore-history")
     only_argument.choices.append("sqlite-history")
     only_argument.choices.append("fish-history")
     only_argument.choices.append("nushell-history")
