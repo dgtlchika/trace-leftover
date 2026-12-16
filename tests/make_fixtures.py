@@ -200,6 +200,8 @@ DUMMIES: dict[str, str] = {
     "gambit_history_api_key": "Ga" * 20,
     "hilbish_history_uri_password": "Hb" * 20,
     "hilbish_history_api_key": "Hk" * 20,
+    "osh_history_uri_password": "Os" * 20,
+    "osh_history_api_key": "Ok" * 20,
     "php_history_api_key": "Pk" * 20,
     "node_history_uri_password": "Nd" * 20,
     "node_history_api_key": "Nk" * 20,
@@ -4282,6 +4284,34 @@ def build_fixture_home(root: Path) -> dict[str, str]:
             + '@db.example.invalid:5432/app"\n'
             'export API_KEY="'
             + DUMMIES["hilbish_history_api_key"]
+            + '"\n'
+            'ls -la\n',
+            encoding="utf-8",
+        )
+    # --- osh-history (osh-history):
+    # ~/.local/share/oils/osh_history,
+    # ~/.config/oils/osh_history and
+    # ~/.config/oil/osh_history
+    # Per the Oils Getting Started documentation,
+    # ~/.local/share/oils is the directory created
+    # "for osh_history" (older documentation
+    # placed the file in the config directory);
+    # entered command lines are saved there, so an
+    # exported connection string or API key typed
+    # at the OSH prompt leaves the credential
+    # in plaintext there.
+    for _osh_dir in (
+        root / ".local" / "share" / "oils",
+        root / ".config" / "oils",
+        root / ".config" / "oil",
+    ):
+        _osh_dir.mkdir(parents=True, exist_ok=True)
+        (_osh_dir / "osh_history").write_text(
+            'export DSN="postgres://tracefixture:'
+            + DUMMIES["osh_history_uri_password"]
+            + '@db.example.invalid:5432/app"\n'
+            'export API_KEY="'
+            + DUMMIES["osh_history_api_key"]
             + '"\n'
             'ls -la\n',
             encoding="utf-8",
@@ -8738,6 +8768,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".gambit_history", "generic_assignment"),
     (".hilbish-history", "database_connection_url"),
     (".hilbish-history", "generic_assignment"),
+    ("osh_history", "database_connection_url"),
+    ("osh_history", "generic_assignment"),
     (".yacas_history", "database_connection_url"),
     (".yacas_history", "generic_assignment"),
     ("qalc.history", "database_connection_url"),

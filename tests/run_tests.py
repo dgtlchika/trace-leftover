@@ -3873,6 +3873,61 @@ def test_hilbish_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_osh_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        dirs = [
+            home / ".local" / "share" / "oils",
+            home / ".config" / "oils",
+            home / ".config" / "oil",
+        ]
+        body = (
+            'export DSN="postgres://tracefixture:'
+            + DUMMIES["osh_history_uri_password"]
+            + '@db.example.invalid:5432/app"\n'
+            'export API_KEY="'
+            + DUMMIES["osh_history_api_key"]
+            + '"\n'
+            'ls -la\n'
+        )
+        hists = []
+        for d in dirs:
+            d.mkdir(parents=True)
+            h = d / "osh_history"
+            h.write_text(body, encoding="utf-8")
+            hists.append(h)
+        result = run_cli(home, "--only", "osh-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only osh-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "database_connection_url"]
+        check("osh-history detects the connection-string password in all locations",
+              result.returncode == 1 and len(matches) == 3
+              and all(m["count"] == 1 for m in matches)
+              and all(Path(f["path"]).name == "osh_history" for f in matches))
+        keys = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("osh-history detects the API key assignment in all locations",
+              len(keys) == 3 and all(k["count"] == 1 for k in keys))
+        check("osh-history values are masked",
+              DUMMIES["osh_history_uri_password"] not in result.stdout
+              and DUMMIES["osh_history_api_key"] not in result.stdout)
+        before = {(f["path"], f["pattern"]) for f in findings}
+        hists[0].rename(dirs[0] / "osh_history.broken")
+        partial = run_cli(home, "--only", "osh-history", "--json")
+        after_partial = {(f["path"], f["pattern"]) for f in json.loads(partial.stdout)["findings"]}
+        check("breaking the first osh-history path removes only its pairs",
+              (before - after_partial) == {(str(hists[0]), "database_connection_url"),
+                                           (str(hists[0]), "generic_assignment")})
+        for h, d in zip(hists[1:], dirs[1:]):
+            h.rename(d / "osh_history.broken")
+        broken = run_cli(home, "--only", "osh-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking all osh-history paths makes --only osh-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_sqlite_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -7095,6 +7150,7 @@ def main() -> int:
     test_gore_history()
     test_gambit_history()
     test_hilbish_history()
+    test_osh_history()
     test_sqlite_history()
     test_fish_history()
     test_nushell_history()

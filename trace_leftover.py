@@ -11799,6 +11799,44 @@ def iter_hilbish_history_targets(home: Path):
             yield candidate
 
 
+def iter_osh_history_targets(home: Path):
+    """Yield the OSH (Oils) shell history files.
+
+    Per the Oils Getting Started documentation
+    (release 0.18.0, verified 2026-12-16 via
+    oilshell.org), the user creates
+    ~/.local/share/oils "for osh_history", i.e.
+    the shell stores its command history in
+    ~/.local/share/oils/osh_history. Older
+    documentation placed the file in the config
+    directory: the 0.17.0 Getting Started says
+    OSH will create osh_history in
+    ~/.config/oils, and the 0.9.3 documentation
+    says the same for ~/.config/oil, so all
+    three documented locations are scanned.
+    Command lines are saved as entered, so an
+    exported connection string with an embedded
+    password or an API key assignment typed at
+    the OSH prompt therefore leaves the
+    credential in plaintext there. No existing
+    target reached any of these locations. A
+    pre-implementation probe confirmed the
+    existing database_connection_url pattern
+    fires on an exported connection-string line
+    and the generic_assignment pattern fires on
+    an exported API key line, while ordinary
+    shell commands do not fire. Only the
+    documented default locations are scanned.
+    """
+    for candidate in (
+        home / ".local" / "share" / "oils" / "osh_history",
+        home / ".config" / "oils" / "osh_history",
+        home / ".config" / "oil" / "osh_history",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_sqlite_history_targets(home: Path):
     """Yield the sqlite3 CLI history files.
 
@@ -20727,6 +20765,12 @@ def run(
             targets.extend(hilbish_history_files)
         else:
             print("note: hilbish history not found, skipped", file=sys.stderr)
+    if only in (None, "osh-history"):
+        osh_history_files = list(iter_osh_history_targets(home))
+        if osh_history_files:
+            targets.extend(osh_history_files)
+        else:
+            print("note: osh history not found, skipped", file=sys.stderr)
     if only in (None, "sqlite-history"):
         sqlite_history_files = list(iter_sqlite_history_targets(home))
         if sqlite_history_files:
@@ -22699,6 +22743,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("gore-history")
     only_argument.choices.append("gambit-history")
     only_argument.choices.append("hilbish-history")
+    only_argument.choices.append("osh-history")
     only_argument.choices.append("sqlite-history")
     only_argument.choices.append("fish-history")
     only_argument.choices.append("nushell-history")
