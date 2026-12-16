@@ -206,6 +206,8 @@ DUMMIES: dict[str, str] = {
     "ion_history_api_key": "Ik" * 20,
     "basex_history_uri_password": "Bx" * 20,
     "basex_history_api_key": "Bk" * 20,
+    "rakudo_history_uri_password": "Rk" * 20,
+    "rakudo_history_api_key": "Ra" * 20,
     "php_history_api_key": "Pk" * 20,
     "node_history_uri_password": "Nd" * 20,
     "node_history_api_key": "Nk" * 20,
@@ -4365,6 +4367,32 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     _basex_dir.mkdir(parents=True, exist_ok=True)
     (_basex_dir / ".basexhistory").write_text(
         _basex_lines, encoding="utf-8")
+    # --- rakudo-history (rakudo-history):
+    # ~/.raku/rakudo-history and ~/.perl6/rakudo-history
+    # Per the Raku Documentation, RAKUDO_HIST specifies
+    # the location of the history file used by the line
+    # editor; the default is ~/.raku/rakudo-history and
+    # the pre-2020.02 default was ~/.perl6/rakudo-history.
+    # Entered lines are saved there, so a connection
+    # string or API key typed at the Raku REPL leaves
+    # the credential in plaintext there.
+    _rakudo_lines = (
+        'my $dsn = "postgres://tracefixture:'
+        + DUMMIES["rakudo_history_uri_password"]
+        + '@db.example.invalid:5432/app";\n'
+        'api_key = "'
+        + DUMMIES["rakudo_history_api_key"]
+        + '"\n'
+        'say 1 + 2\n'
+    )
+    _raku_dir = root / ".raku"
+    _raku_dir.mkdir(parents=True, exist_ok=True)
+    (_raku_dir / "rakudo-history").write_text(
+        _rakudo_lines, encoding="utf-8")
+    _perl6_dir = root / ".perl6"
+    _perl6_dir.mkdir(parents=True, exist_ok=True)
+    (_perl6_dir / "rakudo-history").write_text(
+        _rakudo_lines, encoding="utf-8")
     # --- sqlite-history (sqlite-history):
     # ~/.local/state/sqlite_history and ~/.sqlite_history
     # Per the sqlite3(1) man page's HISTORY FILE
@@ -8823,6 +8851,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("history", "generic_assignment"),
     (".basexhistory", "database_connection_url"),
     (".basexhistory", "generic_assignment"),
+    ("rakudo-history", "database_connection_url"),
+    ("rakudo-history", "generic_assignment"),
     (".yacas_history", "database_connection_url"),
     (".yacas_history", "generic_assignment"),
     ("qalc.history", "database_connection_url"),

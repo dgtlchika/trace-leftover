@@ -11899,6 +11899,38 @@ def iter_basex_history_targets(home: Path):
             yield candidate
 
 
+def iter_rakudo_history_targets(home: Path):
+    """Yield the Rakudo (Raku) REPL history files.
+
+    Per the Raku Documentation (Environment variables
+    used by the raku command line, verified
+    2026-12-16 via docs.raku.org), RAKUDO_HIST
+    specifies the location of the history file used
+    by the line editor; the default is
+    ~/.raku/rakudo-history, and before Rakudo
+    release 2020.02 the default was
+    ~/.perl6/rakudo-history (if the older default
+    file exists and the newer one does not, it is
+    automatically migrated). Lines entered at the
+    REPL are saved as entered, so a connection
+    string with an embedded password or an API key
+    assignment typed at the Raku REPL therefore
+    leaves the credential in plaintext there. No
+    existing target reached either location. A
+    pre-implementation probe confirmed the existing
+    database_connection_url pattern fires on a
+    connection-string line and the
+    generic_assignment pattern fires on an API key
+    line, while ordinary Raku lines do not fire.
+    Only the documented default locations are
+    scanned; a RAKUDO_HIST override is out of scope.
+    """
+    for candidate in (home / ".raku" / "rakudo-history",
+                      home / ".perl6" / "rakudo-history"):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_sqlite_history_targets(home: Path):
     """Yield the sqlite3 CLI history files.
 
@@ -20845,6 +20877,12 @@ def run(
             targets.extend(basex_history_files)
         else:
             print("note: basex history not found, skipped", file=sys.stderr)
+    if only in (None, "rakudo-history"):
+        rakudo_history_files = list(iter_rakudo_history_targets(home))
+        if rakudo_history_files:
+            targets.extend(rakudo_history_files)
+        else:
+            print("note: rakudo history not found, skipped", file=sys.stderr)
     if only in (None, "sqlite-history"):
         sqlite_history_files = list(iter_sqlite_history_targets(home))
         if sqlite_history_files:
@@ -22820,6 +22858,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("osh-history")
     only_argument.choices.append("ion-history")
     only_argument.choices.append("basex-history")
+    only_argument.choices.append("rakudo-history")
     only_argument.choices.append("sqlite-history")
     only_argument.choices.append("fish-history")
     only_argument.choices.append("nushell-history")
