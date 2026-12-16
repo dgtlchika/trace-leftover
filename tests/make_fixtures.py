@@ -222,6 +222,8 @@ DUMMIES: dict[str, str] = {
     "edgedb_history_api_key": "Ek" * 20,
     "dbsqlcli_history_uri_password": "Ds" * 20,
     "dbsqlcli_history_api_key": "Dk" * 20,
+    "csvq_history_uri_password": "Cs" * 20,
+    "csvq_history_api_key": "Ck" * 20,
     "limbo_history_uri_password": "Lm" * 20,
     "limbo_history_api_key": "Ln" * 20,
     "gdasql_history_uri_password": "Gd" * 20,
@@ -4670,6 +4672,30 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         parents=True, exist_ok=True)
     (root / ".dbsqlcli" / "history").write_text(
         _dbsqlcli_lines, encoding="utf-8")
+    # --- csvq-history (csvq-history):
+    # ~/.csvq_history
+    # Per the csvq source
+    # (mithrandie/csvq),
+    # lib/option/default_env.go sets the
+    # default interactive_shell.history_file
+    # to .csvq_history, and the docs say a
+    # relative path is from the home dir.
+    # Entered statements are saved there as
+    # entered, so a connection string or an
+    # API key typed at the csvq prompt
+    # leaves the credential in plaintext
+    # there.
+    _csvq_lines = (
+        "SELECT 'postgres://tracefixture:"
+        + DUMMIES["csvq_history_uri_password"]
+        + "@db.example.invalid:5432/app';\n"
+        'api_key = "'
+        + DUMMIES["csvq_history_api_key"]
+        + '"\n'
+        "SELECT 1;\n"
+    )
+    (root / ".csvq_history").write_text(
+        _csvq_lines, encoding="utf-8")
     # --- limbo-history (limbo-history):
     # ~/.limbo_history
     # Per the Turso source
@@ -9425,6 +9451,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".sqsh_history", "generic_assignment"),
     (".bendsql_history", "database_connection_url"),
     (".bendsql_history", "generic_assignment"),
+    (".csvq_history", "database_connection_url"),
+    (".csvq_history", "generic_assignment"),
     (".yacas_history", "database_connection_url"),
     (".yacas_history", "generic_assignment"),
     ("qalc.history", "database_connection_url"),

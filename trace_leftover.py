@@ -12245,6 +12245,41 @@ def iter_dbsqlcli_history_targets(home: Path):
     if candidate.is_file():
         yield candidate
 
+def iter_csvq_history_targets(home: Path):
+    """Yield the csvq interactive shell history file.
+
+    Per the csvq source (mithrandie/csvq,
+    verified 2026-12-17 via the GitHub API),
+    lib/option/default_env.go sets the default
+    ``interactive_shell.history_file`` to
+    ``.csvq_history``, and the csvq documentation
+    (docs/_posts/2006-01-02-command.md, History
+    File section) says a relative history_file
+    path is interpreted as a relative path from
+    the home directory, so statements entered
+    at the csvq prompt are saved to
+    ``~/.csvq_history``. Statements are recorded
+    as entered, so a line carrying a credential
+    -- a connection string with an embedded
+    password in a string literal, or an API key
+    assignment pasted at the prompt -- leaves
+    the credential in plaintext there. No
+    existing target reached this file. A
+    pre-implementation probe confirmed the
+    existing database_connection_url pattern
+    fires on a connection-string line and the
+    generic_assignment pattern fires on an API
+    key line, while ordinary csvq SQL
+    (SELECT 1; / SELECT * FROM data.csv;) does
+    not fire. Only the documented default
+    location is scanned; a history_file
+    override in the csvq environment is out
+    of scope.
+    """
+    candidate = home / ".csvq_history"
+    if candidate.is_file():
+        yield candidate
+
 
 def iter_limbo_history_targets(home: Path):
     """Yield the Turso Database shell command history file.
@@ -21611,6 +21646,12 @@ def run(
             targets.extend(dbsqlcli_history_files)
         else:
             print("note: Databricks SQL CLI history not found, skipped", file=sys.stderr)
+    if only in (None, "csvq-history"):
+        csvq_history_files = list(iter_csvq_history_targets(home))
+        if csvq_history_files:
+            targets.extend(csvq_history_files)
+        else:
+            print("note: csvq history not found, skipped", file=sys.stderr)
     if only in (None, "limbo-history"):
         limbo_history_files = list(iter_limbo_history_targets(home))
         if limbo_history_files:
@@ -23660,6 +23701,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("nebula-history")
     only_argument.choices.append("edgedb-history")
     only_argument.choices.append("dbsqlcli-history")
+    only_argument.choices.append("csvq-history")
     only_argument.choices.append("limbo-history")
     only_argument.choices.append("gdasql-history")
     only_argument.choices.append("fdbcli-history")
