@@ -3652,6 +3652,49 @@ def test_singular_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_numbat_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        hist_dir = home / ".local" / "share" / "numbat"
+        hist_dir.mkdir(parents=True)
+        hist = hist_dir / "history"
+        hist.write_text(
+            'let dsn = "postgres://tracefixture:'
+            + DUMMIES["numbat_history_uri_password"]
+            + '@db.example.invalid:5432/app"\n'
+            'let api_key = "'
+            + DUMMIES["numbat_history_api_key"]
+            + '"\n'
+            "2 meter -> centimeter\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "numbat-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only numbat-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "database_connection_url"]
+        check("numbat-history detects the connection-string password", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == "history" for f in matches))
+        keys = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("numbat-history detects the API key assignment",
+              len(keys) == 1 and keys[0]["count"] == 1)
+        check("numbat-history values are masked",
+              DUMMIES["numbat_history_uri_password"] not in result.stdout
+              and DUMMIES["numbat_history_api_key"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(hist_dir / "history.broken")
+        broken = run_cli(home, "--only", "numbat-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking numbat-history path removes the expected pairs",
+              (before - after) == {("history", "database_connection_url"),
+                                   ("history", "generic_assignment")})
+        check("breaking numbat-history path makes --only numbat-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_sqlite_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -6855,6 +6898,7 @@ def main() -> int:
     test_ksql_history()
     test_pig_history()
     test_singular_history()
+    test_numbat_history()
     test_sqlite_history()
     test_fish_history()
     test_nushell_history()

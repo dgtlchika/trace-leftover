@@ -11639,6 +11639,43 @@ def iter_singular_history_targets(home: Path):
         yield candidate
 
 
+def iter_numbat_history_targets(home: Path):
+    """Yield the Numbat calculator REPL history files.
+
+    Per Numbat's own source (sharkdp/numbat,
+    numbat-cli/src/main.rs, get_history_path,
+    verified 2026-12-16), unless the NUMBAT_HISTORY
+    environment variable overrides it, the REPL
+    history file is "history" inside a "numbat"
+    folder under the platform data directory (the
+    dirs crate's data_dir): ~/.local/share/numbat
+    on Linux, ~/Library/Application Support/numbat
+    on macOS and %APPDATA%\\numbat on Windows. The
+    REPL loads that file on startup and appends
+    every entered line to it, so a connection
+    string with an embedded password or an API key
+    assignment typed at the Numbat prompt therefore
+    leaves the credential in plaintext there. No
+    existing target reached those paths. A
+    pre-implementation probe confirmed the existing
+    database_connection_url pattern fires on a
+    `let dsn = "postgres://user:password@host/db"`
+    line and the generic_assignment pattern fires
+    on a `let api_key = "..."` line, while ordinary
+    Numbat expressions do not fire. Only the
+    source-documented default locations are
+    scanned (a NUMBAT_HISTORY override is out of
+    scope).
+    """
+    for candidate in (
+        home / ".local" / "share" / "numbat" / "history",
+        home / "Library" / "Application Support" / "numbat" / "history",
+        home / "AppData" / "Roaming" / "numbat" / "history",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_sqlite_history_targets(home: Path):
     """Yield the sqlite3 CLI history files.
 
@@ -20530,6 +20567,12 @@ def run(
             targets.extend(singular_history_files)
         else:
             print("note: singular history not found, skipped", file=sys.stderr)
+    if only in (None, "numbat-history"):
+        numbat_history_files = list(iter_numbat_history_targets(home))
+        if numbat_history_files:
+            targets.extend(numbat_history_files)
+        else:
+            print("note: numbat history not found, skipped", file=sys.stderr)
     if only in (None, "sqlite-history"):
         sqlite_history_files = list(iter_sqlite_history_targets(home))
         if sqlite_history_files:
@@ -22497,6 +22540,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("ksql-history")
     only_argument.choices.append("pig-history")
     only_argument.choices.append("singular-history")
+    only_argument.choices.append("numbat-history")
     only_argument.choices.append("sqlite-history")
     only_argument.choices.append("fish-history")
     only_argument.choices.append("nushell-history")

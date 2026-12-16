@@ -190,6 +190,8 @@ DUMMIES: dict[str, str] = {
     "pig_history_api_key": "Pa" * 20,
     "singular_history_uri_password": "Sg" * 20,
     "singular_history_api_key": "Sa" * 20,
+    "numbat_history_uri_password": "Nb" * 20,
+    "numbat_history_api_key": "Na" * 20,
     "php_history_api_key": "Pk" * 20,
     "node_history_uri_password": "Nd" * 20,
     "node_history_api_key": "Nk" * 20,
@@ -4166,6 +4168,26 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + DUMMIES["singular_history_api_key"]
         + '"\n'
         "ring r = 0, (x,y), dp;\n",
+        encoding="utf-8",
+    )
+    # --- numbat-history (numbat-history):
+    # ~/.local/share/numbat/history
+    # Per Numbat's own source (numbat-cli/src/main.rs,
+    # get_history_path), the REPL history file is
+    # "history" in a "numbat" folder under the
+    # platform data directory and entered lines are
+    # appended there, so a connection string or an
+    # API key assignment typed at the Numbat prompt
+    # leaves the credential in plaintext there.
+    (root / ".local" / "share" / "numbat").mkdir(parents=True, exist_ok=True)
+    (root / ".local" / "share" / "numbat" / "history").write_text(
+        'let dsn = "postgres://tracefixture:'
+        + DUMMIES["numbat_history_uri_password"]
+        + '@db.example.invalid:5432/app"\n'
+        'let api_key = "'
+        + DUMMIES["numbat_history_api_key"]
+        + '"\n'
+        "2 meter -> centimeter\n",
         encoding="utf-8",
     )
     # --- sqlite-history (sqlite-history):
@@ -8624,6 +8646,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".pig_history", "generic_assignment"),
     (".singularhistory", "database_connection_url"),
     (".singularhistory", "generic_assignment"),
+    ("history", "database_connection_url"),
+    ("history", "generic_assignment"),
     ("sqlite_history", "database_connection_url"),
     ("sqlite_history", "generic_assignment"),
     (".sqlite_history", "database_connection_url"),
