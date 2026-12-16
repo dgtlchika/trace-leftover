@@ -182,6 +182,8 @@ DUMMIES: dict[str, str] = {
     "gosh_history_api_key": "Ga" * 20,
     "hy_history_uri_password": "Hp" * 20,
     "hy_history_api_key": "Ha" * 20,
+    "macaulay2_history_uri_password": "Mp" * 20,
+    "macaulay2_history_api_key": "Ma" * 20,
     "php_history_api_key": "Pk" * 20,
     "node_history_uri_password": "Nd" * 20,
     "node_history_api_key": "Nk" * 20,
@@ -4083,6 +4085,25 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + DUMMIES["hy_history_api_key"]
         + '"\n'
         "(+ 1 2)\n",
+        encoding="utf-8",
+    )
+    # --- macaulay2-history (macaulay2-history):
+    # ~/.Macaulay2/history.m2
+    # Per Macaulay2's documentation, the application
+    # directory is ~/.Macaulay2 on Unix and a log of
+    # the user's inputs is stored in history.m2
+    # there, so a connection string or an API key
+    # assignment typed at the M2 prompt leaves the
+    # credential in plaintext there.
+    (root / ".Macaulay2").mkdir(parents=True, exist_ok=True)
+    (root / ".Macaulay2" / "history.m2").write_text(
+        'dsn = "postgres://tracefixture:'
+        + DUMMIES["macaulay2_history_uri_password"]
+        + '@db.example.invalid:5432/app"\n'
+        'api_key = "'
+        + DUMMIES["macaulay2_history_api_key"]
+        + '"\n'
+        "R = QQ[x,y]\n",
         encoding="utf-8",
     )
     # --- sqlite-history (sqlite-history):
@@ -8533,6 +8554,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".gosh_history", "generic_assignment"),
     (".hy-history", "database_connection_url"),
     (".hy-history", "generic_assignment"),
+    ("history.m2", "database_connection_url"),
+    ("history.m2", "generic_assignment"),
     ("sqlite_history", "database_connection_url"),
     ("sqlite_history", "generic_assignment"),
     (".sqlite_history", "database_connection_url"),

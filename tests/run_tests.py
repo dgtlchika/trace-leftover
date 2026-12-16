@@ -3486,6 +3486,49 @@ def test_hy_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_macaulay2_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        histdir = home / ".Macaulay2"
+        histdir.mkdir(parents=True)
+        hist = histdir / "history.m2"
+        hist.write_text(
+            'dsn = "postgres://tracefixture:'
+            + DUMMIES["macaulay2_history_uri_password"]
+            + '@db.example.invalid:5432/app"\n'
+            'api_key = "'
+            + DUMMIES["macaulay2_history_api_key"]
+            + '"\n'
+            "R = QQ[x,y]\n",
+            encoding="utf-8",
+        )
+        result = run_cli(home, "--only", "macaulay2-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only macaulay2-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "database_connection_url"]
+        check("macaulay2-history detects the connection-string password", result.returncode == 1
+              and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == "history.m2" for f in matches))
+        keys = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("macaulay2-history detects the API key assignment",
+              len(keys) == 1 and keys[0]["count"] == 1)
+        check("macaulay2-history values are masked",
+              DUMMIES["macaulay2_history_uri_password"] not in result.stdout
+              and DUMMIES["macaulay2_history_api_key"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(histdir / "history.m2.broken")
+        broken = run_cli(home, "--only", "macaulay2-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking macaulay2-history path removes the expected pairs",
+              (before - after) == {("history.m2", "database_connection_url"),
+                                   ("history.m2", "generic_assignment")})
+        check("breaking macaulay2-history path makes --only macaulay2-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_sqlite_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -6684,6 +6727,7 @@ def main() -> int:
     test_csi_history()
     test_gosh_history()
     test_hy_history()
+    test_macaulay2_history()
     test_sqlite_history()
     test_fish_history()
     test_nushell_history()

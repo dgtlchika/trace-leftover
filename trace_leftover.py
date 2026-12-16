@@ -11509,6 +11509,43 @@ def iter_hy_history_targets(home: Path):
         yield candidate
 
 
+def iter_macaulay2_history_targets(home: Path):
+    """Yield the Macaulay2 history files.
+
+    Per Macaulay2's own documentation (the
+    "setting up Macaulay2" page and Core.m2 in
+    Macaulay2/Macaulay2, verified 2026-12-16), the
+    application directory is .Macaulay2 in the
+    user's home directory on Unix-based systems
+    and 'Library/Application Support/Macaulay2'
+    on macOS, and a log of the user's inputs to
+    the program is stored in that directory in
+    the file history.m2 (Core.m2 sets up persistent
+    history with readHistory/appendHistory on
+    applicationDirectory() | "history.m2" whenever
+    readline is enabled). Input lines are saved as
+    entered, so a connection string with an
+    embedded password or an API key assignment
+    typed at the M2 prompt therefore leaves the
+    credential in plaintext there. No existing
+    target reached either path. A pre-implementation
+    probe confirmed the existing
+    database_connection_url pattern fires on a
+    `dsn = "postgres://..."` line and the
+    generic_assignment pattern fires on an
+    `api_key = "..."` line, while ordinary
+    Macaulay2 input does not fire. Only the
+    documented application-directory locations
+    are scanned.
+    """
+    for candidate in (
+        home / ".Macaulay2" / "history.m2",
+        home / "Library" / "Application Support" / "Macaulay2" / "history.m2",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_sqlite_history_targets(home: Path):
     """Yield the sqlite3 CLI history files.
 
@@ -20371,6 +20408,12 @@ def run(
             targets.extend(hy_history_files)
         else:
             print("note: hy history not found, skipped", file=sys.stderr)
+    if only in (None, "macaulay2-history"):
+        macaulay2_history_files = list(iter_macaulay2_history_targets(home))
+        if macaulay2_history_files:
+            targets.extend(macaulay2_history_files)
+        else:
+            print("note: macaulay2 history not found, skipped", file=sys.stderr)
     if only in (None, "sqlite-history"):
         sqlite_history_files = list(iter_sqlite_history_targets(home))
         if sqlite_history_files:
@@ -22334,6 +22377,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("csi-history")
     only_argument.choices.append("gosh-history")
     only_argument.choices.append("hy-history")
+    only_argument.choices.append("macaulay2-history")
     only_argument.choices.append("sqlite-history")
     only_argument.choices.append("fish-history")
     only_argument.choices.append("nushell-history")
