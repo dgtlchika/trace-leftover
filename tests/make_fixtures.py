@@ -224,6 +224,8 @@ DUMMIES: dict[str, str] = {
     "dbsqlcli_history_api_key": "Dk" * 20,
     "yash_history_uri_password": "Yu" * 20,
     "yash_history_api_key": "Yk" * 20,
+    "gfsh_history_uri_password": "Gf" * 20,
+    "gfsh_history_api_key": "Gk" * 20,
     "fauna_history_uri_password": "Fu" * 20,
     "fauna_history_api_key": "Fn" * 20,
     "typedb_admin_history_uri_password": "Td" * 20,
@@ -4704,6 +4706,32 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     )
     (root / ".yash_history").write_text(
         _yash_lines, encoding="utf-8")
+    # --- gfsh-history (gfsh-history):
+    # ~/.geode/.gfsh.history
+    # Per the Apache Geode source
+    # (apache/geode), geode-gfsh
+    # GfshConfig.java defines HISTORY_FILE
+    # as .gfsh.history inside
+    # getHomeGemFireDirectory(), which
+    # returns user.home + "/.geode".
+    # Entered commands are saved there as
+    # entered, so a connection string or an
+    # API key assignment typed at the gfsh
+    # prompt leaves the credential in
+    # plaintext there.
+    _gfsh_lines = (
+        "connect postgres://tracefixture:"
+        + DUMMIES["gfsh_history_uri_password"]
+        + "@db.example.invalid:5432/app\n"
+        'api_key = "'
+        + DUMMIES["gfsh_history_api_key"]
+        + '"\n'
+        "list members\n"
+    )
+    _gfsh_dir = root / ".geode"
+    _gfsh_dir.mkdir(parents=True, exist_ok=True)
+    (_gfsh_dir / ".gfsh.history").write_text(
+        _gfsh_lines, encoding="utf-8")
     # --- fauna-history (fauna-history):
     # ~/.fauna/history
     # Per the Fauna shell source
@@ -9539,6 +9567,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".bendsql_history", "generic_assignment"),
     (".yash_history", "database_connection_url"),
     (".yash_history", "generic_assignment"),
+    (".gfsh.history", "database_connection_url"),
+    (".gfsh.history", "generic_assignment"),
     (".typedb_admin_history", "database_connection_url"),
     (".typedb_admin_history", "generic_assignment"),
     (".csvq_history", "database_connection_url"),

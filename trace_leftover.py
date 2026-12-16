@@ -12284,6 +12284,40 @@ def iter_yash_history_targets(home: Path):
             yield candidate
 
 
+def iter_gfsh_history_targets(home: Path):
+    """Yield the Apache Geode gfsh history file.
+
+    Per the Apache Geode source (apache/geode,
+    verified 2026-12-17 via the GitHub API),
+    geode-gfsh GfshConfig.java defines
+    HISTORY_FILE as a File in
+    getHomeGemFireDirectory() named
+    ``.gfsh.history``, and
+    getHomeGemFireDirectory() returns
+    user.home + "/.geode", so commands entered
+    at the gfsh prompt are saved to
+    ``~/.geode/.gfsh.history`` (GfshHistory,
+    a JLine DefaultHistory, persists them).
+    Commands are recorded as entered, so a
+    line carrying a credential -- a connection
+    string with an embedded password or an
+    API key assignment typed at the shell --
+    leaves the credential in plaintext there.
+    No existing target reached this file. A
+    pre-implementation probe confirmed the
+    existing database_connection_url pattern
+    fires on a connection-string line and the
+    generic_assignment pattern fires on an API
+    key assignment line, while ordinary gfsh
+    commands (list members / status) do not
+    fire. Only the documented default home
+    location is scanned.
+    """
+    candidate = home / ".geode" / ".gfsh.history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_fauna_history_targets(home: Path):
     """Yield the Fauna shell history file.
 
@@ -21758,6 +21792,12 @@ def run(
             targets.extend(yash_history_files)
         else:
             print("note: yash history not found, skipped", file=sys.stderr)
+    if only in (None, "gfsh-history"):
+        gfsh_history_files = list(iter_gfsh_history_targets(home))
+        if gfsh_history_files:
+            targets.extend(gfsh_history_files)
+        else:
+            print("note: Geode gfsh history not found, skipped", file=sys.stderr)
     if only in (None, "fauna-history"):
         fauna_history_files = list(iter_fauna_history_targets(home))
         if fauna_history_files:
@@ -23826,6 +23866,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("edgedb-history")
     only_argument.choices.append("dbsqlcli-history")
     only_argument.choices.append("yash-history")
+    only_argument.choices.append("gfsh-history")
     only_argument.choices.append("fauna-history")
     only_argument.choices.append("typedb-admin-history")
     only_argument.choices.append("csvq-history")
