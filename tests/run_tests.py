@@ -4205,6 +4205,48 @@ def test_lftp_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_sqsh_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        lines = (
+            "SELECT 'postgres://tracefixture:"
+            + DUMMIES["sqsh_history_uri_password"]
+            + "@db.example.invalid:5432/app';\n"
+            'api_key = "'
+            + DUMMIES["sqsh_history_api_key"]
+            + '"\n'
+            "SELECT 1\n"
+        )
+        hist1 = home / ".sqsh_history"
+        hist1.write_text(lines, encoding="utf-8")
+        result = run_cli(home, "--only", "sqsh-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only sqsh-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "database_connection_url"]
+        check("sqsh-history detects the connection-string password",
+              result.returncode == 1 and len(matches) == 1
+              and all(m["count"] == 1 for m in matches)
+              and all(Path(f["path"]).name == ".sqsh_history" for f in matches))
+        keys = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("sqsh-history detects the API key assignment",
+              len(keys) == 1 and all(k["count"] == 1 for k in keys))
+        check("sqsh-history values are masked",
+              DUMMIES["sqsh_history_uri_password"] not in result.stdout
+              and DUMMIES["sqsh_history_api_key"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist1.rename(home / ".sqsh_history.broken")
+        broken = run_cli(home, "--only", "sqsh-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking sqsh-history path removes the expected pairs",
+              (before - after) == {(".sqsh_history", "database_connection_url"),
+                                   (".sqsh_history", "generic_assignment")})
+        check("breaking sqsh-history path makes --only sqsh-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_athenacli_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -7527,6 +7569,7 @@ def main() -> int:
     test_vcli_history()
     test_babashka_history()
     test_lftp_history()
+    test_sqsh_history()
     test_athenacli_history()
     test_litecli_history()
     test_sqlite_history()

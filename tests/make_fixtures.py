@@ -218,6 +218,8 @@ DUMMIES: dict[str, str] = {
     "babashka_history_api_key": "Bk" * 20,
     "lftp_history_uri_password": "Lf" * 20,
     "lftp_history_api_key": "Lk" * 20,
+    "sqsh_history_uri_password": "Sq" * 20,
+    "sqsh_history_api_key": "Sk" * 20,
     "php_history_api_key": "Pk" * 20,
     "node_history_uri_password": "Nd" * 20,
     "node_history_api_key": "Nk" * 20,
@@ -4472,6 +4474,25 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + DUMMIES["lftp_history_uri_password"]
         + "@ftp.example.invalid/pub\n",
         encoding="utf-8")
+    # --- sqsh-history (sqsh-history):
+    # ~/.sqsh_history
+    # Per the sqsh(1) man page, when $histsave
+    # is True sqsh writes its history buffer to
+    # $HOME/.sqsh_history on exit. Batches are
+    # saved there as entered, so a connection
+    # string or API key typed at the sqsh prompt
+    # leaves the credential in plaintext there.
+    _sqsh_lines = (
+        "SELECT 'postgres://tracefixture:"
+        + DUMMIES["sqsh_history_uri_password"]
+        + "@db.example.invalid:5432/app';\n"
+        'api_key = "'
+        + DUMMIES["sqsh_history_api_key"]
+        + '"\n'
+        "SELECT 1\n"
+    )
+    (root / ".sqsh_history").write_text(
+        _sqsh_lines, encoding="utf-8")
     # --- athenacli-history (athenacli-history):
     # ~/.athenacli/history
     # Per athenacli's bundled athenaclirc, the
@@ -8991,6 +9012,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".bb_repl_history", "generic_assignment"),
     ("rl_history", "lftp_password"),
     ("rl_history", "generic_assignment"),
+    (".sqsh_history", "database_connection_url"),
+    (".sqsh_history", "generic_assignment"),
     (".yacas_history", "database_connection_url"),
     (".yacas_history", "generic_assignment"),
     ("qalc.history", "database_connection_url"),

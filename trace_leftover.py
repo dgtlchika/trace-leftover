@@ -12021,6 +12021,37 @@ def iter_lftp_history_targets(home: Path):
             yield candidate
 
 
+def iter_sqsh_history_targets(home: Path):
+    """Yield the sqsh history file.
+
+    Per the sqsh(1) man page (sqsh 2.5, verified
+    2026-12-16), when the $histsave variable is
+    True and sqsh runs interactively, its history
+    buffer -- the batches entered at the prompt --
+    is written to ``$HOME/.sqsh_history`` on exit
+    and read back at the next interactive start.
+    Batches are saved as entered, so a batch
+    carrying a credential -- a connection string
+    with an embedded password in a string literal,
+    or an API key assignment pasted into a
+    statement -- leaves the credential in
+    plaintext there. The existing sybase-isql
+    target covers the vendor isql client, not
+    sqsh, and no existing target reached this
+    file. A pre-implementation probe confirmed
+    the existing database_connection_url pattern
+    fires on a connection-string line and the
+    generic_assignment pattern fires on an API
+    key line, while ordinary SQL does not fire.
+    Only the documented default location is
+    scanned; a $history variable override is out
+    of scope.
+    """
+    candidate = home / ".sqsh_history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_athenacli_history_targets(home: Path):
     """Yield the athenacli command history file.
 
@@ -21052,6 +21083,12 @@ def run(
             targets.extend(lftp_history_files)
         else:
             print("note: lftp history not found, skipped", file=sys.stderr)
+    if only in (None, "sqsh-history"):
+        sqsh_history_files = list(iter_sqsh_history_targets(home))
+        if sqsh_history_files:
+            targets.extend(sqsh_history_files)
+        else:
+            print("note: sqsh history not found, skipped", file=sys.stderr)
     if only in (None, "athenacli-history"):
         athenacli_history_files = list(iter_athenacli_history_targets(home))
         if athenacli_history_files:
@@ -23045,6 +23082,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("vcli-history")
     only_argument.choices.append("babashka-history")
     only_argument.choices.append("lftp-history")
+    only_argument.choices.append("sqsh-history")
     only_argument.choices.append("sqlite-history")
     only_argument.choices.append("fish-history")
     only_argument.choices.append("nushell-history")
