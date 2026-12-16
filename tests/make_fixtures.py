@@ -216,6 +216,8 @@ DUMMIES: dict[str, str] = {
     "osquery_history_api_key": "Os" * 20,
     "bendsql_history_uri_password": "Bd" * 20,
     "bendsql_history_api_key": "Bs" * 20,
+    "mgconsole_history_uri_password": "Mg" * 20,
+    "mgconsole_history_api_key": "Mk" * 20,
     "orientdb_history_uri_password": "Od" * 20,
     "orientdb_history_api_key": "Ok" * 20,
     "isql_history_uri_password": "Is" * 20,
@@ -4581,6 +4583,30 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     )
     (root / ".bendsql_history").write_text(
         _bendsql_lines, encoding="utf-8")
+    # --- mgconsole-history (mgconsole-history):
+    # ~/.memgraph/client_history
+    # Per the mgconsole source
+    # (memgraph/mgconsole), constants.hpp sets
+    # the default history directory to
+    # ~/.memgraph and the history filename to
+    # client_history. Entered queries are saved
+    # there as entered, so a connection string
+    # or an API key typed at the mgconsole
+    # prompt leaves the credential in plaintext
+    # there.
+    _mgconsole_lines = (
+        "RETURN 'postgres://tracefixture:"
+        + DUMMIES["mgconsole_history_uri_password"]
+        + "@db.example.invalid:5432/app';\n"
+        'api_key = "'
+        + DUMMIES["mgconsole_history_api_key"]
+        + '"\n'
+        "MATCH (n) RETURN n;\n"
+    )
+    _mgconsole_dir = root / ".memgraph"
+    _mgconsole_dir.mkdir(parents=True, exist_ok=True)
+    (_mgconsole_dir / "client_history").write_text(
+        _mgconsole_lines, encoding="utf-8")
     # --- orientdb-history (orientdb-history):
     # ~/.orientdb_history
     # Per the OrientDB source
@@ -8774,6 +8800,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("racket-prefs.rktd", "generic_assignment"),
     (".chezscheme_history", "database_connection_url"),
     (".chezscheme_history", "generic_assignment"),
+    ("client_history", "database_connection_url"),
+    ("client_history", "generic_assignment"),
     (".orientdb_history", "database_connection_url"),
     (".orientdb_history", "generic_assignment"),
     (".isql_history", "database_connection_url"),

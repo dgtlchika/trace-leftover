@@ -12142,6 +12142,35 @@ def iter_bendsql_history_targets(home: Path):
         yield candidate
 
 
+def iter_mgconsole_history_targets(home: Path):
+    """Yield the mgconsole (Memgraph) command history file.
+
+    Per the mgconsole source (memgraph/mgconsole,
+    verified 2026-12-16 via the GitHub API),
+    src/utils/constants.hpp sets the default history
+    directory to ``~/.memgraph`` and kHistoryFilename
+    to ``"client_history"``, and src/interactive.cpp
+    loads the history from and saves it after each
+    query to that file, so entered queries are saved
+    to ``~/.memgraph/client_history``. Queries are
+    recorded as entered, so a line carrying a
+    credential -- a connection string with an embedded
+    password in a string literal, or an API key
+    assignment pasted into a query -- leaves the
+    credential in plaintext there. No existing target
+    reached this file. A pre-implementation probe
+    confirmed the existing database_connection_url
+    pattern fires on a connection-string line and the
+    generic_assignment pattern fires on an API key
+    line, while ordinary Cypher queries do not fire.
+    Only the documented default home location is
+    scanned.
+    """
+    candidate = home / ".memgraph" / "client_history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_orientdb_history_targets(home: Path):
     """Yield the OrientDB console command history file.
 
@@ -21313,6 +21342,12 @@ def run(
             targets.extend(bendsql_history_files)
         else:
             print("note: bendsql history not found, skipped", file=sys.stderr)
+    if only in (None, "mgconsole-history"):
+        mgconsole_history_files = list(iter_mgconsole_history_targets(home))
+        if mgconsole_history_files:
+            targets.extend(mgconsole_history_files)
+        else:
+            print("note: mgconsole history not found, skipped", file=sys.stderr)
     if only in (None, "orientdb-history"):
         orientdb_history_files = list(iter_orientdb_history_targets(home))
         if orientdb_history_files:
@@ -23329,6 +23364,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("aws-shell-history")
     only_argument.choices.append("osquery-history")
     only_argument.choices.append("bendsql-history")
+    only_argument.choices.append("mgconsole-history")
     only_argument.choices.append("orientdb-history")
     only_argument.choices.append("isql-history")
     only_argument.choices.append("taos-history")
