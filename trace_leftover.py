@@ -11961,6 +11961,36 @@ def iter_vcli_history_targets(home: Path):
         yield candidate
 
 
+def iter_babashka_history_targets(home: Path):
+    """Yield the Babashka REPL history file.
+
+    Per the Babashka book (book.babashka.org,
+    verified 2026-12-16), the REPL uses JLine for
+    line editing and provides persistent history
+    across sessions, saved to
+    ``~/.bb_repl_history`` by default; the
+    BABASHKA_REPL_HISTORY environment variable
+    customizes the location. Babashka saves every
+    line entered at its REPL to that file verbatim,
+    so a line carrying a credential -- a connection
+    string with an embedded password, or an API key
+    assignment pasted into an expression -- leaves
+    the credential in plaintext there. No existing
+    target reached that location. A
+    pre-implementation probe confirmed the
+    existing database_connection_url pattern
+    fires on a connection-string line and the
+    generic_assignment pattern fires on an API
+    key line, while ordinary Clojure expressions
+    do not fire. Only the documented default
+    location is scanned; a BABASHKA_REPL_HISTORY
+    override is out of scope.
+    """
+    candidate = home / ".bb_repl_history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_athenacli_history_targets(home: Path):
     """Yield the athenacli command history file.
 
@@ -20980,6 +21010,12 @@ def run(
             targets.extend(vcli_history_files)
         else:
             print("note: vcli history not found, skipped", file=sys.stderr)
+    if only in (None, "babashka-history"):
+        babashka_history_files = list(iter_babashka_history_targets(home))
+        if babashka_history_files:
+            targets.extend(babashka_history_files)
+        else:
+            print("note: babashka history not found, skipped", file=sys.stderr)
     if only in (None, "athenacli-history"):
         athenacli_history_files = list(iter_athenacli_history_targets(home))
         if athenacli_history_files:
@@ -22971,6 +23007,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("litecli-history")
     only_argument.choices.append("athenacli-history")
     only_argument.choices.append("vcli-history")
+    only_argument.choices.append("babashka-history")
     only_argument.choices.append("sqlite-history")
     only_argument.choices.append("fish-history")
     only_argument.choices.append("nushell-history")

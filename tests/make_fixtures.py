@@ -214,6 +214,8 @@ DUMMIES: dict[str, str] = {
     "athenacli_history_api_key": "Ak" * 20,
     "vcli_history_uri_password": "Vc" * 20,
     "vcli_history_api_key": "Vk" * 20,
+    "babashka_history_uri_password": "Bb" * 20,
+    "babashka_history_api_key": "Bk" * 20,
     "php_history_api_key": "Pk" * 20,
     "node_history_uri_password": "Nd" * 20,
     "node_history_api_key": "Nk" * 20,
@@ -4418,6 +4420,26 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     )
     (root / ".vcli-history").write_text(
         _vcli_lines, encoding="utf-8")
+    # --- babashka-history (babashka-history):
+    # ~/.bb_repl_history
+    # Per the Babashka book, the REPL saves
+    # persistent history across sessions to
+    # ~/.bb_repl_history by default. Entered
+    # lines are saved there verbatim, so a
+    # connection string or API key typed at the
+    # Babashka REPL leaves the credential in
+    # plaintext there.
+    _babashka_lines = (
+        '(def dsn "postgres://tracefixture:'
+        + DUMMIES["babashka_history_uri_password"]
+        + '@db.example.invalid:5432/app")\n'
+        'api_key = "'
+        + DUMMIES["babashka_history_api_key"]
+        + '"\n'
+        "(+ 1 2)\n"
+    )
+    (root / ".bb_repl_history").write_text(
+        _babashka_lines, encoding="utf-8")
     # --- athenacli-history (athenacli-history):
     # ~/.athenacli/history
     # Per athenacli's bundled athenaclirc, the
@@ -8933,6 +8955,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("rakudo-history", "generic_assignment"),
     (".vcli-history", "database_connection_url"),
     (".vcli-history", "generic_assignment"),
+    (".bb_repl_history", "database_connection_url"),
+    (".bb_repl_history", "generic_assignment"),
     (".yacas_history", "database_connection_url"),
     (".yacas_history", "generic_assignment"),
     ("qalc.history", "database_connection_url"),

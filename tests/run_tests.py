@@ -4110,6 +4110,48 @@ def test_vcli_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_babashka_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        lines = (
+            '(def dsn "postgres://tracefixture:'
+            + DUMMIES["babashka_history_uri_password"]
+            + '@db.example.invalid:5432/app")\n'
+            'api_key = "'
+            + DUMMIES["babashka_history_api_key"]
+            + '"\n'
+            "(+ 1 2)\n"
+        )
+        hist1 = home / ".bb_repl_history"
+        hist1.write_text(lines, encoding="utf-8")
+        result = run_cli(home, "--only", "babashka-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only babashka-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "database_connection_url"]
+        check("babashka-history detects the connection-string password",
+              result.returncode == 1 and len(matches) == 1
+              and all(m["count"] == 1 for m in matches)
+              and all(Path(f["path"]).name == ".bb_repl_history" for f in matches))
+        keys = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("babashka-history detects the API key assignment",
+              len(keys) == 1 and all(k["count"] == 1 for k in keys))
+        check("babashka-history values are masked",
+              DUMMIES["babashka_history_uri_password"] not in result.stdout
+              and DUMMIES["babashka_history_api_key"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist1.rename(home / ".bb_repl_history.broken")
+        broken = run_cli(home, "--only", "babashka-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking babashka-history path removes the expected pairs",
+              (before - after) == {(".bb_repl_history", "database_connection_url"),
+                                   (".bb_repl_history", "generic_assignment")})
+        check("breaking babashka-history path makes --only babashka-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_athenacli_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -7430,6 +7472,7 @@ def main() -> int:
     test_basex_history()
     test_rakudo_history()
     test_vcli_history()
+    test_babashka_history()
     test_athenacli_history()
     test_litecli_history()
     test_sqlite_history()
