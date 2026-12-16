@@ -11764,6 +11764,41 @@ def iter_gambit_history_targets(home: Path):
         yield candidate
 
 
+def iter_hilbish_history_targets(home: Path):
+    """Yield the Hilbish shell history files.
+
+    Per Hilbish's own source (main.go, verified
+    2026-12-16 via the sammy-ette/Hilbish
+    repository), the default history path is
+    filepath.Join(userDataDir, "hilbish",
+    ".hilbish-history"), where userDataDir is
+    $XDG_DATA_HOME or ~/.local/share on
+    Linux/macOS and os.UserConfigDir()
+    (%AppData%, i.e. the Roaming folder) on
+    Windows. Command lines are saved as entered,
+    so an exported connection string with an
+    embedded password or an API key assignment
+    typed at the Hilbish prompt therefore leaves
+    the credential in plaintext there. No existing
+    target reached either location. A
+    pre-implementation probe confirmed the
+    existing database_connection_url pattern
+    fires on an exported connection-string line
+    and the generic_assignment pattern fires on
+    an exported API key line, while ordinary
+    shell commands do not fire. Only the
+    documented default locations are scanned
+    (a custom XDG_DATA_HOME is not resolved;
+    the home-relative defaults are).
+    """
+    for candidate in (
+        home / ".local" / "share" / "hilbish" / ".hilbish-history",
+        home / "AppData" / "Roaming" / "hilbish" / ".hilbish-history",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_sqlite_history_targets(home: Path):
     """Yield the sqlite3 CLI history files.
 
@@ -20686,6 +20721,12 @@ def run(
             targets.extend(gambit_history_files)
         else:
             print("note: gambit history not found, skipped", file=sys.stderr)
+    if only in (None, "hilbish-history"):
+        hilbish_history_files = list(iter_hilbish_history_targets(home))
+        if hilbish_history_files:
+            targets.extend(hilbish_history_files)
+        else:
+            print("note: hilbish history not found, skipped", file=sys.stderr)
     if only in (None, "sqlite-history"):
         sqlite_history_files = list(iter_sqlite_history_targets(home))
         if sqlite_history_files:
@@ -22657,6 +22698,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("idris-history")
     only_argument.choices.append("gore-history")
     only_argument.choices.append("gambit-history")
+    only_argument.choices.append("hilbish-history")
     only_argument.choices.append("sqlite-history")
     only_argument.choices.append("fish-history")
     only_argument.choices.append("nushell-history")

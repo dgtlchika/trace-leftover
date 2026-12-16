@@ -3822,6 +3822,57 @@ def test_gambit_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_hilbish_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        unixdir = home / ".local" / "share" / "hilbish"
+        unixdir.mkdir(parents=True)
+        unixhist = unixdir / ".hilbish-history"
+        windir = home / "AppData" / "Roaming" / "hilbish"
+        windir.mkdir(parents=True)
+        winhist = windir / ".hilbish-history"
+        body = (
+            'export DSN="postgres://tracefixture:'
+            + DUMMIES["hilbish_history_uri_password"]
+            + '@db.example.invalid:5432/app"\n'
+            'export API_KEY="'
+            + DUMMIES["hilbish_history_api_key"]
+            + '"\n'
+            'ls -la\n'
+        )
+        unixhist.write_text(body, encoding="utf-8")
+        winhist.write_text(body, encoding="utf-8")
+        result = run_cli(home, "--only", "hilbish-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only hilbish-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "database_connection_url"]
+        check("hilbish-history detects the connection-string password in both locations",
+              result.returncode == 1 and len(matches) == 2
+              and all(m["count"] == 1 for m in matches)
+              and all(Path(f["path"]).name == ".hilbish-history" for f in matches))
+        keys = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("hilbish-history detects the API key assignment in both locations",
+              len(keys) == 2 and all(k["count"] == 1 for k in keys))
+        check("hilbish-history values are masked",
+              DUMMIES["hilbish_history_uri_password"] not in result.stdout
+              and DUMMIES["hilbish_history_api_key"] not in result.stdout)
+        before = {(f["path"], f["pattern"]) for f in findings}
+        unixhist.rename(unixdir / ".hilbish-history.broken")
+        partial = run_cli(home, "--only", "hilbish-history", "--json")
+        after_partial = {(f["path"], f["pattern"]) for f in json.loads(partial.stdout)["findings"]}
+        check("breaking the unix hilbish-history path removes only its pairs",
+              (before - after_partial) == {(str(unixhist), "database_connection_url"),
+                                           (str(unixhist), "generic_assignment")})
+        winhist.rename(windir / ".hilbish-history.broken")
+        broken = run_cli(home, "--only", "hilbish-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking both hilbish-history paths makes --only hilbish-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_sqlite_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -7043,6 +7094,7 @@ def main() -> int:
     test_idris_history()
     test_gore_history()
     test_gambit_history()
+    test_hilbish_history()
     test_sqlite_history()
     test_fish_history()
     test_nushell_history()

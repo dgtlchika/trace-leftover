@@ -198,6 +198,8 @@ DUMMIES: dict[str, str] = {
     "gore_history_api_key": "Gk" * 20,
     "gambit_history_uri_password": "Gb" * 20,
     "gambit_history_api_key": "Ga" * 20,
+    "hilbish_history_uri_password": "Hb" * 20,
+    "hilbish_history_api_key": "Hk" * 20,
     "php_history_api_key": "Pk" * 20,
     "node_history_uri_password": "Nd" * 20,
     "node_history_api_key": "Nk" * 20,
@@ -4259,6 +4261,31 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         '(+ 1 2)\n',
         encoding="utf-8",
     )
+    # --- hilbish-history (hilbish-history):
+    # ~/.local/share/hilbish/.hilbish-history and
+    # %APPDATA%/hilbish/.hilbish-history
+    # Per Hilbish's own source (main.go), the
+    # default history path is
+    # <userDataDir>/hilbish/.hilbish-history;
+    # entered command lines are saved there, so an
+    # exported connection string or API key typed
+    # at the Hilbish prompt leaves the credential
+    # in plaintext there.
+    for _hb_dir in (
+        root / ".local" / "share" / "hilbish",
+        root / "AppData" / "Roaming" / "hilbish",
+    ):
+        _hb_dir.mkdir(parents=True, exist_ok=True)
+        (_hb_dir / ".hilbish-history").write_text(
+            'export DSN="postgres://tracefixture:'
+            + DUMMIES["hilbish_history_uri_password"]
+            + '@db.example.invalid:5432/app"\n'
+            'export API_KEY="'
+            + DUMMIES["hilbish_history_api_key"]
+            + '"\n'
+            'ls -la\n',
+            encoding="utf-8",
+        )
     # --- sqlite-history (sqlite-history):
     # ~/.local/state/sqlite_history and ~/.sqlite_history
     # Per the sqlite3(1) man page's HISTORY FILE
@@ -8709,6 +8736,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".pry_history", "generic_assignment"),
     (".gambit_history", "database_connection_url"),
     (".gambit_history", "generic_assignment"),
+    (".hilbish-history", "database_connection_url"),
+    (".hilbish-history", "generic_assignment"),
     (".yacas_history", "database_connection_url"),
     (".yacas_history", "generic_assignment"),
     ("qalc.history", "database_connection_url"),
