@@ -5900,6 +5900,44 @@ def test_coffee_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_csharp_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        lines = (
+            'var dsn = "postgres://appuser:'
+            + DUMMIES["csharp_history_uri_password"]
+            + '@db.example.invalid:5432/app";\n'
+            'var api_key = "'
+            + DUMMIES["csharp_history_api_key"]
+            + '";\n'
+            'Console.WriteLine("hello");\n'
+        )
+        config_dir = home / ".config"
+        config_dir.mkdir(parents=True, exist_ok=True)
+        hist = config_dir / "csharp.history"
+        hist.write_text(lines, encoding="utf-8")
+        result = run_cli(home, "--only", "csharp-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only csharp-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        du = [f for f in findings if f["pattern"] == "database_connection_url" and Path(f["path"]).name == "csharp.history"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment" and Path(f["path"]).name == "csharp.history"]
+        check("csharp-history detects the connection-string password and the API key assignment",
+              result.returncode == 1 and len(du) == 1 and len(ga) == 1)
+        check("csharp-history values are masked",
+              DUMMIES["csharp_history_uri_password"] not in result.stdout
+              and DUMMIES["csharp_history_api_key"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(config_dir / "csharp.history.broken")
+        broken = run_cli(home, "--only", "csharp-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking csharp-history path removes the expected pairs",
+              (before - after) == {("csharp.history", "database_connection_url"), ("csharp.history", "generic_assignment")})
+        check("breaking csharp-history path makes --only csharp-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_bash_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -9183,6 +9221,7 @@ def main() -> int:
     test_evcxr_history()
     test_abs_history()
     test_coffee_history()
+    test_csharp_history()
     test_bash_history()
     test_pnpm()
     test_yarn()

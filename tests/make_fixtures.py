@@ -121,6 +121,8 @@ DUMMIES: dict[str, str] = {
     "abs_history_api_key": "Ak" * 20,
     "coffee_history_uri_password": "Cb" * 20,
     "coffee_history_api_key": "Ck" * 20,
+    "csharp_history_uri_password": "Cs" * 20,
+    "csharp_history_api_key": "Ch" * 20,
     "bash_history_uri_password": "Bh" * 20,
     "bash_history_api_key": "Ba" * 20,
     "zsh_history_uri_password": "Zh" * 20,
@@ -5461,6 +5463,28 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         'console.log "hello"\n',
         encoding="utf-8",
     )
+    # --- csharp-history (csharp-history):
+    # ~/.config/csharp.history (Unix
+    # ApplicationData location). Per the Mono
+    # source (mono/mono, mcs/tools/csharp), the
+    # Mono C# REPL's LineEditor History class
+    # loads and saves every entered line in
+    # Path.Combine(ApplicationData, "csharp")
+    # + ".history", so a connection string or
+    # an API key assignment typed at the csharp
+    # prompt leaves the credential there.
+    _csharp_dir = root / ".config"
+    _csharp_dir.mkdir(parents=True, exist_ok=True)
+    (_csharp_dir / "csharp.history").write_text(
+        'var dsn = "postgres://appuser:'
+        + DUMMIES["csharp_history_uri_password"]
+        + '@db.example.invalid:5432/app";\n'
+        'var api_key = "'
+        + DUMMIES["csharp_history_api_key"]
+        + '";\n'
+        'Console.WriteLine("hello");\n',
+        encoding="utf-8",
+    )
     # --- bash-history (bash-history):
     # ~/.bash_history
     # Per the GNU Bash Reference Manual, Bash keeps its
@@ -10047,6 +10071,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".abs_history", "generic_assignment"),
     (".coffee_history", "database_connection_url"),
     (".coffee_history", "generic_assignment"),
+    ("csharp.history", "database_connection_url"),
+    ("csharp.history", "generic_assignment"),
     ("shell_history.txt", "database_connection_url"),
     ("shell_history.txt", "generic_assignment"),
     (".lesshst", "database_connection_url"),

@@ -13450,6 +13450,47 @@ def iter_coffee_history_targets(home: Path):
         yield candidate
 
 
+def iter_csharp_history_targets(home: Path):
+    """Yield the Mono C# REPL history files.
+
+    Per the Mono source (mono/mono,
+    mcs/tools/csharp/repl.cs and
+    mcs/tools/csharp/getline.cs, verified
+    2026-12-17 via raw file fetch), the Mono C#
+    REPL (csharp) builds its LineEditor with the
+    name "csharp" (history size 300), and the
+    editor's History class sets its history file
+    to Path.Combine(ApplicationData folder, app)
+    + ".history", loading it at startup and
+    saving every entered line to it on exit. On
+    Unix the ApplicationData folder is
+    ~/.config, so the history lives at
+    ~/.config/csharp.history; on Windows it is
+    %AppData%/Roaming/csharp.history. A
+    connection string with an embedded password
+    or an API key assignment typed at the csharp
+    prompt therefore leaves the credential in
+    plaintext there. No existing target reached
+    either file (the existing csi-history target
+    is the Chicken Scheme interpreter, a
+    different tool). A pre-implementation probe
+    confirmed the existing
+    database_connection_url and
+    generic_assignment patterns are the ones
+    that fire on such lines, and that ordinary
+    C# does not fire. Only the two default
+    ApplicationData locations are scanned (an
+    XDG_CONFIG_HOME override on Unix resolves to
+    the same ~/.config default).
+    """
+    for candidate in (
+        home / ".config" / "csharp.history",
+        home / "AppData" / "Roaming" / "csharp.history",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_bash_history_targets(home: Path):
     """Yield the Bash command history file.
 
@@ -22577,6 +22618,12 @@ def run(
             targets.extend(coffee_history_files)
         else:
             print("note: coffee history not found, skipped", file=sys.stderr)
+    if only in (None, "csharp-history"):
+        csharp_history_files = list(iter_csharp_history_targets(home))
+        if csharp_history_files:
+            targets.extend(csharp_history_files)
+        else:
+            print("note: csharp history not found, skipped", file=sys.stderr)
     if only in (None, "bash-history"):
         bash_history_files = list(iter_bash_history_targets(home))
         if bash_history_files:
@@ -24577,6 +24624,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("evcxr-history")
     only_argument.choices.append("abs-history")
     only_argument.choices.append("coffee-history")
+    only_argument.choices.append("csharp-history")
     only_argument.choices.append("bash-history")
     only_argument.choices.append("zsh-history")
     only_argument.choices.append("xonsh-history")
