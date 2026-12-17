@@ -5681,6 +5681,42 @@ def test_tcsh_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_ash_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        lines = (
+            'export DATABASE_URL=postgres://appuser:'
+            + DUMMIES["ash_history_uri_password"]
+            + '@db.example.invalid:5432/app\n'
+            'export API_KEY="'
+            + DUMMIES["ash_history_api_key"]
+            + '"\n'
+            "ls\n"
+        )
+        hist = home / ".ash_history"
+        hist.write_text(lines, encoding="utf-8")
+        result = run_cli(home, "--only", "ash-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only ash-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        du = [f for f in findings if f["pattern"] == "database_connection_url" and Path(f["path"]).name == ".ash_history"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment" and Path(f["path"]).name == ".ash_history"]
+        check("ash-history detects the connection-string password and the API key assignment",
+              result.returncode == 1 and len(du) == 1 and len(ga) == 1)
+        check("ash-history values are masked",
+              DUMMIES["ash_history_uri_password"] not in result.stdout
+              and DUMMIES["ash_history_api_key"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(home / ".ash_history.broken")
+        broken = run_cli(home, "--only", "ash-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking ash-history path removes the expected pairs",
+              (before - after) == {(".ash_history", "database_connection_url"), (".ash_history", "generic_assignment")})
+        check("breaking ash-history path makes --only ash-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_bash_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -8958,6 +8994,7 @@ def main() -> int:
     test_nushell_history()
     test_elvish_history()
     test_tcsh_history()
+    test_ash_history()
     test_bash_history()
     test_pnpm()
     test_yarn()

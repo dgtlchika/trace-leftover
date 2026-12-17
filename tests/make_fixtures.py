@@ -111,6 +111,8 @@ DUMMIES: dict[str, str] = {
     "elvish_history_api_key": "Ea" * 20,
     "tcsh_history_uri_password": "Tc" * 20,
     "tcsh_history_api_key": "Ta" * 20,
+    "ash_history_uri_password": "Ah" * 20,
+    "ash_history_api_key": "Ai" * 20,
     "bash_history_uri_password": "Bh" * 20,
     "bash_history_api_key": "Ba" * 20,
     "zsh_history_uri_password": "Zh" * 20,
@@ -5329,6 +5331,24 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "ls\n",
         encoding="utf-8",
     )
+    # --- ash-history (ash-history):
+    # ~/.ash_history
+    # Per the BusyBox source (mirror/busybox,
+    # shell/ash.c), ash sets HISTFILE to
+    # $HOME/.ash_history when HISTFILE is unset and
+    # saves the interactive command history there, so
+    # a connection string or an API key typed at the
+    # ash prompt leaves the credential there.
+    (root / ".ash_history").write_text(
+        'export DATABASE_URL=postgres://appuser:'
+        + DUMMIES["ash_history_uri_password"]
+        + '@db.example.invalid:5432/app\n'
+        'export API_KEY="'
+        + DUMMIES["ash_history_api_key"]
+        + '"\n'
+        "ls\n",
+        encoding="utf-8",
+    )
     # --- bash-history (bash-history):
     # ~/.bash_history
     # Per the GNU Bash Reference Manual, Bash keeps its
@@ -9921,6 +9941,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("db.bolt", "generic_assignment"),
     (".history", "database_connection_url"),
     (".history", "generic_assignment"),
+    (".ash_history", "database_connection_url"),
+    (".ash_history", "generic_assignment"),
     (".bash_history", "database_connection_url"),
     (".bash_history", "generic_assignment"),
     (".zsh_history", "database_connection_url"),

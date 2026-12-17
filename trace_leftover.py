@@ -13269,6 +13269,35 @@ def iter_tcsh_history_targets(home: Path):
         yield candidate
 
 
+def iter_ash_history_targets(home: Path):
+    """Yield the BusyBox ash shell command history file.
+
+    Per the BusyBox source (mirror/busybox, shell/ash.c,
+    verified 2026-12-17 via a raw file fetch), the ash
+    shell (also invoked as BusyBox sh, the default shell
+    on Alpine Linux and many embedded systems) sets
+    HISTFILE to ``$HOME/.ash_history`` when HISTFILE is
+    unset, and with FEATURE_EDITING_SAVEHISTORY the
+    interactive shell loads and saves its command history
+    at that path. Commands are stored as the text typed
+    at the prompt, so a connection string with an
+    embedded password passed to export, or an API key
+    assigned with export, leaves the credential in that
+    file. No existing target reached ~/.ash_history (the
+    bash-history target scans the distinct ~/.bash_history;
+    BusyBox ash is a separate shell, not Bash). A
+    pre-implementation probe confirmed the existing
+    database_connection_url and generic_assignment
+    patterns are the ones that fire on such lines, and
+    that ordinary commands do not fire. Only the default
+    home location is scanned; a HISTFILE override is out
+    of scope.
+    """
+    candidate = home / ".ash_history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_bash_history_targets(home: Path):
     """Yield the Bash command history file.
 
@@ -22360,6 +22389,12 @@ def run(
             targets.extend(tcsh_history_files)
         else:
             print("note: tcsh history not found, skipped", file=sys.stderr)
+    if only in (None, "ash-history"):
+        ash_history_files = list(iter_ash_history_targets(home))
+        if ash_history_files:
+            targets.extend(ash_history_files)
+        else:
+            print("note: ash history not found, skipped", file=sys.stderr)
     if only in (None, "bash-history"):
         bash_history_files = list(iter_bash_history_targets(home))
         if bash_history_files:
@@ -24354,6 +24389,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("nushell-history")
     only_argument.choices.append("elvish-history")
     only_argument.choices.append("tcsh-history")
+    only_argument.choices.append("ash-history")
     only_argument.choices.append("bash-history")
     only_argument.choices.append("zsh-history")
     only_argument.choices.append("xonsh-history")
