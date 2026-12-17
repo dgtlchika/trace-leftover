@@ -6010,6 +6010,47 @@ def test_micropython_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_gforth_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        lines = (
+            's" postgres://appuser:'
+            + DUMMIES["gforth_history_uri_password"]
+            + '@db.example.invalid:5432/app" type\n'
+            'api_key = "'
+            + DUMMIES["gforth_history_api_key"]
+            + '"\n'
+            "1 2 + .\n"
+        )
+        gforth_dir = home / ".local" / "share" / "gforth"
+        gforth_dir.mkdir(parents=True, exist_ok=True)
+        hist1 = gforth_dir / "history"
+        hist1.write_text(lines, encoding="utf-8")
+        hist2 = home / ".gforth-history"
+        hist2.write_text(lines, encoding="utf-8")
+        result = run_cli(home, "--only", "gforth-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only gforth-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        du = [f for f in findings if f["pattern"] == "database_connection_url"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("gforth-history detects the connection-string password and the API key assignment",
+              result.returncode == 1 and len(du) == 2 and len(ga) == 2)
+        check("gforth-history values are masked",
+              DUMMIES["gforth_history_uri_password"] not in result.stdout
+              and DUMMIES["gforth_history_api_key"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist1.rename(gforth_dir / "history.broken")
+        hist2.rename(home / ".gforth-history.broken")
+        broken = run_cli(home, "--only", "gforth-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking gforth-history paths removes the expected pairs",
+              (before - after) == {("history", "database_connection_url"), ("history", "generic_assignment"), (".gforth-history", "database_connection_url"), (".gforth-history", "generic_assignment")})
+        check("breaking gforth-history paths makes --only gforth-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_bash_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -9296,6 +9337,7 @@ def main() -> int:
     test_csharp_history()
     test_libsql_history()
     test_micropython_history()
+    test_gforth_history()
     test_bash_history()
     test_pnpm()
     test_yarn()

@@ -13548,6 +13548,42 @@ def iter_micropython_history_targets(home: Path):
         yield candidate
 
 
+def iter_gforth_history_targets(home: Path):
+    """Yield the Gforth command history files.
+
+    Per the Gforth source (forthy42/gforth,
+    history.fs, verified 2026-12-17 via raw
+    file fetch), history-file returns the
+    $GFORTHHIST path when set, and otherwise
+    builds the path as $XDG_DATA_HOME (or
+    ~/.local/share when unset) joined with
+    "gforth/history", where the line editor
+    loads and saves the entered commands; the
+    man page (doc/gforth.1) describes the
+    older layout as a file named
+    .gforth-history under $HOME. Entered lines
+    are stored as typed, so a connection
+    string with an embedded password or an
+    API key assignment typed at the Gforth
+    prompt therefore leaves the credential in
+    plaintext in those files. No existing
+    target reached either file. A
+    pre-implementation probe confirmed the
+    existing database_connection_url and
+    generic_assignment patterns are the ones
+    that fire on such lines, and that ordinary
+    Forth does not fire. Only the two default
+    locations are scanned; GFORTHHIST and
+    XDG_DATA_HOME overrides are out of scope.
+    """
+    for candidate in (
+        home / ".local" / "share" / "gforth" / "history",
+        home / ".gforth-history",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_bash_history_targets(home: Path):
     """Yield the Bash command history file.
 
@@ -22693,6 +22729,12 @@ def run(
             targets.extend(micropython_history_files)
         else:
             print("note: micropython history not found, skipped", file=sys.stderr)
+    if only in (None, "gforth-history"):
+        gforth_history_files = list(iter_gforth_history_targets(home))
+        if gforth_history_files:
+            targets.extend(gforth_history_files)
+        else:
+            print("note: gforth history not found, skipped", file=sys.stderr)
     if only in (None, "bash-history"):
         bash_history_files = list(iter_bash_history_targets(home))
         if bash_history_files:
@@ -24696,6 +24738,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("csharp-history")
     only_argument.choices.append("libsql-history")
     only_argument.choices.append("micropython-history")
+    only_argument.choices.append("gforth-history")
     only_argument.choices.append("bash-history")
     only_argument.choices.append("zsh-history")
     only_argument.choices.append("xonsh-history")

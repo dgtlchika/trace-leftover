@@ -127,6 +127,8 @@ DUMMIES: dict[str, str] = {
     "libsql_history_api_key": "Lq" * 20,
     "micropython_history_uri_password": "Mp" * 20,
     "micropython_history_api_key": "Mq" * 20,
+    "gforth_history_uri_password": "Gf" * 20,
+    "gforth_history_api_key": "Gk" * 20,
     "bash_history_uri_password": "Bh" * 20,
     "bash_history_api_key": "Ba" * 20,
     "zsh_history_uri_password": "Zh" * 20,
@@ -5526,6 +5528,32 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "print(1 + 1)\n",
         encoding="utf-8",
     )
+    # --- gforth-history (gforth-history):
+    # ~/.local/share/gforth/history and
+    # ~/.gforth-history. Per the Gforth source
+    # (forthy42/gforth, history.fs), the line
+    # editor loads its history from and saves
+    # it back to those default locations, so a
+    # connection string or an API key assignment
+    # typed at the Gforth prompt leaves the
+    # credential there. (The ("history", ...)
+    # EXPECTED pairs are already covered by the
+    # other targets that use the same file name.)
+    _gforth_lines = (
+        's" postgres://appuser:'
+        + DUMMIES["gforth_history_uri_password"]
+        + '@db.example.invalid:5432/app" type\n'
+        'api_key = "'
+        + DUMMIES["gforth_history_api_key"]
+        + '"\n'
+        "1 2 + .\n"
+    )
+    _gforth_dir = root / ".local" / "share" / "gforth"
+    _gforth_dir.mkdir(parents=True, exist_ok=True)
+    (_gforth_dir / "history").write_text(
+        _gforth_lines, encoding="utf-8")
+    (root / ".gforth-history").write_text(
+        _gforth_lines, encoding="utf-8")
     # --- bash-history (bash-history):
     # ~/.bash_history
     # Per the GNU Bash Reference Manual, Bash keeps its
@@ -10118,6 +10146,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".libsql_history", "generic_assignment"),
     (".micropython.history", "database_connection_url"),
     (".micropython.history", "generic_assignment"),
+    (".gforth-history", "database_connection_url"),
+    (".gforth-history", "generic_assignment"),
     ("shell_history.txt", "database_connection_url"),
     ("shell_history.txt", "generic_assignment"),
     (".lesshst", "database_connection_url"),
