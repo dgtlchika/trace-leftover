@@ -12779,6 +12779,36 @@ def iter_less_history_targets(home: Path):
         yield candidate
 
 
+def iter_accumulo_history_targets(home: Path):
+    """Yield the Apache Accumulo shell history file.
+
+    Per Apache Accumulo's source (apache/accumulo,
+    verified 2026-12-17 via the GitHub API),
+    shell/src/main/java/org/apache/accumulo/shell/
+    Shell.java defines HISTORY_DIR_NAME as
+    ``.accumulo`` and HISTORY_FILE_NAME as
+    ``shell_history.txt`` and sets the JLine
+    history file to ``~/.accumulo/shell_history.txt``,
+    where the shell loads and saves the entered
+    commands in plaintext, so a connection string
+    with an embedded password in a string literal
+    or an API key assignment typed at the Accumulo
+    shell prompt leaves the credential in plaintext
+    there. No existing target reached this file.
+    A pre-implementation probe confirmed the
+    existing database_connection_url pattern fires
+    on a connection-string line and the
+    generic_assignment pattern fires on an
+    ``api_key = "..."`` line, while ordinary
+    Accumulo shell commands (``scan``, ``tables``)
+    do not fire. Only the documented default home
+    location is scanned.
+    """
+    candidate = home / ".accumulo" / "shell_history.txt"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_viminfo_targets(home: Path):
     """Yield the Vim viminfo file.
 
@@ -21973,6 +22003,12 @@ def run(
             targets.extend(less_history_files)
         else:
             print("note: less-history not found, skipped", file=sys.stderr)
+    if only in (None, "accumulo-history"):
+        accumulo_history_files = list(iter_accumulo_history_targets(home))
+        if accumulo_history_files:
+            targets.extend(accumulo_history_files)
+        else:
+            print("note: accumulo-history not found, skipped", file=sys.stderr)
     if only in (None, "viminfo"):
         viminfo_files = list(iter_viminfo_targets(home))
         if viminfo_files:
@@ -23995,6 +24031,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("taos-history")
     only_argument.choices.append("ladybug-history")
     only_argument.choices.append("less-history")
+    only_argument.choices.append("accumulo-history")
     only_argument.choices.append("viminfo")
     only_argument.choices.append("kuzu-history")
     only_argument.choices.append("athenacli-history")

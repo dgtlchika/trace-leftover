@@ -250,6 +250,8 @@ DUMMIES: dict[str, str] = {
     "taos_history_api_key": "Ta" * 20,
     "ladybug_history_uri_password": "Lb" * 20,
     "ladybug_history_api_key": "Lk" * 20,
+    "accumulo_history_uri_password": "Ap" * 20,
+    "accumulo_history_api_key": "Ak" * 20,
     "less_history_uri_password": "Lp" * 20,
     "less_history_api_key": "Lk" * 20,
     "viminfo_uri_password": "Vp" * 20,
@@ -5055,6 +5057,32 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     _ladybug_dir.mkdir(parents=True, exist_ok=True)
     (_ladybug_dir / "history.txt").write_text(
         _ladybug_lines, encoding="utf-8")
+    # --- accumulo-history (accumulo-history):
+    # ~/.accumulo/shell_history.txt
+    # Per Apache Accumulo's source (apache/accumulo:
+    # shell/src/main/java/org/apache/accumulo/shell/
+    # Shell.java defines HISTORY_DIR_NAME as
+    # ".accumulo" and HISTORY_FILE_NAME as
+    # "shell_history.txt"), the Accumulo shell saves
+    # the entered commands to
+    # ~/.accumulo/shell_history.txt in plaintext.
+    # A connection string with an embedded password
+    # or an API key assignment typed at the prompt
+    # therefore leaves the credential in plaintext
+    # there.
+    _accumulo_lines = (
+        "postgres://tracefixture:"
+        + DUMMIES["accumulo_history_uri_password"]
+        + "@db.example.invalid:5432/app\n"
+        'api_key = "'
+        + DUMMIES["accumulo_history_api_key"]
+        + '"\n'
+        "scan -t users\n"
+    )
+    _accumulo_dir = root / ".accumulo"
+    _accumulo_dir.mkdir(parents=True, exist_ok=True)
+    (_accumulo_dir / "shell_history.txt").write_text(
+        _accumulo_lines, encoding="utf-8")
     # --- less-history (less-history):
     # ~/.lesshst
     # Per the less man page (LESSHISTFILE), less
@@ -9683,6 +9711,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("fish_history", "openai_api_key"),
     ("history.txt", "database_connection_url"),
     ("history.txt", "generic_assignment"),
+    ("shell_history.txt", "database_connection_url"),
+    ("shell_history.txt", "generic_assignment"),
     (".lesshst", "database_connection_url"),
     (".lesshst", "generic_assignment"),
     (".viminfo", "database_connection_url"),

@@ -5157,6 +5157,50 @@ def test_less_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_accumulo_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        lines = (
+            "postgres://tracefixture:"
+            + DUMMIES["accumulo_history_uri_password"]
+            + "@db.example.invalid:5432/app\n"
+            'api_key = "'
+            + DUMMIES["accumulo_history_api_key"]
+            + '"\n'
+            "scan -t users\n"
+        )
+        histdir = home / ".accumulo"
+        histdir.mkdir(parents=True, exist_ok=True)
+        hist1 = histdir / "shell_history.txt"
+        hist1.write_text(lines, encoding="utf-8")
+        result = run_cli(home, "--only", "accumulo-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only accumulo-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "database_connection_url"]
+        check("accumulo-history detects the connection-string password",
+              result.returncode == 1 and len(matches) == 1
+              and all(m["count"] == 1 for m in matches)
+              and all(Path(f["path"]).name == "shell_history.txt" for f in matches))
+        keys = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("accumulo-history detects the API key assignment",
+              len(keys) == 1 and all(k["count"] == 1 for k in keys))
+        check("accumulo-history values are masked",
+              DUMMIES["accumulo_history_uri_password"] not in result.stdout
+              and DUMMIES["accumulo_history_api_key"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist1.rename(histdir / "shell_history.txt.broken")
+        broken = run_cli(home, "--only", "accumulo-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"])
+                 for f in json.loads(broken.stdout)["findings"]}
+        check("breaking accumulo-history path removes the expected pairs",
+              (before - after) == {("shell_history.txt", "database_connection_url"),
+                                   ("shell_history.txt", "generic_assignment")})
+        check("breaking accumulo-history path makes --only accumulo-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_viminfo() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -8587,6 +8631,7 @@ def main() -> int:
     test_isql_history()
     test_taos_history()
     test_ladybug_history()
+    test_accumulo_history()
     test_less_history()
     test_viminfo()
     test_kuzu_history()
