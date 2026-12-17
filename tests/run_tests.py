@@ -6571,6 +6571,55 @@ def test_nickel_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_spin_config() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        lines = (
+            "gate:\n"
+            "  endpoint: https://my-spinnaker-gate:8084\n"
+            "auth:\n"
+            "  enabled: true\n"
+            "  oauth2:\n"
+            '    clientSecret: "'
+            + DUMMIES["spin_client_secret"]
+            + '"\n'
+            "    cachedToken:\n"
+            "      access_token: "
+            + DUMMIES["spin_access_token"]
+            + "\n"
+            "      refresh_token: "
+            + DUMMIES["spin_refresh_token"]
+            + "\n"
+            "  iap:\n"
+            '    oauthClientSecret: "'
+            + DUMMIES["spin_iap_secret"]
+            + '"\n'
+        )
+        spin_dir = home / ".spin"
+        spin_dir.mkdir(parents=True)
+        cfg = spin_dir / "config"
+        cfg.write_text(lines, encoding="utf-8")
+        result = run_cli(home, "--only", "spin", "--json")
+        if result.returncode not in (0, 1):
+            check("--only spin accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("spin detects the client secret, the cached token pair and the IAP secret",
+              result.returncode == 1 and len(ga) == 1 and ga[0]["count"] == 4
+              and all(Path(f["path"]).name == "config" and ".spin" in Path(f["path"]).parts for f in findings))
+        check("spin values are masked",
+              DUMMIES["spin_client_secret"] not in result.stdout
+              and DUMMIES["spin_access_token"] not in result.stdout
+              and DUMMIES["spin_refresh_token"] not in result.stdout
+              and DUMMIES["spin_iap_secret"] not in result.stdout)
+        cfg.rename(spin_dir / "config.broken")
+        broken = run_cli(home, "--only", "spin", "--json")
+        after = json.loads(broken.stdout)["findings"]
+        check("breaking spin paths makes --only spin empty",
+              broken.returncode == 0 and not after)
+
+
 def test_fennel_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -9909,6 +9958,7 @@ def main() -> int:
     test_psci_history()
     test_nickel_history()
     test_fennel_history()
+    test_spin_config()
     test_helm_repositories()
     test_bash_history()
     test_pnpm()

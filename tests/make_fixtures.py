@@ -154,6 +154,10 @@ DUMMIES: dict[str, str] = {
     "psci_history_api_key": "Pk" * 20,
     "nickel_history_uri_password": "Np" * 20,
     "nickel_history_api_key": "Nk" * 20,
+    "spin_client_secret": "Sp" * 20,
+    "spin_access_token": "Sa" * 20,
+    "spin_refresh_token": "Sr" * 20,
+    "spin_iap_secret": "Si" * 20,
     "fennel_history_uri_password": "Fp" * 20,
     "fennel_history_openai_key": "sk-" + "E" * 48,
     "bash_history_uri_password": "Bh" * 20,
@@ -1684,6 +1688,39 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         'api-key: "' + DUMMIES["generic_assignment"] + '"\n',
         encoding="utf-8",
     )
+
+    # --- Spinnaker spin CLI: ~/.spin/config
+    # The spin CLI config holds the OAuth2
+    # clientSecret, the cachedToken access /
+    # refresh token pair and the IAP client
+    # secret in plaintext YAML, per the
+    # Spinnaker source (spin/config/example.yaml).
+    # The ("config", "generic_assignment")
+    # EXPECTED pair already exists from other
+    # targets, so detection for this target is
+    # fixed by the dedicated --only spin test.
+    (root / ".spin").mkdir(parents=True, exist_ok=True)
+    (root / ".spin" / "config").write_text(
+        "gate:\n"
+        "  endpoint: https://my-spinnaker-gate:8084\n"
+        "auth:\n"
+        "  enabled: true\n"
+        "  oauth2:\n"
+        '    clientSecret: "'
+        + DUMMIES["spin_client_secret"]
+        + '"\n'
+        "    cachedToken:\n"
+        "      access_token: "
+        + DUMMIES["spin_access_token"]
+        + "\n"
+        "      refresh_token: "
+        + DUMMIES["spin_refresh_token"]
+        + "\n"
+        "  iap:\n"
+        '    oauthClientSecret: "'
+        + DUMMIES["spin_iap_secret"]
+        + '"\n',
+        encoding="utf-8")
 
     # --- Alibaba Cloud CLI (aliyun): ~/.aliyun/config.json
     # `aliyun configure` saves the AccessKey pair into this
