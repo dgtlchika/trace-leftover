@@ -160,6 +160,8 @@ DUMMIES: dict[str, str] = {
     "spin_iap_secret": "Si" * 20,
     "fennel_history_uri_password": "Fp" * 20,
     "fennel_history_openai_key": "sk-" + "E" * 48,
+    "cri_history_uri_password": "Cp" * 20,
+    "cri_history_api_key": "Ck" * 20,
     "bash_history_uri_password": "Bh" * 20,
     "bash_history_api_key": "Ba" * 20,
     "zsh_history_uri_password": "Zh" * 20,
@@ -5969,6 +5971,28 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + '")\n'
         "(fn double [x] (+ x x))\n",
         encoding="utf-8")
+    # --- cri-history (cri-history):
+    # ~/.cri_history
+    # Per the chrome-remote-interface
+    # source (bin/client.js), the inspect
+    # REPL keeps its history in
+    # ~/.cri_history, so a connection
+    # string or an API key assignment
+    # typed at that prompt leaves the
+    # credential there. The
+    # (".cri_history", ...) EXPECTED
+    # pairs are added with this target
+    # because the file name is unique
+    # to chrome-remote-interface.
+    (root / ".cri_history").write_text(
+        'const dsn = "postgres://appuser:'
+        + DUMMIES["cri_history_uri_password"]
+        + '@db.example.invalid:5432/app";\n'
+        'const api_key = "'
+        + DUMMIES["cri_history_api_key"]
+        + '";\n'
+        "console.log('hello');\n",
+        encoding="utf-8")
     # --- bash-history (bash-history):
     # ~/.bash_history
     # Per the GNU Bash Reference Manual, Bash keeps its
@@ -10590,6 +10614,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".nickel_history", "generic_assignment"),
     (".fennel_history", "database_connection_url"),
     (".fennel_history", "openai_api_key"),
+    (".cri_history", "database_connection_url"),
+    (".cri_history", "generic_assignment"),
     ("qjs_history", "database_connection_url"),
     ("qjs_history", "generic_assignment"),
     ("shell_history.txt", "database_connection_url"),

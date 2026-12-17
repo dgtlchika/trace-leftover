@@ -14117,6 +14117,35 @@ def iter_fennel_history_targets(home: Path):
         yield candidate
 
 
+def iter_cri_history_targets(home: Path):
+    """Yield the chrome-remote-interface inspect REPL history file.
+
+    Per the chrome-remote-interface source
+    (cyrus-and/chrome-remote-interface, bin/client.js,
+    verified 2026-12-18), the `inspect` command's
+    REPL resolves its history file as
+    path.join(HOME or USERPROFILE, '.cri_history'),
+    loads it on startup and writes the last 10,000
+    entries back newline-joined on exit, so lines
+    typed at that REPL are stored as typed there.
+    A connection string with an embedded password,
+    or an API key assignment, typed while driving
+    a browser over the DevTools protocol therefore
+    leaves the credential in plaintext in that
+    file. No existing target reached that path
+    (verified by grepping the file paths). A
+    pre-implementation probe confirmed the
+    existing database_connection_url and
+    generic_assignment patterns fire on such
+    lines and that ordinary JavaScript (including
+    CDP command calls) does not fire. Only the
+    source-defined default location is scanned.
+    """
+    candidate = home / ".cri_history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_bash_history_targets(home: Path):
     """Yield the Bash command history file.
 
@@ -23383,6 +23412,12 @@ def run(
             targets.extend(fennel_history_files)
         else:
             print("note: fennel history not found, skipped", file=sys.stderr)
+    if only in (None, "cri-history"):
+        cri_history_files = list(iter_cri_history_targets(home))
+        if cri_history_files:
+            targets.extend(cri_history_files)
+        else:
+            print("note: cri history not found, skipped", file=sys.stderr)
     if only in (None, "bash-history"):
         bash_history_files = list(iter_bash_history_targets(home))
         if bash_history_files:
@@ -25401,6 +25436,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("psci-history")
     only_argument.choices.append("nickel-history")
     only_argument.choices.append("fennel-history")
+    only_argument.choices.append("cri-history")
     only_argument.choices.append("bash-history")
     only_argument.choices.append("zsh-history")
     only_argument.choices.append("xonsh-history")
