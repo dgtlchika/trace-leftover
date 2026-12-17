@@ -5790,6 +5790,44 @@ def test_planck_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_evcxr_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        lines = (
+            'let dsn = "postgres://appuser:'
+            + DUMMIES["evcxr_history_uri_password"]
+            + '@db.example.invalid:5432/app";\n'
+            'api_key = "'
+            + DUMMIES["evcxr_history_api_key"]
+            + '"\n'
+            "let x = 5;\n"
+        )
+        hist_dir = home / ".config" / "evcxr"
+        hist_dir.mkdir(parents=True)
+        hist = hist_dir / "history.txt"
+        hist.write_text(lines, encoding="utf-8")
+        result = run_cli(home, "--only", "evcxr-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only evcxr-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        du = [f for f in findings if f["pattern"] == "database_connection_url" and Path(f["path"]).name == "history.txt"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment" and Path(f["path"]).name == "history.txt"]
+        check("evcxr-history detects the connection-string password and the API key assignment",
+              result.returncode == 1 and len(du) == 1 and len(ga) == 1)
+        check("evcxr-history values are masked",
+              DUMMIES["evcxr_history_uri_password"] not in result.stdout
+              and DUMMIES["evcxr_history_api_key"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(hist_dir / "history.txt.broken")
+        broken = run_cli(home, "--only", "evcxr-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking evcxr-history path removes the expected pairs",
+              (before - after) == {("history.txt", "database_connection_url"), ("history.txt", "generic_assignment")})
+        check("breaking evcxr-history path makes --only evcxr-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_bash_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -9070,6 +9108,7 @@ def main() -> int:
     test_tcsh_history()
     test_ash_history()
     test_planck_history()
+    test_evcxr_history()
     test_bash_history()
     test_pnpm()
     test_yarn()

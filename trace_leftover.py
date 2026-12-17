@@ -13357,6 +13357,40 @@ def iter_planck_history_targets(home: Path):
         yield candidate
 
 
+def iter_evcxr_history_targets(home: Path):
+    """Yield the evcxr Rust REPL history files.
+
+    Per the evcxr source (evcxr/evcxr,
+    evcxr_repl/src/bin/evcxr.rs and the config_dir()
+    helper in evcxr/src/lib.rs, verified 2026-12-17
+    via gh api), the evcxr REPL loads its line history
+    from, and saves it back to, a file named
+    history.txt inside its config directory, which is
+    the platform config directory (per the dirs crate)
+    joined with "evcxr": ~/.config/evcxr on Linux,
+    ~/Library/Application Support/evcxr on macOS and
+    %AppData%/Roaming/evcxr on Windows. Entered lines
+    are stored as typed, so a connection string with
+    an embedded password or an API key assignment
+    typed at the evcxr prompt leaves the credential
+    in plaintext there. No existing target reached
+    any of those locations. A pre-implementation
+    probe confirmed the existing
+    database_connection_url and generic_assignment
+    patterns are the ones that fire on such lines,
+    and that ordinary Rust does not fire. Only the
+    default locations are scanned; an
+    EVCXR_CONFIG_DIR or XDG_CONFIG_HOME override is
+    out of scope.
+    """
+    for candidate in (
+            home / ".config" / "evcxr" / "history.txt",
+            home / "Library" / "Application Support" / "evcxr" / "history.txt",
+            home / "AppData" / "Roaming" / "evcxr" / "history.txt"):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_bash_history_targets(home: Path):
     """Yield the Bash command history file.
 
@@ -22466,6 +22500,12 @@ def run(
             targets.extend(planck_history_files)
         else:
             print("note: planck history not found, skipped", file=sys.stderr)
+    if only in (None, "evcxr-history"):
+        evcxr_history_files = list(iter_evcxr_history_targets(home))
+        if evcxr_history_files:
+            targets.extend(evcxr_history_files)
+        else:
+            print("note: evcxr history not found, skipped", file=sys.stderr)
     if only in (None, "bash-history"):
         bash_history_files = list(iter_bash_history_targets(home))
         if bash_history_files:
@@ -24463,6 +24503,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("tcsh-history")
     only_argument.choices.append("ash-history")
     only_argument.choices.append("planck-history")
+    only_argument.choices.append("evcxr-history")
     only_argument.choices.append("bash-history")
     only_argument.choices.append("zsh-history")
     only_argument.choices.append("xonsh-history")

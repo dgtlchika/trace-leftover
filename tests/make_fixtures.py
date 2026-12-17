@@ -115,6 +115,8 @@ DUMMIES: dict[str, str] = {
     "ash_history_api_key": "Ai" * 20,
     "planck_history_uri_password": "Qp" * 20,
     "planck_history_api_key": "Qk" * 20,
+    "evcxr_history_uri_password": "Ev" * 20,
+    "evcxr_history_api_key": "Ek" * 20,
     "bash_history_uri_password": "Bh" * 20,
     "bash_history_api_key": "Ba" * 20,
     "zsh_history_uri_password": "Zh" * 20,
@@ -5390,6 +5392,28 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + DUMMIES["planck_history_api_key"]
         + '"\n'
         "(+ 1 2)\n",
+        encoding="utf-8",
+    )
+    # --- evcxr-history (evcxr-history):
+    # ~/.config/evcxr/history.txt (Linux default),
+    # ~/Library/Application Support/evcxr/history.txt
+    # (macOS) and %AppData%/Roaming/evcxr/history.txt
+    # (Windows). Per the evcxr source
+    # (evcxr_repl/src/bin/evcxr.rs), the REPL loads
+    # and saves its line history in history.txt inside
+    # its config directory, so a connection string or
+    # an API key assignment typed at the evcxr prompt
+    # leaves the credential there.
+    _evcxr_dir = root / ".config" / "evcxr"
+    _evcxr_dir.mkdir(parents=True, exist_ok=True)
+    (_evcxr_dir / "history.txt").write_text(
+        'let dsn = "postgres://appuser:'
+        + DUMMIES["evcxr_history_uri_password"]
+        + '@db.example.invalid:5432/app";\n'
+        'api_key = "'
+        + DUMMIES["evcxr_history_api_key"]
+        + '"\n'
+        "let x = 5;\n",
         encoding="utf-8",
     )
     # --- bash-history (bash-history):
