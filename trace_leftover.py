@@ -13899,6 +13899,43 @@ def iter_ts_node_history_targets(home: Path):
         yield candidate
 
 
+def iter_ybsql_history_targets(home: Path):
+    """Yield the Yellowbrick ybsql history files.
+
+    Per Yellowbrick's official ybsql
+    documentation (ybsql Properties, HISTFILE,
+    verified 2026-12-17 via
+    docs.yellowbrick.com), the ybsql history
+    file's default name is .ybsql_history
+    (ybsql_history on Windows); the file is
+    found in the user's home directory on
+    Linux clients and in
+    %APPDATA%\\postgresql on Windows clients.
+    Input lines are saved as entered, so a
+    connection string with an embedded
+    password, or an API key assignment, typed
+    at the ybsql prompt therefore leaves the
+    credential in plaintext in that file. No
+    existing target reached either path
+    (verified by grepping the file paths; the
+    existing psql target covers the upstream
+    .psql_history only). A pre-implementation
+    probe confirmed the existing
+    database_connection_url and
+    generic_assignment patterns fire on such
+    lines and that ordinary SQL does not
+    fire. Only the documented default
+    locations are scanned (a HISTFILE
+    override in .ybsqlrc moves it).
+    """
+    for candidate in (
+        home / ".ybsql_history",
+        home / "AppData" / "Roaming" / "postgresql" / "ybsql_history",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_bash_history_targets(home: Path):
     """Yield the Bash command history file.
 
@@ -23104,6 +23141,12 @@ def run(
             targets.extend(ts_node_history_files)
         else:
             print("note: ts-node history not found, skipped", file=sys.stderr)
+    if only in (None, "ybsql-history"):
+        ybsql_history_files = list(iter_ybsql_history_targets(home))
+        if ybsql_history_files:
+            targets.extend(ybsql_history_files)
+        else:
+            print("note: ybsql history not found, skipped", file=sys.stderr)
     if only in (None, "bash-history"):
         bash_history_files = list(iter_bash_history_targets(home))
         if bash_history_files:
@@ -25117,6 +25160,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("qjs-history")
     only_argument.choices.append("gsql-history")
     only_argument.choices.append("ts-node-history")
+    only_argument.choices.append("ybsql-history")
     only_argument.choices.append("bash-history")
     only_argument.choices.append("zsh-history")
     only_argument.choices.append("xonsh-history")
