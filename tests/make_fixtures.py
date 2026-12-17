@@ -172,6 +172,8 @@ DUMMIES: dict[str, str] = {
     "groovysh_history_api_key": "Ga" * 20,
     "sqlite_history_uri_password": "Sq" * 20,
     "sqlite_history_uri_param": "Sp" * 20,
+    "pry_xdg_history_uri_password": "Px" * 20,
+    "pry_xdg_history_api_key": "Pk" * 20,
     "pry_history_uri_password": "Py" * 20,
     "pry_history_api_key": "Pa" * 20,
     "yacas_history_uri_password": "Yp" * 20,
@@ -4082,6 +4084,27 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + DUMMIES["chez_history_api_key"]
         + ' ./run-tests")\n'
         '(reverse (string->list "abc"))\n',
+        encoding="utf-8",
+    )
+    # --- pry-xdg-history (pry-xdg-history):
+    # ~/.local/share/pry/pry_history
+    # Per the Pry source (pry/pry,
+    # lib/pry/history.rb), when ~/.pry_history does
+    # not already exist the default history file is
+    # the XDG location ~/.local/share/pry/pry_history,
+    # so a connection string or an API key assignment
+    # typed at the Pry prompt leaves the credential
+    # in plaintext there.
+    pry_xdg = root / ".local" / "share" / "pry" / "pry_history"
+    pry_xdg.parent.mkdir(parents=True, exist_ok=True)
+    pry_xdg.write_text(
+        'dsn = "mysql://tracefixture:'
+        + DUMMIES["pry_xdg_history_uri_password"]
+        + '@db.example.invalid:3306/app\n'
+        'api_key = "'
+        + DUMMIES["pry_xdg_history_api_key"]
+        + '"\n'
+        "1 + 1\n",
         encoding="utf-8",
     )
     # --- pry-history (pry-history): ~/.pry_history
@@ -9869,6 +9892,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".bun_repl_history", "generic_assignment"),
     ("deno_history.txt", "database_connection_url"),
     ("deno_history.txt", "generic_assignment"),
+    ("pry_history", "database_connection_url"),
+    ("pry_history", "generic_assignment"),
     (".pry_history", "database_connection_url"),
     (".pry_history", "generic_assignment"),
     (".gambit_history", "database_connection_url"),

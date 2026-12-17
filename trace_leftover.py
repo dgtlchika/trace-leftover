@@ -11531,6 +11531,38 @@ def iter_ansible_console_history_targets(home: Path):
         yield candidate
 
 
+def iter_pry_xdg_history_targets(home: Path):
+    """Yield the Pry (Ruby REPL) XDG history file.
+
+    Per the Pry source (pry/pry, lib/pry/history.rb,
+    verified 2026-12-17 via a raw file fetch),
+    Pry::History.default_file resolves to
+    ``$XDG_DATA_HOME/pry/pry_history`` when
+    XDG_DATA_HOME is set, to ``~/.pry_history`` when
+    that file already exists, and otherwise to
+    ``~/.local/share/pry/pry_history`` -- the XDG
+    default location. The existing pry-history target
+    scans only ~/.pry_history, so on a fresh install
+    (no pre-existing ~/.pry_history) the history Pry
+    actually writes under ~/.local/share/pry/ was
+    never reached. Inputs are saved as entered, so a
+    connection string with an embedded password or an
+    API key assignment typed at the Pry prompt (Pry
+    is the standard Rails console REPL) leaves the
+    credential in that file. A pre-implementation
+    probe confirmed the existing
+    database_connection_url and generic_assignment
+    patterns are the ones that fire on such lines,
+    and that ordinary Ruby does not fire. Only the
+    default XDG location under the home directory is
+    scanned; a custom XDG_DATA_HOME or history_file
+    override is out of scope.
+    """
+    candidate = home / ".local" / "share" / "pry" / "pry_history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_pry_history_targets(home: Path):
     """Yield the Pry (Ruby REPL) history file.
 
@@ -22059,6 +22091,12 @@ def run(
             targets.extend(ansible_console_history_files)
         else:
             print("note: ansible-console-history not found, skipped", file=sys.stderr)
+    if only in (None, "pry-xdg-history"):
+        pry_xdg_history_files = list(iter_pry_xdg_history_targets(home))
+        if pry_xdg_history_files:
+            targets.extend(pry_xdg_history_files)
+        else:
+            print("note: pry xdg history not found, skipped", file=sys.stderr)
     if only in (None, "pry-history"):
         pry_history_files = list(iter_pry_history_targets(home))
         if pry_history_files:
@@ -24334,6 +24372,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("vtysh-history")
     only_argument.choices.append("j-history")
     only_argument.choices.append("ansible-console-history")
+    only_argument.choices.append("pry-xdg-history")
     only_argument.choices.append("pry-history")
     only_argument.choices.append("yacas-history")
     only_argument.choices.append("qalc-history")

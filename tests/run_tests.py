@@ -3280,6 +3280,43 @@ def test_radian_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_pry_xdg_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        lines = (
+            'dsn = "mysql://tracefixture:'
+            + DUMMIES["pry_xdg_history_uri_password"]
+            + '@db.example.invalid:3306/app\n'
+            'api_key = "'
+            + DUMMIES["pry_xdg_history_api_key"]
+            + '"\n'
+            "1 + 1\n"
+        )
+        hist = home / ".local" / "share" / "pry" / "pry_history"
+        hist.parent.mkdir(parents=True)
+        hist.write_text(lines, encoding="utf-8")
+        result = run_cli(home, "--only", "pry-xdg-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only pry-xdg-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        du = [f for f in findings if f["pattern"] == "database_connection_url" and Path(f["path"]).name == "pry_history"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment" and Path(f["path"]).name == "pry_history"]
+        check("pry-xdg-history detects the connection-string password and the API key assignment",
+              result.returncode == 1 and len(du) == 1 and len(ga) == 1)
+        check("pry-xdg-history values are masked",
+              DUMMIES["pry_xdg_history_uri_password"] not in result.stdout
+              and DUMMIES["pry_xdg_history_api_key"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(home / "pry_history.broken")
+        broken = run_cli(home, "--only", "pry-xdg-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking pry-xdg-history path removes the expected pairs",
+              (before - after) == {("pry_history", "database_connection_url"), ("pry_history", "generic_assignment")})
+        check("breaking pry-xdg-history path makes --only pry-xdg-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_pry_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -8939,6 +8976,7 @@ def main() -> int:
     test_node_history()
     test_bun_repl_history()
     test_deno_repl_history()
+    test_pry_xdg_history()
     test_pry_history()
     test_yacas_history()
     test_qalc_history()
