@@ -135,6 +135,8 @@ DUMMIES: dict[str, str] = {
     "kalker_history_api_key": "Kk" * 20,
     "inim_history_uri_password": "In" * 20,
     "inim_history_api_key": "Ik" * 20,
+    "jjs_history_uri_password": "Js" * 20,
+    "jjs_history_api_key": "Jk" * 20,
     "bash_history_uri_password": "Bh" * 20,
     "bash_history_api_key": "Ba" * 20,
     "zsh_history_uri_password": "Zh" * 20,
@@ -5633,6 +5635,29 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + '"\n'
         "echo 1 + 2\n",
         encoding="utf-8")
+    # --- jjs-history (jjs-history):
+    # ~/.jjs.history (home directory).
+    # Per the Nashorn source
+    # (openjdk/nashorn, Main.java of the
+    # jjs shell), jjs defines HIST_FILE as
+    # user.home joined with ".jjs.history"
+    # and its Console loads and persists
+    # the entered lines there, so a
+    # connection string or an API key
+    # assignment typed at the jjs prompt
+    # leaves the credential there. The
+    # (".jjs.history", ...) EXPECTED pairs
+    # are added with this target because
+    # the file name is unique to jjs.
+    (root / ".jjs.history").write_text(
+        'var dsn = "postgres://appuser:'
+        + DUMMIES["jjs_history_uri_password"]
+        + '@db.example.invalid:5432/app"\n'
+        'var api_key = "'
+        + DUMMIES["jjs_history_api_key"]
+        + '"\n'
+        "print(1 + 2)\n",
+        encoding="utf-8")
     # --- bash-history (bash-history):
     # ~/.bash_history
     # Per the GNU Bash Reference Manual, Bash keeps its
@@ -10231,6 +10256,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".root_hist", "generic_assignment"),
     ("history.nim", "database_connection_url"),
     ("history.nim", "generic_assignment"),
+    (".jjs.history", "database_connection_url"),
+    (".jjs.history", "generic_assignment"),
     ("shell_history.txt", "database_connection_url"),
     ("shell_history.txt", "generic_assignment"),
     (".lesshst", "database_connection_url"),

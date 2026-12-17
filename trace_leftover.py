@@ -13695,6 +13695,41 @@ def iter_inim_history_targets(home: Path):
             yield candidate
 
 
+def iter_jjs_history_targets(home: Path):
+    """Yield the Nashorn jjs shell history file.
+
+    Per the Nashorn source (openjdk/nashorn,
+    src/org.openjdk.nashorn.shell/share/classes/
+    org/openjdk/nashorn/tools/jjs/Main.java,
+    verified 2026-12-17 via gh search code and
+    the OpenJDK webrev copy of Main.java), the
+    jjs interactive JavaScript shell defines
+    its history file as HIST_FILE = new File(
+    new File(System.getProperty("user.home")),
+    ".jjs.history") and passes it to its
+    Console, which loads the saved history at
+    startup and persists the entered lines
+    back to that file. Entered lines are
+    stored as typed, so a connection string
+    with an embedded password or an API key
+    assignment typed at the jjs prompt
+    therefore leaves the credential in
+    plaintext in ~/.jjs.history. No existing
+    target reached that path (verified by
+    grepping the file paths). A
+    pre-implementation probe confirmed the
+    existing database_connection_url and
+    generic_assignment patterns are the ones
+    that fire on such lines, and that
+    ordinary JavaScript input does not fire.
+    Only the documented default location is
+    scanned.
+    """
+    candidate = home / ".jjs.history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_bash_history_targets(home: Path):
     """Yield the Bash command history file.
 
@@ -22864,6 +22899,12 @@ def run(
             targets.extend(inim_history_files)
         else:
             print("note: INim history not found, skipped", file=sys.stderr)
+    if only in (None, "jjs-history"):
+        jjs_history_files = list(iter_jjs_history_targets(home))
+        if jjs_history_files:
+            targets.extend(jjs_history_files)
+        else:
+            print("note: jjs history not found, skipped", file=sys.stderr)
     if only in (None, "bash-history"):
         bash_history_files = list(iter_bash_history_targets(home))
         if bash_history_files:
@@ -24871,6 +24912,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("root-history")
     only_argument.choices.append("kalker-history")
     only_argument.choices.append("inim-history")
+    only_argument.choices.append("jjs-history")
     only_argument.choices.append("bash-history")
     only_argument.choices.append("zsh-history")
     only_argument.choices.append("xonsh-history")
