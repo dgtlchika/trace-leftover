@@ -151,6 +151,8 @@ DUMMIES: dict[str, str] = {
     "radare2_history_bearer": "R2" * 20,
     "radare2_history_uri_password": "Rp" * 20,
     "radare2_history_api_key": "Rk" * 20,
+    "ysqlsh_history_password": "Yp" * 20,
+    "ysqlsh_history_uri_password": "Yu" * 20,
     "lua_history_uri_password": "Lp" * 20,
     "lua_history_api_key": "Lk" * 20,
     "cryptol_history_uri_password": "Cp" * 20,
@@ -6062,6 +6064,18 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + '"\n'
         "afl\n",
         encoding="utf-8")
+    # --- ysqlsh-history (ysqlsh-history):
+    # ~/.ysqlsh_history. Per issue #77, ysqlsh
+    # keeps its own history separate from psql.
+    (root / ".ysqlsh_history").write_text(
+        "ALTER USER app WITH PASSWORD '"
+        + DUMMIES["ysqlsh_history_password"]
+        + "';\n"
+        "\\connect postgresql://appuser:"
+        + DUMMIES["ysqlsh_history_uri_password"]
+        + "@db.example.invalid:5433/app\n"
+        "SELECT 1;\n",
+        encoding="utf-8")
     # --- lua-history (lua-history):
     # ~/.lua_history (home directory).
     # Per the Lua source (src/lua.c), the
@@ -10779,6 +10793,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".irb_history", "database_connection_url"),
     (".irb_history", "generic_assignment"),
     (".psql_history", "database_connection_url"),
+    (".ysqlsh_history", "database_connection_url"),
+    (".ysqlsh_history", "fetchmail_password"),
     (".rediscli_history", "rediscli_auth_password"),
     (".iredis_history", "rediscli_auth_password"),
     (".valkeycli_history", "rediscli_auth_password"),

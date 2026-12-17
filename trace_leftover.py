@@ -14239,6 +14239,35 @@ def iter_radare2_history_targets(home: Path):
             yield candidate
 
 
+def iter_ysqlsh_history_targets(home: Path):
+    """Yield the YugabyteDB ysqlsh command history file.
+
+    Per issue #77 and the YugabyteDB YSQL shell
+    documentation (verified 2026-12-18), ysqlsh,
+    YugabyteDB's psql-derived shell, keeps its own
+    command history in ~/.ysqlsh_history, separate
+    from ~/.psql_history, and lines are stored as
+    entered. A statement such as ALTER USER app
+    WITH PASSWORD '...' or a \\connect line with a
+    postgresql:// URL therefore leaves the password
+    in plaintext in that file. No existing target
+    reached that path (verified by grepping the
+    file paths; the psql target covers
+    ~/.psql_history only). A pre-implementation
+    probe confirmed the existing fetchmail_password
+    pattern fires on the ALTER USER line and
+    database_connection_url fires on the connect
+    URL at this path, and that ordinary SQL does
+    not fire. Only the documented default location
+    is scanned. No local .ysqlsh_history existed
+    on kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    candidate = home / ".ysqlsh_history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_lua_history_targets(home: Path):
     """Yield the standalone Lua interpreter history file.
 
@@ -23520,6 +23549,12 @@ def run(
             targets.extend(radare2_history_files)
         else:
             print("note: radare2 history not found, skipped", file=sys.stderr)
+    if only in (None, "ysqlsh-history"):
+        ysqlsh_history_files = list(iter_ysqlsh_history_targets(home))
+        if ysqlsh_history_files:
+            targets.extend(ysqlsh_history_files)
+        else:
+            print("note: ysqlsh history not found, skipped", file=sys.stderr)
     if only in (None, "lua-history"):
         lua_history_files = list(iter_lua_history_targets(home))
         if lua_history_files:
@@ -25571,6 +25606,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("ts-node-history")
     only_argument.choices.append("ybsql-history")
     only_argument.choices.append("radare2-history")
+    only_argument.choices.append("ysqlsh-history")
     only_argument.choices.append("lua-history")
     only_argument.choices.append("cryptol-history")
     only_argument.choices.append("psci-history")

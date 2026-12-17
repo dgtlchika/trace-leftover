@@ -6787,6 +6787,42 @@ def test_radare2_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_ysqlsh_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        hist = home / ".ysqlsh_history"
+        hist.write_text(
+            "ALTER USER app WITH PASSWORD '"
+            + DUMMIES["ysqlsh_history_password"]
+            + "';\n"
+            "\\connect postgresql://appuser:"
+            + DUMMIES["ysqlsh_history_uri_password"]
+            + "@db.example.invalid:5433/app\n"
+            "SELECT 1;\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "ysqlsh-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only ysqlsh-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        fp = [f for f in findings if f["pattern"] == "fetchmail_password"]
+        du = [f for f in findings if f["pattern"] == "database_connection_url"]
+        check("ysqlsh-history detects the ALTER USER password and the connect URL password",
+              result.returncode == 1 and len(fp) == 1 and len(du) == 1
+              and all(Path(f["path"]).name == ".ysqlsh_history" for f in findings))
+        check("ysqlsh-history values are masked",
+              DUMMIES["ysqlsh_history_password"] not in result.stdout
+              and DUMMIES["ysqlsh_history_uri_password"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(home / ".ysqlsh_history.broken")
+        broken = run_cli(home, "--only", "ysqlsh-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking ysqlsh-history path removes the expected pairs",
+              (before - after) == {(".ysqlsh_history", "fetchmail_password"), (".ysqlsh_history", "database_connection_url")})
+        check("breaking ysqlsh-history path makes --only ysqlsh-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_lua_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -10122,6 +10158,7 @@ def main() -> int:
     test_ts_node_history()
     test_ybsql_history()
     test_radare2_history()
+    test_ysqlsh_history()
     test_lua_history()
     test_cryptol_history()
     test_psci_history()
