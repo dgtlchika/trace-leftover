@@ -13548,38 +13548,6 @@ def iter_micropython_history_targets(home: Path):
         yield candidate
 
 
-def iter_duckdb_history_targets(home: Path):
-    """Yield the DuckDB shell history file.
-
-    Per the DuckDB source (duckdb/duckdb,
-    tools/shell/shell.cpp, verified 2026-12-17
-    via raw file fetch), the shell reads the
-    DUCKDB_HISTORY environment variable and,
-    when it is unset, builds the history path
-    as the home directory joined with
-    ".duckdb_history", loads it at startup
-    (ShellLoadHistory) and saves it back on
-    exit (ShellSaveHistory), so the history
-    lives at ~/.duckdb_history with entered
-    lines stored as typed. A connection string
-    with an embedded password or an API key
-    assignment typed at the DuckDB shell prompt
-    therefore leaves the credential in
-    plaintext there. No existing target reached
-    that file. A pre-implementation probe
-    confirmed the existing
-    database_connection_url and
-    generic_assignment patterns are the ones
-    that fire on such lines, and that ordinary
-    SQL does not fire. Only the default home
-    location is scanned; a DUCKDB_HISTORY
-    override is out of scope.
-    """
-    candidate = home / ".duckdb_history"
-    if candidate.is_file():
-        yield candidate
-
-
 def iter_bash_history_targets(home: Path):
     """Yield the Bash command history file.
 
@@ -22725,12 +22693,6 @@ def run(
             targets.extend(micropython_history_files)
         else:
             print("note: micropython history not found, skipped", file=sys.stderr)
-    if only in (None, "duckdb-history"):
-        duckdb_history_files = list(iter_duckdb_history_targets(home))
-        if duckdb_history_files:
-            targets.extend(duckdb_history_files)
-        else:
-            print("note: duckdb history not found, skipped", file=sys.stderr)
     if only in (None, "bash-history"):
         bash_history_files = list(iter_bash_history_targets(home))
         if bash_history_files:
@@ -24734,7 +24696,6 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("csharp-history")
     only_argument.choices.append("libsql-history")
     only_argument.choices.append("micropython-history")
-    only_argument.choices.append("duckdb-history")
     only_argument.choices.append("bash-history")
     only_argument.choices.append("zsh-history")
     only_argument.choices.append("xonsh-history")
