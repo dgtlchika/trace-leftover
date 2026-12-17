@@ -6345,6 +6345,43 @@ def test_gsql_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_ts_node_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        lines = (
+            'const dsn = "postgres://appuser:'
+            + DUMMIES["ts_node_history_uri_password"]
+            + '@db.example.invalid:5432/app";\n'
+            'const api_key = "'
+            + DUMMIES["ts_node_history_api_key"]
+            + '";\n'
+            "console.log(1 + 2);\n"
+        )
+        hist = home / ".ts_node_repl_history"
+        hist.write_text(lines, encoding="utf-8")
+        result = run_cli(home, "--only", "ts-node-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only ts-node-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        du = [f for f in findings if f["pattern"] == "database_connection_url"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("ts-node-history detects the connection-string password and the API key assignment",
+              result.returncode == 1 and len(du) == 1 and len(ga) == 1
+              and all(Path(f["path"]).name == ".ts_node_repl_history" for f in findings))
+        check("ts-node-history values are masked",
+              DUMMIES["ts_node_history_uri_password"] not in result.stdout
+              and DUMMIES["ts_node_history_api_key"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(home / ".ts_node_repl_history.broken")
+        broken = run_cli(home, "--only", "ts-node-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking ts-node-history paths removes the expected pairs",
+              (before - after) == {(".ts_node_repl_history", "database_connection_url"), (".ts_node_repl_history", "generic_assignment")})
+        check("breaking ts-node-history paths makes --only ts-node-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_bash_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -9640,6 +9677,7 @@ def main() -> int:
     test_viro_history()
     test_qjs_history()
     test_gsql_history()
+    test_ts_node_history()
     test_bash_history()
     test_pnpm()
     test_yarn()

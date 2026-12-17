@@ -144,6 +144,8 @@ DUMMIES: dict[str, str] = {
     "qjs_history_api_key": "Qk" * 20,
     "gsql_history_uri_password": "Gs" * 20,
     "gsql_history_api_key": "Gk" * 20,
+    "ts_node_history_uri_password": "Ts" * 20,
+    "ts_node_history_api_key": "Tk" * 20,
     "bash_history_uri_password": "Bh" * 20,
     "bash_history_api_key": "Ba" * 20,
     "zsh_history_uri_password": "Zh" * 20,
@@ -5763,6 +5765,26 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + '";\n'
         "SELECT 1;\n",
         encoding="utf-8")
+    # --- ts-node-history (ts-node-history):
+    # ~/.ts_node_repl_history (home directory).
+    # Per the ts-node README (TS_NODE_HISTORY
+    # section), the ts-node REPL history file
+    # defaults to ~/.ts_node_repl_history, so a
+    # connection string or an API key
+    # assignment typed at the ts-node REPL
+    # leaves the credential there. The
+    # (".ts_node_repl_history", ...) EXPECTED
+    # pairs are added with this target because
+    # the file name is unique to ts-node.
+    (root / ".ts_node_repl_history").write_text(
+        'const dsn = "postgres://appuser:'
+        + DUMMIES["ts_node_history_uri_password"]
+        + '@db.example.invalid:5432/app";\n'
+        'const api_key = "'
+        + DUMMIES["ts_node_history_api_key"]
+        + '";\n'
+        "console.log(1 + 2);\n",
+        encoding="utf-8")
     # --- bash-history (bash-history):
     # ~/.bash_history
     # Per the GNU Bash Reference Manual, Bash keeps its
@@ -10370,6 +10392,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".qjs_history", "generic_assignment"),
     (".gsql_history", "database_connection_url"),
     (".gsql_history", "generic_assignment"),
+    (".ts_node_repl_history", "database_connection_url"),
+    (".ts_node_repl_history", "generic_assignment"),
     ("qjs_history", "database_connection_url"),
     ("qjs_history", "generic_assignment"),
     ("shell_history.txt", "database_connection_url"),

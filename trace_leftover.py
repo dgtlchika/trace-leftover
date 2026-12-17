@@ -13868,6 +13868,37 @@ def iter_gsql_history_targets(home: Path):
         yield candidate
 
 
+def iter_ts_node_history_targets(home: Path):
+    """Yield the ts-node REPL history file.
+
+    Per the ts-node README (TypeStrong/ts-node,
+    TS_NODE_HISTORY section, verified 2026-12-17
+    via the raw README), the ts-node REPL history
+    file path is set by the TS_NODE_HISTORY
+    environment variable and defaults to
+    ~/.ts_node_repl_history. Input lines are
+    saved as entered, so a connection string with
+    an embedded password, or an API key
+    assignment, typed at the ts-node REPL
+    therefore leaves the credential in
+    plaintext in that file. No existing target
+    reached that path (verified by grepping
+    the file paths; the existing node-history
+    target covers the upstream Node.js REPL's
+    .node_repl_history only). A
+    pre-implementation probe confirmed the
+    existing database_connection_url and
+    generic_assignment patterns fire on such
+    lines and that ordinary TypeScript does
+    not fire. Only the documented default
+    home-directory location is scanned (a
+    TS_NODE_HISTORY override moves it).
+    """
+    candidate = home / ".ts_node_repl_history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_bash_history_targets(home: Path):
     """Yield the Bash command history file.
 
@@ -23067,6 +23098,12 @@ def run(
             targets.extend(gsql_history_files)
         else:
             print("note: gsql history not found, skipped", file=sys.stderr)
+    if only in (None, "ts-node-history"):
+        ts_node_history_files = list(iter_ts_node_history_targets(home))
+        if ts_node_history_files:
+            targets.extend(ts_node_history_files)
+        else:
+            print("note: ts-node history not found, skipped", file=sys.stderr)
     if only in (None, "bash-history"):
         bash_history_files = list(iter_bash_history_targets(home))
         if bash_history_files:
@@ -25079,6 +25116,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("viro-history")
     only_argument.choices.append("qjs-history")
     only_argument.choices.append("gsql-history")
+    only_argument.choices.append("ts-node-history")
     only_argument.choices.append("bash-history")
     only_argument.choices.append("zsh-history")
     only_argument.choices.append("xonsh-history")
