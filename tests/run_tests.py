@@ -6571,6 +6571,43 @@ def test_nickel_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_fennel_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        lines = (
+            '(local dsn "postgres://appuser:'
+            + DUMMIES["fennel_history_uri_password"]
+            + '@db.example.invalid:5432/app")\n'
+            '(local api-key "'
+            + DUMMIES["fennel_history_openai_key"]
+            + '")\n'
+            "(fn double [x] (+ x x))\n"
+        )
+        hist = home / ".fennel_history"
+        hist.write_text(lines, encoding="utf-8")
+        result = run_cli(home, "--only", "fennel-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only fennel-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        du = [f for f in findings if f["pattern"] == "database_connection_url"]
+        oa = [f for f in findings if f["pattern"] == "openai_api_key"]
+        check("fennel-history detects the connection-string password and the API key token",
+              result.returncode == 1 and len(du) == 1 and len(oa) == 1
+              and all(Path(f["path"]).name == ".fennel_history" for f in findings))
+        check("fennel-history values are masked",
+              DUMMIES["fennel_history_uri_password"] not in result.stdout
+              and DUMMIES["fennel_history_openai_key"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(home / ".fennel_history.broken")
+        broken = run_cli(home, "--only", "fennel-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking fennel-history paths removes the expected pairs",
+              (before - after) == {(".fennel_history", "database_connection_url"), (".fennel_history", "openai_api_key")})
+        check("breaking fennel-history paths makes --only fennel-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_bash_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -9871,6 +9908,7 @@ def main() -> int:
     test_cryptol_history()
     test_psci_history()
     test_nickel_history()
+    test_fennel_history()
     test_helm_repositories()
     test_bash_history()
     test_pnpm()

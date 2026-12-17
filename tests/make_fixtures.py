@@ -154,6 +154,8 @@ DUMMIES: dict[str, str] = {
     "psci_history_api_key": "Pk" * 20,
     "nickel_history_uri_password": "Np" * 20,
     "nickel_history_api_key": "Nk" * 20,
+    "fennel_history_uri_password": "Fp" * 20,
+    "fennel_history_openai_key": "sk-" + "E" * 48,
     "bash_history_uri_password": "Bh" * 20,
     "bash_history_api_key": "Ba" * 20,
     "zsh_history_uri_password": "Zh" * 20,
@@ -5908,6 +5910,28 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + '"\n'
         "let double = fun x => x + x in double 21\n",
         encoding="utf-8")
+    # --- fennel-history (fennel-history):
+    # ~/.fennel_history
+    # Per Fennel's official setup
+    # documentation, the REPL history can be
+    # persisted with the histfile
+    # "~/.fennel_history" (the documented
+    # example filename), so a connection
+    # string or an API key token typed at the
+    # Fennel prompt leaves the credential
+    # there. The (".fennel_history", ...)
+    # EXPECTED pairs are added with this
+    # target because the file name is unique
+    # to Fennel.
+    (root / ".fennel_history").write_text(
+        '(local dsn "postgres://appuser:'
+        + DUMMIES["fennel_history_uri_password"]
+        + '@db.example.invalid:5432/app")\n'
+        '(local api-key "'
+        + DUMMIES["fennel_history_openai_key"]
+        + '")\n'
+        "(fn double [x] (+ x x))\n",
+        encoding="utf-8")
     # --- bash-history (bash-history):
     # ~/.bash_history
     # Per the GNU Bash Reference Manual, Bash keeps its
@@ -10527,6 +10551,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("psci_history", "generic_assignment"),
     (".nickel_history", "database_connection_url"),
     (".nickel_history", "generic_assignment"),
+    (".fennel_history", "database_connection_url"),
+    (".fennel_history", "openai_api_key"),
     ("qjs_history", "database_connection_url"),
     ("qjs_history", "generic_assignment"),
     ("shell_history.txt", "database_connection_url"),

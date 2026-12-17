@@ -14056,6 +14056,41 @@ def iter_nickel_history_targets(home: Path):
         yield candidate
 
 
+def iter_fennel_history_targets(home: Path):
+    """Yield the Fennel REPL history file.
+
+    Per Fennel's official setup documentation
+    (fennel-lang.org/setup, verified 2026-12-18),
+    the Fennel REPL can persist its rolling
+    history to disk when the readline.lua bindings
+    are loaded, and the documentation's example
+    enables that persistence in ~/.fennelrc with
+    the histfile "~/.fennel_history" (the
+    launcher default is an empty histfile, so
+    persistence is opt-in and that documented
+    filename is the conventional location). Lines
+    are stored as typed there, so a connection
+    string with an embedded password, or an API
+    key token, typed at the prompt leaves the
+    credential in plaintext in that file. No
+    existing target reached that path (verified
+    by grepping the file paths). A
+    pre-implementation probe confirmed the
+    existing database_connection_url and
+    openai_api_key patterns fire on such lines
+    and that ordinary Fennel does not fire; the
+    generic_assignment pattern does not fire on
+    idiomatic Fennel (local ...) forms, so only
+    those two pairs are expected (the
+    lumo-history precedent). Only the documented
+    conventional location is scanned (a custom
+    histfile in ~/.fennelrc moves it).
+    """
+    candidate = home / ".fennel_history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_bash_history_targets(home: Path):
     """Yield the Bash command history file.
 
@@ -23310,6 +23345,12 @@ def run(
             targets.extend(nickel_history_files)
         else:
             print("note: nickel history not found, skipped", file=sys.stderr)
+    if only in (None, "fennel-history"):
+        fennel_history_files = list(iter_fennel_history_targets(home))
+        if fennel_history_files:
+            targets.extend(fennel_history_files)
+        else:
+            print("note: fennel history not found, skipped", file=sys.stderr)
     if only in (None, "bash-history"):
         bash_history_files = list(iter_bash_history_targets(home))
         if bash_history_files:
@@ -25327,6 +25368,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("cryptol-history")
     only_argument.choices.append("psci-history")
     only_argument.choices.append("nickel-history")
+    only_argument.choices.append("fennel-history")
     only_argument.choices.append("bash-history")
     only_argument.choices.append("zsh-history")
     only_argument.choices.append("xonsh-history")
