@@ -13654,6 +13654,47 @@ def iter_kalker_history_targets(home: Path):
             yield candidate
 
 
+def iter_inim_history_targets(home: Path):
+    """Yield the INim (Nim REPL) history files.
+
+    Per the INim source (inim-repl/INim,
+    inim.nim, verified 2026-12-17 via raw file
+    fetch), INim defines its config directory
+    as Nim's getConfigDir() joined with
+    "inim" and, when the History/persistent
+    setting is True (the default INim writes
+    into inim.ini), loads the saved REPL
+    history from "history.nim" in that
+    directory at startup and saves the
+    entered lines back to it on exit.
+    getConfigDir() is the XDG config home
+    (~/.config) on Linux,
+    ~/Library/Application Support on macOS
+    and %APPDATA% on Windows. Entered lines
+    are stored as typed, so a connection
+    string with an embedded password or an
+    API key assignment typed at the INim
+    prompt therefore leaves the credential
+    in plaintext in that file. No existing
+    target reached those paths (verified by
+    grepping the file paths). A
+    pre-implementation probe confirmed the
+    existing database_connection_url and
+    generic_assignment patterns are the ones
+    that fire on such lines, and that
+    ordinary Nim input does not fire. Only
+    the default config locations are
+    scanned.
+    """
+    for candidate in (
+        home / ".config" / "inim" / "history.nim",
+        home / "Library" / "Application Support" / "inim" / "history.nim",
+        home / "AppData" / "Roaming" / "inim" / "history.nim",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_bash_history_targets(home: Path):
     """Yield the Bash command history file.
 
@@ -22817,6 +22858,12 @@ def run(
             targets.extend(kalker_history_files)
         else:
             print("note: kalker history not found, skipped", file=sys.stderr)
+    if only in (None, "inim-history"):
+        inim_history_files = list(iter_inim_history_targets(home))
+        if inim_history_files:
+            targets.extend(inim_history_files)
+        else:
+            print("note: INim history not found, skipped", file=sys.stderr)
     if only in (None, "bash-history"):
         bash_history_files = list(iter_bash_history_targets(home))
         if bash_history_files:
@@ -24823,6 +24870,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("gforth-history")
     only_argument.choices.append("root-history")
     only_argument.choices.append("kalker-history")
+    only_argument.choices.append("inim-history")
     only_argument.choices.append("bash-history")
     only_argument.choices.append("zsh-history")
     only_argument.choices.append("xonsh-history")

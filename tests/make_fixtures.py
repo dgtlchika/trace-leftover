@@ -133,6 +133,8 @@ DUMMIES: dict[str, str] = {
     "root_history_api_key": "Rk" * 20,
     "kalker_history_uri_password": "Ka" * 20,
     "kalker_history_api_key": "Kk" * 20,
+    "inim_history_uri_password": "In" * 20,
+    "inim_history_api_key": "Ik" * 20,
     "bash_history_uri_password": "Bh" * 20,
     "bash_history_api_key": "Ba" * 20,
     "zsh_history_uri_password": "Zh" * 20,
@@ -5604,6 +5606,33 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + '"\n'
         "2 km -> m\n",
         encoding="utf-8")
+    # --- inim-history (inim-history):
+    # ~/.config/inim/history.nim (Linux
+    # default). Per the INim source
+    # (inim-repl/INim, inim.nim), INim sets
+    # its config directory to Nim's
+    # getConfigDir() joined with "inim" and,
+    # with History/persistent on (the
+    # default), loads and saves the REPL
+    # history at "history.nim" in that
+    # directory, so a connection string or
+    # an API key assignment typed at the
+    # INim prompt leaves the credential
+    # there. The ("history.nim", ...)
+    # EXPECTED pairs are added with this
+    # target because the file name is
+    # unique to INim.
+    _inim_dir = root / ".config" / "inim"
+    _inim_dir.mkdir(parents=True, exist_ok=True)
+    (_inim_dir / "history.nim").write_text(
+        'let dsn = "postgres://appuser:'
+        + DUMMIES["inim_history_uri_password"]
+        + '@db.example.invalid:5432/app"\n'
+        'var api_key = "'
+        + DUMMIES["inim_history_api_key"]
+        + '"\n'
+        "echo 1 + 2\n",
+        encoding="utf-8")
     # --- bash-history (bash-history):
     # ~/.bash_history
     # Per the GNU Bash Reference Manual, Bash keeps its
@@ -10200,6 +10229,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".gforth-history", "generic_assignment"),
     (".root_hist", "database_connection_url"),
     (".root_hist", "generic_assignment"),
+    ("history.nim", "database_connection_url"),
+    ("history.nim", "generic_assignment"),
     ("shell_history.txt", "database_connection_url"),
     ("shell_history.txt", "generic_assignment"),
     (".lesshst", "database_connection_url"),
