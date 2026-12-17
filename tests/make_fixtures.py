@@ -345,6 +345,8 @@ DUMMIES: dict[str, str] = {
     "cockroach_history_password": "Cr" * 20,
     "trino_history_password": "Tr" * 20,
     "presto_history_password": "Pr" * 20,
+    "kotlin_history_password": "Kt" * 20,
+    "kotlin_history_jdbc_password": "Kj" * 20,
     "scala_history_password": "Sc" * 20,
     "clj_history_password": "Cj" * 20,
     "utop_history_password": "Ut" * 20,
@@ -6135,6 +6137,27 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "SELECT 42;\n",
         encoding="utf-8",
     )
+    # --- kotlin-history (kotlin-history):
+    # ~/.kotlin_history
+    # Per the Kotlin compiler source
+    # (JetBrains/kotlin, ConsoleReplCommandReader.kt),
+    # the kotlinc JVM REPL reader sets its JLine
+    # FileHistory to ~/.kotlin_history, where lines
+    # typed at the REPL prompt are saved as entered.
+    # A password assignment or a JDBC URL with
+    # embedded credentials typed in a session
+    # therefore leaves the secret in plaintext there.
+    _kotlin_lines = (
+        "val dbPassword = \""
+        + DUMMIES["kotlin_history_password"]
+        + "\"\n"
+        "val url = \"jdbc:postgresql://appuser:"
+        + DUMMIES["kotlin_history_jdbc_password"]
+        + "@db.example.com:5432/app\"\n"
+        "val x = 5\n"
+    )
+    (root / ".kotlin_history").write_text(
+        _kotlin_lines, encoding="utf-8")
     # --- scala-history (scala-history): ~/.scala_history
     # and ~/.dotty_history
     # Per the Scala 2 REPL source (FileBackedHistory) the
@@ -9964,6 +9987,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".cockroachsql_history", "fetchmail_password"),
     (".trino_history", "generic_assignment"),
     (".presto_history", "generic_assignment"),
+    (".kotlin_history", "generic_assignment"),
+    (".kotlin_history", "database_connection_url"),
     (".scala_history", "generic_assignment"),
     (".dotty_history", "generic_assignment"),
     (".scala_history_jline3", "generic_assignment"),

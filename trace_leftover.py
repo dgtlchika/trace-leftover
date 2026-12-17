@@ -14803,6 +14803,40 @@ def iter_presto_history_targets(home: Path):
 
 
 
+def iter_kotlin_history_targets(home: Path):
+    """Yield the Kotlin (kotlinc) REPL command history file.
+
+    Per the Kotlin compiler source (JetBrains/kotlin,
+    compiler/cli/src/org/jetbrains/kotlin/cli/jvm/repl/
+    reader/ConsoleReplCommandReader.kt, verified
+    2026-12-17 via the GitHub API), the kotlinc JVM
+    REPL reader sets its JLine FileHistory to a file
+    named ``.kotlin_history`` in the user's home
+    directory (``File(File(System.getProperty(
+    "user.home")), ".kotlin_history")``; there is no
+    documented override, and only this default home
+    location is scanned here). The REPL is deprecated
+    in Kotlin 2.x, so the file is exactly the kind of
+    leftover this tool exists for: lines typed at the
+    REPL prompt were saved as entered, so a password
+    or API key assignment typed in a session, or a
+    JDBC connection URL with embedded credentials,
+    leaves that secret in plaintext in the file. No
+    existing target reached it (the scala-history
+    target scans the distinct Scala REPL files). A
+    pre-implementation probe confirmed the existing
+    generic_assignment pattern fires on both a
+    password assignment and an API key assignment
+    (1 hit each) and the existing
+    database_connection_url pattern fires on a JDBC
+    URL line, while ordinary Kotlin lines do not
+    fire, so no dedicated pattern was added.
+    """
+    candidate = home / ".kotlin_history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_scala_history_targets(home: Path):
     """Yield the Scala REPL history files.
 
@@ -22614,6 +22648,12 @@ def run(
             targets.extend(presto_history_files)
         else:
             print("note: presto history not found, skipped", file=sys.stderr)
+    if only in (None, "kotlin-history"):
+        kotlin_history_files = list(iter_kotlin_history_targets(home))
+        if kotlin_history_files:
+            targets.extend(kotlin_history_files)
+        else:
+            print("note: kotlin-history not found, skipped", file=sys.stderr)
     if only in (None, "scala-history"):
         scala_history_files = list(iter_scala_history_targets(home))
         if scala_history_files:
@@ -24369,6 +24409,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("cockroach-history")
     only_argument.choices.append("trino-history")
     only_argument.choices.append("presto-history")
+    only_argument.choices.append("kotlin-history")
     only_argument.choices.append("scala-history")
     only_argument.choices.append("clj-history")
     only_argument.choices.append("utop-history")
