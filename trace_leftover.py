@@ -13391,6 +13391,37 @@ def iter_evcxr_history_targets(home: Path):
             yield candidate
 
 
+def iter_abs_history_targets(home: Path):
+    """Yield the ABS REPL history file.
+
+    Per the ABS source (abs-lang/abs,
+    terminal/history.go, verified 2026-12-17 via
+    gh api) and the ABS documentation page
+    "Configuring the REPL"
+    (docs/src/docs/misc/configuring-the-repl.md),
+    the ABS programming language REPL restores its
+    command history from, and saves it back to, the
+    file named by ABS_HISTORY_FILE, whose default
+    is ~/.abs_history (ABS_MAX_HISTORY_LINES,
+    default 1000, caps the saved lines and 0
+    suppresses the file). Entered lines are stored
+    as typed, so a connection string with an
+    embedded password or an API key assignment
+    typed at the ABS prompt leaves the credential
+    in plaintext there. No existing target reached
+    ~/.abs_history. A pre-implementation probe
+    confirmed the existing database_connection_url
+    and generic_assignment patterns are the ones
+    that fire on such lines, and that ordinary ABS
+    does not fire. Only the documented default
+    location is scanned; an ABS_HISTORY_FILE
+    override is out of scope.
+    """
+    candidate = home / ".abs_history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_bash_history_targets(home: Path):
     """Yield the Bash command history file.
 
@@ -22506,6 +22537,12 @@ def run(
             targets.extend(evcxr_history_files)
         else:
             print("note: evcxr history not found, skipped", file=sys.stderr)
+    if only in (None, "abs-history"):
+        abs_history_files = list(iter_abs_history_targets(home))
+        if abs_history_files:
+            targets.extend(abs_history_files)
+        else:
+            print("note: abs history not found, skipped", file=sys.stderr)
     if only in (None, "bash-history"):
         bash_history_files = list(iter_bash_history_targets(home))
         if bash_history_files:
@@ -24504,6 +24541,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("ash-history")
     only_argument.choices.append("planck-history")
     only_argument.choices.append("evcxr-history")
+    only_argument.choices.append("abs-history")
     only_argument.choices.append("bash-history")
     only_argument.choices.append("zsh-history")
     only_argument.choices.append("xonsh-history")

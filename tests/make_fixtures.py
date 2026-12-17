@@ -117,6 +117,8 @@ DUMMIES: dict[str, str] = {
     "planck_history_api_key": "Qk" * 20,
     "evcxr_history_uri_password": "Ev" * 20,
     "evcxr_history_api_key": "Ek" * 20,
+    "abs_history_uri_password": "Ab" * 20,
+    "abs_history_api_key": "Ak" * 20,
     "bash_history_uri_password": "Bh" * 20,
     "bash_history_api_key": "Ba" * 20,
     "zsh_history_uri_password": "Zh" * 20,
@@ -5416,6 +5418,26 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "let x = 5;\n",
         encoding="utf-8",
     )
+    # --- abs-history (abs-history):
+    # ~/.abs_history. Per the ABS source
+    # (abs-lang/abs, terminal/history.go) and the
+    # "Configuring the REPL" documentation, the
+    # ABS REPL restores and saves its command
+    # history in the file named by ABS_HISTORY_FILE,
+    # whose default is ~/.abs_history, so a
+    # connection string or an API key assignment
+    # typed at the ABS prompt leaves the credential
+    # there.
+    (root / ".abs_history").write_text(
+        'dsn = "postgres://appuser:'
+        + DUMMIES["abs_history_uri_password"]
+        + '@db.example.invalid:5432/app"\n'
+        'api_key = "'
+        + DUMMIES["abs_history_api_key"]
+        + '"\n'
+        'echo("hello")\n',
+        encoding="utf-8",
+    )
     # --- bash-history (bash-history):
     # ~/.bash_history
     # Per the GNU Bash Reference Manual, Bash keeps its
@@ -9998,6 +10020,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("fish_history", "openai_api_key"),
     ("history.txt", "database_connection_url"),
     ("history.txt", "generic_assignment"),
+    (".abs_history", "database_connection_url"),
+    (".abs_history", "generic_assignment"),
     ("shell_history.txt", "database_connection_url"),
     ("shell_history.txt", "generic_assignment"),
     (".lesshst", "database_connection_url"),
