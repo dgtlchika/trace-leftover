@@ -6051,6 +6051,42 @@ def test_gforth_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_root_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        lines = (
+            'auto *s = TSQLServer::Connect("postgres://appuser:'
+            + DUMMIES["root_history_uri_password"]
+            + '@db.example.invalid:5432/app");\n'
+            'std::string api_key = "'
+            + DUMMIES["root_history_api_key"]
+            + '";\n'
+            "int x = 5;\n"
+        )
+        hist = home / ".root_hist"
+        hist.write_text(lines, encoding="utf-8")
+        result = run_cli(home, "--only", "root-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only root-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        du = [f for f in findings if f["pattern"] == "database_connection_url"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("root-history detects the connection-string password and the API key assignment",
+              result.returncode == 1 and len(du) == 1 and len(ga) == 1)
+        check("root-history values are masked",
+              DUMMIES["root_history_uri_password"] not in result.stdout
+              and DUMMIES["root_history_api_key"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(home / ".root_hist.broken")
+        broken = run_cli(home, "--only", "root-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking root-history paths removes the expected pairs",
+              (before - after) == {(".root_hist", "database_connection_url"), (".root_hist", "generic_assignment")})
+        check("breaking root-history paths makes --only root-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_bash_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -9338,6 +9374,7 @@ def main() -> int:
     test_libsql_history()
     test_micropython_history()
     test_gforth_history()
+    test_root_history()
     test_bash_history()
     test_pnpm()
     test_yarn()

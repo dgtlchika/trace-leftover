@@ -129,6 +129,8 @@ DUMMIES: dict[str, str] = {
     "micropython_history_api_key": "Mq" * 20,
     "gforth_history_uri_password": "Gf" * 20,
     "gforth_history_api_key": "Gk" * 20,
+    "root_history_uri_password": "Rt" * 20,
+    "root_history_api_key": "Rk" * 20,
     "bash_history_uri_password": "Bh" * 20,
     "bash_history_api_key": "Ba" * 20,
     "zsh_history_uri_password": "Zh" * 20,
@@ -5554,6 +5556,27 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         _gforth_lines, encoding="utf-8")
     (root / ".gforth-history").write_text(
         _gforth_lines, encoding="utf-8")
+    # --- root-history (root-history):
+    # ~/.root_hist. Per the ROOT source
+    # (root-project/root, core/rint/src/
+    # TRint.cxx), TRint builds the default
+    # history path as the home directory joined
+    # with ".root_hist" and the interpreter
+    # loads and saves the entered lines there,
+    # so a connection string or an API key
+    # assignment typed at the ROOT prompt
+    # leaves the credential there.
+    _root_lines = (
+        'auto *s = TSQLServer::Connect("postgres://appuser:'
+        + DUMMIES["root_history_uri_password"]
+        + '@db.example.invalid:5432/app");\n'
+        'std::string api_key = "'
+        + DUMMIES["root_history_api_key"]
+        + '";\n'
+        "int x = 5;\n"
+    )
+    (root / ".root_hist").write_text(
+        _root_lines, encoding="utf-8")
     # --- bash-history (bash-history):
     # ~/.bash_history
     # Per the GNU Bash Reference Manual, Bash keeps its
@@ -10148,6 +10171,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".micropython.history", "generic_assignment"),
     (".gforth-history", "database_connection_url"),
     (".gforth-history", "generic_assignment"),
+    (".root_hist", "database_connection_url"),
+    (".root_hist", "generic_assignment"),
     ("shell_history.txt", "database_connection_url"),
     ("shell_history.txt", "generic_assignment"),
     (".lesshst", "database_connection_url"),

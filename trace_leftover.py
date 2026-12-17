@@ -13584,6 +13584,40 @@ def iter_gforth_history_targets(home: Path):
             yield candidate
 
 
+def iter_root_history_targets(home: Path):
+    """Yield the ROOT (CERN) interpreter history file.
+
+    Per the ROOT source (root-project/root,
+    core/rint/src/TRint.cxx, verified
+    2026-12-17 via raw file fetch), TRint
+    builds the default history path as the
+    user's home directory joined with
+    ".root_hist" (the Rint.History rootrc
+    value), and the interactive interpreter
+    loads the history from and saves the
+    entered lines back to that file. Entered
+    lines are stored as typed, so a connection
+    string with an embedded password or an API
+    key assignment typed at the ROOT prompt
+    therefore leaves the credential in
+    plaintext in that file. No existing target
+    reached it (verified by grepping the file
+    path). A pre-implementation probe
+    confirmed the existing
+    database_connection_url and
+    generic_assignment patterns are the ones
+    that fire on such lines, and that ordinary
+    ROOT commands do not fire. Only the
+    default location is scanned; the
+    Rint.History rootrc setting and the
+    ROOT_HIST environment override are out of
+    scope.
+    """
+    candidate = home / ".root_hist"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_bash_history_targets(home: Path):
     """Yield the Bash command history file.
 
@@ -22735,6 +22769,12 @@ def run(
             targets.extend(gforth_history_files)
         else:
             print("note: gforth history not found, skipped", file=sys.stderr)
+    if only in (None, "root-history"):
+        root_history_files = list(iter_root_history_targets(home))
+        if root_history_files:
+            targets.extend(root_history_files)
+        else:
+            print("note: ROOT history not found, skipped", file=sys.stderr)
     if only in (None, "bash-history"):
         bash_history_files = list(iter_bash_history_targets(home))
         if bash_history_files:
@@ -24739,6 +24779,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("libsql-history")
     only_argument.choices.append("micropython-history")
     only_argument.choices.append("gforth-history")
+    only_argument.choices.append("root-history")
     only_argument.choices.append("bash-history")
     only_argument.choices.append("zsh-history")
     only_argument.choices.append("xonsh-history")
