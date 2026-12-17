@@ -151,6 +151,8 @@ DUMMIES: dict[str, str] = {
     "radare2_history_bearer": "R2" * 20,
     "radare2_history_uri_password": "Rp" * 20,
     "radare2_history_api_key": "Rk" * 20,
+    "frida_history_api_key": "Fk" * 20,
+    "frida_history_uri_password": "Fu" * 20,
     "murex_history_api_key": "Mx" * 20,
     "murex_history_uri_password": "Mu" * 20,
     "ysqlsh_history_password": "Yp" * 20,
@@ -6066,6 +6068,34 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + '"\n'
         "afl\n",
         encoding="utf-8")
+    # --- frida-history (frida-history):
+    # ~/.local/state/frida/history (current) and
+    # ~/.frida/history (legacy, pre-16.6).
+    # Per issue #71 and the frida-tools source,
+    # the REPL saves its readline history there
+    # verbatim, so an API key or connection
+    # string typed at the REPL prompt leaves
+    # the credential in plaintext there. (The
+    # ("history", ...) EXPECTED pairs are already
+    # covered by the other history targets that
+    # use the same file name.)
+    _frida_lines = (
+        'const apiKey = "'
+        + DUMMIES["frida_history_api_key"]
+        + '";\n'
+        'const conn = "postgres://appuser:'
+        + DUMMIES["frida_history_uri_password"]
+        + '@db.example.invalid:5432/app";\n'
+        'Java.perform(function () { console.log("hi"); });\n'
+    )
+    _frida_dir = root / ".local" / "state" / "frida"
+    _frida_dir.mkdir(parents=True, exist_ok=True)
+    (_frida_dir / "history").write_text(
+        _frida_lines, encoding="utf-8")
+    _frida_legacy_dir = root / ".frida"
+    _frida_legacy_dir.mkdir(parents=True, exist_ok=True)
+    (_frida_legacy_dir / "history").write_text(
+        _frida_lines, encoding="utf-8")
     # --- murex-history (murex-history):
     # ~/.murex_history (code default) and
     # ~/.murex.history (documented spelling).

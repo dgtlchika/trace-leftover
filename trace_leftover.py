@@ -14239,6 +14239,46 @@ def iter_radare2_history_targets(home: Path):
             yield candidate
 
 
+def iter_frida_history_targets(home: Path):
+    """Yield the Frida REPL history files.
+
+    Per issue #71 and the frida-tools source
+    (frida/frida-tools, frida_tools/repl.py,
+    verified 2026-12-18 via the GitHub API),
+    REPLApplication._get_or_create_history_file
+    stores the readline history in a file named
+    history inside the platform state directory
+    (platformdirs user_state_dir / frida), i.e.
+    ~/.local/state/frida/history on Linux, and
+    _migrate_old_config_file migrates the legacy
+    ~/.frida/history (used before 16.6) to that
+    location, so both locations are scanned.
+    REPL input is arbitrary JavaScript stored
+    verbatim, so a line such as
+    const apiKey = "..."; or a connection string
+    with an embedded password leaves the secret
+    in plaintext in that file. No existing target
+    reached either path (verified by grepping
+    the file paths and by a pre-implementation
+    CLI run on a home holding only those files,
+    which yielded no findings). A
+    pre-implementation probe confirmed the
+    existing generic_assignment pattern fires on
+    the API key line and database_connection_url
+    fires on the URL line at the history
+    basename, and that ordinary JavaScript lines
+    do not fire. Only the two locations above
+    are scanned; a custom XDG_STATE_HOME is out
+    of scope. No local Frida history file existed
+    on kohaku-01, so the fixture layout is
+    source-based.
+    """
+    for candidate in (home / ".local" / "state" / "frida" / "history",
+                      home / ".frida" / "history"):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_murex_history_targets(home: Path):
     """Yield the Murex shell history files.
 
@@ -23589,6 +23629,12 @@ def run(
             targets.extend(radare2_history_files)
         else:
             print("note: radare2 history not found, skipped", file=sys.stderr)
+    if only in (None, "frida-history"):
+        frida_history_files = list(iter_frida_history_targets(home))
+        if frida_history_files:
+            targets.extend(frida_history_files)
+        else:
+            print("note: frida history not found, skipped", file=sys.stderr)
     if only in (None, "murex-history"):
         murex_history_files = list(iter_murex_history_targets(home))
         if murex_history_files:
@@ -25652,6 +25698,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("ts-node-history")
     only_argument.choices.append("ybsql-history")
     only_argument.choices.append("radare2-history")
+    only_argument.choices.append("frida-history")
     only_argument.choices.append("murex-history")
     only_argument.choices.append("ysqlsh-history")
     only_argument.choices.append("lua-history")
