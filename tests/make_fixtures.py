@@ -255,6 +255,9 @@ DUMMIES: dict[str, str] = {
     "less_history_uri_password": "Lp" * 20,
     "radian_history_uri_password": "Rp" * 20,
     "radian_history_api_key": "Rk" * 20,
+    "croissant_history_uri_password": "Cp" * 20,
+    "croissant_history_api_key": "Ck" * 20,
+    "croissant_debugger_uri_password": "Cd" * 20,
     "msf_history_uri_password": "Mp" * 20,
     "msf_history_api_key": "Mk" * 20,
     "less_history_api_key": "Lk" * 20,
@@ -5554,6 +5557,37 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     )
     (root / ".radian_history").write_text(
         _radian_lines, encoding="utf-8")
+    # --- croissant-history (croissant-history):
+    # ~/.croissant_history and ~/.croissant_debugger_history
+    # Per Croissant's README (giann/croissant),
+    # Croissant manages two history files: one for
+    # the REPL (~/.croissant_history) and one for
+    # the debugger (~/.croissant_debugger_history),
+    # where Lua lines entered at the prompt are
+    # saved as entered. A connection string with an
+    # embedded password in a string literal, or an
+    # API key assignment typed at the prompt,
+    # therefore leaves the credential in plaintext
+    # there.
+    _croissant_lines = (
+        'url = "postgres://tracefixture:'
+        + DUMMIES["croissant_history_uri_password"]
+        + '@db.example.invalid:5432/app"\n'
+        'api_key = "'
+        + DUMMIES["croissant_history_api_key"]
+        + '"\n'
+        "for i=1,10 do print(i) end\n"
+    )
+    (root / ".croissant_history").write_text(
+        _croissant_lines, encoding="utf-8")
+    _croissant_debugger_lines = (
+        'url = "postgres://tracefixture:'
+        + DUMMIES["croissant_debugger_uri_password"]
+        + '@db.example.invalid:5432/app"\n'
+        "local x = 42\n"
+    )
+    (root / ".croissant_debugger_history").write_text(
+        _croissant_debugger_lines, encoding="utf-8")
     # --- julia-history (julia-history): ~/.julia/logs/repl_history.jl
     # Per the Julia REPL documentation, all executed
     # commands are logged to ~/.julia/logs/repl_history.jl
@@ -9810,6 +9844,9 @@ EXPECTED: set[tuple[str, str]] = {
     (".Rhistory", "generic_assignment"),
     (".radian_history", "database_connection_url"),
     (".radian_history", "generic_assignment"),
+    (".croissant_history", "database_connection_url"),
+    (".croissant_history", "generic_assignment"),
+    (".croissant_debugger_history", "database_connection_url"),
     ("repl_history.jl", "database_connection_url"),
     ("repl_history.jl", "generic_assignment"),
     (".irb_history", "database_connection_url"),

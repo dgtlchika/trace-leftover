@@ -11370,6 +11370,35 @@ def iter_radian_history_targets(home: Path):
         yield candidate
 
 
+def iter_croissant_history_targets(home: Path):
+    """Yield the Croissant (Lua REPL) history files.
+
+    Per Croissant's README (giann/croissant, verified
+    2026-12-17 via the GitHub API), Croissant manages
+    two history files: one for the REPL
+    (``~/.croissant_history``) and one for the
+    debugger (``~/.croissant_debugger_history``), and
+    its source opens ``~/.croissant_history`` in
+    append mode. Lines entered at the Lua prompt are
+    saved as entered, so a connection string with an
+    embedded password in a string literal or an API
+    key assignment typed at the prompt leaves the
+    credential in plaintext in those files. No
+    existing target reached either file. A
+    pre-implementation probe confirmed the existing
+    database_connection_url pattern fires on a
+    connection-string line and the
+    generic_assignment pattern fires on an
+    ``api_key = "..."`` line, while ordinary Lua
+    commands do not fire. Only the documented
+    default home locations are scanned.
+    """
+    for candidate in (home / ".croissant_history",
+                      home / ".croissant_debugger_history"):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_pry_history_targets(home: Path):
     """Yield the Pry (Ruby REPL) history file.
 
@@ -21805,6 +21834,12 @@ def run(
             targets.extend(radian_history_files)
         else:
             print("note: radian-history not found, skipped", file=sys.stderr)
+    if only in (None, "croissant-history"):
+        croissant_history_files = list(iter_croissant_history_targets(home))
+        if croissant_history_files:
+            targets.extend(croissant_history_files)
+        else:
+            print("note: croissant-history not found, skipped", file=sys.stderr)
     if only in (None, "pry-history"):
         pry_history_files = list(iter_pry_history_targets(home))
         if pry_history_files:
@@ -24063,6 +24098,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("julia-history")
     only_argument.choices.append("r-history")
     only_argument.choices.append("radian-history")
+    only_argument.choices.append("croissant-history")
     only_argument.choices.append("pry-history")
     only_argument.choices.append("yacas-history")
     only_argument.choices.append("qalc-history")

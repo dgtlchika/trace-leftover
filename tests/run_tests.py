@@ -8613,6 +8613,57 @@ def test_cbsh() -> None:
               and not json.loads(empty.stdout)["findings"])
 
 
+
+def test_croissant_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        lines = (
+            'url = "postgres://tracefixture:'
+            + DUMMIES["croissant_history_uri_password"]
+            + '@db.example.invalid:5432/app"\n'
+            'api_key = "'
+            + DUMMIES["croissant_history_api_key"]
+            + '"\n'
+            "for i=1,10 do print(i) end\n"
+        )
+        hist = home / ".croissant_history"
+        hist.write_text(lines, encoding="utf-8")
+        dbg = home / ".croissant_debugger_history"
+        dbg.write_text(
+            'url = "postgres://tracefixture:'
+            + DUMMIES["croissant_debugger_uri_password"]
+            + '@db.example.invalid:5432/app"\n',
+            encoding="utf-8")
+        result = run_cli(home, "--only", "croissant-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only croissant-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "database_connection_url" and Path(f["path"]).name == ".croissant_history"]
+        check("croissant-history detects the connection-string password",
+              result.returncode == 1 and len(matches) == 1 and all(m["count"] == 1 for m in matches))
+        keys = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("croissant-history detects the API key assignment",
+              len(keys) == 1 and all(k["count"] == 1 for k in keys))
+        dbg_matches = [f for f in findings if f["pattern"] == "database_connection_url" and Path(f["path"]).name == ".croissant_debugger_history"]
+        check("croissant-history detects the debugger history password",
+              len(dbg_matches) == 1 and all(m["count"] == 1 for m in dbg_matches))
+        check("croissant-history values are masked",
+              DUMMIES["croissant_history_uri_password"] not in result.stdout
+              and DUMMIES["croissant_history_api_key"] not in result.stdout
+              and DUMMIES["croissant_debugger_uri_password"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(home / ".croissant_history.broken")
+        dbg.rename(home / ".croissant_debugger_history.broken")
+        broken = run_cli(home, "--only", "croissant-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking croissant-history path removes the expected pairs",
+              (before - after) == {(".croissant_history", "database_connection_url"),
+                                   (".croissant_history", "generic_assignment"),
+                                   (".croissant_debugger_history", "database_connection_url")})
+        check("breaking croissant-history path makes --only croissant-history empty",
+              broken.returncode == 0 and not after)
+
 def main() -> int:
     test_kafkactl()
     test_nix()
@@ -8772,6 +8823,7 @@ def main() -> int:
     test_php_history()
     test_r_history()
     test_radian_history()
+    test_croissant_history()
     test_julia_history()
     test_irb_history()
     test_psql()
