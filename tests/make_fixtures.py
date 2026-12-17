@@ -158,6 +158,8 @@ DUMMIES: dict[str, str] = {
     "spin_access_token": "Sa" * 20,
     "spin_refresh_token": "Sr" * 20,
     "spin_iap_secret": "Si" * 20,
+    "regctl_pass": "Rp" * 20,
+    "regctl_token": "Rt" * 20,
     "fennel_history_uri_password": "Fp" * 20,
     "fennel_history_openai_key": "sk-" + "E" * 48,
     "cri_history_uri_password": "Cp" * 20,
@@ -1722,6 +1724,35 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         '    oauthClientSecret: "'
         + DUMMIES["spin_iap_secret"]
         + '"\n',
+        encoding="utf-8")
+
+    # --- regctl (regctl):
+    # ~/.config/regctl/config.json
+    # Per the regclient source
+    # (cmd/regctl/config.go, config/host.go),
+    # each hosts entry holds the registry
+    # pass and token in plaintext JSON.
+    # The ("config.json", "generic_assignment")
+    # EXPECTED pair already exists from other
+    # targets; the ("config.json",
+    # "regctl_registry_password") pair is
+    # added with this target because that
+    # pattern is path-guarded to the regctl
+    # config locations.
+    (root / ".config" / "regctl").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "regctl" / "config.json").write_text(
+        '{\n'
+        '  "version": 1,\n'
+        '  "hosts": {\n'
+        '    "registry.example.invalid": {\n'
+        '      "name": "registry.example.invalid",\n'
+        '      "user": "appuser",\n'
+        '      "pass": "' + DUMMIES["regctl_pass"] + '",\n'
+        '      "token": "' + DUMMIES["regctl_token"] + '",\n'
+        '      "tls": "enabled"\n'
+        '    }\n'
+        '  }\n'
+        '}\n',
         encoding="utf-8")
 
     # --- Alibaba Cloud CLI (aliyun): ~/.aliyun/config.json
@@ -10394,6 +10425,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("rclone.conf", "generic_assignment"),
     ("rclone.conf", "google_oauth_access_token"),
     ("config.json", "docker_registry_auth"),
+    ("config.json", "regctl_registry_password"),
     ("repositories.yaml", "helm_repository_password"),
     ("repositories.yaml", "generic_assignment"),
     (".dockercfg", "docker_registry_auth"),

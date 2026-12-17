@@ -6571,6 +6571,51 @@ def test_nickel_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_regctl_config() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        lines = (
+            '{\n'
+            '  "version": 1,\n'
+            '  "hosts": {\n'
+            '    "registry.example.invalid": {\n'
+            '      "name": "registry.example.invalid",\n'
+            '      "user": "appuser",\n'
+            '      "pass": "' + DUMMIES["regctl_pass"] + '",\n'
+            '      "token": "' + DUMMIES["regctl_token"] + '",\n'
+            '      "tls": "enabled"\n'
+            '    }\n'
+            '  }\n'
+            '}\n'
+        )
+        regctl_dir = home / ".regctl"
+        regctl_dir.mkdir(parents=True)
+        cfg = regctl_dir / "config.json"
+        cfg.write_text(lines, encoding="utf-8")
+        result = run_cli(home, "--only", "regctl", "--json")
+        if result.returncode not in (0, 1):
+            check("--only regctl accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        rp = [f for f in findings if f["pattern"] == "regctl_registry_password"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("regctl detects the registry password and the token",
+              result.returncode == 1 and len(rp) == 1 and rp[0]["count"] == 1
+              and len(ga) == 1 and ga[0]["count"] == 1
+              and all(Path(f["path"]).name == "config.json" for f in findings))
+        check("regctl values are masked",
+              DUMMIES["regctl_pass"] not in result.stdout
+              and DUMMIES["regctl_token"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        cfg.rename(regctl_dir / "config.json.broken")
+        broken = run_cli(home, "--only", "regctl", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking regctl paths removes the expected pairs",
+              (before - after) == {("config.json", "regctl_registry_password"), ("config.json", "generic_assignment")})
+        check("breaking regctl paths makes --only regctl empty",
+              broken.returncode == 0 and not after)
+
+
 def test_spin_config() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -9997,6 +10042,7 @@ def main() -> int:
     test_fennel_history()
     test_cri_history()
     test_spin_config()
+    test_regctl_config()
     test_helm_repositories()
     test_bash_history()
     test_pnpm()
