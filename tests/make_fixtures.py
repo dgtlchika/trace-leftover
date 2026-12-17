@@ -148,6 +148,8 @@ DUMMIES: dict[str, str] = {
     "ts_node_history_api_key": "Tk" * 20,
     "ybsql_history_uri_password": "Yb" * 20,
     "ybsql_history_api_key": "Yk" * 20,
+    "cryptol_history_uri_password": "Cp" * 20,
+    "cryptol_history_api_key": "Ck" * 20,
     "bash_history_uri_password": "Bh" * 20,
     "bash_history_api_key": "Ba" * 20,
     "zsh_history_uri_password": "Zh" * 20,
@@ -5834,6 +5836,27 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + '";\n'
         "SELECT 1;\n",
         encoding="utf-8")
+    # --- cryptol-history (cryptol-history):
+    # ~/.cryptol_history (home directory).
+    # Per the Cryptol source (GaloisInc/cryptol,
+    # REPL/Haskeline.hs, setHistoryFile), the
+    # Cryptol REPL history file is the home
+    # directory plus .cryptol_history, so a
+    # connection string or an API key
+    # assignment typed at the Cryptol prompt
+    # leaves the credential there. The
+    # (".cryptol_history", ...) EXPECTED
+    # pairs are added with this target because
+    # the file name is unique to Cryptol.
+    (root / ".cryptol_history").write_text(
+        'dsn = "postgres://appuser:'
+        + DUMMIES["cryptol_history_uri_password"]
+        + '@db.example.invalid:5432/app"\n'
+        'api_key = "'
+        + DUMMIES["cryptol_history_api_key"]
+        + '"\n'
+        "double x = x + x\n",
+        encoding="utf-8")
     # --- bash-history (bash-history):
     # ~/.bash_history
     # Per the GNU Bash Reference Manual, Bash keeps its
@@ -10447,6 +10470,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".ts_node_repl_history", "generic_assignment"),
     (".ybsql_history", "database_connection_url"),
     (".ybsql_history", "generic_assignment"),
+    (".cryptol_history", "database_connection_url"),
+    (".cryptol_history", "generic_assignment"),
     ("qjs_history", "database_connection_url"),
     ("qjs_history", "generic_assignment"),
     ("shell_history.txt", "database_connection_url"),

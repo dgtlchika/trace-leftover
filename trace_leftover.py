@@ -13961,6 +13961,36 @@ def iter_ybsql_history_targets(home: Path):
             yield candidate
 
 
+def iter_cryptol_history_targets(home: Path):
+    """Yield the Cryptol REPL history file.
+
+    Per the Cryptol source (GaloisInc/cryptol,
+    cryptol-repl-internal/REPL/Haskeline.hs,
+    setHistoryFile, verified 2026-12-18 via
+    the GitHub API), the Cryptol REPL sets its
+    Haskeline history file to the user's home
+    directory (getHomeDirectory) plus
+    .cryptol_history, and autoAddHistory is on
+    for interactive sessions, so input lines
+    are saved as entered there. A connection
+    string with an embedded password, or an
+    API key assignment, typed at the Cryptol
+    prompt therefore leaves the credential in
+    plaintext in that file. No existing target
+    reached that path (verified by grepping
+    the file paths). A pre-implementation
+    probe confirmed the existing
+    database_connection_url and
+    generic_assignment patterns fire on such
+    lines and that ordinary Cryptol does not
+    fire. Only the default home-directory
+    location is scanned.
+    """
+    candidate = home / ".cryptol_history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_bash_history_targets(home: Path):
     """Yield the Bash command history file.
 
@@ -23197,6 +23227,12 @@ def run(
             targets.extend(ybsql_history_files)
         else:
             print("note: ybsql history not found, skipped", file=sys.stderr)
+    if only in (None, "cryptol-history"):
+        cryptol_history_files = list(iter_cryptol_history_targets(home))
+        if cryptol_history_files:
+            targets.extend(cryptol_history_files)
+        else:
+            print("note: cryptol history not found, skipped", file=sys.stderr)
     if only in (None, "bash-history"):
         bash_history_files = list(iter_bash_history_targets(home))
         if bash_history_files:
@@ -25211,6 +25247,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("gsql-history")
     only_argument.choices.append("ts-node-history")
     only_argument.choices.append("ybsql-history")
+    only_argument.choices.append("cryptol-history")
     only_argument.choices.append("bash-history")
     only_argument.choices.append("zsh-history")
     only_argument.choices.append("xonsh-history")

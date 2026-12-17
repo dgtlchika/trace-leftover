@@ -6458,6 +6458,43 @@ def test_ybsql_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_cryptol_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        lines = (
+            'dsn = "postgres://appuser:'
+            + DUMMIES["cryptol_history_uri_password"]
+            + '@db.example.invalid:5432/app"\n'
+            'api_key = "'
+            + DUMMIES["cryptol_history_api_key"]
+            + '"\n'
+            "double x = x + x\n"
+        )
+        hist = home / ".cryptol_history"
+        hist.write_text(lines, encoding="utf-8")
+        result = run_cli(home, "--only", "cryptol-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only cryptol-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        du = [f for f in findings if f["pattern"] == "database_connection_url"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("cryptol-history detects the connection-string password and the API key assignment",
+              result.returncode == 1 and len(du) == 1 and len(ga) == 1
+              and all(Path(f["path"]).name == ".cryptol_history" for f in findings))
+        check("cryptol-history values are masked",
+              DUMMIES["cryptol_history_uri_password"] not in result.stdout
+              and DUMMIES["cryptol_history_api_key"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(home / ".cryptol_history.broken")
+        broken = run_cli(home, "--only", "cryptol-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking cryptol-history paths removes the expected pairs",
+              (before - after) == {(".cryptol_history", "database_connection_url"), (".cryptol_history", "generic_assignment")})
+        check("breaking cryptol-history paths makes --only cryptol-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_bash_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -9755,6 +9792,7 @@ def main() -> int:
     test_gsql_history()
     test_ts_node_history()
     test_ybsql_history()
+    test_cryptol_history()
     test_helm_repositories()
     test_bash_history()
     test_pnpm()
