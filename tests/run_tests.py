@@ -6271,6 +6271,43 @@ def test_viro_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_qjs_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        lines = (
+            'var dsn = "postgres://appuser:'
+            + DUMMIES["qjs_history_uri_password"]
+            + '@db.example.invalid:5432/app";\n'
+            'var api_key = "'
+            + DUMMIES["qjs_history_api_key"]
+            + '";\n'
+            "console.log(1 + 2)\n"
+        )
+        hist = home / ".qjs_history"
+        hist.write_text(lines, encoding="utf-8")
+        result = run_cli(home, "--only", "qjs-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only qjs-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        du = [f for f in findings if f["pattern"] == "database_connection_url"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("qjs-history detects the connection-string password and the API key assignment",
+              result.returncode == 1 and len(du) == 1 and len(ga) == 1
+              and all(Path(f["path"]).name == ".qjs_history" for f in findings))
+        check("qjs-history values are masked",
+              DUMMIES["qjs_history_uri_password"] not in result.stdout
+              and DUMMIES["qjs_history_api_key"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(home / ".qjs_history.broken")
+        broken = run_cli(home, "--only", "qjs-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking qjs-history paths removes the expected pairs",
+              (before - after) == {(".qjs_history", "database_connection_url"), (".qjs_history", "generic_assignment")})
+        check("breaking qjs-history paths makes --only qjs-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_bash_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -9564,6 +9601,7 @@ def main() -> int:
     test_jjs_history()
     test_lumo_history()
     test_viro_history()
+    test_qjs_history()
     test_bash_history()
     test_pnpm()
     test_yarn()

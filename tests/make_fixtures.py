@@ -140,6 +140,8 @@ DUMMIES: dict[str, str] = {
     "lumo_history_uri_password": "Lu" * 20,
     "viro_history_uri_password": "Vi" * 20,
     "viro_history_api_key": "Vk" * 20,
+    "qjs_history_uri_password": "Qj" * 20,
+    "qjs_history_api_key": "Qk" * 20,
     "bash_history_uri_password": "Bh" * 20,
     "bash_history_api_key": "Ba" * 20,
     "zsh_history_uri_password": "Zh" * 20,
@@ -5707,6 +5709,37 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + '"\n'
         "print 1 + 2\n",
         encoding="utf-8")
+    # --- qjs-history (qjs-history):
+    # ~/.qjs_history and
+    # ~/.local/state/qjs_history.
+    # Per the QuickJS-ng source
+    # (quickjs-ng/quickjs, repl.js), the qjs
+    # REPL resolves its history file through
+    # config_file("qjs_history") to one of
+    # those default locations and persists
+    # the entered lines there as typed, so a
+    # connection string or an API key
+    # assignment typed at the qjs prompt
+    # leaves the credential there. Both
+    # (".qjs_history", ...) and
+    # ("qjs_history", ...) EXPECTED pairs are
+    # added with this target because both
+    # file names are unique to QuickJS.
+    _qjs_lines = (
+        'var dsn = "postgres://appuser:'
+        + DUMMIES["qjs_history_uri_password"]
+        + '@db.example.invalid:5432/app";\n'
+        'var api_key = "'
+        + DUMMIES["qjs_history_api_key"]
+        + '";\n'
+        "console.log(1 + 2)\n"
+    )
+    (root / ".qjs_history").write_text(
+        _qjs_lines, encoding="utf-8")
+    _qjs_state_dir = root / ".local" / "state"
+    _qjs_state_dir.mkdir(parents=True, exist_ok=True)
+    (_qjs_state_dir / "qjs_history").write_text(
+        _qjs_lines, encoding="utf-8")
     # --- bash-history (bash-history):
     # ~/.bash_history
     # Per the GNU Bash Reference Manual, Bash keeps its
@@ -10310,6 +10343,10 @@ EXPECTED: set[tuple[str, str]] = {
     (".lumo_history", "database_connection_url"),
     (".viro_history", "database_connection_url"),
     (".viro_history", "generic_assignment"),
+    (".qjs_history", "database_connection_url"),
+    (".qjs_history", "generic_assignment"),
+    ("qjs_history", "database_connection_url"),
+    ("qjs_history", "generic_assignment"),
     ("shell_history.txt", "database_connection_url"),
     ("shell_history.txt", "generic_assignment"),
     (".lesshst", "database_connection_url"),

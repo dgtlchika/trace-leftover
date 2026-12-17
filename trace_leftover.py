@@ -13804,6 +13804,38 @@ def iter_viro_history_targets(home: Path):
         yield candidate
 
 
+def iter_qjs_history_targets(home: Path):
+    """Yield the QuickJS (quickjs-ng) REPL history files.
+
+    Per the QuickJS-ng source (quickjs-ng/quickjs,
+    repl.js, verified 2026-12-17 via gh api), the
+    qjs REPL resolves its history file through
+    config_file("qjs_history"): $XDG_STATE_HOME/
+    qjs_history when XDG_STATE_HOME is set to an
+    absolute path, otherwise ~/.local/state/
+    qjs_history when that state directory exists,
+    otherwise ~/.qjs_history. save_history writes
+    the entered lines back to that file (joined by
+    newlines, stored as typed) and load_history
+    reads them at startup, so a connection string
+    with an embedded password, or an API key
+    assignment, typed at the qjs prompt therefore
+    leaves the credential in plaintext in that
+    file. No existing target reached either path
+    (verified by grepping the file paths). A
+    pre-implementation probe confirmed the existing
+    database_connection_url and generic_assignment
+    patterns fire on such lines and that ordinary
+    JavaScript input does not fire. Only the two
+    default locations are scanned (a custom
+    XDG_STATE_HOME override moves the first one).
+    """
+    for candidate in (home / ".qjs_history",
+                      home / ".local" / "state" / "qjs_history"):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_bash_history_targets(home: Path):
     """Yield the Bash command history file.
 
@@ -22991,6 +23023,12 @@ def run(
             targets.extend(viro_history_files)
         else:
             print("note: viro history not found, skipped", file=sys.stderr)
+    if only in (None, "qjs-history"):
+        qjs_history_files = list(iter_qjs_history_targets(home))
+        if qjs_history_files:
+            targets.extend(qjs_history_files)
+        else:
+            print("note: qjs history not found, skipped", file=sys.stderr)
     if only in (None, "bash-history"):
         bash_history_files = list(iter_bash_history_targets(home))
         if bash_history_files:
@@ -25001,6 +25039,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("jjs-history")
     only_argument.choices.append("lumo-history")
     only_argument.choices.append("viro-history")
+    only_argument.choices.append("qjs-history")
     only_argument.choices.append("bash-history")
     only_argument.choices.append("zsh-history")
     only_argument.choices.append("xonsh-history")
