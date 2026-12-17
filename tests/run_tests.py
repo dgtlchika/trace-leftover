@@ -6087,6 +6087,45 @@ def test_root_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_kalker_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        hist_dir = home / ".cache" / "kalker"
+        hist_dir.mkdir(parents=True)
+        lines = (
+            'dsn = "postgres://appuser:'
+            + DUMMIES["kalker_history_uri_password"]
+            + '@db.example.invalid:5432/app"\n'
+            'api_key = "'
+            + DUMMIES["kalker_history_api_key"]
+            + '"\n'
+            "2 km -> m\n"
+        )
+        hist = hist_dir / "history.txt"
+        hist.write_text(lines, encoding="utf-8")
+        result = run_cli(home, "--only", "kalker-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only kalker-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        du = [f for f in findings if f["pattern"] == "database_connection_url"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("kalker-history detects the connection-string password and the API key assignment",
+              result.returncode == 1 and len(du) == 1 and len(ga) == 1
+              and all(Path(f["path"]).name == "history.txt" for f in findings))
+        check("kalker-history values are masked",
+              DUMMIES["kalker_history_uri_password"] not in result.stdout
+              and DUMMIES["kalker_history_api_key"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(hist_dir / "history.txt.broken")
+        broken = run_cli(home, "--only", "kalker-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking kalker-history paths removes the expected pairs",
+              (before - after) == {("history.txt", "database_connection_url"), ("history.txt", "generic_assignment")})
+        check("breaking kalker-history paths makes --only kalker-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_bash_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -9375,6 +9414,7 @@ def main() -> int:
     test_micropython_history()
     test_gforth_history()
     test_root_history()
+    test_kalker_history()
     test_bash_history()
     test_pnpm()
     test_yarn()

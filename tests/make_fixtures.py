@@ -131,6 +131,8 @@ DUMMIES: dict[str, str] = {
     "gforth_history_api_key": "Gk" * 20,
     "root_history_uri_password": "Rt" * 20,
     "root_history_api_key": "Rk" * 20,
+    "kalker_history_uri_password": "Ka" * 20,
+    "kalker_history_api_key": "Kk" * 20,
     "bash_history_uri_password": "Bh" * 20,
     "bash_history_api_key": "Ba" * 20,
     "zsh_history_uri_password": "Zh" * 20,
@@ -5577,6 +5579,31 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     )
     (root / ".root_hist").write_text(
         _root_lines, encoding="utf-8")
+    # --- kalker-history (kalker-history):
+    # ~/.cache/kalker/history.txt (Linux
+    # default). Per the kalker source
+    # (PaddiM8/kalker, cli/src/repl.rs), the
+    # CLI builds its history path as the
+    # platform cache directory joined with
+    # "kalker/history.txt" and loads and
+    # saves the entered lines there, so a
+    # connection string or an API key
+    # assignment typed at the kalker prompt
+    # leaves the credential there. The
+    # ("history.txt", ...) EXPECTED pairs are
+    # already present via the other
+    # history.txt targets, so none are added.
+    _kalker_dir = root / ".cache" / "kalker"
+    _kalker_dir.mkdir(parents=True, exist_ok=True)
+    (_kalker_dir / "history.txt").write_text(
+        'dsn = "postgres://appuser:'
+        + DUMMIES["kalker_history_uri_password"]
+        + '@db.example.invalid:5432/app"\n'
+        'api_key = "'
+        + DUMMIES["kalker_history_api_key"]
+        + '"\n'
+        "2 km -> m\n",
+        encoding="utf-8")
     # --- bash-history (bash-history):
     # ~/.bash_history
     # Per the GNU Bash Reference Manual, Bash keeps its

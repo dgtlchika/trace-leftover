@@ -13618,6 +13618,42 @@ def iter_root_history_targets(home: Path):
         yield candidate
 
 
+def iter_kalker_history_targets(home: Path):
+    """Yield the kalker calculator REPL history files.
+
+    Per the kalker source (PaddiM8/kalker,
+    cli/src/repl.rs, verified 2026-12-17 via
+    raw file fetch), the kalker CLI builds its
+    history path as the platform cache
+    directory (dirs::cache_dir) joined with
+    "kalker/history.txt", loads the saved
+    history from that file at startup and
+    saves the entered lines back to it on
+    exit. Entered lines are stored as typed,
+    so a connection string with an embedded
+    password or an API key assignment typed
+    at the kalker prompt therefore leaves
+    the credential in plaintext in that
+    file. No existing target reached those
+    paths (verified by grepping the file
+    paths). A pre-implementation probe
+    confirmed the existing
+    database_connection_url and
+    generic_assignment patterns are the ones
+    that fire on such lines, and that
+    ordinary kalker input does not fire.
+    Only the default cache locations are
+    scanned.
+    """
+    for candidate in (
+        home / ".cache" / "kalker" / "history.txt",
+        home / "Library" / "Caches" / "kalker" / "history.txt",
+        home / "AppData" / "Local" / "kalker" / "history.txt",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_bash_history_targets(home: Path):
     """Yield the Bash command history file.
 
@@ -22775,6 +22811,12 @@ def run(
             targets.extend(root_history_files)
         else:
             print("note: ROOT history not found, skipped", file=sys.stderr)
+    if only in (None, "kalker-history"):
+        kalker_history_files = list(iter_kalker_history_targets(home))
+        if kalker_history_files:
+            targets.extend(kalker_history_files)
+        else:
+            print("note: kalker history not found, skipped", file=sys.stderr)
     if only in (None, "bash-history"):
         bash_history_files = list(iter_bash_history_targets(home))
         if bash_history_files:
@@ -24780,6 +24822,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("micropython-history")
     only_argument.choices.append("gforth-history")
     only_argument.choices.append("root-history")
+    only_argument.choices.append("kalker-history")
     only_argument.choices.append("bash-history")
     only_argument.choices.append("zsh-history")
     only_argument.choices.append("xonsh-history")
