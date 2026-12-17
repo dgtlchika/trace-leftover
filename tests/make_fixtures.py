@@ -253,6 +253,8 @@ DUMMIES: dict[str, str] = {
     "accumulo_history_uri_password": "Ap" * 20,
     "accumulo_history_api_key": "Ak" * 20,
     "less_history_uri_password": "Lp" * 20,
+    "msf_history_uri_password": "Mp" * 20,
+    "msf_history_api_key": "Mk" * 20,
     "less_history_api_key": "Lk" * 20,
     "viminfo_uri_password": "Vp" * 20,
     "viminfo_api_key": "Vk" * 20,
@@ -5107,6 +5109,31 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     )
     (root / ".lesshst").write_text(
         _lesshst_lines, encoding="utf-8")
+    # --- msf-history (msf-history):
+    # ~/.msf4/history
+    # Per the Metasploit Framework source
+    # (lib/msf/base/config.rb), the framework
+    # config root defaults to ~/.msf4 and the
+    # console history file is <config root>/history,
+    # where console commands are persisted in
+    # plaintext as entered. A db_connect line
+    # carrying a database connection URL with an
+    # embedded password, or an API key assignment
+    # typed at the console, therefore leaves the
+    # credential in plaintext there.
+    _msf_dir = root / ".msf4"
+    _msf_dir.mkdir(parents=True, exist_ok=True)
+    _msf_lines = (
+        "db_connect postgresql://tracefixture:"
+        + DUMMIES["msf_history_uri_password"]
+        + "@db.example.invalid:5432/msf\n"
+        'api_key = "'
+        + DUMMIES["msf_history_api_key"]
+        + '"\n'
+        "use exploit/multi/handler\n"
+    )
+    (_msf_dir / "history").write_text(
+        _msf_lines, encoding="utf-8")
     # --- viminfo (viminfo):
     # ~/.viminfo
     # Per Vim's documentation (:help viminfo),

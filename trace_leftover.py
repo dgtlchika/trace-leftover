@@ -12779,6 +12779,38 @@ def iter_less_history_targets(home: Path):
         yield candidate
 
 
+def iter_msf_history_targets(home: Path):
+    """Yield the Metasploit Framework history files.
+
+    Per the Metasploit Framework source
+    (rapid7/metasploit-framework:
+    lib/msf/base/config.rb, verified 2026-12-17
+    via the GitHub API), the framework config root
+    defaults to ``~/.msf4`` and ``history_file``
+    is ``<config root>/history`` while
+    ``meterpreter_history`` is
+    ``<config root>/meterpreter_history``. Console
+    commands are persisted there in plaintext as
+    entered, so a ``db_connect`` line carrying a
+    database connection URL with an embedded
+    password, or an API key assignment typed at
+    the console, leaves the credential in
+    plaintext there. No existing target reached
+    these files. A pre-implementation probe
+    confirmed the existing
+    database_connection_url pattern fires on a
+    ``db_connect postgresql://...`` history line
+    and the generic_assignment pattern fires on
+    an ``api_key = "..."`` line, while ordinary
+    console commands do not fire. Only the
+    documented default home locations are scanned.
+    """
+    for name in ("history", "meterpreter_history"):
+        candidate = home / ".msf4" / name
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_accumulo_history_targets(home: Path):
     """Yield the Apache Accumulo shell history file.
 
@@ -22003,6 +22035,12 @@ def run(
             targets.extend(less_history_files)
         else:
             print("note: less-history not found, skipped", file=sys.stderr)
+    if only in (None, "msf-history"):
+        msf_history_files = list(iter_msf_history_targets(home))
+        if msf_history_files:
+            targets.extend(msf_history_files)
+        else:
+            print("note: msf-history not found, skipped", file=sys.stderr)
     if only in (None, "accumulo-history"):
         accumulo_history_files = list(iter_accumulo_history_targets(home))
         if accumulo_history_files:
@@ -24031,6 +24069,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("taos-history")
     only_argument.choices.append("ladybug-history")
     only_argument.choices.append("less-history")
+    only_argument.choices.append("msf-history")
     only_argument.choices.append("accumulo-history")
     only_argument.choices.append("viminfo")
     only_argument.choices.append("kuzu-history")
