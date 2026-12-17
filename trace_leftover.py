@@ -13519,6 +13519,35 @@ def iter_libsql_history_targets(home: Path):
         yield candidate
 
 
+def iter_micropython_history_targets(home: Path):
+    """Yield the MicroPython REPL history file.
+
+    Per the MicroPython source
+    (micropython/micropython, ports/unix/input.c,
+    verified 2026-12-17 via gh api),
+    prompt_read_history() and
+    prompt_write_history() build the history path
+    as "%s/.micropython.history" from $HOME and
+    load / save the REPL history there, so the
+    history lives at ~/.micropython.history with
+    entered lines stored as typed. A connection
+    string with an embedded password or an API
+    key assignment typed at the MicroPython REPL
+    prompt therefore leaves the credential in
+    plaintext there. No existing target reached
+    that file. A pre-implementation probe
+    confirmed the existing
+    database_connection_url and
+    generic_assignment patterns are the ones that
+    fire on such lines, and that ordinary Python
+    does not fire. Only the default home
+    location is scanned.
+    """
+    candidate = home / ".micropython.history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_bash_history_targets(home: Path):
     """Yield the Bash command history file.
 
@@ -22658,6 +22687,12 @@ def run(
             targets.extend(libsql_history_files)
         else:
             print("note: libsql history not found, skipped", file=sys.stderr)
+    if only in (None, "micropython-history"):
+        micropython_history_files = list(iter_micropython_history_targets(home))
+        if micropython_history_files:
+            targets.extend(micropython_history_files)
+        else:
+            print("note: micropython history not found, skipped", file=sys.stderr)
     if only in (None, "bash-history"):
         bash_history_files = list(iter_bash_history_targets(home))
         if bash_history_files:
@@ -24660,6 +24695,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("coffee-history")
     only_argument.choices.append("csharp-history")
     only_argument.choices.append("libsql-history")
+    only_argument.choices.append("micropython-history")
     only_argument.choices.append("bash-history")
     only_argument.choices.append("zsh-history")
     only_argument.choices.append("xonsh-history")

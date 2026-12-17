@@ -125,6 +125,8 @@ DUMMIES: dict[str, str] = {
     "csharp_history_api_key": "Ch" * 20,
     "libsql_history_uri_password": "Ls" * 20,
     "libsql_history_api_key": "Lq" * 20,
+    "micropython_history_uri_password": "Mp" * 20,
+    "micropython_history_api_key": "Mq" * 20,
     "bash_history_uri_password": "Bh" * 20,
     "bash_history_api_key": "Ba" * 20,
     "zsh_history_uri_password": "Zh" * 20,
@@ -5505,6 +5507,25 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "SELECT 1;\n",
         encoding="utf-8",
     )
+    # --- micropython-history (micropython-history):
+    # ~/.micropython.history. Per the MicroPython
+    # source (micropython/micropython,
+    # ports/unix/input.c), the Unix port loads its
+    # REPL history from and saves it back to
+    # $HOME + "/.micropython.history", so a
+    # connection string or an API key assignment
+    # typed at the MicroPython prompt leaves the
+    # credential there.
+    (root / ".micropython.history").write_text(
+        'connect("postgres://appuser:'
+        + DUMMIES["micropython_history_uri_password"]
+        + '@db.example.invalid:5432/app")\n'
+        'api_key = "'
+        + DUMMIES["micropython_history_api_key"]
+        + '"\n'
+        "print(1 + 1)\n",
+        encoding="utf-8",
+    )
     # --- bash-history (bash-history):
     # ~/.bash_history
     # Per the GNU Bash Reference Manual, Bash keeps its
@@ -10095,6 +10116,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("csharp.history", "generic_assignment"),
     (".libsql_history", "database_connection_url"),
     (".libsql_history", "generic_assignment"),
+    (".micropython.history", "database_connection_url"),
+    (".micropython.history", "generic_assignment"),
     ("shell_history.txt", "database_connection_url"),
     ("shell_history.txt", "generic_assignment"),
     (".lesshst", "database_connection_url"),
