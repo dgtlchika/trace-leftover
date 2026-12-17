@@ -11461,6 +11461,43 @@ def iter_j_history_targets(home: Path):
         yield candidate
 
 
+def iter_ansible_console_history_targets(home: Path):
+    """Yield the ansible-console history file.
+
+    Per the ansible/ansible source
+    (lib/ansible/cli/console.py, verified
+    2026-12-17 via the GitHub API),
+    ansible-console sets its readline history
+    file to ``~/.ansible-console_history``
+    (os.path.expanduser("~") joined with
+    ".ansible-console_history"), reads it at
+    startup and registers
+    readline.write_history_file for it at exit,
+    so every command typed in that REPL is
+    saved in plaintext there. An ad-hoc command
+    typed in a session can embed a credential --
+    for example a shell task calling psql with a
+    database connection URL, or an api_key
+    assignment -- and that secret then remains
+    in the history file. No existing target
+    reached it (the ansible target covers
+    ~/.ansible/galaxy_token and ansible.cfg, a
+    different location). A pre-implementation
+    probe confirmed the existing
+    database_connection_url pattern fires on
+    such an ad-hoc connection-URL line and the
+    generic_assignment pattern fires on an
+    api_key assignment line (1 hit each), while
+    ordinary console commands (ping / service /
+    cd / list) do not fire, so no dedicated
+    pattern was added. Only the source-defined
+    default home location is scanned.
+    """
+    candidate = home / ".ansible-console_history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_pry_history_targets(home: Path):
     """Yield the Pry (Ruby REPL) history file.
 
@@ -21914,6 +21951,12 @@ def run(
             targets.extend(j_history_files)
         else:
             print("note: j-history not found, skipped", file=sys.stderr)
+    if only in (None, "ansible-console-history"):
+        ansible_console_history_files = list(iter_ansible_console_history_targets(home))
+        if ansible_console_history_files:
+            targets.extend(ansible_console_history_files)
+        else:
+            print("note: ansible-console-history not found, skipped", file=sys.stderr)
     if only in (None, "pry-history"):
         pry_history_files = list(iter_pry_history_targets(home))
         if pry_history_files:
@@ -24175,6 +24218,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("croissant-history")
     only_argument.choices.append("vtysh-history")
     only_argument.choices.append("j-history")
+    only_argument.choices.append("ansible-console-history")
     only_argument.choices.append("pry-history")
     only_argument.choices.append("yacas-history")
     only_argument.choices.append("qalc-history")

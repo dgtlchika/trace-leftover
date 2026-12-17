@@ -262,6 +262,8 @@ DUMMIES: dict[str, str] = {
     "vtysh_history_enable_password": "Ve" * 20,
     "j_history_conn_password": "Jc" * 20,
     "j_history_api_key": "Jg" * 20,
+    "ansible_console_history_conn_password": "Ac" * 20,
+    "ansible_console_history_api_key": "Ag" * 20,
     "msf_history_uri_password": "Mp" * 20,
     "msf_history_api_key": "Mk" * 20,
     "less_history_api_key": "Lk" * 20,
@@ -5633,6 +5635,25 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     )
     (root / ".jhistory").write_text(
         _j_lines, encoding="utf-8")
+    # --- ansible-console-history (ansible-console-history):
+    # ~/.ansible-console_history
+    # Per the ansible/ansible source
+    # (lib/ansible/cli/console.py), ansible-console
+    # reads and writes its readline history at
+    # ~/.ansible-console_history, so an ad-hoc
+    # command typed in a session leaves any
+    # embedded secret in plaintext there.
+    _ac_lines = (
+        'all -m shell -a "psql postgres://tracefixture:'
+        + DUMMIES["ansible_console_history_conn_password"]
+        + '@db.example.invalid:5432/app"\n'
+        'api_key = "'
+        + DUMMIES["ansible_console_history_api_key"]
+        + '"\n'
+        "all -m ping\n"
+    )
+    (root / ".ansible-console_history").write_text(
+        _ac_lines, encoding="utf-8")
     # --- julia-history (julia-history): ~/.julia/logs/repl_history.jl
     # Per the Julia REPL documentation, all executed
     # commands are logged to ~/.julia/logs/repl_history.jl
@@ -9895,6 +9916,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".history_frr", "fetchmail_password"),
     (".jhistory", "database_connection_url"),
     (".jhistory", "generic_assignment"),
+    (".ansible-console_history", "database_connection_url"),
+    (".ansible-console_history", "generic_assignment"),
     ("repl_history.jl", "database_connection_url"),
     ("repl_history.jl", "generic_assignment"),
     (".irb_history", "database_connection_url"),

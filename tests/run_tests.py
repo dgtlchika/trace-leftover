@@ -8735,6 +8735,42 @@ def test_j_history() -> None:
         check("breaking j-history path makes --only j-history empty",
               broken.returncode == 0 and not after)
 
+
+def test_ansible_console_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        lines = (
+            'all -m shell -a "psql postgres://tracefixture:'
+            + DUMMIES["ansible_console_history_conn_password"]
+            + '@db.example.invalid:5432/app"\n'
+            'api_key = "'
+            + DUMMIES["ansible_console_history_api_key"]
+            + '"\n'
+            "all -m ping\n"
+        )
+        hist = home / ".ansible-console_history"
+        hist.write_text(lines, encoding="utf-8")
+        result = run_cli(home, "--only", "ansible-console-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only ansible-console-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if Path(f["path"]).name == ".ansible-console_history"]
+        pairs = {(f["pattern"], f["count"]) for f in matches}
+        check("ansible-console-history detects the connection URL and assignment lines",
+              result.returncode == 1 and pairs == {("database_connection_url", 1), ("generic_assignment", 1)})
+        check("ansible-console-history values are masked",
+              DUMMIES["ansible_console_history_conn_password"] not in result.stdout
+              and DUMMIES["ansible_console_history_api_key"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(home / ".ansible-console_history.broken")
+        broken = run_cli(home, "--only", "ansible-console-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking ansible-console-history path removes the expected pairs",
+              (before - after) == {(".ansible-console_history", "database_connection_url"), (".ansible-console_history", "generic_assignment")})
+        check("breaking ansible-console-history path makes --only ansible-console-history empty",
+              broken.returncode == 0 and not after)
+
 def main() -> int:
     test_kafkactl()
     test_nix()
@@ -8897,6 +8933,7 @@ def main() -> int:
     test_croissant_history()
     test_vtysh_history()
     test_j_history()
+    test_ansible_console_history()
     test_julia_history()
     test_irb_history()
     test_psql()
