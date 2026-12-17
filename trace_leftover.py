@@ -14239,6 +14239,46 @@ def iter_radare2_history_targets(home: Path):
             yield candidate
 
 
+def iter_murex_history_targets(home: Path):
+    """Yield the Murex shell history files.
+
+    Per issue #76 and the Murex source
+    (lmorg/murex, verified 2026-12-18), the shell
+    history writer (shell/history/history.go)
+    stores each command as a JSON line with
+    Index, DateTime and Block fields. The
+    documented spelling of the file is
+    ~/.murex.history (docs/commands/history.md),
+    but the code default in
+    config/profile/paths/paths.go is
+    historyFileName = ".murex_history" in the
+    home directory (overridable via the
+    MUREX_HISTORY environment variable), so both
+    spellings are scanned. A command such as
+    export EXAMPLE_API_KEY=... or a curl line
+    with a postgres:// URL therefore leaves the
+    secret in plaintext in that file. No existing
+    target reached either path (verified by
+    grepping the file paths). A
+    pre-implementation probe confirmed the
+    existing generic_assignment pattern fires on
+    the export line and database_connection_url
+    fires on the URL line at both paths, and
+    that the existing pgpass_password pattern
+    also fires on every line because the JSON
+    DateTime value contains colon separators
+    (recorded honestly in EXPECTED). Only the
+    two home-directory locations are scanned.
+    No local .murex_history or .murex.history
+    existed on kohaku-01, so the fixture layout
+    is source-based.
+    """
+    for name in (".murex_history", ".murex.history"):
+        candidate = home / name
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_ysqlsh_history_targets(home: Path):
     """Yield the YugabyteDB ysqlsh command history file.
 
@@ -23549,6 +23589,12 @@ def run(
             targets.extend(radare2_history_files)
         else:
             print("note: radare2 history not found, skipped", file=sys.stderr)
+    if only in (None, "murex-history"):
+        murex_history_files = list(iter_murex_history_targets(home))
+        if murex_history_files:
+            targets.extend(murex_history_files)
+        else:
+            print("note: murex history not found, skipped", file=sys.stderr)
     if only in (None, "ysqlsh-history"):
         ysqlsh_history_files = list(iter_ysqlsh_history_targets(home))
         if ysqlsh_history_files:
@@ -25606,6 +25652,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("ts-node-history")
     only_argument.choices.append("ybsql-history")
     only_argument.choices.append("radare2-history")
+    only_argument.choices.append("murex-history")
     only_argument.choices.append("ysqlsh-history")
     only_argument.choices.append("lua-history")
     only_argument.choices.append("cryptol-history")

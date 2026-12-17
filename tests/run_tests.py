@@ -6787,6 +6787,50 @@ def test_radare2_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_murex_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        body = (
+            '{"Index":0,"DateTime":"2026-01-01T00:00:00Z","Block":"export EXAMPLE_API_KEY='
+            + DUMMIES["murex_history_api_key"]
+            + '"}\n'
+            '{"Index":1,"DateTime":"2026-01-01T00:01:00Z","Block":"curl postgres://appuser:'
+            + DUMMIES["murex_history_uri_password"]
+            + '@db.example.invalid:5432/app"}\n'
+            '{"Index":2,"DateTime":"2026-01-01T00:02:00Z","Block":"ls -la"}\n')
+        files = [home / ".murex_history", home / ".murex.history"]
+        for f in files:
+            f.write_text(body, encoding="utf-8")
+        result = run_cli(home, "--only", "murex-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only murex-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"]
+        du = [f for f in findings if f["pattern"] == "database_connection_url"]
+        check("murex-history detects the export API key and the URL password in both files",
+              result.returncode == 1 and len(ga) == 2 and len(du) == 2
+              and all(Path(f["path"]).name in (".murex_history", ".murex.history") for f in findings))
+        check("murex-history values are masked",
+              DUMMIES["murex_history_api_key"] not in result.stdout
+              and DUMMIES["murex_history_uri_password"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        for f in files:
+            f.rename(str(f) + ".broken")
+        broken = run_cli(home, "--only", "murex-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking murex-history paths removes the expected pairs",
+              (before - after) == {
+                  (".murex_history", "generic_assignment"),
+                  (".murex_history", "database_connection_url"),
+                  (".murex_history", "pgpass_password"),
+                  (".murex.history", "generic_assignment"),
+                  (".murex.history", "database_connection_url"),
+                  (".murex.history", "pgpass_password")})
+        check("breaking murex-history paths makes --only murex-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_ysqlsh_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -10158,6 +10202,7 @@ def main() -> int:
     test_ts_node_history()
     test_ybsql_history()
     test_radare2_history()
+    test_murex_history()
     test_ysqlsh_history()
     test_lua_history()
     test_cryptol_history()

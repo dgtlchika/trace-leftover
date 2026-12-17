@@ -151,6 +151,8 @@ DUMMIES: dict[str, str] = {
     "radare2_history_bearer": "R2" * 20,
     "radare2_history_uri_password": "Rp" * 20,
     "radare2_history_api_key": "Rk" * 20,
+    "murex_history_api_key": "Mx" * 20,
+    "murex_history_uri_password": "Mu" * 20,
     "ysqlsh_history_password": "Yp" * 20,
     "ysqlsh_history_uri_password": "Yu" * 20,
     "lua_history_uri_password": "Lp" * 20,
@@ -6064,6 +6066,28 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + '"\n'
         "afl\n",
         encoding="utf-8")
+    # --- murex-history (murex-history):
+    # ~/.murex_history (code default) and
+    # ~/.murex.history (documented spelling).
+    # Per issue #76, each item is a JSON line.
+    (root / ".murex_history").write_text(
+        '{"Index":0,"DateTime":"2026-01-01T00:00:00Z","Block":"export EXAMPLE_API_KEY='
+        + DUMMIES["murex_history_api_key"]
+        + '"}\n'
+        '{"Index":1,"DateTime":"2026-01-01T00:01:00Z","Block":"curl postgres://appuser:'
+        + DUMMIES["murex_history_uri_password"]
+        + '@db.example.invalid:5432/app"}\n'
+        '{"Index":2,"DateTime":"2026-01-01T00:02:00Z","Block":"ls -la"}\n',
+        encoding="utf-8")
+    (root / ".murex.history").write_text(
+        '{"Index":0,"DateTime":"2026-01-01T00:00:00Z","Block":"export EXAMPLE_API_KEY='
+        + DUMMIES["murex_history_api_key"]
+        + '"}\n'
+        '{"Index":1,"DateTime":"2026-01-01T00:01:00Z","Block":"curl postgres://appuser:'
+        + DUMMIES["murex_history_uri_password"]
+        + '@db.example.invalid:5432/app"}\n'
+        '{"Index":2,"DateTime":"2026-01-01T00:02:00Z","Block":"ls -la"}\n',
+        encoding="utf-8")
     # --- ysqlsh-history (ysqlsh-history):
     # ~/.ysqlsh_history. Per issue #77, ysqlsh
     # keeps its own history separate from psql.
@@ -10793,6 +10817,12 @@ EXPECTED: set[tuple[str, str]] = {
     (".irb_history", "database_connection_url"),
     (".irb_history", "generic_assignment"),
     (".psql_history", "database_connection_url"),
+    (".murex_history", "database_connection_url"),
+    (".murex_history", "generic_assignment"),
+    (".murex_history", "pgpass_password"),
+    (".murex.history", "database_connection_url"),
+    (".murex.history", "generic_assignment"),
+    (".murex.history", "pgpass_password"),
     (".ysqlsh_history", "database_connection_url"),
     (".ysqlsh_history", "fetchmail_password"),
     (".rediscli_history", "rediscli_auth_password"),
