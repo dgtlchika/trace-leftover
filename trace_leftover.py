@@ -11399,6 +11399,35 @@ def iter_croissant_history_targets(home: Path):
             yield candidate
 
 
+def iter_vtysh_history_targets(home: Path):
+    """Yield the FRRouting vtysh command history file.
+
+    Per the FRRouting source (FRRouting/frr,
+    vtysh/vtysh_main.c, verified 2026-12-17 via the
+    GitHub API), vtysh sets up its readline history
+    file as ``~/.history_frr`` in the user's home
+    directory by default (overridable with the
+    VTYSH_HISTFILE environment variable or the
+    -H/--histfile option; only the documented
+    default home location is scanned here). Lines
+    entered at the vtysh prompt are saved as
+    entered, so a credential-bearing configuration
+    command typed in a session -- a BGP
+    ``neighbor <ip> password <secret>`` command or
+    an ``enable password <secret>`` command --
+    leaves that secret in plaintext in the file.
+    No existing target reached it. A
+    pre-implementation probe confirmed the existing
+    fetchmail_password pattern fires on both such
+    lines (1 hit each), while ordinary vtysh
+    commands (show / configure / router) do not
+    fire, so no dedicated pattern was added.
+    """
+    candidate = home / ".history_frr"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_pry_history_targets(home: Path):
     """Yield the Pry (Ruby REPL) history file.
 
@@ -21840,6 +21869,12 @@ def run(
             targets.extend(croissant_history_files)
         else:
             print("note: croissant-history not found, skipped", file=sys.stderr)
+    if only in (None, "vtysh-history"):
+        vtysh_history_files = list(iter_vtysh_history_targets(home))
+        if vtysh_history_files:
+            targets.extend(vtysh_history_files)
+        else:
+            print("note: vtysh-history not found, skipped", file=sys.stderr)
     if only in (None, "pry-history"):
         pry_history_files = list(iter_pry_history_targets(home))
         if pry_history_files:
@@ -24099,6 +24134,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("r-history")
     only_argument.choices.append("radian-history")
     only_argument.choices.append("croissant-history")
+    only_argument.choices.append("vtysh-history")
     only_argument.choices.append("pry-history")
     only_argument.choices.append("yacas-history")
     only_argument.choices.append("qalc-history")

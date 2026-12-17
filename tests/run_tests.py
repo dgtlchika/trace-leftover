@@ -8664,6 +8664,41 @@ def test_croissant_history() -> None:
         check("breaking croissant-history path makes --only croissant-history empty",
               broken.returncode == 0 and not after)
 
+
+def test_vtysh_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        lines = (
+            "neighbor 192.0.2.1 password "
+            + DUMMIES["vtysh_history_neighbor_password"]
+            + "\n"
+            "enable password "
+            + DUMMIES["vtysh_history_enable_password"]
+            + "\n"
+            "show ip bgp summary\n"
+        )
+        hist = home / ".history_frr"
+        hist.write_text(lines, encoding="utf-8")
+        result = run_cli(home, "--only", "vtysh-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only vtysh-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "fetchmail_password" and Path(f["path"]).name == ".history_frr"]
+        check("vtysh-history detects the vtysh password commands",
+              result.returncode == 1 and len(matches) == 1 and all(m["count"] == 2 for m in matches))
+        check("vtysh-history values are masked",
+              DUMMIES["vtysh_history_neighbor_password"] not in result.stdout
+              and DUMMIES["vtysh_history_enable_password"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(home / ".history_frr.broken")
+        broken = run_cli(home, "--only", "vtysh-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking vtysh-history path removes the expected pairs",
+              (before - after) == {(".history_frr", "fetchmail_password")})
+        check("breaking vtysh-history path makes --only vtysh-history empty",
+              broken.returncode == 0 and not after)
+
 def main() -> int:
     test_kafkactl()
     test_nix()
@@ -8824,6 +8859,7 @@ def main() -> int:
     test_r_history()
     test_radian_history()
     test_croissant_history()
+    test_vtysh_history()
     test_julia_history()
     test_irb_history()
     test_psql()

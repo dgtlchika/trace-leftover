@@ -258,6 +258,8 @@ DUMMIES: dict[str, str] = {
     "croissant_history_uri_password": "Cp" * 20,
     "croissant_history_api_key": "Ck" * 20,
     "croissant_debugger_uri_password": "Cd" * 20,
+    "vtysh_history_neighbor_password": "Vp" * 20,
+    "vtysh_history_enable_password": "Ve" * 20,
     "msf_history_uri_password": "Mp" * 20,
     "msf_history_api_key": "Mk" * 20,
     "less_history_api_key": "Lk" * 20,
@@ -5588,6 +5590,27 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     )
     (root / ".croissant_debugger_history").write_text(
         _croissant_debugger_lines, encoding="utf-8")
+    # --- vtysh-history (vtysh-history):
+    # ~/.history_frr
+    # Per the FRRouting source (FRRouting/frr),
+    # vtysh/vtysh_main.c sets up the vtysh readline
+    # history file as ~/.history_frr by default,
+    # where commands entered at the vtysh prompt
+    # are saved as entered. A BGP neighbor password
+    # command or an enable password command typed
+    # in a session therefore leaves the secret in
+    # plaintext there.
+    _vtysh_lines = (
+        "neighbor 192.0.2.1 password "
+        + DUMMIES["vtysh_history_neighbor_password"]
+        + "\n"
+        "enable password "
+        + DUMMIES["vtysh_history_enable_password"]
+        + "\n"
+        "show ip bgp summary\n"
+    )
+    (root / ".history_frr").write_text(
+        _vtysh_lines, encoding="utf-8")
     # --- julia-history (julia-history): ~/.julia/logs/repl_history.jl
     # Per the Julia REPL documentation, all executed
     # commands are logged to ~/.julia/logs/repl_history.jl
@@ -9847,6 +9870,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".croissant_history", "database_connection_url"),
     (".croissant_history", "generic_assignment"),
     (".croissant_debugger_history", "database_connection_url"),
+    (".history_frr", "fetchmail_password"),
     ("repl_history.jl", "database_connection_url"),
     ("repl_history.jl", "generic_assignment"),
     (".irb_history", "database_connection_url"),
