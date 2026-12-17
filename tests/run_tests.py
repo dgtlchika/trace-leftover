@@ -5938,6 +5938,42 @@ def test_csharp_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_libsql_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        lines = (
+            ".open postgres://appuser:"
+            + DUMMIES["libsql_history_uri_password"]
+            + "@db.example.invalid:5432/app\n"
+            'set api_key = "'
+            + DUMMIES["libsql_history_api_key"]
+            + '";\n'
+            "SELECT 1;\n"
+        )
+        hist = home / ".libsql_history"
+        hist.write_text(lines, encoding="utf-8")
+        result = run_cli(home, "--only", "libsql-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only libsql-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        du = [f for f in findings if f["pattern"] == "database_connection_url" and Path(f["path"]).name == ".libsql_history"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment" and Path(f["path"]).name == ".libsql_history"]
+        check("libsql-history detects the connection-string password and the API key assignment",
+              result.returncode == 1 and len(du) == 1 and len(ga) == 1)
+        check("libsql-history values are masked",
+              DUMMIES["libsql_history_uri_password"] not in result.stdout
+              and DUMMIES["libsql_history_api_key"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(home / ".libsql_history.broken")
+        broken = run_cli(home, "--only", "libsql-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking libsql-history path removes the expected pairs",
+              (before - after) == {(".libsql_history", "database_connection_url"), (".libsql_history", "generic_assignment")})
+        check("breaking libsql-history path makes --only libsql-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_bash_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -9222,6 +9258,7 @@ def main() -> int:
     test_abs_history()
     test_coffee_history()
     test_csharp_history()
+    test_libsql_history()
     test_bash_history()
     test_pnpm()
     test_yarn()

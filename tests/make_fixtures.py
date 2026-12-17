@@ -123,6 +123,8 @@ DUMMIES: dict[str, str] = {
     "coffee_history_api_key": "Ck" * 20,
     "csharp_history_uri_password": "Cs" * 20,
     "csharp_history_api_key": "Ch" * 20,
+    "libsql_history_uri_password": "Ls" * 20,
+    "libsql_history_api_key": "Lq" * 20,
     "bash_history_uri_password": "Bh" * 20,
     "bash_history_api_key": "Ba" * 20,
     "zsh_history_uri_password": "Zh" * 20,
@@ -5485,6 +5487,24 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         'Console.WriteLine("hello");\n',
         encoding="utf-8",
     )
+    # --- libsql-history (libsql-history):
+    # ~/.libsql_history. Per the libsql source
+    # (tursodatabase/libsql, libsql-shell), the
+    # libSQL shell loads its history from and
+    # saves it back to home_dir() +
+    # ".libsql_history", so a connection string
+    # or an API key assignment typed at the
+    # libsql prompt leaves the credential there.
+    (root / ".libsql_history").write_text(
+        ".open postgres://appuser:"
+        + DUMMIES["libsql_history_uri_password"]
+        + "@db.example.invalid:5432/app\n"
+        'set api_key = "'
+        + DUMMIES["libsql_history_api_key"]
+        + '";\n'
+        "SELECT 1;\n",
+        encoding="utf-8",
+    )
     # --- bash-history (bash-history):
     # ~/.bash_history
     # Per the GNU Bash Reference Manual, Bash keeps its
@@ -10073,6 +10093,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".coffee_history", "generic_assignment"),
     ("csharp.history", "database_connection_url"),
     ("csharp.history", "generic_assignment"),
+    (".libsql_history", "database_connection_url"),
+    (".libsql_history", "generic_assignment"),
     ("shell_history.txt", "database_connection_url"),
     ("shell_history.txt", "generic_assignment"),
     (".lesshst", "database_connection_url"),

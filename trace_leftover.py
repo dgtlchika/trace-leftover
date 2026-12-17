@@ -13491,6 +13491,34 @@ def iter_csharp_history_targets(home: Path):
             yield candidate
 
 
+def iter_libsql_history_targets(home: Path):
+    """Yield the libSQL shell history file.
+
+    Per the libsql source (tursodatabase/libsql,
+    libsql-shell/src/main.rs, verified 2026-12-17
+    via gh api), the libSQL shell builds its
+    history path as home_dir() joined with
+    ".libsql_history", loads it at startup
+    (rl.load_history) and saves it back on exit
+    (rl.save_history), so the history lives at
+    ~/.libsql_history with entered lines stored
+    as typed. A connection string with an
+    embedded password or an API key assignment
+    typed at the libsql prompt therefore leaves
+    the credential in plaintext there. No
+    existing target reached that file. A
+    pre-implementation probe confirmed the
+    existing database_connection_url and
+    generic_assignment patterns are the ones
+    that fire on such lines, and that ordinary
+    SQL does not fire. Only the documented
+    default location is scanned.
+    """
+    candidate = home / ".libsql_history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_bash_history_targets(home: Path):
     """Yield the Bash command history file.
 
@@ -22624,6 +22652,12 @@ def run(
             targets.extend(csharp_history_files)
         else:
             print("note: csharp history not found, skipped", file=sys.stderr)
+    if only in (None, "libsql-history"):
+        libsql_history_files = list(iter_libsql_history_targets(home))
+        if libsql_history_files:
+            targets.extend(libsql_history_files)
+        else:
+            print("note: libsql history not found, skipped", file=sys.stderr)
     if only in (None, "bash-history"):
         bash_history_files = list(iter_bash_history_targets(home))
         if bash_history_files:
@@ -24625,6 +24659,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("abs-history")
     only_argument.choices.append("coffee-history")
     only_argument.choices.append("csharp-history")
+    only_argument.choices.append("libsql-history")
     only_argument.choices.append("bash-history")
     only_argument.choices.append("zsh-history")
     only_argument.choices.append("xonsh-history")
