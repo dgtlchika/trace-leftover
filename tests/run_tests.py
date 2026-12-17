@@ -6202,6 +6202,38 @@ def test_jjs_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_lumo_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        lines = (
+            '(def dsn "postgres://appuser:'
+            + DUMMIES["lumo_history_uri_password"]
+            + '@db.example.invalid:5432/app")\n'
+            "(println (+ 1 2))\n"
+        )
+        hist = home / ".lumo_history"
+        hist.write_text(lines, encoding="utf-8")
+        result = run_cli(home, "--only", "lumo-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only lumo-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        du = [f for f in findings if f["pattern"] == "database_connection_url"]
+        check("lumo-history detects the connection-string password",
+              result.returncode == 1 and len(du) == 1
+              and all(Path(f["path"]).name == ".lumo_history" for f in findings))
+        check("lumo-history values are masked",
+              DUMMIES["lumo_history_uri_password"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(home / ".lumo_history.broken")
+        broken = run_cli(home, "--only", "lumo-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking lumo-history paths removes the expected pair",
+              (before - after) == {(".lumo_history", "database_connection_url")})
+        check("breaking lumo-history paths makes --only lumo-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_bash_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -9493,6 +9525,7 @@ def main() -> int:
     test_kalker_history()
     test_inim_history()
     test_jjs_history()
+    test_lumo_history()
     test_bash_history()
     test_pnpm()
     test_yarn()

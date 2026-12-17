@@ -137,6 +137,7 @@ DUMMIES: dict[str, str] = {
     "inim_history_api_key": "Ik" * 20,
     "jjs_history_uri_password": "Js" * 20,
     "jjs_history_api_key": "Jk" * 20,
+    "lumo_history_uri_password": "Lu" * 20,
     "bash_history_uri_password": "Bh" * 20,
     "bash_history_api_key": "Ba" * 20,
     "zsh_history_uri_password": "Zh" * 20,
@@ -5658,6 +5659,29 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + '"\n'
         "print(1 + 2)\n",
         encoding="utf-8")
+    # --- lumo-history (lumo-history):
+    # ~/.lumo_history (home directory).
+    # Per the Lumo source (anmonteiro/lumo,
+    # src/js/repl.js), getHistoryFilePath()
+    # joins os.homedir() with
+    # ".lumo_history" and startREPL passes
+    # it to replHistory, so a connection
+    # string typed at the Lumo prompt
+    # leaves the credential there. Only
+    # the (".lumo_history",
+    # "database_connection_url") EXPECTED
+    # pair is added: the probe showed the
+    # generic_assignment pattern does not
+    # fire on idiomatic ClojureScript
+    # definition forms (scala-history
+    # precedent for a single-pattern
+    # target).
+    (root / ".lumo_history").write_text(
+        '(def dsn "postgres://appuser:'
+        + DUMMIES["lumo_history_uri_password"]
+        + '@db.example.invalid:5432/app")\n'
+        "(println (+ 1 2))\n",
+        encoding="utf-8")
     # --- bash-history (bash-history):
     # ~/.bash_history
     # Per the GNU Bash Reference Manual, Bash keeps its
@@ -10258,6 +10282,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("history.nim", "generic_assignment"),
     (".jjs.history", "database_connection_url"),
     (".jjs.history", "generic_assignment"),
+    (".lumo_history", "database_connection_url"),
     ("shell_history.txt", "database_connection_url"),
     ("shell_history.txt", "generic_assignment"),
     (".lesshst", "database_connection_url"),

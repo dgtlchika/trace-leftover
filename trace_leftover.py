@@ -13730,6 +13730,44 @@ def iter_jjs_history_targets(home: Path):
         yield candidate
 
 
+def iter_lumo_history_targets(home: Path):
+    """Yield the Lumo ClojureScript REPL history file.
+
+    Per the Lumo source (anmonteiro/lumo,
+    src/js/repl.js, verified 2026-12-17 via a
+    raw fetch of the file), getHistoryFilePath()
+    builds the history path as os.homedir()
+    joined with ".lumo_history", and startREPL
+    passes that path to replHistory with
+    historySize 200, so the lines entered at
+    the Lumo (standalone ClojureScript)
+    prompt are loaded from and persisted
+    back to ~/.lumo_history. Entered lines
+    are stored as typed, so a connection
+    string with an embedded password typed
+    at the prompt therefore leaves the
+    credential in plaintext in that file.
+    No existing target reached that path
+    (verified by grepping the file paths).
+    A pre-implementation probe confirmed
+    the existing database_connection_url
+    pattern fires on such a line (a Clojure
+    (def dsn "postgres://...") form) and
+    that ordinary ClojureScript input does
+    not fire; the generic_assignment
+    pattern does not fire on idiomatic
+    ClojureScript definition forms, so,
+    following the scala-history precedent,
+    no dedicated pattern was added and
+    only the connection-URL pair is
+    expected. Only the documented default
+    location is scanned.
+    """
+    candidate = home / ".lumo_history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_bash_history_targets(home: Path):
     """Yield the Bash command history file.
 
@@ -22905,6 +22943,12 @@ def run(
             targets.extend(jjs_history_files)
         else:
             print("note: jjs history not found, skipped", file=sys.stderr)
+    if only in (None, "lumo-history"):
+        lumo_history_files = list(iter_lumo_history_targets(home))
+        if lumo_history_files:
+            targets.extend(lumo_history_files)
+        else:
+            print("note: lumo history not found, skipped", file=sys.stderr)
     if only in (None, "bash-history"):
         bash_history_files = list(iter_bash_history_targets(home))
         if bash_history_files:
@@ -24913,6 +24957,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("kalker-history")
     only_argument.choices.append("inim-history")
     only_argument.choices.append("jjs-history")
+    only_argument.choices.append("lumo-history")
     only_argument.choices.append("bash-history")
     only_argument.choices.append("zsh-history")
     only_argument.choices.append("xonsh-history")
