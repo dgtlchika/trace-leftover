@@ -11428,6 +11428,39 @@ def iter_vtysh_history_targets(home: Path):
         yield candidate
 
 
+def iter_j_history_targets(home: Path):
+    """Yield the J language jconsole history file.
+
+    Per the J Wiki guide "Guides/jconsole"
+    (wiki.jsoftware.com, verified 2026-12-17), Unix
+    jconsole uses editline: the input history from
+    previous sessions is loaded from the file
+    ``~/.jhistory`` (if it exists) when jconsole
+    starts, and the new input lines are added to
+    that plain text file on exit. Lines are saved
+    as entered, so a J sentence typed in a session
+    that embeds a credential -- for example a
+    database connection URL assigned with the
+    ``=:`` copula -- leaves that secret in
+    plaintext in the file. No existing target
+    reached it. A pre-implementation probe
+    confirmed the existing
+    database_connection_url pattern fires on such
+    a connection-URL line and the
+    generic_assignment pattern fires on an
+    api_key assignment line (1 hit each), while
+    ordinary J lines (arithmetic, load, a verb
+    definition) do not fire, so no dedicated
+    pattern was added. Only the documented Unix
+    default home location is scanned (the Windows
+    input log lives under the J install config
+    tree, outside the home scan).
+    """
+    candidate = home / ".jhistory"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_pry_history_targets(home: Path):
     """Yield the Pry (Ruby REPL) history file.
 
@@ -21875,6 +21908,12 @@ def run(
             targets.extend(vtysh_history_files)
         else:
             print("note: vtysh-history not found, skipped", file=sys.stderr)
+    if only in (None, "j-history"):
+        j_history_files = list(iter_j_history_targets(home))
+        if j_history_files:
+            targets.extend(j_history_files)
+        else:
+            print("note: j-history not found, skipped", file=sys.stderr)
     if only in (None, "pry-history"):
         pry_history_files = list(iter_pry_history_targets(home))
         if pry_history_files:
@@ -24135,6 +24174,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("radian-history")
     only_argument.choices.append("croissant-history")
     only_argument.choices.append("vtysh-history")
+    only_argument.choices.append("j-history")
     only_argument.choices.append("pry-history")
     only_argument.choices.append("yacas-history")
     only_argument.choices.append("qalc-history")

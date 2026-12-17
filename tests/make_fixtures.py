@@ -260,6 +260,8 @@ DUMMIES: dict[str, str] = {
     "croissant_debugger_uri_password": "Cd" * 20,
     "vtysh_history_neighbor_password": "Vp" * 20,
     "vtysh_history_enable_password": "Ve" * 20,
+    "j_history_conn_password": "Jc" * 20,
+    "j_history_api_key": "Jg" * 20,
     "msf_history_uri_password": "Mp" * 20,
     "msf_history_api_key": "Mk" * 20,
     "less_history_api_key": "Lk" * 20,
@@ -5611,6 +5613,26 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     )
     (root / ".history_frr").write_text(
         _vtysh_lines, encoding="utf-8")
+    # --- j-history (j-history):
+    # ~/.jhistory
+    # Per the J Wiki guide "Guides/jconsole",
+    # Unix jconsole loads its input history from
+    # ~/.jhistory at startup and appends the new
+    # input lines to that plain text file on
+    # exit, so a connection URL typed in a
+    # session leaves the secret in plaintext
+    # there.
+    _j_lines = (
+        "dbconn =: 'postgres://tracefixture:"
+        + DUMMIES["j_history_conn_password"]
+        + "@db.example.invalid:5432/app'\n"
+        'api_key = "'
+        + DUMMIES["j_history_api_key"]
+        + '"\n'
+        "+/ 1 2 3\n"
+    )
+    (root / ".jhistory").write_text(
+        _j_lines, encoding="utf-8")
     # --- julia-history (julia-history): ~/.julia/logs/repl_history.jl
     # Per the Julia REPL documentation, all executed
     # commands are logged to ~/.julia/logs/repl_history.jl
@@ -9871,6 +9893,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".croissant_history", "generic_assignment"),
     (".croissant_debugger_history", "database_connection_url"),
     (".history_frr", "fetchmail_password"),
+    (".jhistory", "database_connection_url"),
+    (".jhistory", "generic_assignment"),
     ("repl_history.jl", "database_connection_url"),
     ("repl_history.jl", "generic_assignment"),
     (".irb_history", "database_connection_url"),
