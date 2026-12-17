@@ -258,6 +258,8 @@ DUMMIES: dict[str, str] = {
     "croissant_history_uri_password": "Cp" * 20,
     "croissant_history_api_key": "Ck" * 20,
     "croissant_debugger_uri_password": "Cd" * 20,
+    "quagga_vtysh_history_neighbor_password": "Qg" * 20,
+    "quagga_vtysh_history_enable_password": "Qu" * 20,
     "vtysh_history_neighbor_password": "Vp" * 20,
     "vtysh_history_enable_password": "Ve" * 20,
     "j_history_conn_password": "Jc" * 20,
@@ -5594,6 +5596,28 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     )
     (root / ".croissant_debugger_history").write_text(
         _croissant_debugger_lines, encoding="utf-8")
+    # --- quagga-vtysh-history (quagga-vtysh-history):
+    # ~/.history_quagga
+    # Per the Quagga source (Quagga/quagga),
+    # vtysh/vtysh_main.c sets up the vtysh
+    # readline history file as
+    # ~/.history_quagga, where commands
+    # entered at the vtysh prompt are saved
+    # as entered. A BGP neighbor password
+    # command or an enable password command
+    # typed in a session therefore leaves
+    # the secret in plaintext there.
+    _quagga_vtysh_lines = (
+        "neighbor 192.0.2.1 password "
+        + DUMMIES["quagga_vtysh_history_neighbor_password"]
+        + "\n"
+        "enable password "
+        + DUMMIES["quagga_vtysh_history_enable_password"]
+        + "\n"
+        "show ip bgp summary\n"
+    )
+    (root / ".history_quagga").write_text(
+        _quagga_vtysh_lines, encoding="utf-8")
     # --- vtysh-history (vtysh-history):
     # ~/.history_frr
     # Per the FRRouting source (FRRouting/frr),
@@ -9913,6 +9937,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".croissant_history", "database_connection_url"),
     (".croissant_history", "generic_assignment"),
     (".croissant_debugger_history", "database_connection_url"),
+    (".history_quagga", "fetchmail_password"),
     (".history_frr", "fetchmail_password"),
     (".jhistory", "database_connection_url"),
     (".jhistory", "generic_assignment"),

@@ -11399,6 +11399,39 @@ def iter_croissant_history_targets(home: Path):
             yield candidate
 
 
+def iter_quagga_vtysh_history_targets(home: Path):
+    """Yield the Quagga vtysh command history file.
+
+    Per the Quagga source (Quagga/quagga,
+    vtysh/vtysh_main.c, verified 2026-12-17 via
+    the GitHub API), vtysh sets up its readline
+    history file as ``~/.history_quagga`` in the
+    user's home directory (an snprintf of
+    "%s/.history_quagga" with the home directory;
+    there is no documented override, and only
+    this default home location is scanned here).
+    The file is read at startup and every line
+    entered at the vtysh prompt is appended to
+    it as entered, so a credential-bearing
+    configuration command typed in a session --
+    a BGP ``neighbor <ip> password <secret>``
+    command or an ``enable password <secret>``
+    command -- leaves that secret in plaintext
+    in the file. No existing target reached it
+    (the FRRouting vtysh target scans the
+    distinct ``~/.history_frr`` file). A
+    pre-implementation probe confirmed the
+    existing fetchmail_password pattern fires
+    on both such lines (1 hit each), while
+    ordinary vtysh commands (show / configure /
+    router) do not fire, so no dedicated
+    pattern was added.
+    """
+    candidate = home / ".history_quagga"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_vtysh_history_targets(home: Path):
     """Yield the FRRouting vtysh command history file.
 
@@ -21939,6 +21972,12 @@ def run(
             targets.extend(croissant_history_files)
         else:
             print("note: croissant-history not found, skipped", file=sys.stderr)
+    if only in (None, "quagga-vtysh-history"):
+        quagga_vtysh_history_files = list(iter_quagga_vtysh_history_targets(home))
+        if quagga_vtysh_history_files:
+            targets.extend(quagga_vtysh_history_files)
+        else:
+            print("note: quagga-vtysh-history not found, skipped", file=sys.stderr)
     if only in (None, "vtysh-history"):
         vtysh_history_files = list(iter_vtysh_history_targets(home))
         if vtysh_history_files:
@@ -24216,6 +24255,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("r-history")
     only_argument.choices.append("radian-history")
     only_argument.choices.append("croissant-history")
+    only_argument.choices.append("quagga-vtysh-history")
     only_argument.choices.append("vtysh-history")
     only_argument.choices.append("j-history")
     only_argument.choices.append("ansible-console-history")

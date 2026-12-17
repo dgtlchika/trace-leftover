@@ -8665,6 +8665,41 @@ def test_croissant_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_quagga_vtysh_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        lines = (
+            "neighbor 192.0.2.1 password "
+            + DUMMIES["quagga_vtysh_history_neighbor_password"]
+            + "\n"
+            "enable password "
+            + DUMMIES["quagga_vtysh_history_enable_password"]
+            + "\n"
+            "show ip bgp summary\n"
+        )
+        hist = home / ".history_quagga"
+        hist.write_text(lines, encoding="utf-8")
+        result = run_cli(home, "--only", "quagga-vtysh-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only quagga-vtysh-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "fetchmail_password" and Path(f["path"]).name == ".history_quagga"]
+        check("quagga-vtysh-history detects the vtysh password commands",
+              result.returncode == 1 and len(matches) == 1 and all(m["count"] == 2 for m in matches))
+        check("quagga-vtysh-history values are masked",
+              DUMMIES["quagga_vtysh_history_neighbor_password"] not in result.stdout
+              and DUMMIES["quagga_vtysh_history_enable_password"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(home / ".history_quagga.broken")
+        broken = run_cli(home, "--only", "quagga-vtysh-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking quagga-vtysh-history path removes the expected pairs",
+              (before - after) == {(".history_quagga", "fetchmail_password")})
+        check("breaking quagga-vtysh-history path makes --only quagga-vtysh-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_vtysh_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -8931,6 +8966,7 @@ def main() -> int:
     test_r_history()
     test_radian_history()
     test_croissant_history()
+    test_quagga_vtysh_history()
     test_vtysh_history()
     test_j_history()
     test_ansible_console_history()
