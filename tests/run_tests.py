@@ -6495,6 +6495,45 @@ def test_cryptol_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_psci_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        lines = (
+            'dsn = "postgres://appuser:'
+            + DUMMIES["psci_history_uri_password"]
+            + '@db.example.invalid:5432/app"\n'
+            'api_key = "'
+            + DUMMIES["psci_history_api_key"]
+            + '"\n'
+            "double x = x + x\n"
+        )
+        hist_dir = home / ".local" / "share" / "purescript"
+        hist_dir.mkdir(parents=True)
+        hist = hist_dir / "psci_history"
+        hist.write_text(lines, encoding="utf-8")
+        result = run_cli(home, "--only", "psci-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only psci-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        du = [f for f in findings if f["pattern"] == "database_connection_url"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("psci-history detects the connection-string password and the API key assignment",
+              result.returncode == 1 and len(du) == 1 and len(ga) == 1
+              and all(Path(f["path"]).name == "psci_history" for f in findings))
+        check("psci-history values are masked",
+              DUMMIES["psci_history_uri_password"] not in result.stdout
+              and DUMMIES["psci_history_api_key"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(hist_dir / "psci_history.broken")
+        broken = run_cli(home, "--only", "psci-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking psci-history paths removes the expected pairs",
+              (before - after) == {("psci_history", "database_connection_url"), ("psci_history", "generic_assignment")})
+        check("breaking psci-history paths makes --only psci-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_bash_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -9793,6 +9832,7 @@ def main() -> int:
     test_ts_node_history()
     test_ybsql_history()
     test_cryptol_history()
+    test_psci_history()
     test_helm_repositories()
     test_bash_history()
     test_pnpm()

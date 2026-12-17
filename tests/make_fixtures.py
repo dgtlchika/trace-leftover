@@ -150,6 +150,8 @@ DUMMIES: dict[str, str] = {
     "ybsql_history_api_key": "Yk" * 20,
     "cryptol_history_uri_password": "Cp" * 20,
     "cryptol_history_api_key": "Ck" * 20,
+    "psci_history_uri_password": "Ps" * 20,
+    "psci_history_api_key": "Pk" * 20,
     "bash_history_uri_password": "Bh" * 20,
     "bash_history_api_key": "Ba" * 20,
     "zsh_history_uri_password": "Zh" * 20,
@@ -5857,6 +5859,32 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + '"\n'
         "double x = x + x\n",
         encoding="utf-8")
+    # --- psci-history (psci-history):
+    # ~/.local/share/purescript/psci_history
+    # (XDG data directory).
+    # Per the PureScript source
+    # (purescript/purescript,
+    # Interactive/IO.hs, getHistoryFilename),
+    # the psci REPL history file for new
+    # installs is psci_history under the XDG
+    # data directory for purescript, so a
+    # connection string or an API key
+    # assignment typed at the psci prompt
+    # leaves the credential there. The
+    # ("psci_history", ...) EXPECTED pairs
+    # are added with this target because the
+    # file name is unique to psci.
+    _psci_dir = root / ".local" / "share" / "purescript"
+    _psci_dir.mkdir(parents=True, exist_ok=True)
+    (_psci_dir / "psci_history").write_text(
+        'dsn = "postgres://appuser:'
+        + DUMMIES["psci_history_uri_password"]
+        + '@db.example.invalid:5432/app"\n'
+        'api_key = "'
+        + DUMMIES["psci_history_api_key"]
+        + '"\n'
+        "double x = x + x\n",
+        encoding="utf-8")
     # --- bash-history (bash-history):
     # ~/.bash_history
     # Per the GNU Bash Reference Manual, Bash keeps its
@@ -10472,6 +10500,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".ybsql_history", "generic_assignment"),
     (".cryptol_history", "database_connection_url"),
     (".cryptol_history", "generic_assignment"),
+    ("psci_history", "database_connection_url"),
+    ("psci_history", "generic_assignment"),
     ("qjs_history", "database_connection_url"),
     ("qjs_history", "generic_assignment"),
     ("shell_history.txt", "database_connection_url"),

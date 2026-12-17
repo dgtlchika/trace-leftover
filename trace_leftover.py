@@ -13991,6 +13991,40 @@ def iter_cryptol_history_targets(home: Path):
         yield candidate
 
 
+def iter_psci_history_targets(home: Path):
+    """Yield the PureScript psci REPL history files.
+
+    Per the PureScript source (purescript/purescript,
+    src/Language/PureScript/Interactive/IO.hs,
+    getHistoryFilename, verified 2026-12-18 via
+    the raw source file), the psci REPL stores its
+    history in a file named psci_history: in the
+    XDG data directory for purescript
+    (~/.local/share/purescript/psci_history on
+    Linux) for new installs, or in the legacy app
+    user data directory
+    (~/.purescript/psci_history) when a history
+    file already exists there. Lines entered at
+    the psci prompt are saved as entered there,
+    so a connection string with an embedded
+    password, or an API key assignment, typed at
+    the prompt leaves the credential in plaintext
+    in that file. No existing target reached
+    either path (verified by grepping the file
+    paths). A pre-implementation probe confirmed
+    the existing database_connection_url and
+    generic_assignment patterns fire on such
+    lines and that ordinary PureScript does not
+    fire. Both documented locations are scanned.
+    """
+    for candidate in (
+        home / ".local" / "share" / "purescript" / "psci_history",
+        home / ".purescript" / "psci_history",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_bash_history_targets(home: Path):
     """Yield the Bash command history file.
 
@@ -23233,6 +23267,12 @@ def run(
             targets.extend(cryptol_history_files)
         else:
             print("note: cryptol history not found, skipped", file=sys.stderr)
+    if only in (None, "psci-history"):
+        psci_history_files = list(iter_psci_history_targets(home))
+        if psci_history_files:
+            targets.extend(psci_history_files)
+        else:
+            print("note: psci history not found, skipped", file=sys.stderr)
     if only in (None, "bash-history"):
         bash_history_files = list(iter_bash_history_targets(home))
         if bash_history_files:
@@ -25248,6 +25288,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("ts-node-history")
     only_argument.choices.append("ybsql-history")
     only_argument.choices.append("cryptol-history")
+    only_argument.choices.append("psci-history")
     only_argument.choices.append("bash-history")
     only_argument.choices.append("zsh-history")
     only_argument.choices.append("xonsh-history")
