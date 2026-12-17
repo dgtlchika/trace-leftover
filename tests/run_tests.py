@@ -6739,6 +6739,54 @@ def test_cri_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_radare2_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cache_hist = home / ".cache" / "radare2" / "history"
+        cache_hist.parent.mkdir(parents=True)
+        cache_hist.write_text(
+            '#!pipe curl -H "Authorization: Bearer '
+            + DUMMIES["radare2_history_bearer"]
+            + '" https://example.invalid\n'
+            "e postgres://appuser:"
+            + DUMMIES["radare2_history_uri_password"]
+            + "@db.example.invalid:5432/app\n"
+            "aaa\n",
+            encoding="utf-8")
+        config_hist = home / ".config" / "radare2" / "history"
+        config_hist.parent.mkdir(parents=True)
+        config_hist.write_text(
+            'api_key = "'
+            + DUMMIES["radare2_history_api_key"]
+            + '"\n'
+            "afl\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "radare2-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only radare2-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        bt = [f for f in findings if f["pattern"] == "bearer_token"]
+        du = [f for f in findings if f["pattern"] == "database_connection_url"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("radare2-history detects the bearer token, the connection-string password and the API key assignment",
+              result.returncode == 1 and len(bt) == 1 and len(du) == 1 and len(ga) == 1
+              and all(Path(f["path"]).name == "history" for f in findings))
+        check("radare2-history values are masked",
+              DUMMIES["radare2_history_bearer"] not in result.stdout
+              and DUMMIES["radare2_history_uri_password"] not in result.stdout
+              and DUMMIES["radare2_history_api_key"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        cache_hist.rename(home / ".cache" / "radare2" / "history.broken")
+        config_hist.rename(home / ".config" / "radare2" / "history.broken")
+        broken = run_cli(home, "--only", "radare2-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking radare2-history paths removes the expected pairs",
+              (before - after) == {("history", "bearer_token"), ("history", "database_connection_url"), ("history", "generic_assignment")})
+        check("breaking radare2-history paths makes --only radare2-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_lua_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -10073,6 +10121,7 @@ def main() -> int:
     test_gsql_history()
     test_ts_node_history()
     test_ybsql_history()
+    test_radare2_history()
     test_lua_history()
     test_cryptol_history()
     test_psci_history()

@@ -14202,6 +14202,43 @@ def iter_cri_history_targets(home: Path):
         yield candidate
 
 
+def iter_radare2_history_targets(home: Path):
+    """Yield the radare2 command history files.
+
+    Per the radare2 source (radareorg/radare2,
+    libr/main/radare2.c, verified 2026-12-18
+    via gh api), R2_HISTORY is
+    ${XDG_CACHE_HOME:=~/.cache}/radare2/history
+    and the history file is loaded and saved
+    via r_line_hist_load / r_line_hist_save
+    when scr.hist.save is enabled, so commands
+    entered at the r2 prompt are stored as
+    typed there. Issue #70 also lists the
+    config-home variant
+    ~/.config/radare2/history. r2 sessions
+    routinely embed secrets through shell
+    escapes (#!pipe curl -H "Authorization:
+    Bearer ...") and connection strings, so
+    such a credential leaves in plaintext in
+    that file. No existing target reached
+    either path (verified by grepping the
+    file paths). A pre-implementation probe
+    confirmed the existing bearer_token,
+    database_connection_url and
+    generic_assignment patterns fire on such
+    lines and that ordinary r2 commands do
+    not fire. Only the documented default
+    locations are scanned (an R2_HISTORY
+    override moves it).
+    """
+    for candidate in (
+        home / ".cache" / "radare2" / "history",
+        home / ".config" / "radare2" / "history",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_lua_history_targets(home: Path):
     """Yield the standalone Lua interpreter history file.
 
@@ -23477,6 +23514,12 @@ def run(
             targets.extend(ybsql_history_files)
         else:
             print("note: ybsql history not found, skipped", file=sys.stderr)
+    if only in (None, "radare2-history"):
+        radare2_history_files = list(iter_radare2_history_targets(home))
+        if radare2_history_files:
+            targets.extend(radare2_history_files)
+        else:
+            print("note: radare2 history not found, skipped", file=sys.stderr)
     if only in (None, "lua-history"):
         lua_history_files = list(iter_lua_history_targets(home))
         if lua_history_files:
@@ -25527,6 +25570,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("gsql-history")
     only_argument.choices.append("ts-node-history")
     only_argument.choices.append("ybsql-history")
+    only_argument.choices.append("radare2-history")
     only_argument.choices.append("lua-history")
     only_argument.choices.append("cryptol-history")
     only_argument.choices.append("psci-history")

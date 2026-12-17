@@ -148,6 +148,9 @@ DUMMIES: dict[str, str] = {
     "ts_node_history_api_key": "Tk" * 20,
     "ybsql_history_uri_password": "Yb" * 20,
     "ybsql_history_api_key": "Yk" * 20,
+    "radare2_history_bearer": "R2" * 20,
+    "radare2_history_uri_password": "Rp" * 20,
+    "radare2_history_api_key": "Rk" * 20,
     "lua_history_uri_password": "Lp" * 20,
     "lua_history_api_key": "Lk" * 20,
     "cryptol_history_uri_password": "Cp" * 20,
@@ -6026,6 +6029,39 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + '";\n'
         "console.log('hello');\n",
         encoding="utf-8")
+    # --- radare2-history (radare2-history):
+    # ~/.cache/radare2/history and
+    # ~/.config/radare2/history.
+    # Per the radare2 source
+    # (libr/main/radare2.c), R2_HISTORY is
+    # ${XDG_CACHE_HOME:=~/.cache}/radare2/history
+    # and the file is loaded/saved via
+    # r_line_hist_load / r_line_hist_save, so a
+    # shell-escape curl with a Bearer header, a
+    # connection string, or an API key
+    # assignment typed at the r2 prompt leaves
+    # the credential there. The ("history", ...)
+    # EXPECTED pairs are shared with earlier
+    # "history"-basename targets; the
+    # bearer_token pair is added with this
+    # target if not already present.
+    (root / ".cache" / "radare2").mkdir(parents=True, exist_ok=True)
+    (root / ".cache" / "radare2" / "history").write_text(
+        '#!pipe curl -H "Authorization: Bearer '
+        + DUMMIES["radare2_history_bearer"]
+        + '" https://example.invalid\n'
+        "e postgres://appuser:"
+        + DUMMIES["radare2_history_uri_password"]
+        + "@db.example.invalid:5432/app\n"
+        "aaa\n",
+        encoding="utf-8")
+    (root / ".config" / "radare2").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "radare2" / "history").write_text(
+        'api_key = "'
+        + DUMMIES["radare2_history_api_key"]
+        + '"\n'
+        "afl\n",
+        encoding="utf-8")
     # --- lua-history (lua-history):
     # ~/.lua_history (home directory).
     # Per the Lua source (src/lua.c), the
@@ -10562,6 +10598,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".rabbitmqadmin.conf", "generic_assignment"),
     (".pythonhist", "database_connection_url"),
     (".pythonhist", "generic_assignment"),
+    ("history", "bearer_token"),
     ("history", "database_connection_url"),
     (".python_history", "database_connection_url"),
     (".python_history", "generic_assignment"),
