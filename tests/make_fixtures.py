@@ -253,6 +253,8 @@ DUMMIES: dict[str, str] = {
     "accumulo_history_uri_password": "Ap" * 20,
     "accumulo_history_api_key": "Ak" * 20,
     "less_history_uri_password": "Lp" * 20,
+    "radian_history_uri_password": "Rp" * 20,
+    "radian_history_api_key": "Rk" * 20,
     "msf_history_uri_password": "Mp" * 20,
     "msf_history_api_key": "Mk" * 20,
     "less_history_api_key": "Lk" * 20,
@@ -5530,6 +5532,28 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "1 + 1\n",
         encoding="utf-8",
     )
+    # --- radian-history (radian-history):
+    # ~/.radian_history
+    # Per radian's README (randy3k/radian), the
+    # option radian.global_history_file defaults
+    # to "~/.radian_history", where radian saves
+    # the R commands entered at its prompt in
+    # plaintext as entered. A connection string
+    # with an embedded password in a string
+    # literal, or an API key assignment typed at
+    # the radian prompt, therefore leaves the
+    # credential in plaintext there.
+    _radian_lines = (
+        'url <- "postgres://tracefixture:'
+        + DUMMIES["radian_history_uri_password"]
+        + '@db.example.invalid:5432/app"\n'
+        'api_key = "'
+        + DUMMIES["radian_history_api_key"]
+        + '"\n'
+        "x <- 1:10\n"
+    )
+    (root / ".radian_history").write_text(
+        _radian_lines, encoding="utf-8")
     # --- julia-history (julia-history): ~/.julia/logs/repl_history.jl
     # Per the Julia REPL documentation, all executed
     # commands are logged to ~/.julia/logs/repl_history.jl
@@ -9784,6 +9808,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".php_history", "generic_assignment"),
     (".Rhistory", "database_connection_url"),
     (".Rhistory", "generic_assignment"),
+    (".radian_history", "database_connection_url"),
+    (".radian_history", "generic_assignment"),
     ("repl_history.jl", "database_connection_url"),
     ("repl_history.jl", "generic_assignment"),
     (".irb_history", "database_connection_url"),

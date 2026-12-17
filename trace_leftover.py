@@ -11342,6 +11342,34 @@ def iter_r_history_targets(home: Path):
         yield candidate
 
 
+def iter_radian_history_targets(home: Path):
+    """Yield the radian (R console) history file.
+
+    Per radian's README (randy3k/radian, verified
+    2026-12-17 via GitHub code search), the option
+    ``radian.global_history_file`` defaults to
+    ``"~/.radian_history"``, the file where radian
+    saves the R commands entered at its prompt in
+    plaintext as entered, so a connection string
+    with an embedded password in a string literal
+    or an API key assignment typed at the radian
+    prompt leaves the credential in plaintext in
+    ``~/.radian_history``. No existing target
+    reached this file (the r-history target scans
+    ``~/.Rhistory``, a different file). A
+    pre-implementation probe confirmed the existing
+    database_connection_url pattern fires on a
+    connection-string line and the
+    generic_assignment pattern fires on an
+    ``api_key = "..."`` line, while ordinary R
+    commands do not fire. Only the documented
+    default home location is scanned.
+    """
+    candidate = home / ".radian_history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_pry_history_targets(home: Path):
     """Yield the Pry (Ruby REPL) history file.
 
@@ -21771,6 +21799,12 @@ def run(
             targets.extend(r_history_files)
         else:
             print("note: r history not found, skipped", file=sys.stderr)
+    if only in (None, "radian-history"):
+        radian_history_files = list(iter_radian_history_targets(home))
+        if radian_history_files:
+            targets.extend(radian_history_files)
+        else:
+            print("note: radian-history not found, skipped", file=sys.stderr)
     if only in (None, "pry-history"):
         pry_history_files = list(iter_pry_history_targets(home))
         if pry_history_files:
@@ -24028,6 +24062,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("irb-history")
     only_argument.choices.append("julia-history")
     only_argument.choices.append("r-history")
+    only_argument.choices.append("radian-history")
     only_argument.choices.append("pry-history")
     only_argument.choices.append("yacas-history")
     only_argument.choices.append("qalc-history")
