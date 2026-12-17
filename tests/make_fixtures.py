@@ -152,6 +152,8 @@ DUMMIES: dict[str, str] = {
     "cryptol_history_api_key": "Ck" * 20,
     "psci_history_uri_password": "Ps" * 20,
     "psci_history_api_key": "Pk" * 20,
+    "nickel_history_uri_password": "Np" * 20,
+    "nickel_history_api_key": "Nk" * 20,
     "bash_history_uri_password": "Bh" * 20,
     "bash_history_api_key": "Ba" * 20,
     "zsh_history_uri_password": "Zh" * 20,
@@ -5885,6 +5887,27 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + '"\n'
         "double x = x + x\n",
         encoding="utf-8")
+    # --- nickel-history (nickel-history):
+    # ~/.nickel_history
+    # Per the Nickel source
+    # (nickel-lang/nickel, cli/src/repl.rs),
+    # the REPL history file defaults to
+    # .nickel_history in the home directory,
+    # so a connection string or an API key
+    # assignment typed at the Nickel prompt
+    # leaves the credential there. The
+    # (".nickel_history", ...) EXPECTED pairs
+    # are added with this target because the
+    # file name is unique to Nickel.
+    (root / ".nickel_history").write_text(
+        'let dsn = "postgres://appuser:'
+        + DUMMIES["nickel_history_uri_password"]
+        + '@db.example.invalid:5432/app"\n'
+        'api_key = "'
+        + DUMMIES["nickel_history_api_key"]
+        + '"\n'
+        "let double = fun x => x + x in double 21\n",
+        encoding="utf-8")
     # --- bash-history (bash-history):
     # ~/.bash_history
     # Per the GNU Bash Reference Manual, Bash keeps its
@@ -10502,6 +10525,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".cryptol_history", "generic_assignment"),
     ("psci_history", "database_connection_url"),
     ("psci_history", "generic_assignment"),
+    (".nickel_history", "database_connection_url"),
+    (".nickel_history", "generic_assignment"),
     ("qjs_history", "database_connection_url"),
     ("qjs_history", "generic_assignment"),
     ("shell_history.txt", "database_connection_url"),

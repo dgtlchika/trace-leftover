@@ -14025,6 +14025,37 @@ def iter_psci_history_targets(home: Path):
             yield candidate
 
 
+def iter_nickel_history_targets(home: Path):
+    """Yield the Nickel REPL history file.
+
+    Per the Nickel source (nickel-lang/nickel,
+    cli/src/repl.rs, verified 2026-12-18 via the
+    raw source file), the nickel REPL command
+    resolves its history file from the
+    --history-file option, defaulting to
+    BaseDirs home_dir joined with
+    `.nickel_history`, and passes that path to
+    the rustyline frontend, so lines entered at
+    the Nickel prompt are loaded from and
+    persisted back to `~/.nickel_history`. Lines
+    are stored as typed there, so a connection
+    string with an embedded password, or an API
+    key assignment, typed at the prompt leaves
+    the credential in plaintext in that file. No
+    existing target reached that path (verified
+    by grepping the file paths). A
+    pre-implementation probe confirmed the
+    existing database_connection_url and
+    generic_assignment patterns fire on such
+    lines and that ordinary Nickel does not
+    fire. Only the default location is scanned
+    (a --history-file override moves it).
+    """
+    candidate = home / ".nickel_history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_bash_history_targets(home: Path):
     """Yield the Bash command history file.
 
@@ -23273,6 +23304,12 @@ def run(
             targets.extend(psci_history_files)
         else:
             print("note: psci history not found, skipped", file=sys.stderr)
+    if only in (None, "nickel-history"):
+        nickel_history_files = list(iter_nickel_history_targets(home))
+        if nickel_history_files:
+            targets.extend(nickel_history_files)
+        else:
+            print("note: nickel history not found, skipped", file=sys.stderr)
     if only in (None, "bash-history"):
         bash_history_files = list(iter_bash_history_targets(home))
         if bash_history_files:
@@ -25289,6 +25326,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("ybsql-history")
     only_argument.choices.append("cryptol-history")
     only_argument.choices.append("psci-history")
+    only_argument.choices.append("nickel-history")
     only_argument.choices.append("bash-history")
     only_argument.choices.append("zsh-history")
     only_argument.choices.append("xonsh-history")
