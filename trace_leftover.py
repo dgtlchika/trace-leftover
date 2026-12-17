@@ -13330,6 +13330,33 @@ def iter_ash_history_targets(home: Path):
         yield candidate
 
 
+def iter_planck_history_targets(home: Path):
+    """Yield the Planck ClojureScript REPL history file.
+
+    Per the Planck documentation (planck-repl.org REPL
+    page and the Planck source planck-repl/planck,
+    planck-c/repl.c, verified 2026-12-17 via a raw file
+    fetch), the Planck REPL saves the line history --
+    the last 100 lines entered, including lines from
+    previous sessions -- in the .planck_history file
+    in the user's home directory (repl.c builds the
+    history path from $HOME plus ".planck_history").
+    Entered lines are stored as typed, so a connection
+    string with an embedded password or an API key
+    assignment typed at the Planck prompt leaves the
+    credential in plaintext there. No existing target
+    reached ~/.planck_history. A pre-implementation
+    probe confirmed the existing
+    database_connection_url and generic_assignment
+    patterns are the ones that fire on such lines, and
+    that ordinary ClojureScript does not fire. Only
+    the documented default home location is scanned.
+    """
+    candidate = home / ".planck_history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_bash_history_targets(home: Path):
     """Yield the Bash command history file.
 
@@ -22433,6 +22460,12 @@ def run(
             targets.extend(ash_history_files)
         else:
             print("note: ash history not found, skipped", file=sys.stderr)
+    if only in (None, "planck-history"):
+        planck_history_files = list(iter_planck_history_targets(home))
+        if planck_history_files:
+            targets.extend(planck_history_files)
+        else:
+            print("note: planck history not found, skipped", file=sys.stderr)
     if only in (None, "bash-history"):
         bash_history_files = list(iter_bash_history_targets(home))
         if bash_history_files:
@@ -24429,6 +24462,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("elvish-history")
     only_argument.choices.append("tcsh-history")
     only_argument.choices.append("ash-history")
+    only_argument.choices.append("planck-history")
     only_argument.choices.append("bash-history")
     only_argument.choices.append("zsh-history")
     only_argument.choices.append("xonsh-history")

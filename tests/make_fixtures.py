@@ -113,6 +113,8 @@ DUMMIES: dict[str, str] = {
     "tcsh_history_api_key": "Ta" * 20,
     "ash_history_uri_password": "Ah" * 20,
     "ash_history_api_key": "Ai" * 20,
+    "planck_history_uri_password": "Qp" * 20,
+    "planck_history_api_key": "Qk" * 20,
     "bash_history_uri_password": "Bh" * 20,
     "bash_history_api_key": "Ba" * 20,
     "zsh_history_uri_password": "Zh" * 20,
@@ -5372,6 +5374,24 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "ls\n",
         encoding="utf-8",
     )
+    # --- planck-history (planck-history):
+    # ~/.planck_history
+    # Per the Planck documentation and source
+    # (planck-c/repl.c), the Planck ClojureScript
+    # REPL saves the last 100 entered lines in
+    # ~/.planck_history, so a connection string or
+    # an API key assignment typed at the Planck
+    # prompt leaves the credential there.
+    (root / ".planck_history").write_text(
+        '(def dsn "postgres://appuser:'
+        + DUMMIES["planck_history_uri_password"]
+        + '@db.example.invalid:5432/app")\n'
+        'api_key = "'
+        + DUMMIES["planck_history_api_key"]
+        + '"\n'
+        "(+ 1 2)\n",
+        encoding="utf-8",
+    )
     # --- bash-history (bash-history):
     # ~/.bash_history
     # Per the GNU Bash Reference Manual, Bash keeps its
@@ -9968,6 +9988,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".history", "generic_assignment"),
     (".ash_history", "database_connection_url"),
     (".ash_history", "generic_assignment"),
+    (".planck_history", "database_connection_url"),
+    (".planck_history", "generic_assignment"),
     (".bash_history", "database_connection_url"),
     (".bash_history", "generic_assignment"),
     (".zsh_history", "database_connection_url"),
