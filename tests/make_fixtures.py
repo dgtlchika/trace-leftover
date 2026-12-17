@@ -751,6 +751,7 @@ DUMMIES: dict[str, str] = {
     "newrelic_api_key": "NRAK-" + "nR9dummykey" * 3,
     "gitlab_runner_token": "glrt-" + "gL9dummyToken" * 2,
     "docker_registry_auth": "a1B2c3D4" * 5,
+    "helm_repository_password": "Hp" * 20,
     "private_key_block": "-----BEGIN " + "OPENSSH" + " PRIVATE KEY-----",
 }
 
@@ -2187,6 +2188,31 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + "    }\n"
         + "  }\n"
         + "}\n",
+        encoding="utf-8",
+    )
+
+    # ~/.config/helm/repositories.yaml. Per the Helm
+    # source (pkg/repo/v1/chartrepo.go), chart repository
+    # entries carry username/password fields serialized
+    # into repositories.yaml, so `helm repo add
+    # --username/--password` leaves the password there in
+    # plaintext. A second entry without credentials (empty
+    # password) must not fire.
+    (helm_dir.parent / "repositories.yaml").write_text(
+        "apiVersion: \"\"\n"
+        "generated: \"2026-12-18T00:00:00Z\"\n"
+        "repositories:\n"
+        "- caFile: \"\"\n"
+        "  certFile: \"\"\n"
+        "  keyFile: \"\"\n"
+        "  name: private-charts\n"
+        "  password: " + DUMMIES["helm_repository_password"] + "\n"
+        "  url: https://charts.example.invalid\n"
+        "  username: appuser\n"
+        "- name: public-charts\n"
+        "  password: \"\"\n"
+        "  url: https://charts-public.example.invalid\n"
+        "  username: \"\"\n",
         encoding="utf-8",
     )
 
@@ -10209,6 +10235,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("rclone.conf", "generic_assignment"),
     ("rclone.conf", "google_oauth_access_token"),
     ("config.json", "docker_registry_auth"),
+    ("repositories.yaml", "helm_repository_password"),
+    ("repositories.yaml", "generic_assignment"),
     (".dockercfg", "docker_registry_auth"),
     (".bunfig.toml", "generic_assignment"),
     ("auth.json", "docker_registry_auth"),

@@ -6382,6 +6382,45 @@ def test_ts_node_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_helm_repositories() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        lines = (
+            "apiVersion: \"\"\n"
+            "repositories:\n"
+            "- name: private-charts\n"
+            "  password: " + DUMMIES["helm_repository_password"] + "\n"
+            "  url: https://charts.example.invalid\n"
+            "  username: appuser\n"
+            "- name: public-charts\n"
+            "  password: \"\"\n"
+            "  url: https://charts-public.example.invalid\n"
+        )
+        repo_file = home / ".config" / "helm" / "repositories.yaml"
+        repo_file.parent.mkdir(parents=True)
+        repo_file.write_text(lines, encoding="utf-8")
+        result = run_cli(home, "--only", "helm", "--json")
+        if result.returncode not in (0, 1):
+            check("--only helm accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        hr = [f for f in findings if f["pattern"] == "helm_repository_password"]
+        check("helm detects the repositories.yaml password (and not the empty one)",
+              result.returncode == 1 and len(hr) == 1
+              and {f["pattern"] for f in findings} == {"helm_repository_password", "generic_assignment"}
+              and all(Path(f["path"]).name == "repositories.yaml" for f in findings))
+        check("helm repositories.yaml values are masked",
+              DUMMIES["helm_repository_password"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        repo_file.rename(home / ".config" / "helm" / "repositories.yaml.broken")
+        broken = run_cli(home, "--only", "helm", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking helm repositories.yaml paths removes the expected pairs",
+              (before - after) == {("repositories.yaml", "helm_repository_password"), ("repositories.yaml", "generic_assignment")})
+        check("breaking helm repositories.yaml paths makes --only helm empty",
+              broken.returncode == 0 and not after)
+
+
 def test_ybsql_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -9716,6 +9755,7 @@ def main() -> int:
     test_gsql_history()
     test_ts_node_history()
     test_ybsql_history()
+    test_helm_repositories()
     test_bash_history()
     test_pnpm()
     test_yarn()
@@ -12300,9 +12340,9 @@ def main() -> int:
         proc_helm = run_cli(home, "--json", "--only", "helm")
         payload_helm = json.loads(proc_helm.stdout)
         check(
-            "--only helm scans only the helm registry config.json file",
+            "--only helm scans only the helm registry config.json and repositories.yaml files",
             all(
-                Path(f["path"]).name == "config.json"
+                Path(f["path"]).name in ("config.json", "repositories.yaml")
                 and "helm" in Path(f["path"]).parts
                 for f in payload_helm["findings"]
             )

@@ -6663,6 +6663,28 @@ def iter_clash_proxy_passwords(data: bytes):
                     yield match, match.lastindex
 
 
+HELM_REPOSITORY_PASSWORD = re.compile(
+    rb"""^[ \t]*password[ \t]*:[ \t]*(?:"((?:\\.|[^"\\\r\n])+)"|'((?:''|[^'\r\n])+)'|([^ \t\r\n#][^\r\n]*?))[ \t]*\r?$""",
+    re.MULTILINE,
+)
+
+
+def iter_helm_repository_passwords(data: bytes):
+    """Yield password values from Helm repository entries.
+
+    repositories.yaml entries are a flat YAML list of mappings
+    (name / url / username / password / ...), so a line-anchored
+    `password:` scalar is the credential. Empty and null values
+    (repositories added without credentials) are skipped.
+    """
+    for match in HELM_REPOSITORY_PASSWORD.finditer(data):
+        if not match.lastindex:
+            continue
+        value = match.group(match.lastindex).strip(b"\"'")
+        if value and value.lower() not in (b"null", b"~"):
+            yield match, match.lastindex
+
+
 KAFKACTL_LINE = re.compile(
     rb"""^( *)(?:"([^"\r\n]+)"|'([^'\r\n]+)'|([^:#\s][^:]*?)):[ \t]*(.*)$"""
 )
@@ -6872,6 +6894,9 @@ def scan_bytes(
         patterns.append(("netrc_password", iter_netrc_passwords(data), None))
     if path == ".config/clash/config.yaml":
         patterns.append(("clash_proxy_password", iter_clash_proxy_passwords(data), None))
+    if path in (".config/helm/repositories.yaml", "Library/helm/repositories.yaml",
+                "AppData/Roaming/helm/repositories.yaml"):
+        patterns.append(("helm_repository_password", iter_helm_repository_passwords(data), None))
     if kafkactl or path in (".config/kafkactl/config.yml", ".kafkactl/config.yml",
                            "AppData/Roaming/kafkactl/config.yml"):
         patterns.append(("kafkactl_credential", iter_kafkactl_credentials(data), None))
@@ -18028,7 +18053,25 @@ def iter_podman_targets(home: Path):
 
 
 def iter_helm_targets(home: Path):
-    """Yield the Helm registry config file under the home directory.
+    """Yield the Helm registry config and repository files.
+
+    The registry config is yielded first, then the chart
+    repository file (repositories.yaml) at the Helm config
+    directory on each platform (~/.config/helm on Linux,
+    ~/Library/helm on macOS, %APPDATA%\\helm on Windows).
+    Per the Helm source (helm/helm, pkg/repo/v1/chartrepo.go,
+    verified 2026-12-18 via the GitHub API), a chart repository
+    Entry carries Username and Password fields that are
+    serialized into repositories.yaml, and `helm repo add
+    --username/--password` therefore stores the chart
+    repository password in that file in plaintext (no
+    credential helper or encryption is applied to it). No
+    existing target reached that file (the registry config
+    below is a different file). The password value is caught
+    by the dedicated helm_repository_password iterator,
+    which scan_bytes applies only at the repositories.yaml
+    paths. No local Helm config existed on kohaku-01, so the
+    fixture layout is source-based.
 
     Per Helm's official CLI documentation (verified
     2026-12-10), the --registry-config flag defaults to
@@ -18053,6 +18096,13 @@ def iter_helm_targets(home: Path):
     candidate = home / ".config" / "helm" / "registry" / "config.json"
     if candidate.is_file():
         yield candidate
+    for candidate in (
+        home / ".config" / "helm" / "repositories.yaml",
+        home / "Library" / "helm" / "repositories.yaml",
+        home / "AppData" / "Roaming" / "helm" / "repositories.yaml",
+    ):
+        if candidate.is_file():
+            yield candidate
 
 
 def iter_ansible_targets(home: Path):
