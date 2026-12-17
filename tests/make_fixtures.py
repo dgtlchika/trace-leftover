@@ -119,6 +119,8 @@ DUMMIES: dict[str, str] = {
     "evcxr_history_api_key": "Ek" * 20,
     "abs_history_uri_password": "Ab" * 20,
     "abs_history_api_key": "Ak" * 20,
+    "coffee_history_uri_password": "Cb" * 20,
+    "coffee_history_api_key": "Ck" * 20,
     "bash_history_uri_password": "Bh" * 20,
     "bash_history_api_key": "Ba" * 20,
     "zsh_history_uri_password": "Zh" * 20,
@@ -5438,6 +5440,27 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         'echo("hello")\n',
         encoding="utf-8",
     )
+    # --- coffee-history (coffee-history):
+    # ~/.coffee_history. Per the CoffeeScript
+    # source (jashkenas/coffeescript,
+    # src/repl.coffee), the CoffeeScript REPL's
+    # default historyFile is
+    # path.join(XDG_CACHE_HOME or HOME,
+    # '.coffee_history') and addHistory appends
+    # every entered line to it, so with
+    # XDG_CACHE_HOME unset a connection string or
+    # an API key assignment typed at the coffee
+    # prompt leaves the credential there.
+    (root / ".coffee_history").write_text(
+        'dsn = "postgres://appuser:'
+        + DUMMIES["coffee_history_uri_password"]
+        + '@db.example.invalid:5432/app"\n'
+        'api_key = "'
+        + DUMMIES["coffee_history_api_key"]
+        + '"\n'
+        'console.log "hello"\n',
+        encoding="utf-8",
+    )
     # --- bash-history (bash-history):
     # ~/.bash_history
     # Per the GNU Bash Reference Manual, Bash keeps its
@@ -10022,6 +10045,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("history.txt", "generic_assignment"),
     (".abs_history", "database_connection_url"),
     (".abs_history", "generic_assignment"),
+    (".coffee_history", "database_connection_url"),
+    (".coffee_history", "generic_assignment"),
     ("shell_history.txt", "database_connection_url"),
     ("shell_history.txt", "generic_assignment"),
     (".lesshst", "database_connection_url"),

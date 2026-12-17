@@ -5864,6 +5864,42 @@ def test_abs_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_coffee_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        lines = (
+            'dsn = "postgres://appuser:'
+            + DUMMIES["coffee_history_uri_password"]
+            + '@db.example.invalid:5432/app"\n'
+            'api_key = "'
+            + DUMMIES["coffee_history_api_key"]
+            + '"\n'
+            'console.log "hello"\n'
+        )
+        hist = home / ".coffee_history"
+        hist.write_text(lines, encoding="utf-8")
+        result = run_cli(home, "--only", "coffee-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only coffee-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        du = [f for f in findings if f["pattern"] == "database_connection_url" and Path(f["path"]).name == ".coffee_history"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment" and Path(f["path"]).name == ".coffee_history"]
+        check("coffee-history detects the connection-string password and the API key assignment",
+              result.returncode == 1 and len(du) == 1 and len(ga) == 1)
+        check("coffee-history values are masked",
+              DUMMIES["coffee_history_uri_password"] not in result.stdout
+              and DUMMIES["coffee_history_api_key"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(home / ".coffee_history.broken")
+        broken = run_cli(home, "--only", "coffee-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking coffee-history path removes the expected pairs",
+              (before - after) == {(".coffee_history", "database_connection_url"), (".coffee_history", "generic_assignment")})
+        check("breaking coffee-history path makes --only coffee-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_bash_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -9146,6 +9182,7 @@ def main() -> int:
     test_planck_history()
     test_evcxr_history()
     test_abs_history()
+    test_coffee_history()
     test_bash_history()
     test_pnpm()
     test_yarn()
