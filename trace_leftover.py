@@ -14202,6 +14202,33 @@ def iter_cri_history_targets(home: Path):
         yield candidate
 
 
+def iter_lua_history_targets(home: Path):
+    """Yield the standalone Lua interpreter history file.
+
+    Per the Lua source (lua/lua, src/lua.c, verified
+    2026-12-18), the standalone interpreter defines
+    LUA_HISTORY as ~/.lua_history and, when built
+    with readline support (LUA_USE_READLINE, as in
+    the Debian/Ubuntu and Homebrew builds), loads
+    and saves the interactive history via readline
+    (lua_readline / lua_saveline). Input lines are
+    saved as entered, so a connection string with
+    an embedded password, or an API key assignment,
+    typed at the Lua prompt therefore leaves the
+    credential in plaintext in that file. No
+    existing target reached that path (verified by
+    grepping the file paths). A pre-implementation
+    probe confirmed the existing
+    database_connection_url and generic_assignment
+    patterns fire on such lines and that ordinary
+    Lua does not fire. Only the documented default
+    location is scanned.
+    """
+    candidate = home / ".lua_history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_bash_history_targets(home: Path):
     """Yield the Bash command history file.
 
@@ -23450,6 +23477,12 @@ def run(
             targets.extend(ybsql_history_files)
         else:
             print("note: ybsql history not found, skipped", file=sys.stderr)
+    if only in (None, "lua-history"):
+        lua_history_files = list(iter_lua_history_targets(home))
+        if lua_history_files:
+            targets.extend(lua_history_files)
+        else:
+            print("note: lua history not found, skipped", file=sys.stderr)
     if only in (None, "cryptol-history"):
         cryptol_history_files = list(iter_cryptol_history_targets(home))
         if cryptol_history_files:
@@ -25494,6 +25527,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("gsql-history")
     only_argument.choices.append("ts-node-history")
     only_argument.choices.append("ybsql-history")
+    only_argument.choices.append("lua-history")
     only_argument.choices.append("cryptol-history")
     only_argument.choices.append("psci-history")
     only_argument.choices.append("nickel-history")

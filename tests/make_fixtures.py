@@ -148,6 +148,8 @@ DUMMIES: dict[str, str] = {
     "ts_node_history_api_key": "Tk" * 20,
     "ybsql_history_uri_password": "Yb" * 20,
     "ybsql_history_api_key": "Yk" * 20,
+    "lua_history_uri_password": "Lp" * 20,
+    "lua_history_api_key": "Lk" * 20,
     "cryptol_history_uri_password": "Cp" * 20,
     "cryptol_history_api_key": "Ck" * 20,
     "psci_history_uri_password": "Ps" * 20,
@@ -6024,6 +6026,28 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + '";\n'
         "console.log('hello');\n",
         encoding="utf-8")
+    # --- lua-history (lua-history):
+    # ~/.lua_history (home directory).
+    # Per the Lua source (src/lua.c), the
+    # standalone interpreter defines
+    # LUA_HISTORY as ~/.lua_history and
+    # loads/saves it via readline when built
+    # with LUA_USE_READLINE, so a connection
+    # string or an API key assignment typed
+    # at the Lua prompt leaves the credential
+    # there. The (".lua_history", ...)
+    # EXPECTED pairs are added with this
+    # target because the file name is unique
+    # to Lua.
+    (root / ".lua_history").write_text(
+        'local dsn = "postgres://appuser:'
+        + DUMMIES["lua_history_uri_password"]
+        + '@db.example.invalid:5432/app"\n'
+        'api_key = "'
+        + DUMMIES["lua_history_api_key"]
+        + '"\n'
+        "print(1 + 2)\n",
+        encoding="utf-8")
     # --- bash-history (bash-history):
     # ~/.bash_history
     # Per the GNU Bash Reference Manual, Bash keeps its
@@ -10638,6 +10662,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".ts_node_repl_history", "generic_assignment"),
     (".ybsql_history", "database_connection_url"),
     (".ybsql_history", "generic_assignment"),
+    (".lua_history", "database_connection_url"),
+    (".lua_history", "generic_assignment"),
     (".cryptol_history", "database_connection_url"),
     (".cryptol_history", "generic_assignment"),
     ("psci_history", "database_connection_url"),
