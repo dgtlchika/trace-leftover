@@ -13768,6 +13768,42 @@ def iter_lumo_history_targets(home: Path):
         yield candidate
 
 
+def iter_viro_history_targets(home: Path):
+    """Yield the Viro REPL history file.
+
+    Per the Viro source (viro-lang/viro,
+    internal/repl/repl.go, verified 2026-12-17
+    via a raw fetch of the file), the REPL
+    package defines historyFileName as
+    ".viro_history" and historyEnvVar as
+    "VIRO_HISTORY_FILE", and resolveHistoryPath
+    builds the default history path in the
+    user's home directory, so the lines entered
+    at the Viro prompt are loaded from and
+    persisted back to ~/.viro_history (the
+    project documentation describes the file
+    as append-only, one line per command).
+    Entered lines are stored as typed, so a
+    connection string with an embedded
+    password, or an API key assignment in
+    Viro's set-word form, typed at the prompt
+    therefore leaves the credential in
+    plaintext in that file. No existing target
+    reached that path (verified by grepping
+    the file paths). A pre-implementation
+    probe confirmed the existing
+    database_connection_url and
+    generic_assignment patterns fire on such
+    lines and that ordinary Viro input does
+    not fire. Only the documented default
+    location is scanned (a VIRO_HISTORY_FILE
+    override moves it).
+    """
+    candidate = home / ".viro_history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_bash_history_targets(home: Path):
     """Yield the Bash command history file.
 
@@ -22949,6 +22985,12 @@ def run(
             targets.extend(lumo_history_files)
         else:
             print("note: lumo history not found, skipped", file=sys.stderr)
+    if only in (None, "viro-history"):
+        viro_history_files = list(iter_viro_history_targets(home))
+        if viro_history_files:
+            targets.extend(viro_history_files)
+        else:
+            print("note: viro history not found, skipped", file=sys.stderr)
     if only in (None, "bash-history"):
         bash_history_files = list(iter_bash_history_targets(home))
         if bash_history_files:
@@ -24958,6 +25000,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("inim-history")
     only_argument.choices.append("jjs-history")
     only_argument.choices.append("lumo-history")
+    only_argument.choices.append("viro-history")
     only_argument.choices.append("bash-history")
     only_argument.choices.append("zsh-history")
     only_argument.choices.append("xonsh-history")

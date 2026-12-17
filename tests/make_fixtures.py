@@ -138,6 +138,8 @@ DUMMIES: dict[str, str] = {
     "jjs_history_uri_password": "Js" * 20,
     "jjs_history_api_key": "Jk" * 20,
     "lumo_history_uri_password": "Lu" * 20,
+    "viro_history_uri_password": "Vi" * 20,
+    "viro_history_api_key": "Vk" * 20,
     "bash_history_uri_password": "Bh" * 20,
     "bash_history_api_key": "Ba" * 20,
     "zsh_history_uri_password": "Zh" * 20,
@@ -5682,6 +5684,29 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + '@db.example.invalid:5432/app")\n'
         "(println (+ 1 2))\n",
         encoding="utf-8")
+    # --- viro-history (viro-history):
+    # ~/.viro_history (home directory).
+    # Per the Viro source (viro-lang/viro,
+    # internal/repl/repl.go), the REPL
+    # defines historyFileName as
+    # ".viro_history" and resolveHistoryPath
+    # builds the default path in the home
+    # directory, so a connection string or
+    # an API key assignment typed at the
+    # Viro prompt leaves the credential
+    # there. The (".viro_history", ...)
+    # EXPECTED pairs are added with this
+    # target because the file name is
+    # unique to Viro.
+    (root / ".viro_history").write_text(
+        "dsn: postgres://appuser:"
+        + DUMMIES["viro_history_uri_password"]
+        + "@db.example.invalid:5432/app\n"
+        'api-key: "'
+        + DUMMIES["viro_history_api_key"]
+        + '"\n'
+        "print 1 + 2\n",
+        encoding="utf-8")
     # --- bash-history (bash-history):
     # ~/.bash_history
     # Per the GNU Bash Reference Manual, Bash keeps its
@@ -10283,6 +10308,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".jjs.history", "database_connection_url"),
     (".jjs.history", "generic_assignment"),
     (".lumo_history", "database_connection_url"),
+    (".viro_history", "database_connection_url"),
+    (".viro_history", "generic_assignment"),
     ("shell_history.txt", "database_connection_url"),
     ("shell_history.txt", "generic_assignment"),
     (".lesshst", "database_connection_url"),
