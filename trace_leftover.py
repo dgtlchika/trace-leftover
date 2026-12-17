@@ -13836,6 +13836,38 @@ def iter_qjs_history_targets(home: Path):
             yield candidate
 
 
+def iter_gsql_history_targets(home: Path):
+    """Yield the openGauss gsql history file.
+
+    Per the openGauss source (src/bin/psql/
+    input.cpp of the openGauss-server tree,
+    verified 2026-12-17 via gh api and gh
+    search code), gsql (the openGauss fork of
+    psql) defines PSQLHISTORY as
+    ".gsql_history", builds the history path
+    as $HOME + "/" + PSQLHISTORY, reads the
+    history at startup and persists it with
+    write_history(), so the lines entered at
+    the gsql prompt are stored as typed in
+    ~/.gsql_history. A connection string with
+    an embedded password, or an API key
+    assignment, typed at the gsql prompt
+    therefore leaves the credential in
+    plaintext in that file. No existing target
+    reached that path (verified by grepping
+    the file paths; the existing psql target
+    covers the upstream .psql_history only).
+    A pre-implementation probe confirmed the
+    existing database_connection_url and
+    generic_assignment patterns fire on such
+    lines and that ordinary SQL does not
+    fire.
+    """
+    candidate = home / ".gsql_history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_bash_history_targets(home: Path):
     """Yield the Bash command history file.
 
@@ -23029,6 +23061,12 @@ def run(
             targets.extend(qjs_history_files)
         else:
             print("note: qjs history not found, skipped", file=sys.stderr)
+    if only in (None, "gsql-history"):
+        gsql_history_files = list(iter_gsql_history_targets(home))
+        if gsql_history_files:
+            targets.extend(gsql_history_files)
+        else:
+            print("note: gsql history not found, skipped", file=sys.stderr)
     if only in (None, "bash-history"):
         bash_history_files = list(iter_bash_history_targets(home))
         if bash_history_files:
@@ -25040,6 +25078,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("lumo-history")
     only_argument.choices.append("viro-history")
     only_argument.choices.append("qjs-history")
+    only_argument.choices.append("gsql-history")
     only_argument.choices.append("bash-history")
     only_argument.choices.append("zsh-history")
     only_argument.choices.append("xonsh-history")
