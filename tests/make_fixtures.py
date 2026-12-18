@@ -477,6 +477,10 @@ DUMMIES: dict[str, str] = {
     "qbittorrent_password_hash": "A" * 22 + "==" + ":" + "B" * 86 + "==",
     "syncthing_api_key": "sY7k" * 8,
     "gftp_password": "gftp-dummy-pass-1234",
+    "yafc_bookmark_password": "Yb" * 10,
+    "yafc_url_password": "Yc" * 10,
+    "yafc_history_password": "Yd" * 10,
+    "yafc_history_api_key": "Ye" * 20,
     "ncftp_password": "Tm" * 12,
     "ncftp_history_url_password": "Np" * 20,
     "ncftp_history_api_key": "Nk" * 20,
@@ -7493,6 +7497,36 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "ls -l\n",
         encoding="utf-8")
 
+    # --- Yafc (yafc): ~/.yafc/bookmarks + ~/.yafc/history
+    # Per Yafc's source (sebastinas/yafc), the
+    # bookmarks file holds netrc-like autologin
+    # entries with plaintext passwords, and the
+    # history file saves input lines verbatim.
+    # The ("bookmarks", "fetchmail_password") /
+    # ("bookmarks", "mpop_password") /
+    # ("bookmarks", "msmtp_password") /
+    # ("bookmarks", "sitecopy_password") EXPECTED
+    # pairs are added with this target: all four
+    # keyword-anchored patterns fire on the
+    # bookmarks `password` line. The
+    # ("bookmarks", "lftp_password") and
+    # ("history", ...) pairs already exist.
+    yafc_dir = root / ".yafc"
+    yafc_dir.mkdir(parents=True, exist_ok=True)
+    (yafc_dir / "bookmarks").write_text(
+        "machine ftp.example.com\n"
+        "  login alice\n"
+        "  password " + DUMMIES["yafc_bookmark_password"] + "\n"
+        "machine ftp://bob:" + DUMMIES["yafc_url_password"] + "@ftp2.example.com\n"
+        "  login bob\n",
+        encoding="utf-8")
+    (yafc_dir / "history").write_text(
+        "open ftp://carol:" + DUMMIES["yafc_history_password"] + "@ftp3.example.com\n"
+        "api_key = " + DUMMIES["yafc_history_api_key"] + "\n"
+        "cd /pub\n"
+        "get file.tar.gz\n",
+        encoding="utf-8")
+
     # --- gftp (gftp): ~/.gftp/bookmarks
     # Per the gFTP Users Guide, each bookmark is an
     # INI-like section with hostname/username/password
@@ -11083,6 +11117,10 @@ EXPECTED: set[tuple[str, str]] = {
     ("aria2.conf", "generic_assignment"),
     ("bookmarks", "gftp_password"),
     ("bookmarks", "ncftp_password"),
+    ("bookmarks", "fetchmail_password"),
+    ("bookmarks", "mpop_password"),
+    ("bookmarks", "msmtp_password"),
+    ("bookmarks", "sitecopy_password"),
     ("history", "lftp_password"),
     ("quasselclient.conf", "quassel_password"),
     ("config.json", "jwt"),

@@ -6610,6 +6610,59 @@ def test_tugboat_config() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_yafc() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        yafc_dir = home / ".yafc"
+        yafc_dir.mkdir(parents=True)
+        bookmarks = yafc_dir / "bookmarks"
+        bookmarks.write_text(
+            "machine ftp.example.com\n"
+            "  login alice\n"
+            "  password " + DUMMIES["yafc_bookmark_password"] + "\n"
+            "machine ftp://bob:" + DUMMIES["yafc_url_password"] + "@ftp2.example.com\n"
+            "  login bob\n",
+            encoding="utf-8")
+        (yafc_dir / "history").write_text(
+            "open ftp://carol:" + DUMMIES["yafc_history_password"] + "@ftp3.example.com\n"
+            "api_key = " + DUMMIES["yafc_history_api_key"] + "\n"
+            "cd /pub\n"
+            "get file.tar.gz\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "yafc", "--json")
+        if result.returncode not in (0, 1):
+            check("--only yafc accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        pairs = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        check("yafc detects the bookmark password and history credentials",
+              result.returncode == 1
+              and ("bookmarks", "fetchmail_password") in pairs
+              and ("bookmarks", "lftp_password") in pairs
+              and ("history", "lftp_password") in pairs
+              and ("history", "generic_assignment") in pairs)
+        check("yafc values are masked",
+              DUMMIES["yafc_bookmark_password"] not in result.stdout
+              and DUMMIES["yafc_url_password"] not in result.stdout
+              and DUMMIES["yafc_history_password"] not in result.stdout
+              and DUMMIES["yafc_history_api_key"] not in result.stdout)
+        before = pairs
+        bookmarks.rename(yafc_dir / "bookmarks.broken")
+        broken = run_cli(home, "--only", "yafc", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking yafc bookmarks path removes the bookmark pairs",
+              (before - after) == {("bookmarks", "fetchmail_password"),
+                                   ("bookmarks", "lftp_password"),
+                                   ("bookmarks", "mpop_password"),
+                                   ("bookmarks", "msmtp_password"),
+                                   ("bookmarks", "sitecopy_password")})
+        yafc_dir.rename(home / ".yafc.broken")
+        empty = run_cli(home, "--only", "yafc", "--json")
+        check("breaking yafc path makes --only yafc empty",
+              empty.returncode == 0
+              and not json.loads(empty.stdout)["findings"])
+
+
 def test_talos_config() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -10421,6 +10474,7 @@ def main() -> int:
     test_regctl_config()
     test_talos_config()
     test_tugboat_config()
+    test_yafc()
     test_helm_repositories()
     test_bash_history()
     test_pnpm()
