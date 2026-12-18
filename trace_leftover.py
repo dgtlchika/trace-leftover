@@ -16741,6 +16741,49 @@ def iter_ncftp_targets(home: Path):
             yield candidate
 
 
+def iter_ncftp_history_targets(home: Path):
+    """Yield the NcFTP command history file.
+
+    Per the NcFTP source (NcFTP 3.2.7 via Debian
+    sources, ncftp/readln.c and ncftp/readln.h,
+    verified 2026-12-18), readln.h defines
+    kHistoryFileName as "history" on
+    non-Windows, and readln.c's LoadHistory /
+    SaveHistory resolve that name inside the
+    NcFTP per-user directory ($HOME/.ncftp, the
+    same directory whose bookmarks file the
+    existing ncftp target reads); SaveHistory's
+    own comment says it saves "the commands
+    they typed in a history file", and
+    AddHistory is called with each entered
+    line, so typed commands are persisted
+    verbatim to ~/.ncftp/history (chmod 0600
+    after saving). NcFTP accepts URLs of the
+    form ftp://user:password@host on its
+    `open` command (per the ncftp(1) man
+    page), so an open line typed in a session
+    leaves the FTP password in plaintext in
+    that file. No existing target reached
+    that path (the ncftp target reads
+    ~/.ncftp/bookmarks only; verified by
+    grepping the file paths). A
+    pre-implementation probe confirmed the
+    existing lftp_password pattern fires on
+    an 'open ftp://user:<pass>@host' line and
+    generic_assignment fires on an
+    'api_key = "..."' line at the
+    .ncftp/history path, while ordinary NcFTP
+    commands (open without a password, ls,
+    get) do not fire. Only the default
+    location above is scanned. No local NcFTP
+    history file existed on kohaku-01, so the
+    fixture layout is source-based.
+    """
+    candidate = home / ".ncftp" / "history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_gftp_targets(home: Path):
     """Yield the gFTP bookmarks files.
 
@@ -24197,6 +24240,12 @@ def run(
             targets.extend(ncftp_files)
         else:
             print("note: ncftp bookmarks file not found, skipped", file=sys.stderr)
+    if only in (None, "ncftp-history"):
+        ncftp_history_files = list(iter_ncftp_history_targets(home))
+        if ncftp_history_files:
+            targets.extend(ncftp_history_files)
+        else:
+            print("note: ncftp history not found, skipped", file=sys.stderr)
     if only in (None, "gftp"):
         gftp_files = list(iter_gftp_targets(home))
         if gftp_files:
@@ -25746,6 +25795,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("radare2-history")
     only_argument.choices.append("http-prompt-history")
     only_argument.choices.append("frida-history")
+    only_argument.choices.append("ncftp-history")
     only_argument.choices.append("murex-history")
     only_argument.choices.append("ysqlsh-history")
     only_argument.choices.append("lua-history")

@@ -6826,6 +6826,45 @@ def test_http_prompt_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_ncftp_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        body = (
+            'open ftp://ftpuser:'
+            + DUMMIES["ncftp_history_url_password"]
+            + '@ftp.example.invalid/pub\n'
+            'api_key = "'
+            + DUMMIES["ncftp_history_api_key"]
+            + '"\n'
+            'ls -l\n')
+        f = home / ".ncftp" / "history"
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(body, encoding="utf-8")
+        result = run_cli(home, "--only", "ncftp-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only ncftp-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        lp = [x for x in findings if x["pattern"] == "lftp_password"]
+        ga = [x for x in findings if x["pattern"] == "generic_assignment"]
+        check("ncftp-history detects the FTP URL password and the API key",
+              result.returncode == 1 and len(lp) == 1 and len(ga) == 1
+              and all(Path(x["path"]).name == "history" for x in findings))
+        check("ncftp-history values are masked",
+              DUMMIES["ncftp_history_url_password"] not in result.stdout
+              and DUMMIES["ncftp_history_api_key"] not in result.stdout)
+        before = {(Path(x["path"]).name, x["pattern"]) for x in findings}
+        f.rename(str(f) + ".broken")
+        broken = run_cli(home, "--only", "ncftp-history", "--json")
+        after = {(Path(x["path"]).name, x["pattern"]) for x in json.loads(broken.stdout)["findings"]}
+        check("breaking ncftp-history path removes the expected pairs",
+              (before - after) == {
+                  ("history", "lftp_password"),
+                  ("history", "generic_assignment")})
+        check("breaking ncftp-history path makes --only ncftp-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_frida_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -10284,6 +10323,7 @@ def main() -> int:
     test_ybsql_history()
     test_radare2_history()
     test_http_prompt_history()
+    test_ncftp_history()
     test_frida_history()
     test_murex_history()
     test_ysqlsh_history()

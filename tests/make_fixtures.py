@@ -473,6 +473,8 @@ DUMMIES: dict[str, str] = {
     "syncthing_api_key": "sY7k" * 8,
     "gftp_password": "gftp-dummy-pass-1234",
     "ncftp_password": "Tm" * 12,
+    "ncftp_history_url_password": "Np" * 20,
+    "ncftp_history_api_key": "Nk" * 20,
     "quassel_password": "Qu" * 12,
     "generic_prefixed_token": "K" * 24,
     "generic_api_token": "L" * 24,
@@ -7412,6 +7414,29 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- ncftp-history (ncftp-history):
+    # ~/.ncftp/history. Per the NcFTP source
+    # (ncftp/readln.c and readln.h),
+    # kHistoryFileName is "history" inside
+    # $HOME/.ncftp and SaveHistory persists
+    # the commands typed verbatim, so an
+    # `open ftp://user:pass@host` line typed
+    # in a session leaves the FTP password
+    # there. The ("history", "lftp_password")
+    # EXPECTED pair is added with this
+    # target; ("history",
+    # "generic_assignment") already exists
+    # via other history targets.
+    (ncftp_dir / "history").write_text(
+        "open ftp://ftpuser:"
+        + DUMMIES["ncftp_history_url_password"]
+        + "@ftp.example.invalid/pub\n"
+        'api_key = "'
+        + DUMMIES["ncftp_history_api_key"]
+        + '"\n'
+        "ls -l\n",
+        encoding="utf-8")
+
     # --- gftp (gftp): ~/.gftp/bookmarks
     # Per the gFTP Users Guide, each bookmark is an
     # INI-like section with hostname/username/password
@@ -11000,6 +11025,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("aria2.conf", "generic_assignment"),
     ("bookmarks", "gftp_password"),
     ("bookmarks", "ncftp_password"),
+    ("history", "lftp_password"),
     ("quasselclient.conf", "quassel_password"),
     ("config.json", "jwt"),
     (".ovh.conf", "ovh_application_secret"),
