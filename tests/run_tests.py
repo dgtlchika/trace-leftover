@@ -6787,6 +6787,45 @@ def test_radare2_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_http_prompt_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        body = (
+            '+Authorization: Bearer '
+            + DUMMIES["http_prompt_history_bearer"]
+            + '\n'
+            '+X-Api-Key:'
+            + DUMMIES["http_prompt_history_api_key"]
+            + '\n'
+            '+GET /users\n')
+        f = home / ".local" / "share" / "http-prompt" / "history"
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(body, encoding="utf-8")
+        result = run_cli(home, "--only", "http-prompt-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only http-prompt-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        bt = [x for x in findings if x["pattern"] == "bearer_token"]
+        ga = [x for x in findings if x["pattern"] == "generic_assignment"]
+        check("http-prompt-history detects the Bearer token and the API key",
+              result.returncode == 1 and len(bt) == 1 and len(ga) == 1
+              and all(Path(x["path"]).name == "history" for x in findings))
+        check("http-prompt-history values are masked",
+              DUMMIES["http_prompt_history_bearer"] not in result.stdout
+              and DUMMIES["http_prompt_history_api_key"] not in result.stdout)
+        before = {(Path(x["path"]).name, x["pattern"]) for x in findings}
+        f.rename(str(f) + ".broken")
+        broken = run_cli(home, "--only", "http-prompt-history", "--json")
+        after = {(Path(x["path"]).name, x["pattern"]) for x in json.loads(broken.stdout)["findings"]}
+        check("breaking http-prompt-history path removes the expected pairs",
+              (before - after) == {
+                  ("history", "bearer_token"),
+                  ("history", "generic_assignment")})
+        check("breaking http-prompt-history path makes --only http-prompt-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_frida_history() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -10244,6 +10283,7 @@ def main() -> int:
     test_ts_node_history()
     test_ybsql_history()
     test_radare2_history()
+    test_http_prompt_history()
     test_frida_history()
     test_murex_history()
     test_ysqlsh_history()

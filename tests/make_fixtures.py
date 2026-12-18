@@ -151,6 +151,8 @@ DUMMIES: dict[str, str] = {
     "radare2_history_bearer": "R2" * 20,
     "radare2_history_uri_password": "Rp" * 20,
     "radare2_history_api_key": "Rk" * 20,
+    "http_prompt_history_bearer": "Hp" * 20,
+    "http_prompt_history_api_key": "Hk" * 20,
     "frida_history_api_key": "Fk" * 20,
     "frida_history_uri_password": "Fu" * 20,
     "murex_history_api_key": "Mx" * 20,
@@ -6068,6 +6070,30 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + '"\n'
         "afl\n",
         encoding="utf-8")
+    # --- http-prompt-history (http-prompt-history):
+    # ~/.local/share/http-prompt/history.
+    # Per the http-prompt source, the
+    # prompt_toolkit FileHistory lives there and
+    # stores each entered string verbatim on
+    # '+'-prefixed lines, so a Bearer header or
+    # an API-key header typed at the prompt
+    # leaves the credential in plaintext there.
+    # (The ("history", ...) EXPECTED pairs are
+    # already covered by the other history
+    # targets that use the same file name.)
+    _http_prompt_lines = (
+        '+Authorization: Bearer '
+        + DUMMIES["http_prompt_history_bearer"]
+        + '\n'
+        '+X-Api-Key:'
+        + DUMMIES["http_prompt_history_api_key"]
+        + '\n'
+        '+GET /users\n'
+    )
+    _http_prompt_dir = root / ".local" / "share" / "http-prompt"
+    _http_prompt_dir.mkdir(parents=True, exist_ok=True)
+    (_http_prompt_dir / "history").write_text(
+        _http_prompt_lines, encoding="utf-8")
     # --- frida-history (frida-history):
     # ~/.local/state/frida/history (current) and
     # ~/.frida/history (legacy, pre-16.6).

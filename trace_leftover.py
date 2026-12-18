@@ -14239,6 +14239,46 @@ def iter_radare2_history_targets(home: Path):
             yield candidate
 
 
+def iter_http_prompt_history_targets(home: Path):
+    """Yield the HTTP Prompt history file.
+
+    Per the http-prompt source (httpie/http-prompt,
+    http_prompt/cli.py and http_prompt/xdg.py,
+    verified 2026-12-18 via raw fetches), cli.py
+    builds the prompt_toolkit history as
+    FileHistory(os.path.join(get_data_dir(),
+    'history')), and xdg.py's get_data_dir
+    resolves to $XDG_DATA_HOME/http-prompt or
+    ~/.local/share/http-prompt on non-Windows,
+    so the history file is
+    ~/.local/share/http-prompt/history.
+    prompt_toolkit FileHistory stores each
+    entered string on lines prefixed with '+',
+    verbatim. HTTP Prompt input is HTTPie-style:
+    headers are typed as 'Name:Value', environment
+    variables as 'name=value', and requests / cd
+    targets as URLs, so an Authorization Bearer
+    header or an API-key header typed in a session
+    leaves the credential in plaintext in that
+    file. No existing target reached that path
+    (verified by grepping the file paths). A
+    pre-implementation probe confirmed the
+    existing bearer_token pattern fires on a
+    '+Authorization: Bearer ...' line and
+    generic_assignment fires on '+X-Api-Key:...'
+    and '+api_key=...' lines at the history
+    basename, while ordinary request lines do
+    not fire. Only the default location above
+    is scanned; a custom XDG_DATA_HOME is out
+    of scope. No local HTTP Prompt history file
+    existed on kohaku-01, so the fixture layout
+    is source-based.
+    """
+    candidate = home / ".local" / "share" / "http-prompt" / "history"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_frida_history_targets(home: Path):
     """Yield the Frida REPL history files.
 
@@ -23629,6 +23669,12 @@ def run(
             targets.extend(radare2_history_files)
         else:
             print("note: radare2 history not found, skipped", file=sys.stderr)
+    if only in (None, "http-prompt-history"):
+        http_prompt_history_files = list(iter_http_prompt_history_targets(home))
+        if http_prompt_history_files:
+            targets.extend(http_prompt_history_files)
+        else:
+            print("note: http-prompt history not found, skipped", file=sys.stderr)
     if only in (None, "frida-history"):
         frida_history_files = list(iter_frida_history_targets(home))
         if frida_history_files:
@@ -25698,6 +25744,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("ts-node-history")
     only_argument.choices.append("ybsql-history")
     only_argument.choices.append("radare2-history")
+    only_argument.choices.append("http-prompt-history")
     only_argument.choices.append("frida-history")
     only_argument.choices.append("murex-history")
     only_argument.choices.append("ysqlsh-history")
