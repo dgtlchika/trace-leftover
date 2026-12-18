@@ -177,6 +177,7 @@ DUMMIES: dict[str, str] = {
     "talos_crt": "Qc" * 120,
     "talos_key": "Tk" * 120,
     "talos_basic_password": "Tp" * 20,
+    "tugboat_access_token": "Tt" * 20,
     "fennel_history_uri_password": "Fp" * 20,
     "fennel_history_openai_key": "sk-" + "E" * 48,
     "cri_history_uri_password": "Cp" * 20,
@@ -1801,6 +1802,28 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "      basic:\n"
         "        username: talosuser\n"
         "        password: " + DUMMIES["talos_basic_password"] + "\n",
+        encoding="utf-8")
+
+    # --- Tugboat (DigitalOcean CLI): ~/.tugboat
+    # Per the Tugboat README (petems/tugboat),
+    # `tugboat authorize` writes the
+    # DigitalOcean access_token in plaintext
+    # YAML into ~/.tugboat. The
+    # (".tugboat", "generic_assignment")
+    # EXPECTED pair is added with this target
+    # because the file name is unique to it.
+    (root / ".tugboat").write_text(
+        "---\n"
+        "authentication:\n"
+        "access_token: " + DUMMIES["tugboat_access_token"] + "\n"
+        "ssh:\n"
+        "  ssh_user: root\n"
+        "  ssh_key_path: \"~/.ssh/id_rsa\"\n"
+        "  ssh_port: '22'\n"
+        "defaults:\n"
+        "  region: nyc2\n"
+        "  image: ubuntu-14-04-x64\n"
+        "  size: 512mb\n",
         encoding="utf-8")
 
     # --- Alibaba Cloud CLI (aliyun): ~/.aliyun/config.json
@@ -10403,6 +10426,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.yaml", "generic_assignment"),
     ("credentials.json", "generic_assignment"),
     ("config.yaml", "digitalocean_token"),
+    (".tugboat", "generic_assignment"),
     ("credentials.tfrc.json", "openai_api_key"),
     (".terraformrc", "hashicorp_tf_api_token"),
     ("credentials", "openai_api_key"),

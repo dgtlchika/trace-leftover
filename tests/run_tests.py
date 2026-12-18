@@ -6571,6 +6571,45 @@ def test_nickel_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_tugboat_config() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        body = (
+            "---\n"
+            "authentication:\n"
+            "access_token: " + DUMMIES["tugboat_access_token"] + "\n"
+            "ssh:\n"
+            "  ssh_user: root\n"
+            "  ssh_key_path: \"~/.ssh/id_rsa\"\n"
+            "  ssh_port: '22'\n"
+            "defaults:\n"
+            "  region: nyc2\n"
+            "  image: ubuntu-14-04-x64\n"
+            "  size: 512mb\n"
+        )
+        cfg = home / ".tugboat"
+        cfg.write_text(body, encoding="utf-8")
+        result = run_cli(home, "--only", "tugboat", "--json")
+        if result.returncode not in (0, 1):
+            check("--only tugboat accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("tugboat detects the plaintext access token",
+              result.returncode == 1 and len(ga) == 1 and ga[0]["count"] == 1
+              and all(Path(f["path"]).name == ".tugboat" for f in findings))
+        check("tugboat values are masked",
+              DUMMIES["tugboat_access_token"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        cfg.rename(home / ".tugboat.broken")
+        broken = run_cli(home, "--only", "tugboat", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking tugboat path removes the expected pair",
+              (before - after) == {(".tugboat", "generic_assignment")})
+        check("breaking tugboat path makes --only tugboat empty",
+              broken.returncode == 0 and not after)
+
+
 def test_talos_config() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -10381,6 +10420,7 @@ def main() -> int:
     test_spin_config()
     test_regctl_config()
     test_talos_config()
+    test_tugboat_config()
     test_helm_repositories()
     test_bash_history()
     test_pnpm()
