@@ -16968,6 +16968,36 @@ def iter_w3m_targets(home: Path):
         yield candidate
 
 
+def iter_visidata_history_targets(home: Path):
+    """Yield the VisiData input history file.
+
+    Per VisiData's official documentation
+    (visidata.org/docs/plugins, "Other storage
+    locations", verified 2026-12-18), the data
+    directory holds the input history in
+    input_history.jsonl, defaulting to
+    ~/.local/share/visidata on Linux (or
+    $XDG_DATA_HOME/visidata). VisiData records
+    the text entered at its prompts (expressions,
+    commands and other input) there, so a
+    connection string with an embedded password,
+    or an API key assignment, entered as input
+    leaves the credential in plaintext in that
+    file. No existing target reached that path
+    (verified by grepping the file paths). A
+    pre-implementation probe confirmed the
+    existing database_connection_url and
+    generic_assignment patterns fire on such
+    lines and that ordinary VisiData input does
+    not fire. Only the documented default Linux
+    location is scanned; an XDG_DATA_HOME
+    override is out of scope.
+    """
+    candidate = home / ".local" / "share" / "visidata" / "input_history.jsonl"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_aria2_targets(home: Path):
     """Yield the aria2 configuration files.
 
@@ -24459,6 +24489,12 @@ def run(
             targets.extend(w3m_files)
         else:
             print("note: w3m passwd file not found, skipped", file=sys.stderr)
+    if only in (None, "visidata-history"):
+        visidata_history_files = list(iter_visidata_history_targets(home))
+        if visidata_history_files:
+            targets.extend(visidata_history_files)
+        else:
+            print("note: visidata history not found, skipped", file=sys.stderr)
     if only in (None, "aria2"):
         aria2_files = list(iter_aria2_targets(home))
         if aria2_files:
@@ -26016,6 +26052,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("psci-history")
     only_argument.choices.append("nickel-history")
     only_argument.choices.append("fennel-history")
+    only_argument.choices.append("visidata-history")
     only_argument.choices.append("cri-history")
     only_argument.choices.append("bash-history")
     only_argument.choices.append("zsh-history")

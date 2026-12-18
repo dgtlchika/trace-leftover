@@ -484,6 +484,8 @@ DUMMIES: dict[str, str] = {
     "weex_password": "Wb" * 10,
     "weex_dir_password": "Wc" * 10,
     "w3m_password": "Wm" * 10,
+    "visidata_history_uri_password": "Vp" * 20,
+    "visidata_history_api_key": "Vk" * 20,
     "ncftp_password": "Tm" * 12,
     "ncftp_history_url_password": "Np" * 20,
     "ncftp_history_api_key": "Nk" * 20,
@@ -7566,6 +7568,28 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "passwd " + DUMMIES["w3m_password"] + "\n",
         encoding="utf-8")
 
+    # --- visidata-history (visidata-history):
+    # ~/.local/share/visidata/input_history.jsonl
+    # Per VisiData's official documentation, the
+    # data directory holds the input history in
+    # input_history.jsonl, so a connection string
+    # or an API key assignment entered as VisiData
+    # input leaves the credential there. The
+    # ("input_history.jsonl", ...) EXPECTED pairs
+    # are added with this target because the file
+    # name is unique to VisiData.
+    visidata_dir = root / ".local" / "share" / "visidata"
+    visidata_dir.mkdir(parents=True, exist_ok=True)
+    (visidata_dir / "input_history.jsonl").write_text(
+        '"postgres://appuser:'
+        + DUMMIES["visidata_history_uri_password"]
+        + '@db.example.invalid:5432/app"\n'
+        'api_key = "'
+        + DUMMIES["visidata_history_api_key"]
+        + '"\n'
+        "sum(col('amount'))\n",
+        encoding="utf-8")
+
     # --- gftp (gftp): ~/.gftp/bookmarks
     # Per the gFTP Users Guide, each bookmark is an
     # INI-like section with hostname/username/password
@@ -11159,6 +11183,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".weexrc", "generic_assignment"),
     ("weexrc", "generic_assignment"),
     ("passwd", "w3m_password"),
+    ("input_history.jsonl", "database_connection_url"),
+    ("input_history.jsonl", "generic_assignment"),
     ("bookmarks", "fetchmail_password"),
     ("bookmarks", "mpop_password"),
     ("bookmarks", "msmtp_password"),

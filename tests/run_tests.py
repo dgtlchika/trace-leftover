@@ -6738,6 +6738,44 @@ def test_w3m() -> None:
               and not json.loads(empty.stdout)["findings"])
 
 
+def test_visidata_history() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        visidata_dir = home / ".local" / "share" / "visidata"
+        visidata_dir.mkdir(parents=True)
+        hist = visidata_dir / "input_history.jsonl"
+        hist.write_text(
+            '"postgres://appuser:'
+            + DUMMIES["visidata_history_uri_password"]
+            + '@db.example.invalid:5432/app"\n'
+            'api_key = "'
+            + DUMMIES["visidata_history_api_key"]
+            + '"\n'
+            "sum(col('amount'))\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "visidata-history", "--json")
+        if result.returncode not in (0, 1):
+            check("--only visidata-history accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        du = [f for f in findings if f["pattern"] == "database_connection_url"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("visidata-history detects the connection-string password and the API key assignment",
+              result.returncode == 1 and len(du) == 1 and len(ga) == 1
+              and all(Path(f["path"]).name == "input_history.jsonl" for f in findings))
+        check("visidata-history values are masked",
+              DUMMIES["visidata_history_uri_password"] not in result.stdout
+              and DUMMIES["visidata_history_api_key"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        hist.rename(visidata_dir / "input_history.jsonl.broken")
+        broken = run_cli(home, "--only", "visidata-history", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking visidata-history paths removes the expected pairs",
+              (before - after) == {("input_history.jsonl", "database_connection_url"), ("input_history.jsonl", "generic_assignment")})
+        check("breaking visidata-history paths makes --only visidata-history empty",
+              broken.returncode == 0 and not after)
+
+
 def test_talos_config() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -10552,6 +10590,7 @@ def main() -> int:
     test_yafc()
     test_weex()
     test_w3m()
+    test_visidata_history()
     test_helm_repositories()
     test_bash_history()
     test_pnpm()
