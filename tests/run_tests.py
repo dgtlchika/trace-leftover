@@ -6708,6 +6708,36 @@ def test_weex() -> None:
               and not json.loads(empty.stdout)["findings"])
 
 
+def test_w3m() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        w3m_dir = home / ".w3m"
+        w3m_dir.mkdir(parents=True)
+        passwd = w3m_dir / "passwd"
+        passwd.write_text(
+            "machine example.com\n"
+            "port 443\n"
+            "login alice\n"
+            "passwd " + DUMMIES["w3m_password"] + "\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "w3m", "--json")
+        if result.returncode not in (0, 1):
+            check("--only w3m accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        pairs = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        check("w3m detects the password in the passwd file",
+              result.returncode == 1
+              and ("passwd", "w3m_password") in pairs)
+        check("w3m values are masked",
+              DUMMIES["w3m_password"] not in result.stdout)
+        passwd.rename(w3m_dir / "passwd.broken")
+        empty = run_cli(home, "--only", "w3m", "--json")
+        check("breaking w3m path makes --only w3m empty",
+              empty.returncode == 0
+              and not json.loads(empty.stdout)["findings"])
+
+
 def test_talos_config() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -10521,6 +10551,7 @@ def main() -> int:
     test_tugboat_config()
     test_yafc()
     test_weex()
+    test_w3m()
     test_helm_repositories()
     test_bash_history()
     test_pnpm()

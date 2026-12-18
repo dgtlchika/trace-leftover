@@ -483,6 +483,7 @@ DUMMIES: dict[str, str] = {
     "yafc_history_api_key": "Ye" * 20,
     "weex_password": "Wb" * 10,
     "weex_dir_password": "Wc" * 10,
+    "w3m_password": "Wm" * 10,
     "ncftp_password": "Tm" * 12,
     "ncftp_history_url_password": "Np" * 20,
     "ncftp_history_api_key": "Nk" * 20,
@@ -7550,6 +7551,21 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "Password = " + DUMMIES["weex_dir_password"] + "\n",
         encoding="utf-8")
 
+    # --- w3m (w3m): ~/.w3m/passwd
+    # Per w3m doc/README.passwd, the passwd file holds
+    # HTTP/proxy authentication passwords as
+    # `passwd <value>` keyword lines.
+    w3m_dir = root / ".w3m"
+    w3m_dir.mkdir(parents=True, exist_ok=True)
+    (w3m_dir / "passwd").write_text(
+        "machine example.com\n"
+        "port 443\n"
+        "path /private\n"
+        "realm Members\n"
+        "login alice\n"
+        "passwd " + DUMMIES["w3m_password"] + "\n",
+        encoding="utf-8")
+
     # --- gftp (gftp): ~/.gftp/bookmarks
     # Per the gFTP Users Guide, each bookmark is an
     # INI-like section with hostname/username/password
@@ -11142,6 +11158,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("bookmarks", "ncftp_password"),
     (".weexrc", "generic_assignment"),
     ("weexrc", "generic_assignment"),
+    ("passwd", "w3m_password"),
     ("bookmarks", "fetchmail_password"),
     ("bookmarks", "mpop_password"),
     ("bookmarks", "msmtp_password"),
