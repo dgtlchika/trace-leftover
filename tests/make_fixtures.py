@@ -481,6 +481,8 @@ DUMMIES: dict[str, str] = {
     "yafc_url_password": "Yc" * 10,
     "yafc_history_password": "Yd" * 10,
     "yafc_history_api_key": "Ye" * 20,
+    "weex_password": "Wb" * 10,
+    "weex_dir_password": "Wc" * 10,
     "ncftp_password": "Tm" * 12,
     "ncftp_history_url_password": "Np" * 20,
     "ncftp_history_api_key": "Nk" * 20,
@@ -7527,6 +7529,27 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "get file.tar.gz\n",
         encoding="utf-8")
 
+    # --- weex (weex): ~/.weexrc + ~/.weex/weexrc
+    # Per the weex(1) man page, the config file is
+    # ~/.weexrc or ~/.weex/weexrc and its Password
+    # parameter is a plaintext password.
+    (root / ".weexrc").write_text(
+        "[site1]\n"
+        "HostName = ftp.example.com\n"
+        "LoginName = alice\n"
+        "Password = " + DUMMIES["weex_password"] + "\n"
+        "SrcDir = /home/alice/site\n"
+        "DestDir = /\n",
+        encoding="utf-8")
+    weex_dir = root / ".weex"
+    weex_dir.mkdir(parents=True, exist_ok=True)
+    (weex_dir / "weexrc").write_text(
+        "[site2]\n"
+        "HostName = ftp2.example.com\n"
+        "LoginName = bob\n"
+        "Password = " + DUMMIES["weex_dir_password"] + "\n",
+        encoding="utf-8")
+
     # --- gftp (gftp): ~/.gftp/bookmarks
     # Per the gFTP Users Guide, each bookmark is an
     # INI-like section with hostname/username/password
@@ -11117,6 +11140,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("aria2.conf", "generic_assignment"),
     ("bookmarks", "gftp_password"),
     ("bookmarks", "ncftp_password"),
+    (".weexrc", "generic_assignment"),
+    ("weexrc", "generic_assignment"),
     ("bookmarks", "fetchmail_password"),
     ("bookmarks", "mpop_password"),
     ("bookmarks", "msmtp_password"),

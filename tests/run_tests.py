@@ -6663,6 +6663,51 @@ def test_yafc() -> None:
               and not json.loads(empty.stdout)["findings"])
 
 
+def test_weex() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        dotfile = home / ".weexrc"
+        dotfile.write_text(
+            "[site1]\n"
+            "HostName = ftp.example.com\n"
+            "LoginName = alice\n"
+            "Password = " + DUMMIES["weex_password"] + "\n"
+            "SrcDir = /home/alice/site\n",
+            encoding="utf-8")
+        weex_dir = home / ".weex"
+        weex_dir.mkdir(parents=True)
+        (weex_dir / "weexrc").write_text(
+            "[site2]\n"
+            "HostName = ftp2.example.com\n"
+            "LoginName = bob\n"
+            "Password = " + DUMMIES["weex_dir_password"] + "\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "weex", "--json")
+        if result.returncode not in (0, 1):
+            check("--only weex accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        pairs = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        check("weex detects the passwords in both config locations",
+              result.returncode == 1
+              and (".weexrc", "generic_assignment") in pairs
+              and ("weexrc", "generic_assignment") in pairs)
+        check("weex values are masked",
+              DUMMIES["weex_password"] not in result.stdout
+              and DUMMIES["weex_dir_password"] not in result.stdout)
+        before = pairs
+        dotfile.rename(home / ".weexrc.broken")
+        broken = run_cli(home, "--only", "weex", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking weex dotfile path removes its pair",
+              (before - after) == {(".weexrc", "generic_assignment")})
+        weex_dir.rename(home / ".weex.broken")
+        empty = run_cli(home, "--only", "weex", "--json")
+        check("breaking weex paths makes --only weex empty",
+              empty.returncode == 0
+              and not json.loads(empty.stdout)["findings"])
+
+
 def test_talos_config() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -10475,6 +10520,7 @@ def main() -> int:
     test_talos_config()
     test_tugboat_config()
     test_yafc()
+    test_weex()
     test_helm_repositories()
     test_bash_history()
     test_pnpm()
