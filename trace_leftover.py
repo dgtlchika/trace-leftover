@@ -3936,6 +3936,26 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Talos (talosctl) stores each context's client
+        # credentials in its config file as base64 YAML
+        # fields: ca / crt / key, where key is the
+        # base64 encoding of the client's PEM private
+        # key (siderolabs/talos, pkg/machinery/client/
+        # config/config.go, verified 2026-12-18). The
+        # field name "key" alone is not a secret-bearing
+        # component for generic_assignment and a bare
+        # long base64 value matches no pattern (confirmed
+        # by a pre-implementation probe: a full
+        # ca / crt / key sample fired nothing), so this
+        # pattern is anchored to the config shape
+        # instead: a "key:" line whose value is a long
+        # base64 string; the scan_bytes path guard
+        # restricts it to the talos config location.
+        "talos_client_key",
+        re.compile(rb"(?m)^[ \t]*key:[ \t]*([A-Za-z0-9+/]{40,}={0,2})[ \t]*\r?$"),
+        1,
+    ),
+    (
         # Civo CLI (~/.civo.json) stores API keys in an "apikeys"
         # map of key-name -> key in plaintext JSON (the CLI's
         # config package, verified 2026-12-11). The entry names
@@ -6984,6 +7004,8 @@ def scan_bytes(
             continue
         if name == "regctl_registry_password" and path not in (".regctl/config.json", ".config/regctl/config.json", "Library/Application Support/regctl/config.json", "AppData/Roaming/regctl/config.json"):
             continue
+        if name == "talos_client_key" and path != ".talos/config":
+            continue
         if name == "snowsql_password" and path != ".snowsql/config":
             continue
         if name == "snowsql_user_password" and path != ".snowsql/history":
@@ -7928,6 +7950,40 @@ def iter_regctl_targets(home: Path):
     ):
         if candidate.is_file():
             yield candidate
+
+
+def iter_talos_targets(home: Path):
+    """Yield the Talos (talosctl) config file.
+
+    Per the Talos source (siderolabs/talos,
+    pkg/machinery/client/config/path.go and
+    config.go, pkg/machinery/constants/constants.go,
+    verified 2026-12-18), GetTalosDirectory returns
+    $TALOS_HOME or ~/.talos (TalosDir = ".talos") and
+    the default client config path is
+    <talosdir>/config (TalosconfigFilename =
+    "config", overridable via $TALOSCONFIG); each
+    context in that YAML file holds ca / crt / key
+    as base64 strings, where key is the base64
+    encoding of the client's PEM private key
+    (NewConfig sets Key = base64(client.Key)), plus
+    an optional auth.basic username / password pair
+    in plaintext. No existing target reached
+    ~/.talos/config (verified by grepping the file
+    paths). A pre-implementation probe confirmed
+    the ca / crt / key lines fire no existing
+    pattern (the key is caught only by the
+    dedicated talos_client_key pattern, path-guarded
+    to this location), the basic password line
+    fires the existing generic_assignment pattern,
+    and ordinary lines (context name, endpoints,
+    nodes) do not fire. Only the source-defined
+    default location is scanned (a $TALOSCONFIG or
+    $TALOS_HOME override moves it).
+    """
+    candidate = home / ".talos" / "config"
+    if candidate.is_file():
+        yield candidate
 
 
 def iter_ionosctl_targets(home: Path):
@@ -22193,6 +22249,12 @@ def run(
             targets.extend(regctl_files)
         else:
             print("note: regctl config not found, skipped", file=sys.stderr)
+    if only in (None, "talos"):
+        talos_files = list(iter_talos_targets(home))
+        if talos_files:
+            targets.extend(talos_files)
+        else:
+            print("note: talos config not found, skipped", file=sys.stderr)
     if only in (None, "ionosctl"):
         ionosctl_files = list(iter_ionosctl_targets(home))
         if ionosctl_files:
@@ -25635,7 +25697,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     only_argument = parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "cloudmonkey", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "ionosctl", "stackit", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pnpm", "yarn", "hexpm", "leiningen", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "ivy-credentials", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "spin", "regctl", "ansible", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "aerc", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr", "readarr", "mylar3", "whisparr", "lazylibrarian", "headphones", "sickchill", "couchpotato", "medusa", "plex", "navidrome", "nzbhydra", "autobrr", "notifiarr", "glances", "komga", "listenarr", "jellyseerr", "kavita", "overseerr", "gallerydl", "authinfo", "newsboat", "himalaya", "signal", "borgmatic", "bitcoin", "akamai"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "cloudmonkey", "doctl", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "ionosctl", "stackit", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pnpm", "yarn", "hexpm", "leiningen", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "ivy-credentials", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "spin", "regctl", "talos", "ansible", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "aerc", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr", "readarr", "mylar3", "whisparr", "lazylibrarian", "headphones", "sickchill", "couchpotato", "medusa", "plex", "navidrome", "nzbhydra", "autobrr", "notifiarr", "glances", "komga", "listenarr", "jellyseerr", "kavita", "overseerr", "gallerydl", "authinfo", "newsboat", "himalaya", "signal", "borgmatic", "bitcoin", "akamai"],
         default=None,
         help="Scan only one agent's records.",
     )

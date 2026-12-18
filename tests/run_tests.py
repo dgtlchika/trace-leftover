@@ -6571,6 +6571,51 @@ def test_nickel_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_talos_config() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        body = (
+            "context: mycluster\n"
+            "contexts:\n"
+            "  mycluster:\n"
+            "    endpoints:\n"
+            "    - 192.0.2.10\n"
+            "    ca: " + DUMMIES["talos_ca"] + "\n"
+            "    crt: " + DUMMIES["talos_crt"] + "\n"
+            "    key: " + DUMMIES["talos_key"] + "\n"
+            "    auth:\n"
+            "      basic:\n"
+            "        username: talosuser\n"
+            "        password: " + DUMMIES["talos_basic_password"] + "\n"
+        )
+        talos_dir = home / ".talos"
+        talos_dir.mkdir(parents=True)
+        cfg = talos_dir / "config"
+        cfg.write_text(body, encoding="utf-8")
+        result = run_cli(home, "--only", "talos", "--json")
+        if result.returncode not in (0, 1):
+            check("--only talos accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        tk = [f for f in findings if f["pattern"] == "talos_client_key"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("talos detects the client key and the basic password",
+              result.returncode == 1 and len(tk) == 1 and tk[0]["count"] == 1
+              and len(ga) == 1 and ga[0]["count"] == 1
+              and all(Path(f["path"]).name == "config" for f in findings))
+        check("talos values are masked",
+              DUMMIES["talos_key"] not in result.stdout
+              and DUMMIES["talos_basic_password"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        cfg.rename(talos_dir / "config.broken")
+        broken = run_cli(home, "--only", "talos", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking talos path removes the expected pairs",
+              (before - after) == {("config", "talos_client_key"), ("config", "generic_assignment")})
+        check("breaking talos path makes --only talos empty",
+              broken.returncode == 0 and not after)
+
+
 def test_regctl_config() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -10335,6 +10380,7 @@ def main() -> int:
     test_cri_history()
     test_spin_config()
     test_regctl_config()
+    test_talos_config()
     test_helm_repositories()
     test_bash_history()
     test_pnpm()

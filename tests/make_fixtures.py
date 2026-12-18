@@ -173,6 +173,10 @@ DUMMIES: dict[str, str] = {
     "spin_iap_secret": "Si" * 20,
     "regctl_pass": "Rp" * 20,
     "regctl_token": "Rt" * 20,
+    "talos_ca": "Qa" * 120,
+    "talos_crt": "Qc" * 120,
+    "talos_key": "Tk" * 120,
+    "talos_basic_password": "Tp" * 20,
     "fennel_history_uri_password": "Fp" * 20,
     "fennel_history_openai_key": "sk-" + "E" * 48,
     "cri_history_uri_password": "Cp" * 20,
@@ -1768,6 +1772,35 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         '    }\n'
         '  }\n'
         '}\n',
+        encoding="utf-8")
+
+    # --- Talos (talos):
+    # ~/.talos/config
+    # Per the Talos source
+    # (pkg/machinery/client/config), each
+    # context holds ca / crt / key as base64
+    # (key is the client private key) plus an
+    # optional plaintext basic password. The
+    # ("config", "generic_assignment")
+    # EXPECTED pair already exists from other
+    # targets; the ("config",
+    # "talos_client_key") pair is added with
+    # this target because that pattern is
+    # path-guarded to ~/.talos/config.
+    (root / ".talos").mkdir(parents=True, exist_ok=True)
+    (root / ".talos" / "config").write_text(
+        "context: mycluster\n"
+        "contexts:\n"
+        "  mycluster:\n"
+        "    endpoints:\n"
+        "    - 192.0.2.10\n"
+        "    ca: " + DUMMIES["talos_ca"] + "\n"
+        "    crt: " + DUMMIES["talos_crt"] + "\n"
+        "    key: " + DUMMIES["talos_key"] + "\n"
+        "    auth:\n"
+        "      basic:\n"
+        "        username: talosuser\n"
+        "        password: " + DUMMIES["talos_basic_password"] + "\n",
         encoding="utf-8")
 
     # --- Alibaba Cloud CLI (aliyun): ~/.aliyun/config.json
@@ -10526,6 +10559,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("database.db", "openai_api_key"),
     ("config", "openai_api_key"),
     ("config", "generic_assignment"),
+    ("config", "talos_client_key"),
     ("config", "jwt"),
     (".pg_service.conf", "pgservice_password"),
     (".pgpass", "pgpass_password"),
