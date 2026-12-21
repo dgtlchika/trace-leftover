@@ -5239,7 +5239,7 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         # line shape and exclude shell-expansion markers.
         "neomutt_pass",
         re.compile(
-            rb"(?im)^[ \t]*set[ \t]+(?:imap|pop|smtp)_pass[ \t]*=[ \t]*(['\"])([^'\"`$]{8,})\1[ \t]*(?:#.*)?$"
+            rb"(?im)^[ \t]*set[ \t]+(?:imap|pop|smtp)_pass[ \t]*=[ \t]*(['\"])([^'\"`$]{8,})\1[ \t]*(?:#.*)?\r?$"
         ),
         2,
     ),
@@ -5798,7 +5798,7 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         # iter_signal_targets).
         "signal_db_key",
         re.compile(
-            rb'(?m)^[ \t]*"key"[ \t]*:[ \t]*"([0-9a-fA-F]{64})"[ \t]*,?[ \t]*$'
+            rb'(?m)^[ \t]*"key"[ \t]*:[ \t]*"([0-9a-fA-F]{64})"[ \t]*,?[ \t]*\r?$'
         ),
         1,
     ),
@@ -5810,7 +5810,7 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         # as `passwd.cmd` are not reported.
         "himalaya_passwd",
         re.compile(
-            rb'(?m)^[ \t]*passwd\.raw[ \t]*=[ \t]*"([^"\r\n]+)"[ \t]*(?:\#[^\r\n]*)?$'
+            rb'(?m)^[ \t]*passwd\.raw[ \t]*=[ \t]*"([^"\r\n]+)"[ \t]*(?:\#[^\r\n]*)?\r?$'
         ),
         1,
     ),
