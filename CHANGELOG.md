@@ -7,6 +7,8 @@ version tag is cut.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-22
+
 ### Added
 
 - Extended scan target: Helm (`helm`) now also scans the chart repository file `repositories.yaml`. Per the Helm source (helm/helm, pkg/repo/v1/chartrepo.go, verified 2026-12-18 via the GitHub API), a chart repository Entry carries Username and Password fields that are serialized into the repository file, whose default location is `repositories.yaml` in the Helm config directory (`~/.config/helm` on Linux, `~/Library/helm` on macOS, `%APPDATA%\helm` on Windows), so `helm repo add --username/--password` stores the chart repository password in that file in plaintext. The existing helm target reached only the registry config (`~/.config/helm/registry/config.json`). The password is caught by a new dedicated `helm_repository_password` iterator that scan_bytes applies only at the repositories.yaml paths (empty and null password values — repositories added without credentials — do not fire); a pre-implementation probe confirmed the iterator fires only on the real password line of a sample repositories.yaml and that the current CLI scanned no file for a home holding only repositories.yaml. Fixtures plant a dummy password (plus a credential-less entry) in a fixture `.config/helm/repositories.yaml`; the new (`repositories.yaml`, `helm_repository_password`) expected pair and the dedicated `--only helm` repositories test carry the mutation check. No local Helm config existed on kohaku-01, so the fixture layout is source-based.
@@ -3004,6 +3006,17 @@ version tag is cut.
   Measured with a new fixture planting both auth.json shapes (an
   `OPENAI_API_KEY` value and an `access_token` value): both were missed
   before the fix and are reported after it.
+
+- Three detection patterns never matched in files with CRLF line
+  endings: `signal_db_key`, `himalaya_passwd` and `neomutt_pass` were
+  the only patterns whose end-of-line anchor lacked the `\r?` that
+  every other pattern already carries, so a carriage return before
+  the newline blocked the match entirely. Real-world CRLF config
+  files were affected on any platform; on Windows the same gap
+  failed 10 tests (4 directly, 6 via baseline contamination),
+  because fixtures written with `Path.write_text()` become CRLF
+  there. All three anchors now accept the optional carriage return
+  (PR #84).
 
 ## [0.2.0] - 2026-11-29
 
