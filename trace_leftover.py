@@ -17062,6 +17062,36 @@ def iter_dvc_targets(home: Path):
             yield candidate
 
 
+def iter_beets_targets(home: Path):
+    """Yield the beets configuration files.
+
+    Per beets' official documentation (beetbox/beets docs:
+    reference/config.rst, verified 2026-12-25), the config
+    file is config.yaml at ~/.config/beets/config.yaml on
+    Unix-like OSes and ~/Library/Application Support/beets/
+    config.yaml on macOS. Plugin sections store credentials
+    in that file in plaintext YAML: the discogs plugin's
+    user_token (its documentation instructs placing a Discogs
+    personal access token in the discogs section as the
+    user_token option) and the spotify plugin's client_secret
+    (shown in its documented configuration example). No
+    existing target reached those paths (verified by grepping
+    for "beets"). A pre-implementation probe confirmed the
+    existing generic_assignment pattern fires with count=2
+    on a realistic config.yaml whose discogs section holds
+    one dummy user token and whose spotify section holds one
+    dummy client secret and that a plain config does not
+    fire. Only the documented per-user locations are scanned;
+    a BEETSDIR override location is out of scope.
+    """
+    for candidate in (
+        home / ".config" / "beets" / "config.yaml",
+        home / "Library" / "Application Support" / "beets" / "config.yaml",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_pet_targets(home: Path):
     """Yield the pet configuration file.
 
@@ -24732,6 +24762,12 @@ def run(
             targets.extend(dvc_files)
         else:
             print("note: dvc config not found, skipped", file=sys.stderr)
+    if only in (None, "beets"):
+        beets_files = list(iter_beets_targets(home))
+        if beets_files:
+            targets.extend(beets_files)
+        else:
+            print("note: beets config not found, skipped", file=sys.stderr)
     if only in (None, "pet"):
         pet_files = list(iter_pet_targets(home))
         if pet_files:
@@ -26327,6 +26363,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("grype")
     only_argument.choices.append("mise")
     only_argument.choices.append("pet")
+    only_argument.choices.append("beets")
     only_argument.choices.append("cri-history")
     only_argument.choices.append("bash-history")
     only_argument.choices.append("zsh-history")

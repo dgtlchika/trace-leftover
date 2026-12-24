@@ -6776,6 +6776,40 @@ def test_visidata_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_beets() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".config" / "beets"
+        cfgdir.mkdir(parents=True)
+        cfg = cfgdir / "config.yaml"
+        cfg.write_text(
+            "discogs:\n"
+            "    user_token: " + DUMMIES["beets_discogs_user_token"] + "\n"
+            "spotify:\n"
+            "    client_secret: " + DUMMIES["beets_spotify_client_secret"] + "\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "beets", "--json")
+        if result.returncode not in (0, 1):
+            check("--only beets accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("beets detects both plugin credentials",
+              result.returncode == 1 and len(ga) == 1 and ga[0]["count"] == 2
+              and all(Path(f["path"]).name == "config.yaml" for f in findings))
+        check("beets values are masked",
+              DUMMIES["beets_discogs_user_token"] not in result.stdout
+              and DUMMIES["beets_spotify_client_secret"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        cfg.rename(cfgdir / "config.yaml.broken")
+        broken = run_cli(home, "--only", "beets", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking beets paths removes the expected pairs",
+              (before - after) == {("config.yaml", "generic_assignment")})
+        check("breaking beets paths makes --only beets empty",
+              broken.returncode == 0 and not after)
+
+
 def test_pet() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -10856,6 +10890,7 @@ def main() -> int:
     test_weex()
     test_w3m()
     test_visidata_history()
+    test_beets()
     test_pet()
     test_mise()
     test_grype()

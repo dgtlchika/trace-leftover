@@ -500,6 +500,8 @@ DUMMIES: dict[str, str] = {
     "mise_env_api_key": "Mk" * 20,
     "pet_gist_access_token": "Pt" * 20,
     "pet_gitlab_access_token": "Pl" * 20,
+    "beets_discogs_user_token": "Dt" * 20,
+    "beets_spotify_client_secret": "Bs" * 20,
     "ncftp_password": "Tm" * 12,
     "ncftp_history_url_password": "Np" * 20,
     "ncftp_history_api_key": "Nk" * 20,
@@ -7602,6 +7604,23 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + DUMMIES["visidata_history_api_key"]
         + '"\n'
         "sum(col('amount'))\n",
+        encoding="utf-8")
+
+    # --- beets (beets): ~/.config/beets/config.yaml
+    # Per beets' official documentation, the config at
+    # ~/.config/beets/config.yaml holds plugin credentials
+    # in plaintext YAML (discogs user_token, spotify
+    # client_secret). The ("config.yaml",
+    # "generic_assignment") EXPECTED pair already exists
+    # via other targets, so the dedicated --only beets
+    # test carries the mutation check.
+    beets_dir = root / ".config" / "beets"
+    beets_dir.mkdir(parents=True, exist_ok=True)
+    (beets_dir / "config.yaml").write_text(
+        "discogs:\n"
+        "    user_token: " + DUMMIES["beets_discogs_user_token"] + "\n"
+        "spotify:\n"
+        "    client_secret: " + DUMMIES["beets_spotify_client_secret"] + "\n",
         encoding="utf-8")
 
     # --- pet (pet): ~/.config/pet/config.toml
