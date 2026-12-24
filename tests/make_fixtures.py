@@ -496,6 +496,8 @@ DUMMIES: dict[str, str] = {
     "syft_registry_token": "St" * 20,
     "grype_registry_password": "Gp" * 20,
     "grype_registry_token": "Gt" * 20,
+    "mise_env_api_token": "Mt" * 20,
+    "mise_env_api_key": "Mk" * 20,
     "ncftp_password": "Tm" * 12,
     "ncftp_history_url_password": "Np" * 20,
     "ncftp_history_api_key": "Nk" * 20,
@@ -7598,6 +7600,22 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + DUMMIES["visidata_history_api_key"]
         + '"\n'
         "sum(col('amount'))\n",
+        encoding="utf-8")
+
+    # --- mise (mise): ~/.config/mise/config.toml
+    # Per mise's official documentation, the global
+    # config at ~/.config/mise/config.toml holds the
+    # user's own variables in its [env] table in
+    # plaintext TOML. The ("config.toml",
+    # "generic_assignment") EXPECTED pair already
+    # exists via other targets, so the dedicated
+    # --only mise test carries the mutation check.
+    mise_dir = root / ".config" / "mise"
+    mise_dir.mkdir(parents=True, exist_ok=True)
+    (mise_dir / "config.toml").write_text(
+        "[env]\n"
+        "EXAMPLE_API_TOKEN = \"" + DUMMIES["mise_env_api_token"] + "\"\n"
+        "EXAMPLE_API_KEY = \"" + DUMMIES["mise_env_api_key"] + "\"\n",
         encoding="utf-8")
 
     # --- grype (grype): ~/.grype.yaml

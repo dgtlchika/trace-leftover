@@ -17062,6 +17062,37 @@ def iter_dvc_targets(home: Path):
             yield candidate
 
 
+def iter_mise_targets(home: Path):
+    """Yield the mise global configuration files.
+
+    Per mise's official documentation (mise.en.dev, the
+    Settings and mise.toml pages, verified 2026-12-25),
+    the global config lives in ~/.config/mise, normally
+    in config.toml (`mise settings` writes there), and
+    the same directory can also hold config.local.toml
+    for machine-specific values. Variables for the
+    user's own programs belong in the [env] table of a
+    config file, so an API key or token placed in the
+    global [env] table persists there in plaintext TOML
+    and applies in every directory. No existing target
+    reached either path (verified by grepping for
+    "mise"). A pre-implementation probe confirmed the
+    existing generic_assignment pattern fires with
+    count=2 on a realistic global config.toml whose
+    [env] table holds one dummy API token and one dummy
+    API key and that a plain config (tool versions
+    plus EDITOR) does not fire. Only the documented
+    global locations are scanned; project-local
+    mise.toml files are out of scope.
+    """
+    for candidate in (
+        home / ".config" / "mise" / "config.toml",
+        home / ".config" / "mise" / "config.local.toml",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_grype_targets(home: Path):
     """Yield the Grype configuration files.
 
@@ -24675,6 +24706,12 @@ def run(
             targets.extend(dvc_files)
         else:
             print("note: dvc config not found, skipped", file=sys.stderr)
+    if only in (None, "mise"):
+        mise_files = list(iter_mise_targets(home))
+        if mise_files:
+            targets.extend(mise_files)
+        else:
+            print("note: mise config not found, skipped", file=sys.stderr)
     if only in (None, "grype"):
         grype_files = list(iter_grype_targets(home))
         if grype_files:
@@ -26256,6 +26293,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("earthly")
     only_argument.choices.append("syft")
     only_argument.choices.append("grype")
+    only_argument.choices.append("mise")
     only_argument.choices.append("cri-history")
     only_argument.choices.append("bash-history")
     only_argument.choices.append("zsh-history")
