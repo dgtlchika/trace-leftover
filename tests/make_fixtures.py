@@ -492,6 +492,8 @@ DUMMIES: dict[str, str] = {
     "dvc_webdav_password": "Dw" * 20,
     "earthly_github_password": "Ep" * 20,
     "earthly_gitlab_password": "Eq" * 20,
+    "syft_registry_password": "Sp" * 20,
+    "syft_registry_token": "St" * 20,
     "ncftp_password": "Tm" * 12,
     "ncftp_history_url_password": "Np" * 20,
     "ncftp_history_api_key": "Nk" * 20,
@@ -7596,6 +7598,24 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "sum(col('amount'))\n",
         encoding="utf-8")
 
+    # --- syft (syft): ~/.syft.yaml
+    # Per Anchore's official Syft documentation,
+    # the home config at ~/.syft.yaml stores
+    # per-registry passwords and tokens in
+    # plaintext YAML. The (".syft.yaml",
+    # "generic_assignment") EXPECTED pair is
+    # added with this target because the file
+    # name is unique to Syft.
+    (root / ".syft.yaml").write_text(
+        "registry:\n"
+        "  auth:\n"
+        "    - authority: registry.example.invalid\n"
+        "      username: alice\n"
+        "      password: " + DUMMIES["syft_registry_password"] + "\n"
+        "    - authority: ghcr.example.invalid\n"
+        "      token: " + DUMMIES["syft_registry_token"] + "\n",
+        encoding="utf-8")
+
     # --- earthly (earthly): ~/.earthly/config.yml
     # Per Earthly's official documentation, the
     # global config at ~/.earthly/config.yml stores
@@ -11268,6 +11288,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("input_history.jsonl", "database_connection_url"),
     ("input_history.jsonl", "generic_assignment"),
     ("rpk.yaml", "generic_assignment"),
+    (".syft.yaml", "generic_assignment"),
     ("bookmarks", "fetchmail_password"),
     ("bookmarks", "mpop_password"),
     ("bookmarks", "msmtp_password"),

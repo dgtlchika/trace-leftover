@@ -17062,6 +17062,40 @@ def iter_dvc_targets(home: Path):
             yield candidate
 
 
+def iter_syft_targets(home: Path):
+    """Yield the Syft configuration files.
+
+    Per Anchore's official Syft documentation (the
+    Syft Configuration Reference, verified
+    2026-12-24), Syft reads its configuration file
+    from the home locations ~/.syft.yaml and
+    ~/.config/syft/config.yaml (the first file found
+    is used; -c / SYFT_CONFIG can override the
+    path). The documented registry format stores
+    per-registry credentials in that file in
+    plaintext YAML: under `registry: auth:`, each
+    entry accepts `authority`, `username`,
+    `password` and `token` fields, and the guides'
+    own examples show plaintext password values in
+    ~/.syft.yaml. No existing target reached either
+    path (verified by grepping the file paths). A
+    pre-implementation probe confirmed the existing
+    generic_assignment pattern fires with count=2
+    on a realistic .syft.yaml holding one registry
+    password and one registry token and that a
+    plain config without credentials does not
+    fire. Only the documented home locations are
+    scanned; a -c / SYFT_CONFIG override location
+    and project-local files are out of scope.
+    """
+    for candidate in (
+        home / ".syft.yaml",
+        home / ".config" / "syft" / "config.yaml",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_earthly_targets(home: Path):
     """Yield the Earthly global configuration file.
 
@@ -24604,6 +24638,12 @@ def run(
             targets.extend(dvc_files)
         else:
             print("note: dvc config not found, skipped", file=sys.stderr)
+    if only in (None, "syft"):
+        syft_files = list(iter_syft_targets(home))
+        if syft_files:
+            targets.extend(syft_files)
+        else:
+            print("note: syft config not found, skipped", file=sys.stderr)
     if only in (None, "earthly"):
         earthly_files = list(iter_earthly_targets(home))
         if earthly_files:
@@ -26171,6 +26211,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("rpk")
     only_argument.choices.append("dvc")
     only_argument.choices.append("earthly")
+    only_argument.choices.append("syft")
     only_argument.choices.append("cri-history")
     only_argument.choices.append("bash-history")
     only_argument.choices.append("zsh-history")
