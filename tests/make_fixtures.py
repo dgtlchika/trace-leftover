@@ -504,6 +504,11 @@ DUMMIES: dict[str, str] = {
     "resticprofile_aws_access_key_id": "AKIA" + "R7" * 8,
     "resticprofile_aws_secret_access_key": "Rs" * 20,
     "resticprofile_azure_account_key": "Az" * 22 + "==",
+    "duplicacy_storage_password": "Dp" * 14,
+    "duplicacy_s3_id": "AKIA" + "D7" * 8,
+    "duplicacy_s3_secret": "Ds" * 20,
+    "duplicacy_b2_key": "Db" * 20,
+    "duplicacy_azure_key": "Da" * 20,
     "autorestic_backend_key": "Ak" * 16,
     "autorestic_aws_access_key_id": "AKIA" + "A7" * 8,
     "autorestic_aws_secret_access_key": "As" * 20,
@@ -7724,6 +7729,42 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         '      - "/home/fixture"\n',
         encoding="utf-8")
 
+    # --- duplicacy (duplicacy): ~/.duplicacy/preferences
+    # Per Duplicacy's official GitHub wiki ("Managing
+    # Passwords" page), passwords/keys saved via the
+    # `set` command are stored in the preferences file
+    # `.duplicacy/preferences` (JSON) in plaintext when
+    # not using a secret vault/keyring; when the home
+    # directory itself is a repository, that is
+    # ~/.duplicacy/preferences. The ("preferences",
+    # "generic_assignment"), ("preferences",
+    # "aws_access_key_id"), ("preferences",
+    # "gallerydl_password") and ("preferences",
+    # "duplicacy_cloud_key") EXPECTED pairs are added
+    # with this target because the file name
+    # "preferences" is unique to it among the fixture
+    # files.
+    duplicacy_dir = root / ".duplicacy"
+    duplicacy_dir.mkdir(parents=True, exist_ok=True)
+    (duplicacy_dir / "preferences").write_text(
+        '[\n'
+        '  {\n'
+        '    "name": "default",\n'
+        '    "id": "fixture-repo",\n'
+        '    "repository": "/home/fixture/Documents",\n'
+        '    "storage": "s3:s3.example.com/fixture-bucket",\n'
+        '    "encrypted": true,\n'
+        '    "keys": {\n'
+        '      "password": "' + DUMMIES["duplicacy_storage_password"] + '",\n'
+        '      "s3_id": "' + DUMMIES["duplicacy_s3_id"] + '",\n'
+        '      "s3_secret": "' + DUMMIES["duplicacy_s3_secret"] + '",\n'
+        '      "b2_key": "' + DUMMIES["duplicacy_b2_key"] + '",\n'
+        '      "azure_key": "' + DUMMIES["duplicacy_azure_key"] + '"\n'
+        "    }\n"
+        "  }\n"
+        "]\n",
+        encoding="utf-8")
+
     # --- autorestic (autorestic): ~/.autorestic.yml
     # Per autorestic's documentation, the per-user
     # configuration file can live at ~/.autorestic.yml;
@@ -10849,6 +10890,10 @@ EXPECTED: set[tuple[str, str]] = {
     ("profiles.yaml", "generic_assignment"),
     ("profiles.yaml", "aws_access_key_id"),
     ("profiles.yaml", "resticprofile_azure_account_key"),
+    ("preferences", "generic_assignment"),
+    ("preferences", "aws_access_key_id"),
+    ("preferences", "gallerydl_password"),
+    ("preferences", "duplicacy_cloud_key"),
     (".autorestic.yml", "generic_assignment"),
     (".autorestic.yml", "aws_access_key_id"),
     (".autorestic.yml", "autorestic_backend_key"),

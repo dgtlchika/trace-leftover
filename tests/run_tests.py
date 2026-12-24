@@ -6843,6 +6843,67 @@ def test_mremoteng() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_duplicacy() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".duplicacy"
+        cfgdir.mkdir(parents=True)
+        cfg = cfgdir / "preferences"
+        cfg.write_text(
+        '[\n'
+        '  {\n'
+        '    "name": "default",\n'
+        '    "id": "fixture-repo",\n'
+        '    "repository": "/home/fixture/Documents",\n'
+        '    "storage": "s3:s3.example.com/fixture-bucket",\n'
+        '    "encrypted": true,\n'
+        '    "keys": {\n'
+        '      "password": "' + DUMMIES["duplicacy_storage_password"] + '",\n'
+        '      "s3_id": "' + DUMMIES["duplicacy_s3_id"] + '",\n'
+        '      "s3_secret": "' + DUMMIES["duplicacy_s3_secret"] + '",\n'
+        '      "b2_key": "' + DUMMIES["duplicacy_b2_key"] + '",\n'
+        '      "azure_key": "' + DUMMIES["duplicacy_azure_key"] + '"\n'
+        "    }\n"
+        "  }\n"
+        "]\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "duplicacy", "--json")
+        if result.returncode not in (0, 1):
+            check("--only duplicacy accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"]
+        aws = [f for f in findings if f["pattern"] == "aws_access_key_id"]
+        gp = [f for f in findings if f["pattern"] == "gallerydl_password"]
+        ck = [f for f in findings if f["pattern"] == "duplicacy_cloud_key"]
+        check("duplicacy detects the stored password, s3 secret/id and cloud keys",
+              result.returncode == 1 and len(ga) == 1 and ga[0]["count"] == 2
+              and len(aws) == 1 and aws[0]["count"] == 1
+              and len(gp) == 1 and gp[0]["count"] == 1
+              and len(ck) == 1 and ck[0]["count"] == 2
+              and all(Path(f["path"]).name == "preferences" for f in findings))
+        check("duplicacy values are masked",
+              DUMMIES["duplicacy_storage_password"] not in result.stdout
+              and DUMMIES["duplicacy_s3_id"] not in result.stdout
+              and DUMMIES["duplicacy_s3_secret"] not in result.stdout
+              and DUMMIES["duplicacy_b2_key"] not in result.stdout
+              and DUMMIES["duplicacy_azure_key"] not in result.stdout)
+        check("duplicacy pattern is path guarded",
+              "duplicacy_cloud_key" not in trace_leftover.scan_bytes(
+                  cfg.read_bytes(), ".codex/records.jsonl"))
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        cfg.rename(cfgdir / "preferences.broken")
+        broken = run_cli(home, "--only", "duplicacy", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking duplicacy paths removes the expected pairs",
+              (before - after) == {("preferences", "generic_assignment"),
+                                   ("preferences", "aws_access_key_id"),
+                                   ("preferences", "gallerydl_password"),
+                                   ("preferences", "duplicacy_cloud_key")})
+        check("breaking duplicacy paths makes --only duplicacy empty",
+              broken.returncode == 0 and not after)
+
+
 def test_autorestic() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -11106,6 +11167,7 @@ def main() -> int:
     test_visidata_history()
     test_winscp()
     test_mremoteng()
+    test_duplicacy()
     test_autorestic()
     test_kopia()
     test_resticprofile()

@@ -6592,6 +6592,30 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Duplicacy preferences files (.duplicacy/preferences;
+        # Duplicacy's official wiki "Managing Passwords"
+        # page, verified 2026-12-25, lists the preference
+        # keys saved in the preferences file when set via
+        # the `set` command, including b2_key and
+        # azure_key). The values are opaque keys with no
+        # documented fixed prefix, so the pattern is
+        # semi-generic: it only fires behind the exact
+        # JSON `b2_key` / `azure_key` keys, and group 1 is
+        # the value. No existing pattern fires on them
+        # (generic_assignment does not recognise a bare
+        # `key` component; verified by a pre-implementation
+        # probe in which a realistic .duplicacy/preferences
+        # fired only aws_access_key_id, generic_assignment
+        # and gallerydl_password on the other documented
+        # keys). A bare long string elsewhere is
+        # intentionally not matched, and the pattern is
+        # path-guarded to .duplicacy/preferences in
+        # scan_bytes.
+        "duplicacy_cloud_key",
+        re.compile(rb"\"(?:b2_key|azure_key)\"\s*:\s*\"([A-Za-z0-9+/=_-]{16,})\""),
+        1,
+    ),
+    (
         # autorestic configuration files (.autorestic.yml;
         # autorestic's documentation, verified 2026-12-25,
         # shows backends holding a plaintext `key:` (the
@@ -7086,6 +7110,8 @@ def scan_bytes(
         if name == "pgservice_password" and path not in (".pg_service.conf", "AppData/Roaming/postgresql/.pg_service.conf"):
             continue
         if name == "regctl_registry_password" and path not in (".regctl/config.json", ".config/regctl/config.json", "Library/Application Support/regctl/config.json", "AppData/Roaming/regctl/config.json"):
+            continue
+        if name == "duplicacy_cloud_key" and path != ".duplicacy/preferences":
             continue
         if name == "autorestic_backend_key" and path not in (".autorestic.yml", ".autorestic.yaml", ".config/autorestic/.autorestic.yml", ".config/autorestic/.autorestic.yaml"):
             continue
@@ -17186,6 +17212,46 @@ def iter_mremoteng_targets(home: Path):
             yield candidate
 
 
+def iter_duplicacy_targets(home: Path):
+    """Yield the Duplicacy preferences file.
+
+    Per Duplicacy's official GitHub wiki ("Managing
+    Passwords" page, gilbertchen/duplicacy, verified
+    2026-12-25), Duplicacy stores passwords/keys in the
+    preferences file `.duplicacy/preferences` when saved
+    via the `set` command. Preference keys include:
+    password (storage password), ssh_password,
+    dropbox_token, s3_id, s3_secret, b2_id, b2_key,
+    azure_key, wasabi_key, wasabi_secret and
+    webdav_password. The preferences file is JSON (an
+    array of storage objects, with a "keys" map or
+    fields holding these values in plaintext when not
+    using a secret vault/keyring). The `.duplicacy`
+    directory lives in the repository root; when the
+    home directory itself is a repository (a common
+    setup), the file is ~/.duplicacy/preferences. No
+    existing target reached that path (verified by
+    grepping for "duplicacy"). A pre-implementation
+    probe confirmed the existing aws_access_key_id
+    pattern fires on AKIA-shaped s3_id/wasabi_key
+    values, generic_assignment fires on the password,
+    ssh_password, dropbox_token, s3_secret,
+    wasabi_secret and webdav_password values,
+    gallerydl_password fires on the password value,
+    the b2_key and azure_key values matched no existing
+    pattern, and a preferences file without credentials
+    does not fire; the scan therefore adds the
+    dedicated duplicacy_cloud_key pattern anchored on
+    the exact JSON `b2_key` / `azure_key` keys. Only
+    home / ".duplicacy" / "preferences" is scanned; a
+    `.duplicacy` directory in any other repository root
+    is out of scope.
+    """
+    candidate = home / ".duplicacy" / "preferences"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_autorestic_targets(home: Path):
     """Yield the autorestic configuration files.
 
@@ -25034,6 +25100,12 @@ def run(
             targets.extend(mremoteng_files)
         else:
             print("note: mRemoteNG config not found, skipped", file=sys.stderr)
+    if only in (None, "duplicacy"):
+        duplicacy_files = list(iter_duplicacy_targets(home))
+        if duplicacy_files:
+            targets.extend(duplicacy_files)
+        else:
+            print("note: duplicacy preferences not found, skipped", file=sys.stderr)
     if only in (None, "autorestic"):
         autorestic_files = list(iter_autorestic_targets(home))
         if autorestic_files:
@@ -26656,6 +26728,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("beets")
     only_argument.choices.append("winscp")
     only_argument.choices.append("mremoteng")
+    only_argument.choices.append("duplicacy")
     only_argument.choices.append("autorestic")
     only_argument.choices.append("kopia")
     only_argument.choices.append("resticprofile")
