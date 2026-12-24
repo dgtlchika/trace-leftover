@@ -511,6 +511,7 @@ DUMMIES: dict[str, str] = {
     "duplicacy_azure_key": "Da" * 20,
     "suwayomi_auth_password": "Sa" * 20,
     "suwayomi_socks_proxy_password": "Ss" * 20,
+    "immich_api_key": "Ii" * 20,
     "karakeep_api_key": "Kk" * 20,
     "jupyter_token": "Jt" * 24,
     "jupyter_password_salt": "Js" * 11,
@@ -7784,6 +7785,25 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "]\n",
         encoding="utf-8")
 
+    # --- immich (immich): ~/.config/immich/auth.yml
+    # Per Immich's official CLI documentation, `immich
+    # login <url> <key>` stores the credentials in an
+    # auth.yml file in the configuration directory,
+    # which defaults to ~/.config/immich/. The
+    # ("auth.yml", "generic_assignment") and
+    # ("auth.yml", "nzbhydra_api_key") EXPECTED pairs
+    # are added with this target because the file name
+    # "auth.yml" is unique to it among the fixture
+    # files; the nzbhydra_api_key pair records that
+    # pattern's pre-existing incidental firing on an
+    # apiKey assignment (same approach as jupyter).
+    immich_dir = root / ".config" / "immich"
+    immich_dir.mkdir(parents=True, exist_ok=True)
+    (immich_dir / "auth.yml").write_text(
+        "url: http://192.168.1.216:2283/api\n"
+        "apiKey: " + DUMMIES["immich_api_key"] + "\n",
+        encoding="utf-8")
+
     # --- karakeep (karakeep): ~/.config/karakeep/config.json
     # Per Karakeep's official CLI documentation, `karakeep
     # auth init` writes the server address and API key to
@@ -10987,6 +11007,8 @@ def build_fixture_home(root: Path) -> dict[str, str]:
 # Expected (file name, pattern) pairs the scanner must report.
 EXPECTED: set[tuple[str, str]] = {
     ("config.yml", "kafkactl_credential"),
+    ("auth.yml", "generic_assignment"),
+    ("auth.yml", "nzbhydra_api_key"),
     ("NBSWY3DPEB3W64TDFQ", "database_connection_url"),
     ("NBSWY3DPEB3W64TDFQ", "generic_assignment"),
     ("erlang-shell-log.1", "database_connection_url"),

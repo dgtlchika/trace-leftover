@@ -17363,6 +17363,35 @@ def iter_duplicacy_targets(home: Path):
         yield candidate
 
 
+def iter_immich_targets(home: Path):
+    """Yield the Immich CLI auth file.
+
+    Per Immich's official CLI documentation
+    (docs.immich.app, "Immich CLI" page, verified
+    2026-12-25), `immich login <url> <key>` stores the
+    credentials in an `auth.yml` file in the
+    configuration directory, which defaults to
+    ~/.config/immich/ (overridable with the -d option
+    or IMMICH_CONFIG_DIR), so the API key sits in
+    plaintext YAML in that file; the docs explicitly
+    warn to keep the file secure. No existing target
+    reached that path (verified by grepping for
+    "immich"). A pre-implementation probe confirmed the
+    existing generic_assignment pattern fires with
+    count=1 on a realistic auth.yml holding one dummy
+    apiKey value (the nzbhydra_api_key pattern, which
+    anchors on an apiKey assignment, also fires with
+    count=1) and that a file holding only the server
+    URL does not fire. Only the documented default
+    location under home / ".config" is scanned; an
+    IMMICH_CONFIG_DIR override outside ~/.config is
+    out of scope.
+    """
+    candidate = home / ".config" / "immich" / "auth.yml"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_karakeep_targets(home: Path):
     """Yield the Karakeep CLI auth configuration file.
 
@@ -25423,6 +25452,12 @@ def run(
             targets.extend(duplicacy_files)
         else:
             print("note: duplicacy preferences not found, skipped", file=sys.stderr)
+    if only in (None, "immich"):
+        immich_files = list(iter_immich_targets(home))
+        if immich_files:
+            targets.extend(immich_files)
+        else:
+            print("note: immich auth.yml not found, skipped", file=sys.stderr)
     if only in (None, "karakeep"):
         karakeep_files = list(iter_karakeep_targets(home))
         if karakeep_files:
@@ -27079,6 +27114,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("jupyter")
     only_argument.choices.append("suwayomi")
     only_argument.choices.append("karakeep")
+    only_argument.choices.append("immich")
     only_argument.choices.append("duplicati")
     only_argument.choices.append("rustic")
     only_argument.choices.append("autorestic")
