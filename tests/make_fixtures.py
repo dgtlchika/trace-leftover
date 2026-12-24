@@ -509,6 +509,12 @@ DUMMIES: dict[str, str] = {
     "duplicacy_s3_secret": "Ds" * 20,
     "duplicacy_b2_key": "Db" * 20,
     "duplicacy_azure_key": "Da" * 20,
+    "duplicati_passphrase": "Du" * 14,
+    "duplicati_s3_access_key_id": "AKIA" + "U7" * 8,
+    "duplicati_s3_secret_access_key": "Ds" * 20,
+    "duplicati_ftp_password": "Df" * 12,
+    "duplicati_ssh_password": "Dn" * 12,
+    "duplicati_authid": "Da" * 16,
     "rustic_prometheus_pass": "Rm" * 14,
     "rustic_repository_password": "Ru" * 14,
     "rustic_repository_key_mac": "Rk" * 12,
@@ -7772,6 +7778,40 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "]\n",
         encoding="utf-8")
 
+    # --- duplicati (duplicati): ~/.config/Duplicati/Duplicati-server.sqlite
+    # Per Duplicati's official documentation ("The
+    # server database" page), all configuration data is
+    # stored in the SQLite file Duplicati-server.sqlite
+    # (default Linux location ~/.config/Duplicati) and
+    # the database can contain secrets such as the
+    # backup encryption passphrase and the connection
+    # credentials, unencrypted when no field-encryption
+    # key is in effect. Backup options are stored as
+    # Name/Value rows. The
+    # ("Duplicati-server.sqlite", "aws_access_key_id")
+    # and ("Duplicati-server.sqlite",
+    # "duplicati_option_secret") EXPECTED pairs are
+    # added with this target because the file name
+    # "Duplicati-server.sqlite" is unique to it among
+    # the fixture files.
+    duplicati_dir = root / ".config" / "Duplicati"
+    duplicati_dir.mkdir(parents=True, exist_ok=True)
+    _duplicati_conn = sqlite3.connect(duplicati_dir / "Duplicati-server.sqlite")
+    _duplicati_conn.execute(
+        "CREATE TABLE Option (BackupID INTEGER, FilterID INTEGER, Name TEXT, Value TEXT)")
+    _duplicati_conn.executemany(
+        "INSERT INTO Option VALUES (?, ?, ?, ?)",
+        [
+            (1, 0, "passphrase", DUMMIES["duplicati_passphrase"]),
+            (1, 0, "aws-access-key-id", DUMMIES["duplicati_s3_access_key_id"]),
+            (1, 0, "aws-secret-access-key", DUMMIES["duplicati_s3_secret_access_key"]),
+            (1, 0, "ftp-password", DUMMIES["duplicati_ftp_password"]),
+            (1, 0, "ssh-password", DUMMIES["duplicati_ssh_password"]),
+            (1, 0, "authid", DUMMIES["duplicati_authid"]),
+        ])
+    _duplicati_conn.commit()
+    _duplicati_conn.close()
+
     # --- rustic (rustic): ~/.config/rustic/rustic.toml
     # Per rustic's official documentation ("Configuration
     # File" page), profile files are searched in the
@@ -10934,6 +10974,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("preferences", "aws_access_key_id"),
     ("preferences", "gallerydl_password"),
     ("preferences", "duplicacy_cloud_key"),
+    ("Duplicati-server.sqlite", "aws_access_key_id"),
+    ("Duplicati-server.sqlite", "duplicati_option_secret"),
     ("rustic.toml", "generic_assignment"),
     ("rustic.toml", "aws_access_key_id"),
     ("rustic.toml", "rustic_config_secret"),

@@ -6616,6 +6616,38 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Duplicati server database
+        # (.config/Duplicati/Duplicati-server.sqlite;
+        # Duplicati's official documentation "The server
+        # database" page, verified 2026-12-25, states all
+        # configuration data is stored in that SQLite
+        # file and that it can contain secrets such as
+        # the backup encryption passphrase and the
+        # connection credentials, unencrypted when no
+        # field-encryption key is in effect). Backup
+        # options are stored as Name/Value rows, and in
+        # the SQLite record format a row's Name and Value
+        # text are stored contiguously, so the pattern
+        # only fires behind an exact credential option
+        # name (passphrase, aws-secret-access-key,
+        # ftp-password, ssh-password, authid) immediately
+        # followed by the value. No existing pattern
+        # fires on them (generic_assignment requires an
+        # assignment separator and does not fire on the
+        # raw record bytes; verified by a
+        # pre-implementation probe in which a realistic
+        # Duplicati-server.sqlite fired only
+        # aws_access_key_id on the other documented
+        # credential). A bare long string elsewhere is
+        # intentionally not matched, and the pattern is
+        # path-guarded to
+        # .config/Duplicati/Duplicati-server.sqlite in
+        # scan_bytes.
+        "duplicati_option_secret",
+        re.compile(rb"(?:passphrase|aws-secret-access-key|ftp-password|ssh-password|authid)([A-Za-z0-9+/=_-]{16,})"),
+        1,
+    ),
+    (
         # rustic configuration files (.config/rustic/*.toml;
         # rustic's official documentation "Configuration
         # File" page, verified 2026-12-25, lists the
@@ -7140,6 +7172,8 @@ def scan_bytes(
         if name == "pgservice_password" and path not in (".pg_service.conf", "AppData/Roaming/postgresql/.pg_service.conf"):
             continue
         if name == "regctl_registry_password" and path not in (".regctl/config.json", ".config/regctl/config.json", "Library/Application Support/regctl/config.json", "AppData/Roaming/regctl/config.json"):
+            continue
+        if name == "duplicati_option_secret" and path != ".config/Duplicati/Duplicati-server.sqlite":
             continue
         if name == "rustic_config_secret" and not (path.startswith(".config/rustic/") and path.endswith(".toml")):
             continue
@@ -17284,6 +17318,48 @@ def iter_duplicacy_targets(home: Path):
         yield candidate
 
 
+def iter_duplicati_targets(home: Path):
+    """Yield the Duplicati server database file.
+
+    Per Duplicati's official documentation
+    (docs.duplicati.com, "The server database" page,
+    verified 2026-12-25), all configuration data, logs
+    and settings are stored inside the SQLite file
+    `Duplicati-server.sqlite`, whose default location
+    on Linux is ~/.config/Duplicati, and the database
+    can contain secrets such as the backup encryption
+    passphrase and the connection credentials. The
+    field-level encryption that protects those secrets
+    is only in effect when an encryption key is
+    supplied or a default secret provider (keyring) is
+    available; on a Linux server without a keyring no
+    key is generated and the fields are not encrypted,
+    and pre-2.3 databases predate the feature, so the
+    secrets can sit in plaintext in the database file.
+    Backup options are stored as Name/Value rows; in
+    the SQLite record format a row's Name and Value
+    text are stored contiguously. No existing target
+    reached this file (verified by grepping for
+    "duplicati"). A pre-implementation probe confirmed
+    the existing aws_access_key_id pattern fires with
+    count=1 (the AKIA-shaped aws-access-key-id value)
+    and generic_assignment does not fire at all on a
+    realistic fixture database, while the passphrase,
+    aws-secret-access-key, ftp-password, ssh-password
+    and authid values matched no existing pattern; the
+    scan therefore adds the dedicated
+    duplicati_option_secret pattern anchored on those
+    exact option names. Only
+    home / ".config" / "Duplicati" /
+    "Duplicati-server.sqlite" is scanned; the macOS
+    default location and the Linux service data folder
+    (/var/lib/Duplicati) are out of scope.
+    """
+    candidate = home / ".config" / "Duplicati" / "Duplicati-server.sqlite"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_rustic_targets(home: Path):
     """Yield the rustic configuration profile files.
 
@@ -25183,6 +25259,12 @@ def run(
             targets.extend(duplicacy_files)
         else:
             print("note: duplicacy preferences not found, skipped", file=sys.stderr)
+    if only in (None, "duplicati"):
+        duplicati_files = list(iter_duplicati_targets(home))
+        if duplicati_files:
+            targets.extend(duplicati_files)
+        else:
+            print("note: duplicati server database not found, skipped", file=sys.stderr)
     if only in (None, "rustic"):
         rustic_files = list(iter_rustic_targets(home))
         if rustic_files:
@@ -26812,6 +26894,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("winscp")
     only_argument.choices.append("mremoteng")
     only_argument.choices.append("duplicacy")
+    only_argument.choices.append("duplicati")
     only_argument.choices.append("rustic")
     only_argument.choices.append("autorestic")
     only_argument.choices.append("kopia")

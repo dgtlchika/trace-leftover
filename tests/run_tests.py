@@ -6904,6 +6904,60 @@ def test_duplicacy() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_duplicati() -> None:
+    import sqlite3
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".config" / "Duplicati"
+        cfgdir.mkdir(parents=True)
+        db = cfgdir / "Duplicati-server.sqlite"
+        conn = sqlite3.connect(db)
+        conn.execute(
+            "CREATE TABLE Option (BackupID INTEGER, FilterID INTEGER, Name TEXT, Value TEXT)")
+        conn.executemany(
+            "INSERT INTO Option VALUES (?, ?, ?, ?)",
+            [
+            (1, 0, "passphrase", DUMMIES["duplicati_passphrase"]),
+            (1, 0, "aws-access-key-id", DUMMIES["duplicati_s3_access_key_id"]),
+            (1, 0, "aws-secret-access-key", DUMMIES["duplicati_s3_secret_access_key"]),
+            (1, 0, "ftp-password", DUMMIES["duplicati_ftp_password"]),
+            (1, 0, "ssh-password", DUMMIES["duplicati_ssh_password"]),
+            (1, 0, "authid", DUMMIES["duplicati_authid"]),
+            ])
+        conn.commit()
+        conn.close()
+        result = run_cli(home, "--only", "duplicati", "--json")
+        if result.returncode not in (0, 1):
+            check("--only duplicati accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        aws = [f for f in findings if f["pattern"] == "aws_access_key_id"]
+        ds = [f for f in findings if f["pattern"] == "duplicati_option_secret"]
+        check("duplicati detects the s3 access key and option secrets",
+              result.returncode == 1 and len(aws) == 1 and aws[0]["count"] == 1
+              and len(ds) == 1 and ds[0]["count"] == 5
+              and all(Path(f["path"]).name == "Duplicati-server.sqlite" for f in findings))
+        check("duplicati values are masked",
+              DUMMIES["duplicati_passphrase"] not in result.stdout
+              and DUMMIES["duplicati_s3_access_key_id"] not in result.stdout
+              and DUMMIES["duplicati_s3_secret_access_key"] not in result.stdout
+              and DUMMIES["duplicati_ftp_password"] not in result.stdout
+              and DUMMIES["duplicati_ssh_password"] not in result.stdout
+              and DUMMIES["duplicati_authid"] not in result.stdout)
+        check("duplicati pattern is path guarded",
+              "duplicati_option_secret" not in trace_leftover.scan_bytes(
+                  db.read_bytes(), ".codex/records.jsonl"))
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        db.rename(cfgdir / "Duplicati-server.sqlite.broken")
+        broken = run_cli(home, "--only", "duplicati", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking duplicati paths removes the expected pairs",
+              (before - after) == {("Duplicati-server.sqlite", "aws_access_key_id"),
+                                   ("Duplicati-server.sqlite", "duplicati_option_secret")})
+        check("breaking duplicati paths makes --only duplicati empty",
+              broken.returncode == 0 and not after)
+
+
 def test_rustic() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -11223,6 +11277,7 @@ def main() -> int:
     test_winscp()
     test_mremoteng()
     test_duplicacy()
+    test_duplicati()
     test_rustic()
     test_autorestic()
     test_kopia()
