@@ -17363,6 +17363,44 @@ def iter_duplicacy_targets(home: Path):
         yield candidate
 
 
+def iter_suwayomi_targets(home: Path):
+    """Yield the Suwayomi (Tachidesk) server configuration file.
+
+    Per Suwayomi-Server's official documentation
+    (github.com/suwayomi/suwayomi-server wiki: "The Data
+    Directory" and "Configuring Suwayomi-Server" pages,
+    verified 2026-12-25), the server configuration file
+    is `server.conf` (HOCON format), stored in the
+    Suwayomi data directory, whose default location is
+    ~/.local/share/Tachidesk on Unix/Linux and
+    ~/Library/Application Support/Tachidesk on macOS.
+    That file can hold credentials in plaintext: the
+    "Configuring Suwayomi-Server" page's Authentication
+    configuration section shows the login password as
+    `server.authPassword = "pass"` (with `server.authMode`
+    / `server.authUsername`), and its Socks5 Proxy
+    Configuration section shows
+    `server.socksProxyPassword = ""`. No existing target
+    reached those paths (verified by grepping for
+    "suwayomi" and "tachidesk"). A pre-implementation
+    probe confirmed the existing generic_assignment
+    pattern fires with count=2 on a realistic server.conf
+    whose auth section holds one dummy auth password and
+    whose socks proxy section holds one dummy proxy
+    password and that a plain config and a config with
+    empty password values do not fire. Only the
+    documented default data directory locations are
+    scanned; a `server.rootDir` override location is out
+    of scope.
+    """
+    for candidate in (
+        home / ".local" / "share" / "Tachidesk" / "server.conf",
+        home / "Library" / "Application Support" / "Tachidesk" / "server.conf",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_jupyter_targets(home: Path):
     """Yield the Jupyter Server / Notebook configuration files.
 
@@ -25359,6 +25397,12 @@ def run(
             targets.extend(duplicacy_files)
         else:
             print("note: duplicacy preferences not found, skipped", file=sys.stderr)
+    if only in (None, "suwayomi"):
+        suwayomi_files = list(iter_suwayomi_targets(home))
+        if suwayomi_files:
+            targets.extend(suwayomi_files)
+        else:
+            print("note: suwayomi server.conf not found, skipped", file=sys.stderr)
     if only in (None, "jupyter"):
         jupyter_files = list(iter_jupyter_targets(home))
         if jupyter_files:
@@ -27001,6 +27045,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("mremoteng")
     only_argument.choices.append("duplicacy")
     only_argument.choices.append("jupyter")
+    only_argument.choices.append("suwayomi")
     only_argument.choices.append("duplicati")
     only_argument.choices.append("rustic")
     only_argument.choices.append("autorestic")

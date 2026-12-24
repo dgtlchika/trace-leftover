@@ -509,6 +509,8 @@ DUMMIES: dict[str, str] = {
     "duplicacy_s3_secret": "Ds" * 20,
     "duplicacy_b2_key": "Db" * 20,
     "duplicacy_azure_key": "Da" * 20,
+    "suwayomi_auth_password": "Sa" * 20,
+    "suwayomi_socks_proxy_password": "Ss" * 20,
     "jupyter_token": "Jt" * 24,
     "jupyter_password_salt": "Js" * 11,
     "jupyter_password_hash": "Jh" * 22,
@@ -7781,6 +7783,30 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "]\n",
         encoding="utf-8")
 
+    # --- suwayomi (suwayomi): ~/.local/share/Tachidesk/server.conf
+    # Per Suwayomi-Server's official documentation (wiki:
+    # "The Data Directory" and "Configuring Suwayomi-Server"
+    # pages), the server configuration file server.conf
+    # lives in the data directory (default
+    # ~/.local/share/Tachidesk on Unix/Linux) and holds the
+    # login password (server.authPassword) and the SOCKS
+    # proxy password (server.socksProxyPassword) in
+    # plaintext HOCON. The ("server.conf",
+    # "generic_assignment") EXPECTED pair is added with
+    # this target because the file name is unique to it
+    # among the fixture files.
+    suwayomi_dir = root / ".local" / "share" / "Tachidesk"
+    suwayomi_dir.mkdir(parents=True, exist_ok=True)
+    (suwayomi_dir / "server.conf").write_text(
+        "server.ip = \"0.0.0.0\"\n"
+        "server.port = 4567\n"
+        "server.authMode = \"basic_auth\"\n"
+        "server.authUsername = \"suwayomi-user\"\n"
+        "server.authPassword = \"" + DUMMIES["suwayomi_auth_password"] + "\"\n"
+        "server.socksProxyEnabled = true\n"
+        "server.socksProxyPassword = \"" + DUMMIES["suwayomi_socks_proxy_password"] + "\"\n",
+        encoding="utf-8")
+
     # --- jupyter (jupyter): ~/.jupyter/jupyter_server_config.py / .json
     # Per Jupyter Server's official documentation
     # ("Running a public Jupyter Server" and "Security in
@@ -11014,6 +11040,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("preferences", "aws_access_key_id"),
     ("preferences", "gallerydl_password"),
     ("preferences", "duplicacy_cloud_key"),
+    ("server.conf", "generic_assignment"),
     ("jupyter_server_config.py", "generic_assignment"),
     ("jupyter_server_config.py", "jupyter_config_token"),
     ("jupyter_server_config.py", "jupyter_config_password"),

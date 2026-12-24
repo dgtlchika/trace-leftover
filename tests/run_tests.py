@@ -6904,6 +6904,58 @@ def test_duplicacy() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_suwayomi() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".local" / "share" / "Tachidesk"
+        cfgdir.mkdir(parents=True)
+        cfg = cfgdir / "server.conf"
+        cfg.write_text(
+            "server.ip = \"0.0.0.0\"\n"
+            "server.port = 4567\n"
+            "server.authMode = \"basic_auth\"\n"
+            "server.authUsername = \"suwayomi-user\"\n"
+            "server.authPassword = \"" + DUMMIES["suwayomi_auth_password"] + "\"\n"
+            "server.socksProxyEnabled = true\n"
+            "server.socksProxyPassword = \"" + DUMMIES["suwayomi_socks_proxy_password"] + "\"\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "suwayomi", "--json")
+        if result.returncode not in (0, 1):
+            check("--only suwayomi accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("suwayomi detects both plaintext passwords",
+              result.returncode == 1 and len(ga) == 1 and ga[0]["count"] == 2
+              and all(Path(f["path"]).name == "server.conf" for f in findings))
+        check("suwayomi values are masked",
+              DUMMIES["suwayomi_auth_password"] not in result.stdout
+              and DUMMIES["suwayomi_socks_proxy_password"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        cfg.rename(cfgdir / "server.conf.broken")
+        broken = run_cli(home, "--only", "suwayomi", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking suwayomi paths removes the expected pairs",
+              (before - after) == {("server.conf", "generic_assignment")})
+        check("breaking suwayomi paths makes --only suwayomi empty",
+              broken.returncode == 0 and not after)
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".local" / "share" / "Tachidesk"
+        cfgdir.mkdir(parents=True)
+        (cfgdir / "server.conf").write_text(
+            "server.ip = \"0.0.0.0\"\n"
+            "server.port = 4567\n"
+            "server.authMode = \"none\"\n"
+            "server.authPassword = \"\"\n"
+            "server.socksProxyPassword = \"\"\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "suwayomi", "--json")
+        check("suwayomi config without credentials does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_jupyter() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -11358,6 +11410,7 @@ def main() -> int:
     test_winscp()
     test_mremoteng()
     test_duplicacy()
+    test_suwayomi()
     test_jupyter()
     test_duplicati()
     test_rustic()
