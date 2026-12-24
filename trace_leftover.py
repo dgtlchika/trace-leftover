@@ -16998,6 +16998,37 @@ def iter_visidata_history_targets(home: Path):
         yield candidate
 
 
+def iter_rpk_targets(home: Path):
+    """Yield the rpk (Redpanda CLI) configuration files.
+
+    Per Redpanda's official rpk documentation
+    (docs.redpanda.com, rpk reference and profile
+    documentation, verified 2026-12-24), rpk keeps
+    its profiles in rpk.yaml, whose default search
+    path is ~/.config/rpk/rpk.yaml on Linux and
+    ~/Library/Application Support/rpk/rpk.yaml on
+    macOS. Profiles persist their SASL credentials
+    in that file in plaintext: the -X property
+    `pass` maps to the profile field
+    rpk.kafka_api.sasl.password, and the schema
+    registry credentials persist as user/password
+    fields the same way. No existing target reached
+    either path (verified by grepping the file
+    paths). A pre-implementation probe confirmed
+    the existing generic_assignment pattern fires
+    on the `password:` lines and that a plain
+    profile without passwords does not fire. Only
+    the documented per-user locations are scanned;
+    a project-local redpanda.yaml is out of scope.
+    """
+    for candidate in (
+        home / ".config" / "rpk" / "rpk.yaml",
+        home / "Library" / "Application Support" / "rpk" / "rpk.yaml",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_aria2_targets(home: Path):
     """Yield the aria2 configuration files.
 
@@ -24495,6 +24526,12 @@ def run(
             targets.extend(visidata_history_files)
         else:
             print("note: visidata history not found, skipped", file=sys.stderr)
+    if only in (None, "rpk"):
+        rpk_files = list(iter_rpk_targets(home))
+        if rpk_files:
+            targets.extend(rpk_files)
+        else:
+            print("note: rpk config not found, skipped", file=sys.stderr)
     if only in (None, "aria2"):
         aria2_files = list(iter_aria2_targets(home))
         if aria2_files:
@@ -26053,6 +26090,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("nickel-history")
     only_argument.choices.append("fennel-history")
     only_argument.choices.append("visidata-history")
+    only_argument.choices.append("rpk")
     only_argument.choices.append("cri-history")
     only_argument.choices.append("bash-history")
     only_argument.choices.append("zsh-history")

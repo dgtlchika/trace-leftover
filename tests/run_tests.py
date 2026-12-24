@@ -6776,6 +6776,52 @@ def test_visidata_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_rpk() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        rpk_dir = home / ".config" / "rpk"
+        rpk_dir.mkdir(parents=True)
+        cfg = rpk_dir / "rpk.yaml"
+        cfg.write_text(
+            "version: 6\n"
+            "current_profile: prod\n"
+            "profiles:\n"
+            "    - name: prod\n"
+            "      kafka_api:\n"
+            "        brokers:\n"
+            "            - broker.example.invalid:9092\n"
+            "        sasl:\n"
+            "            user: appuser\n"
+            "            password: " + DUMMIES["rpk_kafka_password"] + "\n"
+            "            mechanism: SCRAM-SHA-256\n"
+            "      schema_registry:\n"
+            "        hosts:\n"
+            "            - https://schema.example.invalid\n"
+            "        user: sruser\n"
+            "        password: " + DUMMIES["rpk_registry_password"] + "\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "rpk", "--json")
+        if result.returncode not in (0, 1):
+            check("--only rpk accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("rpk detects the Kafka SASL and schema registry passwords",
+              result.returncode == 1 and len(ga) == 1 and ga[0]["count"] == 2
+              and all(Path(f["path"]).name == "rpk.yaml" for f in findings))
+        check("rpk values are masked",
+              DUMMIES["rpk_kafka_password"] not in result.stdout
+              and DUMMIES["rpk_registry_password"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        cfg.rename(rpk_dir / "rpk.yaml.broken")
+        broken = run_cli(home, "--only", "rpk", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking rpk paths removes the expected pairs",
+              (before - after) == {("rpk.yaml", "generic_assignment")})
+        check("breaking rpk paths makes --only rpk empty",
+              broken.returncode == 0 and not after)
+
+
 def test_talos_config() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -10591,6 +10637,7 @@ def main() -> int:
     test_weex()
     test_w3m()
     test_visidata_history()
+    test_rpk()
     test_helm_repositories()
     test_bash_history()
     test_pnpm()

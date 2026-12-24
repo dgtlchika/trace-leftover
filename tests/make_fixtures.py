@@ -486,6 +486,8 @@ DUMMIES: dict[str, str] = {
     "w3m_password": "Wm" * 10,
     "visidata_history_uri_password": "Vp" * 20,
     "visidata_history_api_key": "Vk" * 20,
+    "rpk_kafka_password": "Rk" * 20,
+    "rpk_registry_password": "Rr" * 20,
     "ncftp_password": "Tm" * 12,
     "ncftp_history_url_password": "Np" * 20,
     "ncftp_history_api_key": "Nk" * 20,
@@ -7590,6 +7592,34 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "sum(col('amount'))\n",
         encoding="utf-8")
 
+    # --- rpk (rpk): ~/.config/rpk/rpk.yaml
+    # Per Redpanda's official rpk documentation,
+    # profiles persist SASL and schema registry
+    # passwords in rpk.yaml in plaintext. The
+    # ("rpk.yaml", ...) EXPECTED pair is added with
+    # this target because the file name is unique
+    # to rpk.
+    rpk_dir = root / ".config" / "rpk"
+    rpk_dir.mkdir(parents=True, exist_ok=True)
+    (rpk_dir / "rpk.yaml").write_text(
+        "version: 6\n"
+        "current_profile: prod\n"
+        "profiles:\n"
+        "    - name: prod\n"
+        "      kafka_api:\n"
+        "        brokers:\n"
+        "            - broker.example.invalid:9092\n"
+        "        sasl:\n"
+        "            user: appuser\n"
+        "            password: " + DUMMIES["rpk_kafka_password"] + "\n"
+        "            mechanism: SCRAM-SHA-256\n"
+        "      schema_registry:\n"
+        "        hosts:\n"
+        "            - https://schema.example.invalid\n"
+        "        user: sruser\n"
+        "        password: " + DUMMIES["rpk_registry_password"] + "\n",
+        encoding="utf-8")
+
     # --- gftp (gftp): ~/.gftp/bookmarks
     # Per the gFTP Users Guide, each bookmark is an
     # INI-like section with hostname/username/password
@@ -11185,6 +11215,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("passwd", "w3m_password"),
     ("input_history.jsonl", "database_connection_url"),
     ("input_history.jsonl", "generic_assignment"),
+    ("rpk.yaml", "generic_assignment"),
     ("bookmarks", "fetchmail_password"),
     ("bookmarks", "mpop_password"),
     ("bookmarks", "msmtp_password"),

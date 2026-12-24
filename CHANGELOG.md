@@ -7,6 +7,8 @@ version tag is cut.
 
 ## [Unreleased]
 
+- New scan target: rpk configuration (`rpk`). Per Redpanda's official rpk documentation (docs.redpanda.com, rpk reference and profile documentation, verified 2026-12-24), rpk keeps its profiles in `rpk.yaml`, whose default search path is `~/.config/rpk/rpk.yaml` on Linux and `~/Library/Application Support/rpk/rpk.yaml` on macOS, and profiles persist their SASL credentials in that file in plaintext (the `-X pass` property maps to the profile field `rpk.kafka_api.sasl.password`; schema registry credentials persist as user/password fields the same way). No existing target reached either path (verified by grepping the file paths). The scan reuses the existing `generic_assignment` pattern; a pre-implementation probe confirmed that pattern fires on both `password:` lines in a realistic rpk.yaml and that a plain profile without passwords does not fire. Only the documented per-user locations are scanned; a project-local `redpanda.yaml` is out of scope. Fixtures plant dummy Kafka SASL and schema registry passwords in a fixture `rpk.yaml`; the dedicated `--only rpk` test carries the mutation check, and the unique `rpk.yaml` expected pair is added to EXPECTED. No local rpk configuration existed on kohaku-01, so the fixture layout is documentation-based.
+
 ## [0.3.0] - 2026-12-22
 
 ### Added
