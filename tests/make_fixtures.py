@@ -488,6 +488,8 @@ DUMMIES: dict[str, str] = {
     "visidata_history_api_key": "Vk" * 20,
     "rpk_kafka_password": "Rk" * 20,
     "rpk_registry_password": "Rr" * 20,
+    "dvc_s3_secret_key": "Ds" * 20,
+    "dvc_webdav_password": "Dw" * 20,
     "ncftp_password": "Tm" * 12,
     "ncftp_history_url_password": "Np" * 20,
     "ncftp_history_api_key": "Nk" * 20,
@@ -7590,6 +7592,29 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + DUMMIES["visidata_history_api_key"]
         + '"\n'
         "sum(col('amount'))\n",
+        encoding="utf-8")
+
+    # --- dvc (dvc): ~/.config/dvc/config
+    # Per DVC's official documentation, the user
+    # (global) config persists remote credentials
+    # (S3 secret_access_key, WebDAV password) in
+    # plaintext INI. The ("config",
+    # "generic_assignment") EXPECTED pair already
+    # exists via other targets, so the dedicated
+    # --only dvc test carries the mutation check.
+    dvc_dir = root / ".config" / "dvc"
+    dvc_dir.mkdir(parents=True, exist_ok=True)
+    (dvc_dir / "config").write_text(
+        "[core]\n"
+        "    remote = prod\n"
+        "['remote \"prod\"']\n"
+        "    url = s3://bucket.example.invalid/dvc\n"
+        "    access_key_id = AKIAFIXTUREKEY00001\n"
+        "    secret_access_key = " + DUMMIES["dvc_s3_secret_key"] + "\n"
+        "['remote \"webdav\"']\n"
+        "    url = https://dav.example.invalid/data\n"
+        "    user = appuser\n"
+        "    password = " + DUMMIES["dvc_webdav_password"] + "\n",
         encoding="utf-8")
 
     # --- rpk (rpk): ~/.config/rpk/rpk.yaml

@@ -6776,6 +6776,46 @@ def test_visidata_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_dvc() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        dvc_dir = home / ".config" / "dvc"
+        dvc_dir.mkdir(parents=True)
+        cfg = dvc_dir / "config"
+        cfg.write_text(
+            "[core]\n"
+            "    remote = prod\n"
+            "['remote \"prod\"']\n"
+            "    url = s3://bucket.example.invalid/dvc\n"
+            "    access_key_id = AKIAFIXTUREKEY00001\n"
+            "    secret_access_key = " + DUMMIES["dvc_s3_secret_key"] + "\n"
+            "['remote \"webdav\"']\n"
+            "    url = https://dav.example.invalid/data\n"
+            "    user = appuser\n"
+            "    password = " + DUMMIES["dvc_webdav_password"] + "\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "dvc", "--json")
+        if result.returncode not in (0, 1):
+            check("--only dvc accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("dvc detects the S3 secret key and WebDAV password",
+              result.returncode == 1 and len(ga) == 1 and ga[0]["count"] == 2
+              and all(Path(f["path"]).name == "config" for f in findings))
+        check("dvc values are masked",
+              DUMMIES["dvc_s3_secret_key"] not in result.stdout
+              and DUMMIES["dvc_webdav_password"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        cfg.rename(dvc_dir / "config.broken")
+        broken = run_cli(home, "--only", "dvc", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking dvc paths removes the expected pairs",
+              (before - after) == {("config", "generic_assignment")})
+        check("breaking dvc paths makes --only dvc empty",
+              broken.returncode == 0 and not after)
+
+
 def test_rpk() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -10637,6 +10677,7 @@ def main() -> int:
     test_weex()
     test_w3m()
     test_visidata_history()
+    test_dvc()
     test_rpk()
     test_helm_repositories()
     test_bash_history()

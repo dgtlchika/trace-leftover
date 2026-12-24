@@ -17029,6 +17029,39 @@ def iter_rpk_targets(home: Path):
             yield candidate
 
 
+def iter_dvc_targets(home: Path):
+    """Yield the DVC user (global) configuration files.
+
+    Per DVC's official documentation (dvc.org, the
+    `config` and `remote modify` command references,
+    verified 2026-12-24), DVC reads configuration
+    from several levels, and the user (global) level
+    lives in ~/.config/dvc/config on Linux and
+    ~/Library/Application Support/dvc/config on
+    macOS, in INI format. Remote options persist in
+    that file in plaintext: S3 remotes accept
+    `access_key_id` / `secret_access_key` and
+    HTTP/WebDAV remotes accept `user` / `password`,
+    set with `dvc remote modify --global`, so a
+    global config can carry long-lived credentials.
+    No existing target reached either path (verified
+    by grepping the file paths). A pre-implementation
+    probe confirmed the existing generic_assignment
+    pattern fires with count=2 on a realistic global
+    config (the secret_access_key and password
+    lines) and that a plain config without
+    credentials does not fire. Only the documented
+    user-level locations are scanned; project-local
+    .dvc/config files are out of scope.
+    """
+    for candidate in (
+        home / ".config" / "dvc" / "config",
+        home / "Library" / "Application Support" / "dvc" / "config",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_aria2_targets(home: Path):
     """Yield the aria2 configuration files.
 
@@ -24532,6 +24565,12 @@ def run(
             targets.extend(rpk_files)
         else:
             print("note: rpk config not found, skipped", file=sys.stderr)
+    if only in (None, "dvc"):
+        dvc_files = list(iter_dvc_targets(home))
+        if dvc_files:
+            targets.extend(dvc_files)
+        else:
+            print("note: dvc config not found, skipped", file=sys.stderr)
     if only in (None, "aria2"):
         aria2_files = list(iter_aria2_targets(home))
         if aria2_files:
@@ -26091,6 +26130,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("fennel-history")
     only_argument.choices.append("visidata-history")
     only_argument.choices.append("rpk")
+    only_argument.choices.append("dvc")
     only_argument.choices.append("cri-history")
     only_argument.choices.append("bash-history")
     only_argument.choices.append("zsh-history")
