@@ -500,6 +500,8 @@ DUMMIES: dict[str, str] = {
     "mise_env_api_key": "Mk" * 20,
     "pet_gist_access_token": "Pt" * 20,
     "pet_gitlab_access_token": "Pl" * 20,
+    "kopia_s3_access_key_id": "AKIA" + "K7" * 8,
+    "kopia_s3_secret_access_key": "Kp" * 20,
     "mremoteng_connection_password": "Mg" * 18,
     "winscp_session_password": "W5" * 18,
     "beets_discogs_user_token": "Dt" * 20,
@@ -7642,6 +7644,38 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "</Connections>\n",
         encoding="utf-8")
 
+    # --- Kopia (kopia): ~/.config/kopia/repository.config
+    # Per Kopia's official CLI reference, the per-connection
+    # configuration file is repository.config under
+    # ~/.config/kopia on Linux (and the macOS / Windows
+    # equivalents), and its documented example configuration
+    # stores the storage connection parameters, including an
+    # S3 accessKeyID and secretAccessKey, in plaintext JSON.
+    # The ("repository.config", "aws_access_key_id") and
+    # ("repository.config", "kopia_secret_access_key")
+    # EXPECTED pairs are added with this target because the
+    # file name is unique to it.
+    kopia_dir = root / ".config" / "kopia"
+    kopia_dir.mkdir(parents=True, exist_ok=True)
+    (kopia_dir / "repository.config").write_text(
+        '{\n'
+        '  "storage": {\n'
+        '    "type": "s3",\n'
+        '    "config": {\n'
+        '      "bucket": "fixture-bucket",\n'
+        '      "endpoint": "s3.example.com",\n'
+        '      "accessKeyID": "' + DUMMIES["kopia_s3_access_key_id"] + '",\n'
+        '      "secretAccessKey": "' + DUMMIES["kopia_s3_secret_access_key"] + '"\n'
+        "    }\n"
+        "  },\n"
+        '  "caching": {\n'
+        '    "cacheDirectory": "/home/fixture/.cache/kopia/0123456789abcdef-1",\n'
+        '    "maxCacheSize": 524288000,\n'
+        '    "maxListCacheDuration": 600\n'
+        "  }\n"
+        "}\n",
+        encoding="utf-8")
+
     # --- beets (beets): ~/.config/beets/config.yaml
     # Per beets' official documentation, the config at
     # ~/.config/beets/config.yaml holds plugin credentials
@@ -10734,6 +10768,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("cli.toml", "generic_assignment"),
     ("linode-cli", "generic_assignment"),
     (".vultr-cli.yaml", "generic_assignment"),
+    ("repository.config", "aws_access_key_id"),
+    ("repository.config", "kopia_secret_access_key"),
     ("confCons.xml", "generic_assignment"),
     ("WinSCP.ini", "generic_assignment"),
     ("config.yaml", "generic_assignment"),

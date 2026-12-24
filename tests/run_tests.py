@@ -6843,6 +6843,48 @@ def test_mremoteng() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_kopia() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".config" / "kopia"
+        cfgdir.mkdir(parents=True)
+        cfg = cfgdir / "repository.config"
+        cfg.write_text(
+            '{\n'
+            '  "storage": {\n'
+            '    "type": "s3",\n'
+            '    "config": {\n'
+            '      "bucket": "fixture-bucket",\n'
+            '      "endpoint": "s3.example.com",\n'
+            '      "accessKeyID": "' + DUMMIES["kopia_s3_access_key_id"] + '",\n'
+            '      "secretAccessKey": "' + DUMMIES["kopia_s3_secret_access_key"] + '"\n'
+            "    }\n"
+            "  }\n"
+            "}\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "kopia", "--json")
+        if result.returncode not in (0, 1):
+            check("--only kopia accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        ks = [f for f in findings if f["pattern"] == "kopia_secret_access_key"]
+        check("kopia detects the stored storage secret access key",
+              result.returncode == 1 and len(ks) == 1 and ks[0]["count"] == 1
+              and all(Path(f["path"]).name == "repository.config" for f in findings))
+        check("kopia values are masked",
+              DUMMIES["kopia_s3_secret_access_key"] not in result.stdout
+              and DUMMIES["kopia_s3_access_key_id"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        cfg.rename(cfgdir / "repository.config.broken")
+        broken = run_cli(home, "--only", "kopia", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking kopia paths removes the expected pairs",
+              (before - after) == {("repository.config", "aws_access_key_id"),
+                                   ("repository.config", "kopia_secret_access_key")})
+        check("breaking kopia paths makes --only kopia empty",
+              broken.returncode == 0 and not after)
+
+
 def test_beets() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -10959,6 +11001,7 @@ def main() -> int:
     test_visidata_history()
     test_winscp()
     test_mremoteng()
+    test_kopia()
     test_beets()
     test_pet()
     test_mise()

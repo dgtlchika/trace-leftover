@@ -6592,6 +6592,29 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Kopia repository configuration files
+        # (repository.config; Kopia's official CLI
+        # reference, verified 2026-12-25, documents the
+        # file's per-user locations and shows an example
+        # configuration storing the storage connection
+        # parameters, including an S3 secretAccessKey, in
+        # plaintext JSON in that file). The value is an
+        # opaque storage secret with no documented fixed
+        # prefix, so the pattern is semi-generic: it only
+        # fires behind the exact `secretAccessKey` key, and
+        # group 1 is the value. generic_assignment cannot
+        # fire on it (the camelCase key has no [_-]
+        # separator, so the secret component is not
+        # followed by a [: =] separator; verified by a
+        # pre-implementation probe in which only the
+        # sibling accessKeyID value fired, via
+        # aws_access_key_id). A bare long string elsewhere
+        # is intentionally not matched.
+        "kopia_secret_access_key",
+        re.compile(rb"\"secretAccessKey\"\s*:\s*\"([A-Za-z0-9/+=]{20,})\""),
+        1,
+    ),
+    (
         # Travis CI CLI's user config (~/.travis/config.yml)
         # stores each endpoint's access token in plaintext
         # YAML as endpoints -> https://api.travis-ci.<tld>/ ->
@@ -17118,6 +17141,43 @@ def iter_mremoteng_targets(home: Path):
             yield candidate
 
 
+def iter_kopia_targets(home: Path):
+    """Yield the Kopia repository configuration files.
+
+    Per Kopia's official CLI reference (kopia.io/docs/
+    reference/command-line/, "Configuration File" section,
+    verified 2026-12-25), the configuration file for each
+    repository connection is repository.config under
+    %APPDATA%\\kopia on Windows, ~/Library/Application
+    Support/kopia on macOS and ~/.config/kopia on Linux,
+    and the reference's own example configuration stores
+    the storage connection parameters in plaintext JSON in
+    that file, including an S3 accessKeyID and
+    secretAccessKey. The repository password itself goes
+    to the operating system's credential storage (per the
+    same reference) and is out of scope. No existing
+    target reached those paths (verified by grepping for
+    "kopia"). A pre-implementation probe confirmed the
+    existing aws_access_key_id pattern fires with count=1
+    on a realistic S3 repository.config holding a dummy
+    access key ID, that the secretAccessKey value matched
+    no existing pattern (generic_assignment cannot fire
+    on the camelCase key), and that a filesystem-storage
+    config without credentials does not fire; the scan
+    therefore adds the dedicated kopia_secret_access_key
+    pattern anchored on the exact secretAccessKey key.
+    Only the documented per-user locations are scanned; a
+    --config-file override location is out of scope.
+    """
+    for candidate in (
+        home / ".config" / "kopia" / "repository.config",
+        home / "Library" / "Application Support" / "kopia" / "repository.config",
+        home / "AppData" / "Roaming" / "kopia" / "repository.config",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_beets_targets(home: Path):
     """Yield the beets configuration files.
 
@@ -24830,6 +24890,12 @@ def run(
             targets.extend(mremoteng_files)
         else:
             print("note: mRemoteNG config not found, skipped", file=sys.stderr)
+    if only in (None, "kopia"):
+        kopia_files = list(iter_kopia_targets(home))
+        if kopia_files:
+            targets.extend(kopia_files)
+        else:
+            print("note: Kopia config not found, skipped", file=sys.stderr)
     if only in (None, "beets"):
         beets_files = list(iter_beets_targets(home))
         if beets_files:
@@ -26434,6 +26500,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("beets")
     only_argument.choices.append("winscp")
     only_argument.choices.append("mremoteng")
+    only_argument.choices.append("kopia")
     only_argument.choices.append("cri-history")
     only_argument.choices.append("bash-history")
     only_argument.choices.append("zsh-history")
