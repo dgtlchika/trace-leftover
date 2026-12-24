@@ -6885,6 +6885,63 @@ def test_kopia() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_resticprofile() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".config" / "resticprofile"
+        cfgdir.mkdir(parents=True)
+        cfg = cfgdir / "profiles.yaml"
+        cfg.write_text(
+            'version: "1"\n'
+            "\n"
+            "default:\n"
+            '  repository: "s3:s3.example.com/fixture-bucket"\n'
+            '  password: "' + DUMMIES["resticprofile_repository_password"] + '"\n'
+            "  env:\n"
+            "    AWS_ACCESS_KEY_ID: " + DUMMIES["resticprofile_aws_access_key_id"] + "\n"
+            "    AWS_SECRET_ACCESS_KEY: " + DUMMIES["resticprofile_aws_secret_access_key"] + "\n"
+            "  backup:\n"
+            "    source:\n"
+            '      - "/home/fixture"\n'
+            "\n"
+            "azure:\n"
+            '  repository: "azure:restic:/"\n'
+            '  password-file: "key"\n'
+            "  env:\n"
+            "    AZURE_ACCOUNT_NAME: my_storage_account\n"
+            "    AZURE_ACCOUNT_KEY: " + DUMMIES["resticprofile_azure_account_key"] + "\n"
+            "  backup:\n"
+            "    source:\n"
+            '      - "/home/fixture"\n',
+            encoding="utf-8")
+        result = run_cli(home, "--only", "resticprofile", "--json")
+        if result.returncode not in (0, 1):
+            check("--only resticprofile accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"]
+        az = [f for f in findings if f["pattern"] == "resticprofile_azure_account_key"]
+        check("resticprofile detects the stored repository password, env secret and azure key",
+              result.returncode == 1 and len(ga) == 1 and ga[0]["count"] == 2
+              and len(az) == 1 and az[0]["count"] == 1
+              and all(Path(f["path"]).name == "profiles.yaml" for f in findings))
+        check("resticprofile values are masked",
+              DUMMIES["resticprofile_repository_password"] not in result.stdout
+              and DUMMIES["resticprofile_aws_secret_access_key"] not in result.stdout
+              and DUMMIES["resticprofile_aws_access_key_id"] not in result.stdout
+              and DUMMIES["resticprofile_azure_account_key"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        cfg.rename(cfgdir / "profiles.yaml.broken")
+        broken = run_cli(home, "--only", "resticprofile", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking resticprofile paths removes the expected pairs",
+              (before - after) == {("profiles.yaml", "generic_assignment"),
+                                   ("profiles.yaml", "aws_access_key_id"),
+                                   ("profiles.yaml", "resticprofile_azure_account_key")})
+        check("breaking resticprofile paths makes --only resticprofile empty",
+              broken.returncode == 0 and not after)
+
+
 def test_beets() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -11002,6 +11059,7 @@ def main() -> int:
     test_winscp()
     test_mremoteng()
     test_kopia()
+    test_resticprofile()
     test_beets()
     test_pet()
     test_mise()

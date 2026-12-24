@@ -6615,6 +6615,27 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # resticprofile configuration files (profiles.yaml
+        # and siblings; resticprofile's official
+        # documentation, verified 2026-12-25, shows an
+        # example Azure profile whose env section stores
+        # AZURE_ACCOUNT_KEY in plaintext in the
+        # configuration file). The value is an opaque
+        # storage account key with no documented fixed
+        # prefix, so the pattern is semi-generic: it only
+        # fires behind the exact `AZURE_ACCOUNT_KEY` key,
+        # and group 1 is the value. No existing pattern
+        # fires on it (generic_assignment does not
+        # recognise the account_key component; verified
+        # by a pre-implementation probe in which a
+        # documented Azure example config matched no
+        # pattern at all). A bare long string elsewhere
+        # is intentionally not matched.
+        "resticprofile_azure_account_key",
+        re.compile(rb"AZURE_ACCOUNT_KEY\"?\s*[:=]\s*\"?([A-Za-z0-9/+=]{20,})"),
+        1,
+    ),
+    (
         # Travis CI CLI's user config (~/.travis/config.yml)
         # stores each endpoint's access token in plaintext
         # YAML as endpoints -> https://api.travis-ci.<tld>/ ->
@@ -17178,6 +17199,66 @@ def iter_kopia_targets(home: Path):
             yield candidate
 
 
+def iter_resticprofile_targets(home: Path):
+    """Yield the resticprofile configuration files.
+
+    Per resticprofile's official documentation
+    (creativeprojects.github.io/resticprofile,
+    "How the configuration file is resolved",
+    verified 2026-12-25), the default configuration
+    file name is `profiles`, the extensions tried are
+    .conf, .yaml, .toml, .json and .hcl, and the
+    per-user folders searched are
+    ~/.config/resticprofile/ on Linux/BSD,
+    ~/Library/Application Support/resticprofile/,
+    ~/Library/Preferences/resticprofile/ and
+    ~/.config/resticprofile/ on macOS, and
+    %LOCALAPPDATA%\\resticprofile and
+    %APPDATA%\\resticprofile on Windows. The
+    documentation's Configuration File page states
+    all the restic flags can be defined in a profile
+    section (with the two dashes removed), so restic's
+    --password flag is a `password` entry holding the
+    repository password in plaintext in that file, and
+    the project's README example of an Azure profile
+    stores the storage account key in plaintext in the
+    file's env section (AZURE_ACCOUNT_KEY). No
+    existing target reached those paths (verified by
+    grepping for "resticprofile"). A
+    pre-implementation probe confirmed the existing
+    aws_access_key_id pattern fires with count=1 and
+    generic_assignment with count=2 (the profile
+    password and an env AWS_SECRET_ACCESS_KEY) on a
+    realistic profiles.yaml holding dummy values,
+    that a config using only password-file does not
+    fire, and that the AZURE_ACCOUNT_KEY value matched
+    no existing pattern; the scan therefore adds the
+    dedicated resticprofile_azure_account_key pattern
+    anchored on the exact AZURE_ACCOUNT_KEY key. Only
+    the documented per-user locations are scanned;
+    the current directory, the home directory root,
+    system locations and a --config override location
+    are out of scope.
+    """
+    for directory in (
+        home / ".config" / "resticprofile",
+        home / "Library" / "Application Support" / "resticprofile",
+        home / "Library" / "Preferences" / "resticprofile",
+        home / "AppData" / "Local" / "resticprofile",
+        home / "AppData" / "Roaming" / "resticprofile",
+    ):
+        for name in (
+            "profiles.conf",
+            "profiles.yaml",
+            "profiles.toml",
+            "profiles.json",
+            "profiles.hcl",
+        ):
+            candidate = directory / name
+            if candidate.is_file():
+                yield candidate
+
+
 def iter_beets_targets(home: Path):
     """Yield the beets configuration files.
 
@@ -24896,6 +24977,12 @@ def run(
             targets.extend(kopia_files)
         else:
             print("note: Kopia config not found, skipped", file=sys.stderr)
+    if only in (None, "resticprofile"):
+        resticprofile_files = list(iter_resticprofile_targets(home))
+        if resticprofile_files:
+            targets.extend(resticprofile_files)
+        else:
+            print("note: resticprofile config not found, skipped", file=sys.stderr)
     if only in (None, "beets"):
         beets_files = list(iter_beets_targets(home))
         if beets_files:
@@ -26501,6 +26588,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("winscp")
     only_argument.choices.append("mremoteng")
     only_argument.choices.append("kopia")
+    only_argument.choices.append("resticprofile")
     only_argument.choices.append("cri-history")
     only_argument.choices.append("bash-history")
     only_argument.choices.append("zsh-history")

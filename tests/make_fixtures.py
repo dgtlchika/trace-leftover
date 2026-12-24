@@ -500,6 +500,10 @@ DUMMIES: dict[str, str] = {
     "mise_env_api_key": "Mk" * 20,
     "pet_gist_access_token": "Pt" * 20,
     "pet_gitlab_access_token": "Pl" * 20,
+    "resticprofile_repository_password": "Rp" * 20,
+    "resticprofile_aws_access_key_id": "AKIA" + "R7" * 8,
+    "resticprofile_aws_secret_access_key": "Rs" * 20,
+    "resticprofile_azure_account_key": "Az" * 22 + "==",
     "kopia_s3_access_key_id": "AKIA" + "K7" * 8,
     "kopia_s3_secret_access_key": "Kp" * 20,
     "mremoteng_connection_password": "Mg" * 18,
@@ -7676,6 +7680,47 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "}\n",
         encoding="utf-8")
 
+    # --- resticprofile (resticprofile): ~/.config/resticprofile/profiles.yaml
+    # Per resticprofile's official documentation, the
+    # per-user configuration folder on Linux is
+    # ~/.config/resticprofile and the default file name
+    # is profiles (here profiles.yaml); all restic flags
+    # can be defined in a profile, so a `password` entry
+    # holds the repository password in plaintext, a
+    # profile env section can hold AWS keys, and the
+    # documented Azure example stores AZURE_ACCOUNT_KEY
+    # in the env section. The ("profiles.yaml",
+    # "generic_assignment"), ("profiles.yaml",
+    # "aws_access_key_id") and ("profiles.yaml",
+    # "resticprofile_azure_account_key") EXPECTED pairs
+    # are added with this target because the file name
+    # is unique to it among the fixture files.
+    resticprofile_dir = root / ".config" / "resticprofile"
+    resticprofile_dir.mkdir(parents=True, exist_ok=True)
+    (resticprofile_dir / "profiles.yaml").write_text(
+        'version: "1"\n'
+        "\n"
+        "default:\n"
+        '  repository: "s3:s3.example.com/fixture-bucket"\n'
+        '  password: "' + DUMMIES["resticprofile_repository_password"] + '"\n'
+        "  env:\n"
+        "    AWS_ACCESS_KEY_ID: " + DUMMIES["resticprofile_aws_access_key_id"] + "\n"
+        "    AWS_SECRET_ACCESS_KEY: " + DUMMIES["resticprofile_aws_secret_access_key"] + "\n"
+        "  backup:\n"
+        "    source:\n"
+        '      - "/home/fixture"\n'
+        "\n"
+        "azure:\n"
+        '  repository: "azure:restic:/"\n'
+        '  password-file: "key"\n'
+        "  env:\n"
+        "    AZURE_ACCOUNT_NAME: my_storage_account\n"
+        "    AZURE_ACCOUNT_KEY: " + DUMMIES["resticprofile_azure_account_key"] + "\n"
+        "  backup:\n"
+        "    source:\n"
+        '      - "/home/fixture"\n',
+        encoding="utf-8")
+
     # --- beets (beets): ~/.config/beets/config.yaml
     # Per beets' official documentation, the config at
     # ~/.config/beets/config.yaml holds plugin credentials
@@ -10768,6 +10813,9 @@ EXPECTED: set[tuple[str, str]] = {
     ("cli.toml", "generic_assignment"),
     ("linode-cli", "generic_assignment"),
     (".vultr-cli.yaml", "generic_assignment"),
+    ("profiles.yaml", "generic_assignment"),
+    ("profiles.yaml", "aws_access_key_id"),
+    ("profiles.yaml", "resticprofile_azure_account_key"),
     ("repository.config", "aws_access_key_id"),
     ("repository.config", "kopia_secret_access_key"),
     ("confCons.xml", "generic_assignment"),
