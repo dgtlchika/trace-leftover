@@ -6616,6 +6616,36 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # rustic configuration files (.config/rustic/*.toml;
+        # rustic's official documentation "Configuration
+        # File" page, verified 2026-12-25, lists the
+        # credential options stored in the profile file,
+        # and the project's official full config example
+        # shows [global] prometheus-pass and the
+        # [repository] key (the repository master key as
+        # a JSON string) in plaintext there). The values
+        # are opaque secrets with no documented fixed
+        # prefix, so the pattern is semi-generic: it only
+        # fires behind an exact TOML `key` or
+        # `prometheus-pass` assignment line, allowing the
+        # documented JSON-string form of `key` by skipping
+        # a lazy prefix inside the quoted value, and group
+        # 1 is the first long value segment. No existing
+        # pattern fires on them (generic_assignment does
+        # not recognise a bare `key` component nor the
+        # hyphenated `prometheus-pass` name; verified by
+        # a pre-implementation probe in which a realistic
+        # .config/rustic/rustic.toml fired only
+        # aws_access_key_id and generic_assignment on the
+        # other documented credentials). A bare long
+        # string elsewhere is intentionally not matched,
+        # and the pattern is path-guarded to
+        # .config/rustic/*.toml in scan_bytes.
+        "rustic_config_secret",
+        re.compile(rb"(?m)^[ \t]*(?:key|prometheus-pass)[ \t]*=[ \t]*[\"'][^\n]*?([A-Za-z0-9+/=_-]{16,})[\"',]"),
+        1,
+    ),
+    (
         # autorestic configuration files (.autorestic.yml;
         # autorestic's documentation, verified 2026-12-25,
         # shows backends holding a plaintext `key:` (the
@@ -7110,6 +7140,8 @@ def scan_bytes(
         if name == "pgservice_password" and path not in (".pg_service.conf", "AppData/Roaming/postgresql/.pg_service.conf"):
             continue
         if name == "regctl_registry_password" and path not in (".regctl/config.json", ".config/regctl/config.json", "Library/Application Support/regctl/config.json", "AppData/Roaming/regctl/config.json"):
+            continue
+        if name == "rustic_config_secret" and not (path.startswith(".config/rustic/") and path.endswith(".toml")):
             continue
         if name == "duplicacy_cloud_key" and path != ".duplicacy/preferences":
             continue
@@ -17252,6 +17284,51 @@ def iter_duplicacy_targets(home: Path):
         yield candidate
 
 
+def iter_rustic_targets(home: Path):
+    """Yield the rustic configuration profile files.
+
+    Per rustic's official documentation (rustic.cli.rs,
+    "Configuration File" page, verified 2026-12-25),
+    configuration profile files are searched in the
+    global config dir (/etc/rustic), the user's rustic
+    config dir (on unix typically $HOME/.config/rustic)
+    and the current working dir; by default rustic uses
+    the file `rustic.toml`, and the `-P <PROFILE>`
+    option searches for `<PROFILE>.toml` in the same
+    locations. The project's official full config
+    example (config/full.toml) shows credentials stored
+    in plaintext in that TOML file: [global] holds
+    `prometheus-pass`, [repository] lists the credential
+    options of which one should be set, including
+    `key` (the repository master key as a JSON string)
+    and `password`, and [repository.options] holds
+    backend-specific options (for opendal backends
+    these are service-dependent, e.g. S3 access_key_id /
+    secret_access_key). No existing target reached
+    those paths (verified by grepping for "rustic"). A
+    pre-implementation probe confirmed the existing
+    aws_access_key_id pattern fires with count=1 (the
+    AKIA-shaped access_key_id) and generic_assignment
+    with count=2 (the repository password and the
+    secret_access_key) on the exact fixture content,
+    that the `key` value (plain-token and documented
+    JSON-string forms) and the `prometheus-pass` value
+    matched no existing pattern, and that a config
+    using only password-file does not fire; the scan
+    therefore adds the dedicated rustic_config_secret
+    pattern anchored on the exact TOML `key` /
+    `prometheus-pass` assignment lines. Only the TOML
+    profile files under home / ".config" / "rustic"
+    are scanned; the global /etc/rustic dir and the
+    current-working-dir file are out of scope.
+    """
+    config_dir = home / ".config" / "rustic"
+    if config_dir.is_dir():
+        for candidate in sorted(config_dir.glob("*.toml")):
+            if candidate.is_file():
+                yield candidate
+
+
 def iter_autorestic_targets(home: Path):
     """Yield the autorestic configuration files.
 
@@ -25106,6 +25183,12 @@ def run(
             targets.extend(duplicacy_files)
         else:
             print("note: duplicacy preferences not found, skipped", file=sys.stderr)
+    if only in (None, "rustic"):
+        rustic_files = list(iter_rustic_targets(home))
+        if rustic_files:
+            targets.extend(rustic_files)
+        else:
+            print("note: rustic config not found, skipped", file=sys.stderr)
     if only in (None, "autorestic"):
         autorestic_files = list(iter_autorestic_targets(home))
         if autorestic_files:
@@ -26729,6 +26812,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("winscp")
     only_argument.choices.append("mremoteng")
     only_argument.choices.append("duplicacy")
+    only_argument.choices.append("rustic")
     only_argument.choices.append("autorestic")
     only_argument.choices.append("kopia")
     only_argument.choices.append("resticprofile")

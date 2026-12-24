@@ -6904,6 +6904,61 @@ def test_duplicacy() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_rustic() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".config" / "rustic"
+        cfgdir.mkdir(parents=True)
+        cfg = cfgdir / "rustic.toml"
+        cfg.write_text(
+        '[global]\n'
+        'prometheus-pass = "' + DUMMIES["rustic_prometheus_pass"] + '"\n'
+        '\n'
+        '[repository]\n'
+        'repository = "opendal:s3"\n'
+        'password = "' + DUMMIES["rustic_repository_password"] + '"\n'
+        'key = \'{"mac":{"k":"' + DUMMIES["rustic_repository_key_mac"] + '","r":"' + DUMMIES["rustic_repository_key_random"] + '"},"encrypt":"' + DUMMIES["rustic_repository_key_encrypt"] + '"}\'\n'
+        '\n'
+        '[repository.options]\n'
+        'bucket = "fixture-bucket"\n'
+        'access_key_id = "' + DUMMIES["rustic_s3_access_key_id"] + '"\n'
+        'secret_access_key = "' + DUMMIES["rustic_s3_secret_access_key"] + '"\n',
+            encoding="utf-8")
+        result = run_cli(home, "--only", "rustic", "--json")
+        if result.returncode not in (0, 1):
+            check("--only rustic accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"]
+        aws = [f for f in findings if f["pattern"] == "aws_access_key_id"]
+        rs = [f for f in findings if f["pattern"] == "rustic_config_secret"]
+        check("rustic detects the repository password, s3 credentials and config secrets",
+              result.returncode == 1 and len(ga) == 1 and ga[0]["count"] == 2
+              and len(aws) == 1 and aws[0]["count"] == 1
+              and len(rs) == 1 and rs[0]["count"] == 2
+              and all(Path(f["path"]).name == "rustic.toml" for f in findings))
+        check("rustic values are masked",
+              DUMMIES["rustic_prometheus_pass"] not in result.stdout
+              and DUMMIES["rustic_repository_password"] not in result.stdout
+              and DUMMIES["rustic_repository_key_mac"] not in result.stdout
+              and DUMMIES["rustic_repository_key_encrypt"] not in result.stdout
+              and DUMMIES["rustic_s3_access_key_id"] not in result.stdout
+              and DUMMIES["rustic_s3_secret_access_key"] not in result.stdout)
+        check("rustic pattern is path guarded",
+              "rustic_config_secret" not in trace_leftover.scan_bytes(
+                  cfg.read_bytes(), ".codex/records.jsonl"))
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        cfg.rename(cfgdir / "rustic.toml.broken")
+        broken = run_cli(home, "--only", "rustic", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking rustic paths removes the expected pairs",
+              (before - after) == {("rustic.toml", "generic_assignment"),
+                                   ("rustic.toml", "aws_access_key_id"),
+                                   ("rustic.toml", "rustic_config_secret")})
+        check("breaking rustic paths makes --only rustic empty",
+              broken.returncode == 0 and not after)
+
+
 def test_autorestic() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -11168,6 +11223,7 @@ def main() -> int:
     test_winscp()
     test_mremoteng()
     test_duplicacy()
+    test_rustic()
     test_autorestic()
     test_kopia()
     test_resticprofile()

@@ -509,6 +509,13 @@ DUMMIES: dict[str, str] = {
     "duplicacy_s3_secret": "Ds" * 20,
     "duplicacy_b2_key": "Db" * 20,
     "duplicacy_azure_key": "Da" * 20,
+    "rustic_prometheus_pass": "Rm" * 14,
+    "rustic_repository_password": "Ru" * 14,
+    "rustic_repository_key_mac": "Rk" * 12,
+    "rustic_repository_key_random": "Rr" * 12,
+    "rustic_repository_key_encrypt": "Re" * 20,
+    "rustic_s3_access_key_id": "AKIA" + "U7" * 8,
+    "rustic_s3_secret_access_key": "Rt" * 20,
     "autorestic_backend_key": "Ak" * 16,
     "autorestic_aws_access_key_id": "AKIA" + "A7" * 8,
     "autorestic_aws_secret_access_key": "As" * 20,
@@ -7765,6 +7772,39 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "]\n",
         encoding="utf-8")
 
+    # --- rustic (rustic): ~/.config/rustic/rustic.toml
+    # Per rustic's official documentation ("Configuration
+    # File" page), profile files are searched in the
+    # user's rustic config dir (on unix typically
+    # ~/.config/rustic) and the default file is
+    # rustic.toml; the project's official full config
+    # example shows plaintext credentials in that file
+    # ([global] prometheus-pass, the [repository] key
+    # and password, and backend options such as S3
+    # access_key_id / secret_access_key). The
+    # ("rustic.toml", "generic_assignment"),
+    # ("rustic.toml", "aws_access_key_id") and
+    # ("rustic.toml", "rustic_config_secret") EXPECTED
+    # pairs are added with this target because the file
+    # name "rustic.toml" is unique to it among the
+    # fixture files.
+    rustic_dir = root / ".config" / "rustic"
+    rustic_dir.mkdir(parents=True, exist_ok=True)
+    (rustic_dir / "rustic.toml").write_text(
+        '[global]\n'
+        'prometheus-pass = "' + DUMMIES["rustic_prometheus_pass"] + '"\n'
+        '\n'
+        '[repository]\n'
+        'repository = "opendal:s3"\n'
+        'password = "' + DUMMIES["rustic_repository_password"] + '"\n'
+        'key = \'{"mac":{"k":"' + DUMMIES["rustic_repository_key_mac"] + '","r":"' + DUMMIES["rustic_repository_key_random"] + '"},"encrypt":"' + DUMMIES["rustic_repository_key_encrypt"] + '"}\'\n'
+        '\n'
+        '[repository.options]\n'
+        'bucket = "fixture-bucket"\n'
+        'access_key_id = "' + DUMMIES["rustic_s3_access_key_id"] + '"\n'
+        'secret_access_key = "' + DUMMIES["rustic_s3_secret_access_key"] + '"\n',
+        encoding="utf-8")
+
     # --- autorestic (autorestic): ~/.autorestic.yml
     # Per autorestic's documentation, the per-user
     # configuration file can live at ~/.autorestic.yml;
@@ -10894,6 +10934,9 @@ EXPECTED: set[tuple[str, str]] = {
     ("preferences", "aws_access_key_id"),
     ("preferences", "gallerydl_password"),
     ("preferences", "duplicacy_cloud_key"),
+    ("rustic.toml", "generic_assignment"),
+    ("rustic.toml", "aws_access_key_id"),
+    ("rustic.toml", "rustic_config_secret"),
     (".autorestic.yml", "generic_assignment"),
     (".autorestic.yml", "aws_access_key_id"),
     (".autorestic.yml", "autorestic_backend_key"),
