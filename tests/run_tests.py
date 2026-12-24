@@ -6904,6 +6904,87 @@ def test_duplicacy() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_jupyter() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".jupyter"
+        cfgdir.mkdir(parents=True)
+        pw = ("argon2:$argon2id$v=19$m=10240,t=10,p=8$"
+              + DUMMIES["jupyter_password_salt"] + "$"
+              + DUMMIES["jupyter_password_hash"])
+        py = cfgdir / "jupyter_server_config.py"
+        py.write_text(
+            "c = get_config()\n"
+            "c.ServerApp.token = '" + DUMMIES["jupyter_token"] + "'\n"
+            "c.ServerApp.password = u'" + pw + "'\n"
+            "c.ServerApp.port = 8888\n",
+            encoding="utf-8")
+        js = cfgdir / "jupyter_server_config.json"
+        js.write_text(
+            json.dumps({"ServerApp": {"token": DUMMIES["jupyter_token"],
+                                      "password": pw}}, indent=2) + "\n",
+            encoding="utf-8")
+        nb = cfgdir / "jupyter_notebook_config.py"
+        nb.write_text(
+            "c = get_config()\n"
+            "c.NotebookApp.token = '" + DUMMIES["jupyter_token"] + "'\n"
+            "c.NotebookApp.password = u'" + pw + "'\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "jupyter", "--json")
+        if result.returncode not in (0, 1):
+            check("--only jupyter accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        by_pair = {}
+        for f in findings:
+            by_pair.setdefault((Path(f["path"]).name, f["pattern"]), f["count"])
+        expected_counts = {
+            ("jupyter_server_config.py", "generic_assignment"): 1,
+            ("jupyter_server_config.py", "jupyter_config_token"): 1,
+            ("jupyter_server_config.py", "jupyter_config_password"): 1,
+            ("jupyter_server_config.json", "generic_assignment"): 1,
+            ("jupyter_server_config.json", "gallerydl_password"): 1,
+            ("jupyter_server_config.json", "jupyter_config_token"): 1,
+            ("jupyter_server_config.json", "jupyter_config_password"): 1,
+            ("jupyter_notebook_config.py", "generic_assignment"): 1,
+            ("jupyter_notebook_config.py", "jupyter_config_token"): 1,
+            ("jupyter_notebook_config.py", "jupyter_config_password"): 1,
+        }
+        check("jupyter detects the token and password hash in py and json configs",
+              result.returncode == 1 and by_pair == expected_counts)
+        check("jupyter values are masked",
+              DUMMIES["jupyter_token"] not in result.stdout
+              and DUMMIES["jupyter_password_hash"] not in result.stdout)
+        check("jupyter patterns are path guarded",
+              "jupyter_config_token" not in trace_leftover.scan_bytes(
+                  py.read_bytes(), ".codex/records.jsonl")
+              and "jupyter_config_password" not in trace_leftover.scan_bytes(
+                  py.read_bytes(), ".codex/records.jsonl"))
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        for cfg in (py, js, nb):
+            cfg.rename(cfg.with_name(cfg.name + ".broken"))
+        broken = run_cli(home, "--only", "jupyter", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking jupyter paths removes the expected pairs",
+              (before - after) == set(expected_counts))
+        check("breaking jupyter paths makes --only jupyter empty",
+              broken.returncode == 0 and not after)
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".jupyter"
+        cfgdir.mkdir(parents=True)
+        (cfgdir / "jupyter_server_config.py").write_text(
+            "c = get_config()\n"
+            "c.ServerApp.token = ''\n"
+            "c.ServerApp.password = ''\n"
+            "c.ServerApp.port = 8888\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "jupyter", "--json")
+        check("jupyter config without credentials does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_duplicati() -> None:
     import sqlite3
     with tempfile.TemporaryDirectory() as tmp:
@@ -11277,6 +11358,7 @@ def main() -> int:
     test_winscp()
     test_mremoteng()
     test_duplicacy()
+    test_jupyter()
     test_duplicati()
     test_rustic()
     test_autorestic()

@@ -6616,6 +6616,49 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Jupyter Server / Notebook configuration files
+        # (.jupyter/jupyter_server_config.py / .json and
+        # .jupyter/jupyter_notebook_config.py / .json;
+        # Jupyter Server's official documentation,
+        # verified 2026-12-25: the "Running a public
+        # Jupyter Server" page puts jupyter_server_config.py
+        # in the Jupyter folder in the home directory,
+        # ~/.jupyter, states `jupyter server password`
+        # records the hashed password in
+        # jupyter_server_config.json and shows a manually
+        # prepared hash added to the .py file as
+        # `c.ServerApp.password = u'argon2:...'`; the
+        # "Security in the Jupyter Server" page states
+        # token-based authentication is on by default and
+        # shows `c.ServerApp.token` set in configuration,
+        # and Jupyter's official blog notes a persistent
+        # token can be set in configuration, so a plaintext
+        # token can sit in the file). The password value
+        # is an argon2 hash, which no existing pattern
+        # reaches in the .py form (generic_assignment
+        # fires only on the token, count=1, and on the
+        # .json password value only the unrelated,
+        # unguarded gallerydl_password pattern fires;
+        # verified by a pre-implementation probe), so the
+        # dedicated patterns are anchored on the exact
+        # ServerApp / NotebookApp token and password
+        # assignments in both the Python form
+        # (`c.ServerApp.token = '...'`) and the JSON form
+        # (`"token": "..."`), require at least 8 value
+        # characters (an empty token / password, the
+        # documented way to disable authentication, does
+        # not fire), and are path-guarded to the four
+        # ~/.jupyter config files in scan_bytes.
+        "jupyter_config_token",
+        re.compile(rb"(?:(?:ServerApp|NotebookApp)\.token[ \t]*=[ \t]*u?[\"']|[\"']token[\"'][ \t]*:[ \t]*[\"'])([^\"'\s]{8,})[\"']"),
+        1,
+    ),
+    (
+        "jupyter_config_password",
+        re.compile(rb"(?:(?:ServerApp|NotebookApp)\.password[ \t]*=[ \t]*u?[\"']|[\"']password[\"'][ \t]*:[ \t]*[\"'])([^\"'\s]{8,})[\"']"),
+        1,
+    ),
+    (
         # Duplicati server database
         # (.config/Duplicati/Duplicati-server.sqlite;
         # Duplicati's official documentation "The server
@@ -7172,6 +7215,8 @@ def scan_bytes(
         if name == "pgservice_password" and path not in (".pg_service.conf", "AppData/Roaming/postgresql/.pg_service.conf"):
             continue
         if name == "regctl_registry_password" and path not in (".regctl/config.json", ".config/regctl/config.json", "Library/Application Support/regctl/config.json", "AppData/Roaming/regctl/config.json"):
+            continue
+        if name in ("jupyter_config_token", "jupyter_config_password") and path not in (".jupyter/jupyter_server_config.py", ".jupyter/jupyter_server_config.json", ".jupyter/jupyter_notebook_config.py", ".jupyter/jupyter_notebook_config.json"):
             continue
         if name == "duplicati_option_secret" and path != ".config/Duplicati/Duplicati-server.sqlite":
             continue
@@ -17318,6 +17363,61 @@ def iter_duplicacy_targets(home: Path):
         yield candidate
 
 
+def iter_jupyter_targets(home: Path):
+    """Yield the Jupyter Server / Notebook configuration files.
+
+    Per Jupyter Server's official documentation
+    (jupyter-server.readthedocs.io, verified 2026-12-25),
+    the server configuration file is
+    `jupyter_server_config.py`, whose default location is
+    the Jupyter folder in the home directory, ~/.jupyter;
+    `jupyter server password` records the hashed password
+    in ~/.jupyter/jupyter_server_config.json (the .json
+    configuration takes precedence over the .py one), and
+    a manually prepared hash is added to the .py file as
+    `c.ServerApp.password = u'argon2:$argon2id$...'`. The
+    "Security in the Jupyter Server" page states the
+    server uses token-based authentication that is on by
+    default, the token authenticates requests, and
+    authentication settings live in the config file
+    (`c.ServerApp.token = ...`); Jupyter's official blog
+    post on Jupyter server authentication adds that a
+    persistent token can be set in configuration instead
+    of using the per-launch generated token, so a
+    plaintext token can sit in the config file. The
+    classic Notebook config files
+    jupyter_notebook_config.py / .json live in the same
+    ~/.jupyter folder and carry the same settings under
+    NotebookApp. No existing target reached those paths
+    (verified by grepping for "jupyter"). A
+    pre-implementation probe confirmed the existing
+    generic_assignment pattern fires with count=1 on the
+    token in both the .py and .json forms, that the
+    password hash matched no pattern in the .py form and
+    fired only the unrelated gallerydl_password pattern
+    (count=1) in the .json form, that candidate dedicated
+    patterns anchored on the ServerApp / NotebookApp
+    token and password assignments each fired exactly
+    once per planted value, and that a config with empty
+    token / password values does not fire; the scan
+    therefore adds the dedicated jupyter_config_token and
+    jupyter_config_password patterns, path-guarded to
+    these four files. Only the four documented files
+    under home / ".jupyter" are scanned; a
+    JUPYTER_CONFIG_DIR override location and per-app
+    config directories (e.g. for JupyterLab) are out of
+    scope.
+    """
+    for candidate in (
+        home / ".jupyter" / "jupyter_server_config.py",
+        home / ".jupyter" / "jupyter_server_config.json",
+        home / ".jupyter" / "jupyter_notebook_config.py",
+        home / ".jupyter" / "jupyter_notebook_config.json",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_duplicati_targets(home: Path):
     """Yield the Duplicati server database file.
 
@@ -25259,6 +25359,12 @@ def run(
             targets.extend(duplicacy_files)
         else:
             print("note: duplicacy preferences not found, skipped", file=sys.stderr)
+    if only in (None, "jupyter"):
+        jupyter_files = list(iter_jupyter_targets(home))
+        if jupyter_files:
+            targets.extend(jupyter_files)
+        else:
+            print("note: jupyter config files not found, skipped", file=sys.stderr)
     if only in (None, "duplicati"):
         duplicati_files = list(iter_duplicati_targets(home))
         if duplicati_files:
@@ -26894,6 +27000,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("winscp")
     only_argument.choices.append("mremoteng")
     only_argument.choices.append("duplicacy")
+    only_argument.choices.append("jupyter")
     only_argument.choices.append("duplicati")
     only_argument.choices.append("rustic")
     only_argument.choices.append("autorestic")

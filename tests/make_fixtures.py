@@ -509,6 +509,9 @@ DUMMIES: dict[str, str] = {
     "duplicacy_s3_secret": "Ds" * 20,
     "duplicacy_b2_key": "Db" * 20,
     "duplicacy_azure_key": "Da" * 20,
+    "jupyter_token": "Jt" * 24,
+    "jupyter_password_salt": "Js" * 11,
+    "jupyter_password_hash": "Jh" * 22,
     "duplicati_passphrase": "Du" * 14,
     "duplicati_s3_access_key_id": "AKIA" + "U7" * 8,
     "duplicati_s3_secret_access_key": "Ds" * 20,
@@ -7778,6 +7781,43 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "]\n",
         encoding="utf-8")
 
+    # --- jupyter (jupyter): ~/.jupyter/jupyter_server_config.py / .json
+    # Per Jupyter Server's official documentation
+    # ("Running a public Jupyter Server" and "Security in
+    # the Jupyter Server" pages), the server configuration
+    # files live in ~/.jupyter: a persistent token can be
+    # set in configuration in plaintext
+    # (`c.ServerApp.token = '...'`), and the password is
+    # recorded as an argon2 hash in
+    # jupyter_server_config.json (by `jupyter server
+    # password`) or in jupyter_server_config.py (added
+    # manually). The EXPECTED pairs added with this target
+    # are (jupyter_server_config.py, generic_assignment /
+    # jupyter_config_token / jupyter_config_password) and
+    # (jupyter_server_config.json, generic_assignment /
+    # gallerydl_password / jupyter_config_token /
+    # jupyter_config_password) because both file names are
+    # unique to it among the fixture files; the
+    # gallerydl_password pair records that pattern's
+    # pre-existing incidental firing on the JSON password
+    # value.
+    jupyter_dir = root / ".jupyter"
+    jupyter_dir.mkdir(parents=True, exist_ok=True)
+    _jupyter_pw = ("argon2:$argon2id$v=19$m=10240,t=10,p=8$"
+                   + DUMMIES["jupyter_password_salt"] + "$"
+                   + DUMMIES["jupyter_password_hash"])
+    (jupyter_dir / "jupyter_server_config.py").write_text(
+        "c = get_config()\n"
+        "c.ServerApp.token = '" + DUMMIES["jupyter_token"] + "'\n"
+        "c.ServerApp.password = u'" + _jupyter_pw + "'\n"
+        "c.ServerApp.port = 8888\n",
+        encoding="utf-8")
+    (jupyter_dir / "jupyter_server_config.json").write_text(
+        json.dumps({"ServerApp": {"token": DUMMIES["jupyter_token"],
+                                  "password": _jupyter_pw}},
+                   indent=2) + "\n",
+        encoding="utf-8")
+
     # --- duplicati (duplicati): ~/.config/Duplicati/Duplicati-server.sqlite
     # Per Duplicati's official documentation ("The
     # server database" page), all configuration data is
@@ -10974,6 +11014,13 @@ EXPECTED: set[tuple[str, str]] = {
     ("preferences", "aws_access_key_id"),
     ("preferences", "gallerydl_password"),
     ("preferences", "duplicacy_cloud_key"),
+    ("jupyter_server_config.py", "generic_assignment"),
+    ("jupyter_server_config.py", "jupyter_config_token"),
+    ("jupyter_server_config.py", "jupyter_config_password"),
+    ("jupyter_server_config.json", "generic_assignment"),
+    ("jupyter_server_config.json", "gallerydl_password"),
+    ("jupyter_server_config.json", "jupyter_config_token"),
+    ("jupyter_server_config.json", "jupyter_config_password"),
     ("Duplicati-server.sqlite", "aws_access_key_id"),
     ("Duplicati-server.sqlite", "duplicati_option_secret"),
     ("rustic.toml", "generic_assignment"),
