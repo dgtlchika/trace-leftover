@@ -17062,6 +17062,32 @@ def iter_dvc_targets(home: Path):
             yield candidate
 
 
+def iter_pet_targets(home: Path):
+    """Yield the pet configuration file.
+
+    Per pet's official documentation (github.com/knqyf263/pet
+    README, Configuration section, verified 2026-12-25),
+    the config file defaults to ~/.config/pet/config.toml
+    (the --config flag's documented default), and its sync
+    sections store access tokens in plaintext TOML: the
+    [Gist] and [GHEGist] tables hold a GitHub (Enterprise)
+    Gist access_token and the [GitLab] table holds a GitLab
+    Snippets access_token. No existing target reached that
+    path (verified by grepping for "pet" as a whole word).
+    A pre-implementation probe confirmed the existing
+    generic_assignment pattern fires with count=2 on a
+    realistic config.toml whose [Gist] and [GitLab] tables
+    each hold one dummy access token and that a plain
+    config (General table only) does not fire. Only the
+    documented default location is scanned; a --config
+    override location and the snippet file itself (which
+    holds commands, not credentials) are out of scope.
+    """
+    candidate = home / ".config" / "pet" / "config.toml"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_mise_targets(home: Path):
     """Yield the mise global configuration files.
 
@@ -24706,6 +24732,12 @@ def run(
             targets.extend(dvc_files)
         else:
             print("note: dvc config not found, skipped", file=sys.stderr)
+    if only in (None, "pet"):
+        pet_files = list(iter_pet_targets(home))
+        if pet_files:
+            targets.extend(pet_files)
+        else:
+            print("note: pet config not found, skipped", file=sys.stderr)
     if only in (None, "mise"):
         mise_files = list(iter_mise_targets(home))
         if mise_files:
@@ -26294,6 +26326,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("syft")
     only_argument.choices.append("grype")
     only_argument.choices.append("mise")
+    only_argument.choices.append("pet")
     only_argument.choices.append("cri-history")
     only_argument.choices.append("bash-history")
     only_argument.choices.append("zsh-history")

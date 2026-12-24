@@ -6776,6 +6776,41 @@ def test_visidata_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_pet() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".config" / "pet"
+        cfgdir.mkdir(parents=True)
+        cfg = cfgdir / "config.toml"
+        cfg.write_text(
+            "[Gist]\n"
+            "access_token = \"" + DUMMIES["pet_gist_access_token"] + "\"\n"
+            "[GitLab]\n"
+            "access_token = \"" + DUMMIES["pet_gitlab_access_token"] + "\"\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "pet", "--json")
+        if result.returncode not in (0, 1):
+            check("--only pet accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("pet detects both sync access tokens",
+              result.returncode == 1 and len(ga) == 1 and ga[0]["count"] == 2
+              and all(Path(f["path"]).name == "config.toml" for f in findings))
+        check("pet values are masked",
+              DUMMIES["pet_gist_access_token"] not in result.stdout
+              and DUMMIES["pet_gitlab_access_token"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        cfg.rename(cfgdir / "config.toml.broken")
+        broken = run_cli(home, "--only", "pet", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking pet paths removes the expected pairs",
+              (before - after) == {("config.toml", "generic_assignment"),
+                                    ("config.toml", "akamai_edgerc_secret")})
+        check("breaking pet paths makes --only pet empty",
+              broken.returncode == 0 and not after)
+
+
 def test_mise() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -10821,6 +10856,7 @@ def main() -> int:
     test_weex()
     test_w3m()
     test_visidata_history()
+    test_pet()
     test_mise()
     test_grype()
     test_syft()

@@ -498,6 +498,8 @@ DUMMIES: dict[str, str] = {
     "grype_registry_token": "Gt" * 20,
     "mise_env_api_token": "Mt" * 20,
     "mise_env_api_key": "Mk" * 20,
+    "pet_gist_access_token": "Pt" * 20,
+    "pet_gitlab_access_token": "Pl" * 20,
     "ncftp_password": "Tm" * 12,
     "ncftp_history_url_password": "Np" * 20,
     "ncftp_history_api_key": "Nk" * 20,
@@ -7600,6 +7602,23 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + DUMMIES["visidata_history_api_key"]
         + '"\n'
         "sum(col('amount'))\n",
+        encoding="utf-8")
+
+    # --- pet (pet): ~/.config/pet/config.toml
+    # Per pet's official documentation, the config at
+    # ~/.config/pet/config.toml holds the Gist and
+    # GitLab sync access tokens in plaintext TOML.
+    # The ("config.toml", "generic_assignment")
+    # EXPECTED pair already exists via other targets,
+    # so the dedicated --only pet test carries the
+    # mutation check.
+    pet_dir = root / ".config" / "pet"
+    pet_dir.mkdir(parents=True, exist_ok=True)
+    (pet_dir / "config.toml").write_text(
+        "[Gist]\n"
+        "access_token = \"" + DUMMIES["pet_gist_access_token"] + "\"\n"
+        "[GitLab]\n"
+        "access_token = \"" + DUMMIES["pet_gitlab_access_token"] + "\"\n",
         encoding="utf-8")
 
     # --- mise (mise): ~/.config/mise/config.toml
