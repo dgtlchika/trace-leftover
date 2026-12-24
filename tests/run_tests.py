@@ -6776,6 +6776,47 @@ def test_visidata_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_earthly() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        earthly_dir = home / ".earthly"
+        earthly_dir.mkdir(parents=True)
+        cfg = earthly_dir / "config.yml"
+        cfg.write_text(
+            "global:\n"
+            "    cache_size_mb: 20000\n"
+            "git:\n"
+            "    github.com:\n"
+            "        auth: https\n"
+            "        user: alice\n"
+            "        password: " + DUMMIES["earthly_github_password"] + "\n"
+            "    gitlab.example.invalid:\n"
+            "        auth: https\n"
+            "        user: bob\n"
+            "        password: " + DUMMIES["earthly_gitlab_password"] + "\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "earthly", "--json")
+        if result.returncode not in (0, 1):
+            check("--only earthly accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("earthly detects both git HTTPS passwords",
+              result.returncode == 1 and len(ga) == 1 and ga[0]["count"] == 2
+              and all(Path(f["path"]).name == "config.yml" for f in findings))
+        check("earthly values are masked",
+              DUMMIES["earthly_github_password"] not in result.stdout
+              and DUMMIES["earthly_gitlab_password"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        cfg.rename(earthly_dir / "config.yml.broken")
+        broken = run_cli(home, "--only", "earthly", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking earthly paths removes the expected pairs",
+              (before - after) == {("config.yml", "generic_assignment")})
+        check("breaking earthly paths makes --only earthly empty",
+              broken.returncode == 0 and not after)
+
+
 def test_dvc() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -10677,6 +10718,7 @@ def main() -> int:
     test_weex()
     test_w3m()
     test_visidata_history()
+    test_earthly()
     test_dvc()
     test_rpk()
     test_helm_repositories()

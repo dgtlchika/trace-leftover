@@ -490,6 +490,8 @@ DUMMIES: dict[str, str] = {
     "rpk_registry_password": "Rr" * 20,
     "dvc_s3_secret_key": "Ds" * 20,
     "dvc_webdav_password": "Dw" * 20,
+    "earthly_github_password": "Ep" * 20,
+    "earthly_gitlab_password": "Eq" * 20,
     "ncftp_password": "Tm" * 12,
     "ncftp_history_url_password": "Np" * 20,
     "ncftp_history_api_key": "Nk" * 20,
@@ -7592,6 +7594,31 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + DUMMIES["visidata_history_api_key"]
         + '"\n'
         "sum(col('amount'))\n",
+        encoding="utf-8")
+
+    # --- earthly (earthly): ~/.earthly/config.yml
+    # Per Earthly's official documentation, the
+    # global config at ~/.earthly/config.yml stores
+    # per-site Git HTTPS passwords in plaintext
+    # YAML. The ("config.yml",
+    # "generic_assignment") EXPECTED pair already
+    # exists via other targets, so the dedicated
+    # --only earthly test carries the mutation
+    # check.
+    earthly_dir = root / ".earthly"
+    earthly_dir.mkdir(parents=True, exist_ok=True)
+    (earthly_dir / "config.yml").write_text(
+        "global:\n"
+        "    cache_size_mb: 20000\n"
+        "git:\n"
+        "    github.com:\n"
+        "        auth: https\n"
+        "        user: alice\n"
+        "        password: " + DUMMIES["earthly_github_password"] + "\n"
+        "    gitlab.example.invalid:\n"
+        "        auth: https\n"
+        "        user: bob\n"
+        "        password: " + DUMMIES["earthly_gitlab_password"] + "\n",
         encoding="utf-8")
 
     # --- dvc (dvc): ~/.config/dvc/config

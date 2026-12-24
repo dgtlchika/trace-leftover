@@ -17062,6 +17062,39 @@ def iter_dvc_targets(home: Path):
             yield candidate
 
 
+def iter_earthly_targets(home: Path):
+    """Yield the Earthly global configuration file.
+
+    Per Earthly's official documentation (the
+    earthly/earthly docs: the Earthly configuration
+    file page and the earthly command reference,
+    verified 2026-12-24), Earthly reads its global
+    configuration file by default from
+    ~/.earthly/config.yml (the --config flag
+    "defaults to ~/.earthly/config.yml"). The
+    documented format stores per-site Git credentials
+    in that file in plaintext YAML: under `git:`,
+    each site entry accepts `auth: https` together
+    with `user:` / `password:` fields, the
+    documentation's own example shows a plaintext
+    password in the file, and the Git configuration
+    reference defines `password` as the HTTPS
+    password used when auth is set to https. No
+    existing target reached that path (verified by
+    grepping the file paths). A pre-implementation
+    probe confirmed the existing generic_assignment
+    pattern fires with count=2 on a realistic
+    config.yml holding two HTTPS git site passwords
+    and that a plain config using ssh auth does not
+    fire. Only the documented default location is
+    scanned; a --config override location and
+    project-local files are out of scope.
+    """
+    candidate = home / ".earthly" / "config.yml"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_aria2_targets(home: Path):
     """Yield the aria2 configuration files.
 
@@ -24571,6 +24604,12 @@ def run(
             targets.extend(dvc_files)
         else:
             print("note: dvc config not found, skipped", file=sys.stderr)
+    if only in (None, "earthly"):
+        earthly_files = list(iter_earthly_targets(home))
+        if earthly_files:
+            targets.extend(earthly_files)
+        else:
+            print("note: earthly config not found, skipped", file=sys.stderr)
     if only in (None, "aria2"):
         aria2_files = list(iter_aria2_targets(home))
         if aria2_files:
@@ -26131,6 +26170,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("visidata-history")
     only_argument.choices.append("rpk")
     only_argument.choices.append("dvc")
+    only_argument.choices.append("earthly")
     only_argument.choices.append("cri-history")
     only_argument.choices.append("bash-history")
     only_argument.choices.append("zsh-history")
