@@ -6776,6 +6776,39 @@ def test_visidata_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_winscp() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / "AppData" / "Roaming"
+        cfgdir.mkdir(parents=True)
+        cfg = cfgdir / "WinSCP.ini"
+        cfg.write_text(
+            "[Sessions\\fixture]\n"
+            "HostName=example.com\n"
+            "UserName=fixtureuser\n"
+            "Password=" + DUMMIES["winscp_session_password"] + "\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "winscp", "--json")
+        if result.returncode not in (0, 1):
+            check("--only winscp accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("winscp detects the stored session password",
+              result.returncode == 1 and len(ga) == 1 and ga[0]["count"] == 1
+              and all(Path(f["path"]).name == "WinSCP.ini" for f in findings))
+        check("winscp values are masked",
+              DUMMIES["winscp_session_password"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        cfg.rename(cfgdir / "WinSCP.ini.broken")
+        broken = run_cli(home, "--only", "winscp", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking winscp paths removes the expected pairs",
+              (before - after) == {("WinSCP.ini", "generic_assignment")})
+        check("breaking winscp paths makes --only winscp empty",
+              broken.returncode == 0 and not after)
+
+
 def test_beets() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -10890,6 +10923,7 @@ def main() -> int:
     test_weex()
     test_w3m()
     test_visidata_history()
+    test_winscp()
     test_beets()
     test_pet()
     test_mise()

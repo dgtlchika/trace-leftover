@@ -17062,6 +17062,34 @@ def iter_dvc_targets(home: Path):
             yield candidate
 
 
+def iter_winscp_targets(home: Path):
+    """Yield the WinSCP configuration files.
+
+    Per WinSCP's official documentation (winscp.net/eng/docs/
+    config, verified 2026-12-25), when configuration storage
+    is set to an INI file, WinSCP stores it as WinSCP.ini,
+    by default at %APPDATA%\\WinSCP.ini (a WinSCP\\WinSCP.ini
+    variant is also in use). Stored sessions in that file
+    carry a Password= line holding the session password in
+    WinSCP's obfuscated (not encrypted, unless a master
+    password is set) form. No existing target reached those
+    paths (verified by grepping for "winscp"). A
+    pre-implementation probe confirmed the existing
+    generic_assignment pattern fires with count=1 on a
+    realistic WinSCP.ini whose session section holds one
+    dummy Password= value and that a session without a
+    Password line does not fire. Only the documented
+    per-user INI locations are scanned; the registry
+    storage option is out of scope.
+    """
+    for candidate in (
+        home / "AppData" / "Roaming" / "WinSCP.ini",
+        home / "AppData" / "Roaming" / "WinSCP" / "WinSCP.ini",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_beets_targets(home: Path):
     """Yield the beets configuration files.
 
@@ -24762,6 +24790,12 @@ def run(
             targets.extend(dvc_files)
         else:
             print("note: dvc config not found, skipped", file=sys.stderr)
+    if only in (None, "winscp"):
+        winscp_files = list(iter_winscp_targets(home))
+        if winscp_files:
+            targets.extend(winscp_files)
+        else:
+            print("note: WinSCP config not found, skipped", file=sys.stderr)
     if only in (None, "beets"):
         beets_files = list(iter_beets_targets(home))
         if beets_files:
@@ -26364,6 +26398,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("mise")
     only_argument.choices.append("pet")
     only_argument.choices.append("beets")
+    only_argument.choices.append("winscp")
     only_argument.choices.append("cri-history")
     only_argument.choices.append("bash-history")
     only_argument.choices.append("zsh-history")

@@ -500,6 +500,7 @@ DUMMIES: dict[str, str] = {
     "mise_env_api_key": "Mk" * 20,
     "pet_gist_access_token": "Pt" * 20,
     "pet_gitlab_access_token": "Pl" * 20,
+    "winscp_session_password": "W5" * 18,
     "beets_discogs_user_token": "Dt" * 20,
     "beets_spotify_client_secret": "Bs" * 20,
     "ncftp_password": "Tm" * 12,
@@ -7606,6 +7607,22 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "sum(col('amount'))\n",
         encoding="utf-8")
 
+    # --- WinSCP (winscp): ~/AppData/Roaming/WinSCP.ini
+    # Per WinSCP's official documentation, the INI config
+    # at %APPDATA%\\WinSCP.ini holds stored sessions whose
+    # Password= lines carry the obfuscated session
+    # password. The ("WinSCP.ini", "generic_assignment")
+    # EXPECTED pair is added with this target because the
+    # file name is unique to it.
+    winscp_dir = root / "AppData" / "Roaming"
+    winscp_dir.mkdir(parents=True, exist_ok=True)
+    (winscp_dir / "WinSCP.ini").write_text(
+        "[Sessions\\fixture]\n"
+        "HostName=example.com\n"
+        "UserName=fixtureuser\n"
+        "Password=" + DUMMIES["winscp_session_password"] + "\n",
+        encoding="utf-8")
+
     # --- beets (beets): ~/.config/beets/config.yaml
     # Per beets' official documentation, the config at
     # ~/.config/beets/config.yaml holds plugin credentials
@@ -10698,6 +10715,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("cli.toml", "generic_assignment"),
     ("linode-cli", "generic_assignment"),
     (".vultr-cli.yaml", "generic_assignment"),
+    ("WinSCP.ini", "generic_assignment"),
     ("config.yaml", "generic_assignment"),
     ("credentials.json", "generic_assignment"),
     ("config.yaml", "digitalocean_token"),
