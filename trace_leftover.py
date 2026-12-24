@@ -6592,6 +6592,28 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # autorestic configuration files (.autorestic.yml;
+        # autorestic's documentation, verified 2026-12-25,
+        # shows backends holding a plaintext `key:` (the
+        # restic repository encryption key) and an env map
+        # with cloud credentials in the configuration
+        # file). The value is an opaque key with no
+        # documented fixed prefix, so the pattern is
+        # semi-generic: it only fires behind an indented
+        # YAML `key:` line (the backend-entry shape), and
+        # group 1 is the value. No existing pattern fires
+        # on it (generic_assignment does not recognise a
+        # bare `key` component; verified by a
+        # pre-implementation probe in which a realistic
+        # .autorestic.yml fired only aws_access_key_id
+        # and generic_assignment on the env AWS secret).
+        # A bare long string elsewhere is intentionally
+        # not matched.
+        "autorestic_backend_key",
+        re.compile(rb"(?m)^[ \t]+key:[ \t]*\"?([A-Za-z0-9+/=_-]{16,})"),
+        1,
+    ),
+    (
         # Kopia repository configuration files
         # (repository.config; Kopia's official CLI
         # reference, verified 2026-12-25, documents the
@@ -7064,6 +7086,8 @@ def scan_bytes(
         if name == "pgservice_password" and path not in (".pg_service.conf", "AppData/Roaming/postgresql/.pg_service.conf"):
             continue
         if name == "regctl_registry_password" and path not in (".regctl/config.json", ".config/regctl/config.json", "Library/Application Support/regctl/config.json", "AppData/Roaming/regctl/config.json"):
+            continue
+        if name == "autorestic_backend_key" and path not in (".autorestic.yml", ".autorestic.yaml", ".config/autorestic/.autorestic.yml", ".config/autorestic/.autorestic.yaml"):
             continue
         if name == "talos_client_key" and path != ".talos/config":
             continue
@@ -17162,6 +17186,45 @@ def iter_mremoteng_targets(home: Path):
             yield candidate
 
 
+def iter_autorestic_targets(home: Path):
+    """Yield the autorestic configuration files.
+
+    Per autorestic's documentation (cupcakearmy.github.io/
+    autorestic, verified 2026-12-25), the configuration
+    file is named `.autorestic.yml` (a `.autorestic.yaml`
+    variant is also accepted) and is searched at
+    ./.autorestic.yml, ~/.autorestic.yml and
+    ~/.config/autorestic/.autorestic.yml. Each backend
+    entry can hold a plaintext `key:` (the restic
+    repository encryption key/password) and an `env:` map
+    holding cloud credentials such as AWS_ACCESS_KEY_ID
+    and AWS_SECRET_ACCESS_KEY in plaintext in that file.
+    No existing target reached those paths (verified by
+    grepping for "autorestic"). A pre-implementation
+    probe confirmed the existing aws_access_key_id
+    pattern fires with count=1 and generic_assignment
+    with count=1 (the env AWS_SECRET_ACCESS_KEY) on a
+    realistic .autorestic.yml holding dummy values, that
+    the backend `key:` value matched no existing pattern,
+    and that a config without credentials does not fire;
+    the scan therefore adds the dedicated
+    autorestic_backend_key pattern anchored on the exact
+    indented YAML `key:` line. Only the documented
+    per-user locations are scanned; the current-directory
+    file, a --config override location and the
+    alternative `.autorestic.env` secrets file are out of
+    scope.
+    """
+    for candidate in (
+        home / ".autorestic.yml",
+        home / ".autorestic.yaml",
+        home / ".config" / "autorestic" / ".autorestic.yml",
+        home / ".config" / "autorestic" / ".autorestic.yaml",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_kopia_targets(home: Path):
     """Yield the Kopia repository configuration files.
 
@@ -24971,6 +25034,12 @@ def run(
             targets.extend(mremoteng_files)
         else:
             print("note: mRemoteNG config not found, skipped", file=sys.stderr)
+    if only in (None, "autorestic"):
+        autorestic_files = list(iter_autorestic_targets(home))
+        if autorestic_files:
+            targets.extend(autorestic_files)
+        else:
+            print("note: autorestic config not found, skipped", file=sys.stderr)
     if only in (None, "kopia"):
         kopia_files = list(iter_kopia_targets(home))
         if kopia_files:
@@ -26587,6 +26656,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("beets")
     only_argument.choices.append("winscp")
     only_argument.choices.append("mremoteng")
+    only_argument.choices.append("autorestic")
     only_argument.choices.append("kopia")
     only_argument.choices.append("resticprofile")
     only_argument.choices.append("cri-history")

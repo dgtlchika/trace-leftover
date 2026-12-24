@@ -504,6 +504,9 @@ DUMMIES: dict[str, str] = {
     "resticprofile_aws_access_key_id": "AKIA" + "R7" * 8,
     "resticprofile_aws_secret_access_key": "Rs" * 20,
     "resticprofile_azure_account_key": "Az" * 22 + "==",
+    "autorestic_backend_key": "Ak" * 16,
+    "autorestic_aws_access_key_id": "AKIA" + "A7" * 8,
+    "autorestic_aws_secret_access_key": "As" * 20,
     "kopia_s3_access_key_id": "AKIA" + "K7" * 8,
     "kopia_s3_secret_access_key": "Kp" * 20,
     "mremoteng_connection_password": "Mg" * 18,
@@ -7721,6 +7724,36 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         '      - "/home/fixture"\n',
         encoding="utf-8")
 
+    # --- autorestic (autorestic): ~/.autorestic.yml
+    # Per autorestic's documentation, the per-user
+    # configuration file can live at ~/.autorestic.yml;
+    # a backend entry holds a plaintext `key:` (the
+    # restic repository encryption key) and an env map
+    # can hold AWS keys in plaintext. The
+    # (".autorestic.yml", "generic_assignment"),
+    # (".autorestic.yml", "aws_access_key_id") and
+    # (".autorestic.yml", "autorestic_backend_key")
+    # EXPECTED pairs are added with this target because
+    # the file name is unique to it among the fixture
+    # files.
+    (root / ".autorestic.yml").write_text(
+        'version: "2"\n'
+        "\n"
+        "locations:\n"
+        "  documents:\n"
+        '    from: "/home/fixture/Documents"\n'
+        "    to: remote\n"
+        "\n"
+        "backends:\n"
+        "  remote:\n"
+        "    type: s3\n"
+        '    path: "s3:s3.example.com/fixture-bucket"\n'
+        '    key: "' + DUMMIES["autorestic_backend_key"] + '"\n'
+        "    env:\n"
+        "      AWS_ACCESS_KEY_ID: " + DUMMIES["autorestic_aws_access_key_id"] + "\n"
+        "      AWS_SECRET_ACCESS_KEY: " + DUMMIES["autorestic_aws_secret_access_key"] + "\n",
+        encoding="utf-8")
+
     # --- beets (beets): ~/.config/beets/config.yaml
     # Per beets' official documentation, the config at
     # ~/.config/beets/config.yaml holds plugin credentials
@@ -10816,6 +10849,9 @@ EXPECTED: set[tuple[str, str]] = {
     ("profiles.yaml", "generic_assignment"),
     ("profiles.yaml", "aws_access_key_id"),
     ("profiles.yaml", "resticprofile_azure_account_key"),
+    (".autorestic.yml", "generic_assignment"),
+    (".autorestic.yml", "aws_access_key_id"),
+    (".autorestic.yml", "autorestic_backend_key"),
     ("repository.config", "aws_access_key_id"),
     ("repository.config", "kopia_secret_access_key"),
     ("confCons.xml", "generic_assignment"),

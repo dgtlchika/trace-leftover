@@ -6843,6 +6843,54 @@ def test_mremoteng() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_autorestic() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfg = home / ".autorestic.yml"
+        cfg.write_text(
+        'version: "2"\n'
+        "\n"
+        "locations:\n"
+        "  documents:\n"
+        '    from: "/home/fixture/Documents"\n'
+        "    to: remote\n"
+        "\n"
+        "backends:\n"
+        "  remote:\n"
+        "    type: s3\n"
+        '    path: "s3:s3.example.com/fixture-bucket"\n'
+        '    key: "' + DUMMIES["autorestic_backend_key"] + '"\n'
+        "    env:\n"
+        "      AWS_ACCESS_KEY_ID: " + DUMMIES["autorestic_aws_access_key_id"] + "\n"
+        "      AWS_SECRET_ACCESS_KEY: " + DUMMIES["autorestic_aws_secret_access_key"] + "\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "autorestic", "--json")
+        if result.returncode not in (0, 1):
+            check("--only autorestic accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"]
+        bk = [f for f in findings if f["pattern"] == "autorestic_backend_key"]
+        check("autorestic detects the backend key and env aws secret",
+              result.returncode == 1 and len(ga) == 1 and ga[0]["count"] == 1
+              and len(bk) == 1 and bk[0]["count"] == 1
+              and all(Path(f["path"]).name == ".autorestic.yml" for f in findings))
+        check("autorestic values are masked",
+              DUMMIES["autorestic_backend_key"] not in result.stdout
+              and DUMMIES["autorestic_aws_secret_access_key"] not in result.stdout
+              and DUMMIES["autorestic_aws_access_key_id"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        cfg.rename(home / ".autorestic.yml.broken")
+        broken = run_cli(home, "--only", "autorestic", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking autorestic paths removes the expected pairs",
+              (before - after) == {(".autorestic.yml", "generic_assignment"),
+                                   (".autorestic.yml", "aws_access_key_id"),
+                                   (".autorestic.yml", "autorestic_backend_key")})
+        check("breaking autorestic paths makes --only autorestic empty",
+              broken.returncode == 0 and not after)
+
+
 def test_kopia() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -11058,6 +11106,7 @@ def main() -> int:
     test_visidata_history()
     test_winscp()
     test_mremoteng()
+    test_autorestic()
     test_kopia()
     test_resticprofile()
     test_beets()
