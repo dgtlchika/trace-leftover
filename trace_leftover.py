@@ -17363,6 +17363,32 @@ def iter_duplicacy_targets(home: Path):
         yield candidate
 
 
+def iter_karakeep_targets(home: Path):
+    """Yield the Karakeep CLI auth configuration file.
+
+    Per Karakeep's official CLI documentation and the
+    v0.32.0 release notes (karakeep.com, verified
+    2026-12-25), `karakeep auth init` prompts for the
+    server address and API key and writes a mode 0600
+    JSON file to $XDG_CONFIG_HOME/karakeep/config.json,
+    or ~/.config/karakeep/config.json when
+    XDG_CONFIG_HOME is unset, so the API key sits in
+    plaintext JSON in that file. No existing target
+    reached that path (verified by grepping for
+    "karakeep"). A pre-implementation probe confirmed
+    the existing generic_assignment pattern fires with
+    count=1 on a realistic config.json holding one dummy
+    apiKey value and that a config holding only the
+    server address does not fire. Only the documented
+    default location under home / ".config" is scanned;
+    an XDG_CONFIG_HOME override outside ~/.config is out
+    of scope.
+    """
+    candidate = home / ".config" / "karakeep" / "config.json"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_suwayomi_targets(home: Path):
     """Yield the Suwayomi (Tachidesk) server configuration file.
 
@@ -25397,6 +25423,12 @@ def run(
             targets.extend(duplicacy_files)
         else:
             print("note: duplicacy preferences not found, skipped", file=sys.stderr)
+    if only in (None, "karakeep"):
+        karakeep_files = list(iter_karakeep_targets(home))
+        if karakeep_files:
+            targets.extend(karakeep_files)
+        else:
+            print("note: karakeep config.json not found, skipped", file=sys.stderr)
     if only in (None, "suwayomi"):
         suwayomi_files = list(iter_suwayomi_targets(home))
         if suwayomi_files:
@@ -27046,6 +27078,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("duplicacy")
     only_argument.choices.append("jupyter")
     only_argument.choices.append("suwayomi")
+    only_argument.choices.append("karakeep")
     only_argument.choices.append("duplicati")
     only_argument.choices.append("rustic")
     only_argument.choices.append("autorestic")

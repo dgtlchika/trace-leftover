@@ -511,6 +511,7 @@ DUMMIES: dict[str, str] = {
     "duplicacy_azure_key": "Da" * 20,
     "suwayomi_auth_password": "Sa" * 20,
     "suwayomi_socks_proxy_password": "Ss" * 20,
+    "karakeep_api_key": "Kk" * 20,
     "jupyter_token": "Jt" * 24,
     "jupyter_password_salt": "Js" * 11,
     "jupyter_password_hash": "Jh" * 22,
@@ -7781,6 +7782,24 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "    }\n"
         "  }\n"
         "]\n",
+        encoding="utf-8")
+
+    # --- karakeep (karakeep): ~/.config/karakeep/config.json
+    # Per Karakeep's official CLI documentation, `karakeep
+    # auth init` writes the server address and API key to
+    # ~/.config/karakeep/config.json (when XDG_CONFIG_HOME
+    # is unset) as plaintext JSON. The ("config.json",
+    # "generic_assignment") EXPECTED pair already exists
+    # in the fixture set via other targets, so no new pair
+    # is added; the dedicated --only karakeep test carries
+    # the mutation check.
+    karakeep_dir = root / ".config" / "karakeep"
+    karakeep_dir.mkdir(parents=True, exist_ok=True)
+    (karakeep_dir / "config.json").write_text(
+        "{\n"
+        "  \"address\": \"https://cloud.karakeep.com\",\n"
+        "  \"apiKey\": \"" + DUMMIES["karakeep_api_key"] + "\"\n"
+        "}\n",
         encoding="utf-8")
 
     # --- suwayomi (suwayomi): ~/.local/share/Tachidesk/server.conf

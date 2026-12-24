@@ -6904,6 +6904,52 @@ def test_duplicacy() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_karakeep() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".config" / "karakeep"
+        cfgdir.mkdir(parents=True)
+        cfg = cfgdir / "config.json"
+        cfg.write_text(
+            "{\n"
+            "  \"address\": \"https://cloud.karakeep.com\",\n"
+            "  \"apiKey\": \"" + DUMMIES["karakeep_api_key"] + "\"\n"
+            "}\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "karakeep", "--json")
+        if result.returncode not in (0, 1):
+            check("--only karakeep accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("karakeep detects the plaintext api key",
+              result.returncode == 1 and len(ga) == 1 and ga[0]["count"] == 1
+              and all(Path(f["path"]).name == "config.json" for f in findings))
+        check("karakeep values are masked",
+              DUMMIES["karakeep_api_key"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        cfg.rename(cfgdir / "config.json.broken")
+        broken = run_cli(home, "--only", "karakeep", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking karakeep paths removes the expected pairs",
+              ("config.json", "generic_assignment") in (before - after))
+        check("breaking karakeep paths makes --only karakeep empty",
+              broken.returncode == 0 and not after)
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".config" / "karakeep"
+        cfgdir.mkdir(parents=True)
+        (cfgdir / "config.json").write_text(
+            "{\n"
+            "  \"address\": \"https://cloud.karakeep.com\"\n"
+            "}\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "karakeep", "--json")
+        check("karakeep config without credentials does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_suwayomi() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -11410,6 +11456,7 @@ def main() -> int:
     test_winscp()
     test_mremoteng()
     test_duplicacy()
+    test_karakeep()
     test_suwayomi()
     test_jupyter()
     test_duplicati()
