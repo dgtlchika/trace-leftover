@@ -17062,6 +17062,43 @@ def iter_dvc_targets(home: Path):
             yield candidate
 
 
+def iter_grype_targets(home: Path):
+    """Yield the Grype configuration files.
+
+    Per Anchore's official Grype documentation (the
+    Grype Configuration Reference, verified
+    2026-12-25), Grype searches for configuration
+    files in order: ./.grype.yaml, ./.grype/config.yaml,
+    ~/.grype.yaml and $XDG_CONFIG_HOME/grype/config.yaml
+    (the file can use either the .yaml or the .yml
+    extension; the first file found is used). The
+    documented registry format stores per-registry
+    credentials in that file in plaintext YAML: under
+    `registry: auth:`, each entry accepts `authority`,
+    `username`, `password` and `token` fields (token
+    is mutually exclusive with username/password).
+    No existing target reached either home path
+    (verified by grepping the file paths). A
+    pre-implementation probe confirmed the existing
+    generic_assignment pattern fires with count=2
+    on a realistic .grype.yaml holding one registry
+    password and one registry token and that a
+    plain config without credentials does not
+    fire. Only the documented home locations are
+    scanned ($XDG_CONFIG_HOME defaults to ~/.config);
+    project-local files in the working directory are
+    out of scope.
+    """
+    for candidate in (
+        home / ".grype.yaml",
+        home / ".grype.yml",
+        home / ".config" / "grype" / "config.yaml",
+        home / ".config" / "grype" / "config.yml",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_syft_targets(home: Path):
     """Yield the Syft configuration files.
 
@@ -24638,6 +24675,12 @@ def run(
             targets.extend(dvc_files)
         else:
             print("note: dvc config not found, skipped", file=sys.stderr)
+    if only in (None, "grype"):
+        grype_files = list(iter_grype_targets(home))
+        if grype_files:
+            targets.extend(grype_files)
+        else:
+            print("note: grype config not found, skipped", file=sys.stderr)
     if only in (None, "syft"):
         syft_files = list(iter_syft_targets(home))
         if syft_files:
@@ -26212,6 +26255,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("dvc")
     only_argument.choices.append("earthly")
     only_argument.choices.append("syft")
+    only_argument.choices.append("grype")
     only_argument.choices.append("cri-history")
     only_argument.choices.append("bash-history")
     only_argument.choices.append("zsh-history")

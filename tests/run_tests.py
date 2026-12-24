@@ -6776,6 +6776,41 @@ def test_visidata_history() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_grype() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfg = home / ".grype.yaml"
+        cfg.write_text(
+            "registry:\n"
+            "  auth:\n"
+            "    - authority: registry.example.invalid\n"
+            "      username: alice\n"
+            "      password: " + DUMMIES["grype_registry_password"] + "\n"
+            "    - authority: ghcr.example.invalid\n"
+            "      token: " + DUMMIES["grype_registry_token"] + "\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "grype", "--json")
+        if result.returncode not in (0, 1):
+            check("--only grype accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("grype detects both registry credentials",
+              result.returncode == 1 and len(ga) == 1 and ga[0]["count"] == 2
+              and all(Path(f["path"]).name == ".grype.yaml" for f in findings))
+        check("grype values are masked",
+              DUMMIES["grype_registry_password"] not in result.stdout
+              and DUMMIES["grype_registry_token"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        cfg.rename(home / ".grype.yaml.broken")
+        broken = run_cli(home, "--only", "grype", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking grype paths removes the expected pairs",
+              (before - after) == {(".grype.yaml", "generic_assignment")})
+        check("breaking grype paths makes --only grype empty",
+              broken.returncode == 0 and not after)
+
+
 def test_syft() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -10753,6 +10788,7 @@ def main() -> int:
     test_weex()
     test_w3m()
     test_visidata_history()
+    test_grype()
     test_syft()
     test_earthly()
     test_dvc()
