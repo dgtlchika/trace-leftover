@@ -6809,6 +6809,40 @@ def test_winscp() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_mremoteng() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / "AppData" / "Roaming" / "mRemoteNG"
+        cfgdir.mkdir(parents=True)
+        cfg = cfgdir / "confCons.xml"
+        cfg.write_text(
+            '<Connections Name="Connections">\n'
+            '<Node Name="fixture" Type="Connection" '
+            'Hostname="example.com" Username="fixtureuser" '
+            'Password="' + DUMMIES["mremoteng_connection_password"] + '" />\n'
+            "</Connections>\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "mremoteng", "--json")
+        if result.returncode not in (0, 1):
+            check("--only mremoteng accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("mremoteng detects the stored connection password",
+              result.returncode == 1 and len(ga) == 1 and ga[0]["count"] == 1
+              and all(Path(f["path"]).name == "confCons.xml" for f in findings))
+        check("mremoteng values are masked",
+              DUMMIES["mremoteng_connection_password"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        cfg.rename(cfgdir / "confCons.xml.broken")
+        broken = run_cli(home, "--only", "mremoteng", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking mremoteng paths removes the expected pairs",
+              (before - after) == {("confCons.xml", "generic_assignment")})
+        check("breaking mremoteng paths makes --only mremoteng empty",
+              broken.returncode == 0 and not after)
+
+
 def test_beets() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -10924,6 +10958,7 @@ def main() -> int:
     test_w3m()
     test_visidata_history()
     test_winscp()
+    test_mremoteng()
     test_beets()
     test_pet()
     test_mise()

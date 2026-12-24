@@ -17090,6 +17090,34 @@ def iter_winscp_targets(home: Path):
             yield candidate
 
 
+def iter_mremoteng_targets(home: Path):
+    """Yield the mRemoteNG connections files.
+
+    Per mRemoteNG's official site (mremoteng.app FAQ, verified
+    2026-12-25), installed copies store saved connections in
+    confCons.xml under %APPDATA%\\mRemoteNG. Each saved
+    connection carries a Password attribute holding the
+    connection password encrypted with AES; when no master
+    password is set, a fixed, publicly known default password
+    is used, so the stored values are recoverable from the
+    file alone. No existing target reached those paths
+    (verified by grepping for "mremoteng"). A
+    pre-implementation probe confirmed the existing
+    generic_assignment pattern fires with count=1 on a
+    realistic confCons.xml Node whose Password attribute
+    holds a dummy value and that a Node without a Password
+    attribute does not fire. Only the documented per-user
+    installed location is scanned; portable copies (file
+    next to the executable) and the optional full-file
+    encryption mode are out of scope.
+    """
+    for candidate in (
+        home / "AppData" / "Roaming" / "mRemoteNG" / "confCons.xml",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_beets_targets(home: Path):
     """Yield the beets configuration files.
 
@@ -24796,6 +24824,12 @@ def run(
             targets.extend(winscp_files)
         else:
             print("note: WinSCP config not found, skipped", file=sys.stderr)
+    if only in (None, "mremoteng"):
+        mremoteng_files = list(iter_mremoteng_targets(home))
+        if mremoteng_files:
+            targets.extend(mremoteng_files)
+        else:
+            print("note: mRemoteNG config not found, skipped", file=sys.stderr)
     if only in (None, "beets"):
         beets_files = list(iter_beets_targets(home))
         if beets_files:
@@ -26399,6 +26433,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("pet")
     only_argument.choices.append("beets")
     only_argument.choices.append("winscp")
+    only_argument.choices.append("mremoteng")
     only_argument.choices.append("cri-history")
     only_argument.choices.append("bash-history")
     only_argument.choices.append("zsh-history")
