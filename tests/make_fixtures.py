@@ -7990,6 +7990,24 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         '}\n',
         encoding="utf-8")
 
+    # --- Replicate CLI (replicate): ~/.config/replicate/hosts
+    # Per the official replicate/cli source
+    # (internal/config/auth.go), `replicate auth
+    # login` stores the API token in the YAML
+    # hosts file at ~/.config/replicate/hosts as
+    # a host -> {token: ...} map written with
+    # mode 0644. The dummy token fires the
+    # existing replicate_api_token pattern; the
+    # ("hosts", "replicate_api_token") EXPECTED
+    # pair is new with this target because no
+    # other target yields that file name.
+    replicate_dir = root / ".config" / "replicate"
+    replicate_dir.mkdir(parents=True, exist_ok=True)
+    (replicate_dir / "hosts").write_text(
+        "api.replicate.com:\n"
+        "    token: " + DUMMIES["replicate_api_token"] + "\n",
+        encoding="utf-8")
+
     # --- Acquia CLI (acquia): ~/.acquia/cloud_api.conf
     # Per the official Acquia CLI documentation,
     # `acli auth:login` stores the API key and
@@ -11609,6 +11627,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("cloud_api.conf", "generic_assignment"),
     (".astrarc", "astra_application_token"),
     ("access.json", "storj_access_grant"),
+    ("hosts", "replicate_api_token"),
     ("profiles.yaml", "generic_assignment"),
     ("profiles.yaml", "aws_access_key_id"),
     ("profiles.yaml", "resticprofile_azure_account_key"),

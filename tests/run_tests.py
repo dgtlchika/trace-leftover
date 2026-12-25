@@ -7328,6 +7328,46 @@ def test_storj() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_replicate() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".config" / "replicate"
+        cfgdir.mkdir(parents=True)
+        cfg = cfgdir / "hosts"
+        cfg.write_text(
+            "api.replicate.com:\n"
+            "    token: " + DUMMIES["replicate_api_token"] + "\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "replicate", "--json")
+        if result.returncode not in (0, 1):
+            check("--only replicate accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        rt = [f for f in findings if f["pattern"] == "replicate_api_token"]
+        check("replicate detects the API token",
+              result.returncode == 1 and len(rt) == 1 and rt[0]["count"] == 1
+              and all(Path(f["path"]).name == "hosts" for f in findings))
+        check("replicate credentials are masked",
+              DUMMIES["replicate_api_token"] not in result.stdout)
+        cfg.rename(cfgdir / "hosts.broken")
+        broken = run_cli(home, "--only", "replicate", "--json")
+        check("breaking the replicate path makes --only replicate empty",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".config" / "replicate"
+        cfgdir.mkdir(parents=True)
+        (cfgdir / "hosts").write_text(
+            "api.replicate.com:\n"
+            "    token: \n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "replicate", "--json")
+        check("replicate file without credentials does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_acquia() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -12825,6 +12865,7 @@ def main() -> int:
     test_serverless()
     test_ionic()
     test_astra()
+    test_replicate()
     test_storj()
     test_acquia()
     test_mkcert()
