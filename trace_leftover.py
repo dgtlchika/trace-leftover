@@ -17531,6 +17531,43 @@ def iter_lakefs_targets(home: Path):
         yield path
 
 
+def iter_clevercloud_targets(home: Path):
+    """Yield the Clever Cloud Clever Tools config files.
+
+    Per the official Clever Cloud documentation
+    (clever.cloud/developers/doc/cli, "login |
+    logout", the CLI reference, and "Profiles and
+    overrides", verified 2026-12-25), `clever
+    login` gets a `token` and `secret` pair and
+    Clever Tools automatically stores these values
+    in a `clever-tools.json` config file in the OS
+    config directory: ~/.config/clever-cloud/
+    clever-tools.json on Linux / macOS (XDG) and
+    %APPDATA%\\clever-cloud\\clever-tools.json on
+    Windows; all profiles are stored in that file
+    and each profile contains the authentication
+    data. A leftover clever-tools.json is
+    therefore a plaintext token/secret pair on
+    disk. No existing target reached that location
+    (verified by grepping for "clever"). A
+    pre-implementation probe confirmed the
+    existing generic_assignment pattern fires with
+    count=2 on a config whose profile holds one
+    dummy token and one dummy secret, while a
+    config holding only a profile alias fires
+    nothing. Only the documented default
+    locations are scanned; the CLEVER_TOKEN /
+    CLEVER_SECRET environment variables leave no
+    file.
+    """
+    for path in (
+        home / ".config" / "clever-cloud" / "clever-tools.json",
+        home / "AppData" / "Roaming" / "clever-cloud" / "clever-tools.json",
+    ):
+        if path.is_file() and not path.is_symlink():
+            yield path
+
+
 def iter_daytona_targets(home: Path):
     """Yield the Daytona CLI config files under the home directory.
 
@@ -25964,6 +26001,12 @@ def run(
             targets.extend(lakefs_files)
         else:
             print("note: lakectl config not found, skipped", file=sys.stderr)
+    if only in (None, "clevercloud"):
+        clevercloud_files = list(iter_clevercloud_targets(home))
+        if clevercloud_files:
+            targets.extend(clevercloud_files)
+        else:
+            print("note: clever-tools config not found, skipped", file=sys.stderr)
     if only in (None, "daytona"):
         daytona_files = list(iter_daytona_targets(home))
         if daytona_files:
@@ -27694,6 +27737,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("runpod")
     only_argument.choices.append("daytona")
     only_argument.choices.append("lakefs")
+    only_argument.choices.append("clevercloud")
     only_argument.choices.append("duplicati")
     only_argument.choices.append("rustic")
     only_argument.choices.append("autorestic")

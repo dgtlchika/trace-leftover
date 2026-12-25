@@ -521,6 +521,8 @@ DUMMIES: dict[str, str] = {
     "daytona_access_token": "Dt" * 24,
     "lakefs_access_key_id": "AKIA" + "LF" * 8,
     "lakefs_secret_access_key": "Lf" * 22,
+    "clevercloud_token": "Ct" * 24,
+    "clevercloud_secret": "Cs" * 22,
     "spacectl_access_token": "Sa" * 30,
     "zrok_token": "Zz" * 18,
     "gotify_token": "Gg" * 20,
@@ -7866,6 +7868,29 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         '  endpoint_url: "http://localhost:8000"\n',
         encoding="utf-8")
 
+    # --- Clever Cloud (clevercloud): ~/.config/clever-cloud/clever-tools.json
+    # Per the official Clever Cloud documentation,
+    # `clever login` stores the OAuth token and
+    # secret in clever-tools.json in the OS config
+    # directory, and all profiles are stored in
+    # that file with each profile containing the
+    # authentication data. Both values fire the
+    # existing generic_assignment pattern; the
+    # ("clever-tools.json", "generic_assignment")
+    # EXPECTED pair is new with this target because
+    # no other target yields that file name.
+    clevercloud_dir = root / ".config" / "clever-cloud"
+    clevercloud_dir.mkdir(parents=True, exist_ok=True)
+    (clevercloud_dir / "clever-tools.json").write_text(
+        '{\n'
+        '  "profiles": [\n'
+        '    {"alias": "default",\n'
+        '     "token": "' + DUMMIES["clevercloud_token"] + '",\n'
+        '     "secret": "' + DUMMIES["clevercloud_secret"] + '"}\n'
+        '  ]\n'
+        '}\n',
+        encoding="utf-8")
+
     # --- Daytona (daytona): ~/.config/daytona/config.json
     # Per the official Daytona documentation, the
     # CLI profile (API URL plus an API key or a JWT
@@ -11346,6 +11371,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".vultr-cli.yaml", "generic_assignment"),
     (".lakectl.yaml", "aws_access_key_id"),
     (".lakectl.yaml", "generic_assignment"),
+    ("clever-tools.json", "generic_assignment"),
     ("profiles.yaml", "generic_assignment"),
     ("profiles.yaml", "aws_access_key_id"),
     ("profiles.yaml", "resticprofile_azure_account_key"),

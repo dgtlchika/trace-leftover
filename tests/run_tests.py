@@ -7064,6 +7064,54 @@ def test_lakefs() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_clevercloud() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".config" / "clever-cloud"
+        cfgdir.mkdir(parents=True)
+        cfg = cfgdir / "clever-tools.json"
+        cfg.write_text(
+            '{\n'
+            '  "profiles": [\n'
+            '    {"alias": "default",\n'
+            '     "token": "' + DUMMIES["clevercloud_token"] + '",\n'
+            '     "secret": "' + DUMMIES["clevercloud_secret"] + '"}\n'
+            '  ]\n'
+            '}\n',
+            encoding="utf-8")
+        result = run_cli(home, "--only", "clevercloud", "--json")
+        if result.returncode not in (0, 1):
+            check("--only clevercloud accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("clevercloud detects the token and secret pair",
+              result.returncode == 1 and len(ga) == 1 and ga[0]["count"] == 2
+              and all(Path(f["path"]).name == "clever-tools.json" for f in findings))
+        check("clevercloud credentials are masked",
+              DUMMIES["clevercloud_token"] not in result.stdout
+              and DUMMIES["clevercloud_secret"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        cfg.rename(cfgdir / "clever-tools.json.broken")
+        broken = run_cli(home, "--only", "clevercloud", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking clevercloud paths removes the expected pairs",
+              (before - after) == {("clever-tools.json", "generic_assignment")})
+        check("breaking clevercloud paths makes --only clevercloud empty",
+              broken.returncode == 0 and not after)
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".config" / "clever-cloud"
+        cfgdir.mkdir(parents=True)
+        (cfgdir / "clever-tools.json").write_text(
+            '{"profiles": [{"alias": "default"}]}\n',
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "clevercloud", "--json")
+        check("clever-tools config without credentials does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_daytona() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -12233,6 +12281,7 @@ def main() -> int:
     test_megatools()
     test_openvpn()
     test_lakefs()
+    test_clevercloud()
     test_daytona()
     test_runpod()
     test_spacectl()
