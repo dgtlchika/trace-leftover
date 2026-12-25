@@ -7466,6 +7466,42 @@ def test_terminus() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_truss() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        config_file = home / ".trussrc"
+        config_file.write_text(
+            "[baseten]\n"
+            "remote_url = https://app.baseten.co\n"
+            "api_key = " + DUMMIES["truss_api_key"] + "\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "truss", "--json")
+        if result.returncode not in (0, 1):
+            check("--only truss accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("truss detects the stored api key",
+              result.returncode == 1 and len(ga) == 1 and ga[0]["count"] == 1
+              and all(Path(f["path"]).name == ".trussrc" for f in findings))
+        check("truss api key is masked",
+              DUMMIES["truss_api_key"] not in result.stdout)
+        config_file.rename(home / ".trussrc.broken")
+        broken = run_cli(home, "--only", "truss", "--json")
+        check("breaking the truss config path makes --only truss empty",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        (home / ".trussrc").write_text(
+            "[baseten]\nremote_url = https://app.baseten.co\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "truss", "--json")
+        check("truss file without a secret does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_depot() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -13145,6 +13181,7 @@ def main() -> int:
     test_coder()
     test_anyscale()
     test_depot()
+    test_truss()
     test_terminus()
     test_storj()
     test_acquia()

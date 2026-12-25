@@ -596,6 +596,7 @@ DUMMIES: dict[str, str] = {
     "terminus_token": "Tt" * 21,
     "anyscale_cli_token": "As" * 21,
     "depot_api_token": "Dp" * 21,
+    "truss_api_key": "Ts" * 21,
     "resend_api_key": "re_" + "E" * 32,
     "linear_api_key": "lin_api_" + "F" * 40,
     "notion_integration_token": "ntn_" + "1234567890" + "_" + "G" * 35,
@@ -8064,6 +8065,25 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "}\n",
         encoding="utf-8")
 
+    # --- Truss / Baseten CLI (truss):
+    # ~/.trussrc
+    # Per the official basetenlabs/truss source
+    # (truss/remote/remote_factory.py), remote
+    # configs are read from ~/.trussrc via
+    # ConfigParser and the api_key secret is
+    # stored inline in plaintext when the system
+    # keyring is unavailable. The dummy key fires
+    # the existing generic_assignment pattern;
+    # the (".trussrc", "generic_assignment")
+    # EXPECTED pair is new with this target
+    # because no other target yields that file
+    # name.
+    (root / ".trussrc").write_text(
+        "[baseten]\n"
+        "remote_url = https://app.baseten.co\n"
+        "api_key = " + DUMMIES["truss_api_key"] + "\n",
+        encoding="utf-8")
+
     # --- Depot CLI (depot):
     # ~/.config/depot/depot.yaml
     # Per Depot's official documentation, the CLI
@@ -11814,6 +11834,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.yaml", "generic_assignment"),
     ("credentials.json", "generic_assignment"),
     ("depot.yaml", "generic_assignment"),
+    (".trussrc", "generic_assignment"),
     ("config.yaml", "digitalocean_token"),
     (".tugboat", "generic_assignment"),
     ("credentials.tfrc.json", "openai_api_key"),
