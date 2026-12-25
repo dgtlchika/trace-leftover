@@ -518,6 +518,7 @@ DUMMIES: dict[str, str] = {
     "conan_password": "Cc" * 12,
     "spacectl_key_secret": "Ss" * 20,
     "runpod_api_key": "rpa_" + "Rp" * 20,
+    "daytona_access_token": "Dt" * 24,
     "spacectl_access_token": "Sa" * 30,
     "zrok_token": "Zz" * 18,
     "gotify_token": "Gg" * 20,
@@ -7841,6 +7842,33 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + DUMMIES["private_key_block"] + "\n"
         "-----END PRIVATE KEY-----\n"
         "</key>\n",
+        encoding="utf-8")
+
+    # --- Daytona (daytona): ~/.config/daytona/config.json
+    # Per the official Daytona documentation, the
+    # CLI profile (API URL plus an API key or a JWT
+    # token) is saved in config.json in the Daytona
+    # config directory, with the token in the
+    # api.token.accessToken field. The
+    # ("config.json", "generic_assignment") EXPECTED
+    # pair already exists from other targets, so no
+    # new pair is added with this target (runpod /
+    # spacectl precedent). The accessToken field
+    # also fires the existing convex_access_token
+    # pattern, whose ("config.json",
+    # "convex_access_token") pair likewise already
+    # exists from the convex target.
+    daytona_dir = root / ".config" / "daytona"
+    daytona_dir.mkdir(parents=True, exist_ok=True)
+    (daytona_dir / "config.json").write_text(
+        '{\n'
+        '  "activeProfile": "default",\n'
+        '  "profiles": [\n'
+        '    {"id": "default", "name": "default",\n'
+        '     "api": {"url": "https://api.daytona.com",\n'
+        '             "token": {"accessToken": "' + DUMMIES["daytona_access_token"] + '"}}}\n'
+        '  ]\n'
+        '}\n',
         encoding="utf-8")
 
     # --- RunPod (runpod): ~/.runpod/config.toml

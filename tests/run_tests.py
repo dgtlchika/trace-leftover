@@ -7020,6 +7020,55 @@ def test_openvpn() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_daytona() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".config" / "daytona"
+        cfgdir.mkdir(parents=True)
+        cfg = cfgdir / "config.json"
+        cfg.write_text(
+            '{\n'
+            '  "activeProfile": "default",\n'
+            '  "profiles": [\n'
+            '    {"id": "default", "name": "default",\n'
+            '     "api": {"url": "https://api.daytona.com",\n'
+            '             "token": {"accessToken": "' + DUMMIES["daytona_access_token"] + '"}}}\n'
+            '  ]\n'
+            '}\n',
+            encoding="utf-8")
+        result = run_cli(home, "--only", "daytona", "--json")
+        if result.returncode not in (0, 1):
+            check("--only daytona accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("daytona detects the access token",
+              result.returncode == 1 and len(ga) == 1 and ga[0]["count"] == 1
+              and all(Path(f["path"]).name == "config.json" for f in findings))
+        check("daytona access token is masked",
+              DUMMIES["daytona_access_token"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        cfg.rename(cfgdir / "config.json.broken")
+        broken = run_cli(home, "--only", "daytona", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking daytona paths removes the expected pairs",
+              (before - after) == {("config.json", "generic_assignment"),
+                                   ("config.json", "convex_access_token")})
+        check("breaking daytona paths makes --only daytona empty",
+              broken.returncode == 0 and not after)
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".config" / "daytona"
+        cfgdir.mkdir(parents=True)
+        (cfgdir / "config.json").write_text(
+            '{"profiles": [{"api": {"url": "https://api.daytona.com"}}]}\n',
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "daytona", "--json")
+        check("daytona config without a token does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_runpod() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -12139,6 +12188,7 @@ def main() -> int:
     test_spotdl()
     test_megatools()
     test_openvpn()
+    test_daytona()
     test_runpod()
     test_spacectl()
     test_conan()

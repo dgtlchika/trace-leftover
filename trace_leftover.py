@@ -17497,6 +17497,45 @@ def iter_openvpn_targets(home: Path):
             yield path
 
 
+def iter_daytona_targets(home: Path):
+    """Yield the Daytona CLI config files under the home directory.
+
+    Per the official Daytona documentation
+    (daytona.io/docs, "Authentication", verified
+    2026-12-25), a CLI profile is the saved login
+    (API URL plus an API key or a JWT token), the
+    CLI saves the access token to config.json in
+    the Daytona config directory, the directory
+    defaults to ~/.config/daytona on Linux and
+    ~/Library/Application Support/daytona on
+    macOS, and the active profile stores the token
+    in the api.token.accessToken field; the legacy
+    CLI stored its tokens in ~/.daytona/config.json
+    (DeepWiki CLI reference). A leftover config is
+    therefore a plaintext API key / access token
+    on disk. No existing target reached those
+    locations (verified by grepping for
+    "daytona"). A pre-implementation probe
+    confirmed the existing generic_assignment
+    pattern fires with count=1 on a config.json
+    whose profile holds one dummy accessToken
+    under api.token and does not fire on a config
+    holding only the API URL. Only the documented
+    default directories and the legacy ~/.daytona
+    are scanned; a $DAYTONA_CONFIG_DIR location
+    outside those defaults is not derivable from
+    the home directory, and the DAYTONA_API_KEY
+    environment variable leaves no file.
+    """
+    for path in (
+        home / ".config" / "daytona" / "config.json",
+        home / "Library" / "Application Support" / "daytona" / "config.json",
+        home / ".daytona" / "config.json",
+    ):
+        if path.is_file() and not path.is_symlink():
+            yield path
+
+
 def iter_runpod_targets(home: Path):
     """Yield the RunPod CLI config file under the home directory.
 
@@ -25885,6 +25924,12 @@ def run(
             targets.extend(openvpn_files)
         else:
             print("note: openvpn profiles not found, skipped", file=sys.stderr)
+    if only in (None, "daytona"):
+        daytona_files = list(iter_daytona_targets(home))
+        if daytona_files:
+            targets.extend(daytona_files)
+        else:
+            print("note: daytona config not found, skipped", file=sys.stderr)
     if only in (None, "runpod"):
         runpod_files = list(iter_runpod_targets(home))
         if runpod_files:
@@ -27607,6 +27652,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("spacectl")
     only_argument.choices.append("openvpn")
     only_argument.choices.append("runpod")
+    only_argument.choices.append("daytona")
     only_argument.choices.append("duplicati")
     only_argument.choices.append("rustic")
     only_argument.choices.append("autorestic")
