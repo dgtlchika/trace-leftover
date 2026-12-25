@@ -6964,6 +6964,62 @@ def test_spotdl() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_openvpn() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".config" / "openvpn"
+        cfgdir.mkdir(parents=True)
+        cfg = cfgdir / "client.ovpn"
+        cfg.write_text(
+            "client\n"
+            "dev tun\n"
+            "proto udp\n"
+            "remote vpn.example.com 1194\n"
+            "<key>\n"
+            + DUMMIES["private_key_block"] + "\n"
+            "-----END PRIVATE KEY-----\n"
+            "</key>\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "openvpn", "--json")
+        if result.returncode not in (0, 1):
+            check("--only openvpn accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        pk = [f for f in findings if f["pattern"] == "private_key_block"]
+        check("openvpn detects the embedded private key",
+              result.returncode == 1 and len(pk) == 1 and pk[0]["count"] == 1
+              and all(Path(f["path"]).name == "client.ovpn" for f in findings))
+        check("openvpn key material is masked",
+              DUMMIES["private_key_block"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        cfg.rename(cfgdir / "client.ovpn.broken")
+        broken = run_cli(home, "--only", "openvpn", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking openvpn paths removes the expected pairs",
+              (before - after) == {("client.ovpn", "private_key_block")})
+        check("breaking openvpn paths makes --only openvpn empty",
+              broken.returncode == 0 and not after)
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".config" / "openvpn"
+        cfgdir.mkdir(parents=True)
+        (cfgdir / "client.ovpn").write_text(
+            "client\n"
+            "dev tun\n"
+            "proto udp\n"
+            "remote vpn.example.com 1194\n"
+            "<ca>\n"
+            "-----BEGIN CERTIFICATE-----\n"
+            "-----END CERTIFICATE-----\n"
+            "</ca>\n"
+            "key client.key\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "openvpn", "--json")
+        check("openvpn profiles without embedded secrets do not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_spacectl() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -12038,6 +12094,7 @@ def main() -> int:
     test_duplicacy()
     test_spotdl()
     test_megatools()
+    test_openvpn()
     test_spacectl()
     test_conan()
     test_k6()

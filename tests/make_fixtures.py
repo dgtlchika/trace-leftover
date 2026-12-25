@@ -7823,6 +7823,25 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "Password = " + DUMMIES["megatools_password"] + "\n",
         encoding="utf-8")
 
+    # --- OpenVPN (openvpn): ~/.config/openvpn/client.ovpn
+    # A leftover .ovpn profile commonly embeds the
+    # client private key inline in a <key> block, so
+    # the existing private_key_block pattern catches
+    # it. The ("client.ovpn", "private_key_block")
+    # EXPECTED pair is added with this target.
+    openvpn_dir = root / ".config" / "openvpn"
+    openvpn_dir.mkdir(parents=True, exist_ok=True)
+    (openvpn_dir / "client.ovpn").write_text(
+        "client\n"
+        "dev tun\n"
+        "proto udp\n"
+        "remote vpn.example.com 1194\n"
+        "<key>\n"
+        + DUMMIES["private_key_block"] + "\n"
+        "-----END PRIVATE KEY-----\n"
+        "</key>\n",
+        encoding="utf-8")
+
     # --- spacectl (spacectl): ~/.spacelift/config.json
     # Per the official Spacelift documentation and
     # the spacectl session package reference, the
@@ -11464,6 +11483,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("msal_token_cache.json", "jwt"),
     ("application_default_credentials.json", "google_oauth_client_secret"),
     ("oci_api_key.pem", "private_key_block"),
+    ("client.ovpn", "private_key_block"),
     (".vault-token", "hashicorp_vault_token"),
     (".pypirc", "pypi_token"),
     (".my.cnf", "generic_assignment"),

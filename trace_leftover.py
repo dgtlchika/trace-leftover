@@ -17449,6 +17449,54 @@ def iter_megatools_targets(home: Path):
             yield candidate
 
 
+def iter_openvpn_targets(home: Path):
+    """Yield OpenVPN client profiles kept under the home directory.
+
+    An OpenVPN client profile (.ovpn) is a plain-text
+    file that commonly embeds the client private key
+    inline in a <key> block (and can embed
+    credentials in an <auth-user-pass> block), so a
+    leftover profile is a plaintext private key on
+    disk. The OpenVPN 3 Linux blog (blog.openvpn.net,
+    verified 2026-12-25) notes the concern about
+    private keys in the VPN configuration profile and
+    that unprivileged openvpn3-autoload usage stores
+    profiles in a directory under the user's home;
+    the OpenVPN GUI for Windows stores per-user
+    profiles under %USERPROFILE%/OpenVPN/config (and
+    config-auto). No existing target reached these
+    locations (verified by grepping for "openvpn").
+    A pre-implementation probe confirmed the existing
+    private_key_block pattern fires with count=1 on
+    a profile whose <key> block holds a dummy PEM
+    private key and does not fire on a profile that
+    only embeds a public CA certificate and
+    references an external key file. The scan covers
+    ~/.config/openvpn/, ~/openvpn/ and
+    ~/OpenVPN/config plus ~/OpenVPN/config-auto
+    (recursively, for .ovpn / .conf profiles and
+    .key companion private-key files), and .ovpn
+    profiles saved directly in the home directory.
+    System locations such as /etc/openvpn are
+    outside the home directory and out of scope.
+    """
+    suffixes = (".ovpn", ".conf", ".key")
+    for base in (home / ".config" / "openvpn",
+                 home / "openvpn",
+                 home / "OpenVPN" / "config",
+                 home / "OpenVPN" / "config-auto"):
+        if not base.is_dir():
+            continue
+        for path in sorted(base.rglob("*")):
+            if path.is_symlink() or not path.is_file():
+                continue
+            if path.suffix in suffixes:
+                yield path
+    for path in sorted(home.glob("*.ovpn")):
+        if not path.is_symlink() and path.is_file():
+            yield path
+
+
 def iter_spacectl_targets(home: Path):
     """Yield the spacectl (Spacelift CLI) credential stores.
 
@@ -25798,6 +25846,12 @@ def run(
             targets.extend(megatools_files)
         else:
             print("note: megatools config not found, skipped", file=sys.stderr)
+    if only in (None, "openvpn"):
+        openvpn_files = list(iter_openvpn_targets(home))
+        if openvpn_files:
+            targets.extend(openvpn_files)
+        else:
+            print("note: openvpn profiles not found, skipped", file=sys.stderr)
     if only in (None, "spacectl"):
         spacectl_files = list(iter_spacectl_targets(home))
         if spacectl_files:
@@ -27512,6 +27566,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("k6")
     only_argument.choices.append("conan")
     only_argument.choices.append("spacectl")
+    only_argument.choices.append("openvpn")
     only_argument.choices.append("duplicati")
     only_argument.choices.append("rustic")
     only_argument.choices.append("autorestic")
