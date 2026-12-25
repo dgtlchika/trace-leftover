@@ -589,6 +589,9 @@ DUMMIES: dict[str, str] = {
     "perplexity_api_key": "pplx-" + "C" * 48,
     "replicate_api_token": "r8_" + "D" * 40,
     "teleport_key_body": "Tk" * 32,
+    "xurl_client_secret": "Xs" * 32,
+    "xurl_access_token": "Xa" * 24,
+    "xurl_bearer_token": "AAAA" + "Xb" * 28,
     "resend_api_key": "re_" + "E" * 32,
     "linear_api_key": "lin_api_" + "F" * 40,
     "notion_integration_token": "ntn_" + "1234567890" + "_" + "G" * 35,
@@ -8035,6 +8038,41 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "-----END PRIVATE KEY-----\n",
         encoding="utf-8")
 
+    # --- xurl CLI (xurl): ~/.xurl/auth.yml
+    # Per the official xurl README ("Token
+    # Storage"), ~/.xurl/auth.yml stores each
+    # app's client_secret, per-user oauth2
+    # access_token / refresh_token values and
+    # the app-only bearer token as plaintext
+    # YAML. The dummy secret and oauth2 tokens
+    # fire the existing generic_assignment
+    # pattern and the dummy bearer value fires
+    # the new xurl_bearer_token pattern; the
+    # ("auth.yml", "xurl_bearer_token") EXPECTED
+    # pair is new with this target because no
+    # other target yields that pattern.
+    xurl_dir = root / ".xurl"
+    xurl_dir.mkdir(parents=True, exist_ok=True)
+    (xurl_dir / "auth.yml").write_text(
+        "apps:\n"
+        "  my-app:\n"
+        "    client_id: XurlDummyClientId1234567890\n"
+        "    client_secret: " + DUMMIES["xurl_client_secret"] + "\n"
+        "    redirect_uri: http://localhost:8080/callback\n"
+        "    default_user: alice\n"
+        "    oauth2_tokens:\n"
+        "      alice:\n"
+        "        type: oauth2\n"
+        "        oauth2:\n"
+        "          access_token: \"" + DUMMIES["xurl_access_token"] + "\"\n"
+        "          refresh_token: \"" + DUMMIES["xurl_access_token"] + "\"\n"
+        "          expiration_time: 1234567890\n"
+        "    bearer_token:\n"
+        "      type: bearer\n"
+        "      bearer: \"" + DUMMIES["xurl_bearer_token"] + "\"\n"
+        "default_app: my-app\n",
+        encoding="utf-8")
+
     # --- Acquia CLI (acquia): ~/.acquia/cloud_api.conf
     # Per the official Acquia CLI documentation,
     # `acli auth:login` stores the API key and
@@ -11657,6 +11695,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("hosts", "replicate_api_token"),
     ("alice", "private_key_block"),
     ("alice.key", "private_key_block"),
+    ("auth.yml", "xurl_bearer_token"),
     ("profiles.yaml", "generic_assignment"),
     ("profiles.yaml", "aws_access_key_id"),
     ("profiles.yaml", "resticprofile_azure_account_key"),

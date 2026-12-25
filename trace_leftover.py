@@ -5772,6 +5772,26 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # xurl (the official X API CLI) stores the
+        # app-only Bearer token in ~/.xurl/auth.yml
+        # under a bearer_token entry as a bare
+        # `bearer:` value (README "Token Storage"
+        # example). The key name is not secret-shaped
+        # and the token (a long AAAA-prefixed opaque
+        # string) has no prefix pattern, so no existing
+        # pattern fires on that line (probe-verified);
+        # this pattern is anchored on the `bearer:`
+        # line shape and scan_bytes gates it to
+        # exactly the .xurl/auth.yml and legacy .xurl
+        # paths (precedents: toot_access_token,
+        # storj_access_grant).
+        "xurl_bearer_token",
+        re.compile(
+            rb"(?m)^[ \t]*bearer[ \t]*:[ \t]*\"?([A-Za-z0-9%+/_=\-.]{20,})\"?[ \t]*\r?$"
+        ),
+        1,
+    ),
+    (
         "toot_access_token",
         re.compile(
             rb'(?:^|[{,])[ \t\r\n]*"access_token"[ \t\r\n]*:'
@@ -7312,6 +7332,8 @@ def scan_bytes(
                 continue
         if name == "toot_access_token" and path != ".config/toot/config.json":
             continue
+        if name == "xurl_bearer_token" and path not in (".xurl/auth.yml", ".xurl"):
+            continue
         if name == "storj_access_grant" and path not in (".config/storj/uplink/access.json", ".local/share/storj/uplink/config.yaml", "Library/Application Support/Storj/Uplink/access.json", "Library/Application Support/Storj/Uplink/config.yaml", "AppData/Roaming/Storj/Uplink/access.json", "AppData/Roaming/Storj/Uplink/config.yaml"):
             continue
         if name == "legendary_token" and path != ".config/legendary/user.json":
@@ -8100,6 +8122,56 @@ def iter_teleport_targets(home: Path):
     vnet_key = tsh_dir / "id_vnet"
     if vnet_key.is_file() and not vnet_key.is_symlink():
         yield vnet_key
+
+
+def iter_xurl_targets(home: Path):
+    """Yield the xurl CLI credential files under ~/.xurl.
+
+    Per the official xurl README (github.com/
+    xdevplatform/xurl, "Token Storage", verified
+    2026-12-25 at main fd307f8), ~/.xurl is a
+    directory: tokens and app credentials live in
+    ~/.xurl/auth.yml and XChat private keys live in
+    ~/.xurl/keys.yml. The README's example auth.yml
+    stores, per registered app, the client_secret
+    (written by `xurl auth apps add`), per-user
+    oauth2 access_token / refresh_token values and
+    the app-only bearer token, all as plaintext
+    YAML, so a leftover auth.yml is a plaintext
+    credential store on disk. A single-file ~/.xurl
+    from a previous version is auto-migrated to
+    ~/.xurl/auth.yml on first use, but an
+    un-migrated legacy file is the same store, so it
+    is yielded too when ~/.xurl is a regular file.
+    No existing target reached that location
+    (verified by grepping for "xurl": 0 hits). A
+    pre-implementation probe confirmed the existing
+    generic_assignment pattern fires once each on
+    the client_secret, oauth2 access_token and
+    refresh_token lines of a realistic auth.yml and
+    that an empty-values file fires nothing, but
+    that no existing pattern fires on the
+    bearer_token entry's `bearer:` line, so this
+    target adds the dedicated xurl_bearer_token
+    pattern for that line, gated in scan_bytes to
+    exactly the .xurl/auth.yml and .xurl paths.
+    Every regular file of the two documented names
+    is yielded and the patterns decide; the exact
+    private-key serialization inside keys.yml is
+    not documented beyond "private keys live
+    there". No local xurl store existed on
+    kohaku-01, so the fixture layout is
+    documentation-based (the README example).
+    """
+    xurl_path = home / ".xurl"
+    if xurl_path.is_file() and not xurl_path.is_symlink():
+        yield xurl_path
+        return
+    if xurl_path.is_dir():
+        for name in ("auth.yml", "keys.yml"):
+            candidate = xurl_path / name
+            if candidate.is_file() and not candidate.is_symlink():
+                yield candidate
 
 
 def iter_supabase_targets(home: Path):
@@ -24432,6 +24504,12 @@ def run(
             targets.extend(teleport_files)
         else:
             print("note: ~/.tsh key files not found, skipped", file=sys.stderr)
+    if only in (None, "xurl"):
+        xurl_files = list(iter_xurl_targets(home))
+        if xurl_files:
+            targets.extend(xurl_files)
+        else:
+            print("note: ~/.xurl credential files not found, skipped", file=sys.stderr)
     if only in (None, "supabase"):
         supabase_files = list(iter_supabase_targets(home))
         if supabase_files:
@@ -28250,7 +28328,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     only_argument = parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "cloudmonkey", "doctl", "tugboat", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "ionosctl", "stackit", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pnpm", "yarn", "hexpm", "leiningen", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "ivy-credentials", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "spin", "regctl", "talos", "ansible", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "aerc", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "yafc", "weex", "w3m", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr", "readarr", "mylar3", "whisparr", "lazylibrarian", "headphones", "sickchill", "couchpotato", "medusa", "plex", "navidrome", "nzbhydra", "autobrr", "notifiarr", "glances", "komga", "listenarr", "jellyseerr", "kavita", "overseerr", "gallerydl", "authinfo", "newsboat", "himalaya", "signal", "borgmatic", "bitcoin", "akamai", "replicate", "teleport"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "cloudmonkey", "doctl", "tugboat", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "ionosctl", "stackit", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pnpm", "yarn", "hexpm", "leiningen", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "ivy-credentials", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "spin", "regctl", "talos", "ansible", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "aerc", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "yafc", "weex", "w3m", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr", "readarr", "mylar3", "whisparr", "lazylibrarian", "headphones", "sickchill", "couchpotato", "medusa", "plex", "navidrome", "nzbhydra", "autobrr", "notifiarr", "glances", "komga", "listenarr", "jellyseerr", "kavita", "overseerr", "gallerydl", "authinfo", "newsboat", "himalaya", "signal", "borgmatic", "bitcoin", "akamai", "replicate", "teleport", "xurl"],
         default=None,
         help="Scan only one agent's records.",
     )

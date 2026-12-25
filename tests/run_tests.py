@@ -7423,6 +7423,67 @@ def test_teleport() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_xurl() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        xurl_dir = home / ".xurl"
+        xurl_dir.mkdir(parents=True)
+        auth = xurl_dir / "auth.yml"
+        auth.write_text(
+            "apps:\n"
+            "  my-app:\n"
+            "    client_id: XurlDummyClientId1234567890\n"
+            "    client_secret: " + DUMMIES["xurl_client_secret"] + "\n"
+            "    oauth2_tokens:\n"
+            "      alice:\n"
+            "        type: oauth2\n"
+            "        oauth2:\n"
+            "          access_token: \"" + DUMMIES["xurl_access_token"] + "\"\n"
+            "          refresh_token: \"" + DUMMIES["xurl_access_token"] + "\"\n"
+            "    bearer_token:\n"
+            "      type: bearer\n"
+            "      bearer: \"" + DUMMIES["xurl_bearer_token"] + "\"\n"
+            "default_app: my-app\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "xurl", "--json")
+        if result.returncode not in (0, 1):
+            check("--only xurl accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        bt = [f for f in findings if f["pattern"] == "xurl_bearer_token"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("xurl detects the bearer token and the generic assignments",
+              result.returncode == 1 and len(bt) == 1 and bt[0]["count"] == 1
+              and len(ga) >= 1
+              and all(Path(f["path"]).name == "auth.yml" for f in findings))
+        check("xurl credentials are masked",
+              DUMMIES["xurl_client_secret"] not in result.stdout
+              and DUMMIES["xurl_access_token"] not in result.stdout
+              and DUMMIES["xurl_bearer_token"] not in result.stdout)
+        auth.rename(xurl_dir / "auth.yml.broken")
+        broken = run_cli(home, "--only", "xurl", "--json")
+        check("breaking the xurl auth path makes --only xurl empty",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        xurl_dir = home / ".xurl"
+        xurl_dir.mkdir(parents=True)
+        (xurl_dir / "auth.yml").write_text(
+            "apps:\n"
+            "  my-app:\n"
+            "    client_id: XurlDummyClientId1234567890\n"
+            "    client_secret: \n"
+            "    bearer_token:\n"
+            "      type: bearer\n"
+            "      bearer: \"\"\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "xurl", "--json")
+        check("xurl file without credentials does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_acquia() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -12922,6 +12983,7 @@ def main() -> int:
     test_astra()
     test_replicate()
     test_teleport()
+    test_xurl()
     test_storj()
     test_acquia()
     test_mkcert()
