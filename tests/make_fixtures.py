@@ -530,6 +530,8 @@ DUMMIES: dict[str, str] = {
     "northflank_token": "Nf" * 32,
     "qovery_access_token": "Qv" * 32,
     "qovery_refresh_token": "Qr" * 32,
+    "insomnia_env_api_key": "Ie" * 32,
+    "insomnia_request_token": "Ir" * 32,
     "ionic_telemetry_token": "It" * 24,
     "spacectl_access_token": "Sa" * 30,
     "zrok_token": "Zz" * 18,
@@ -7942,6 +7944,31 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         '}\n',
         encoding="utf-8")
 
+    # --- Insomnia (insomnia): ~/.config/Insomnia/insomnia.*.db
+    # Insomnia stores workspaces, requests and
+    # environments in NeDB database files (one
+    # JSON document per line) under the Electron
+    # userData directory. Environment variables
+    # live in the `data` object of
+    # insomnia.Environment.db; request
+    # authentication lives in
+    # insomnia.Request.db. The dummy values fire
+    # the existing generic_assignment pattern;
+    # the ("insomnia.Environment.db",
+    # "generic_assignment") and
+    # ("insomnia.Request.db",
+    # "generic_assignment") EXPECTED pairs are
+    # new with this target because no other
+    # target yields those file names.
+    insomnia_dir = root / ".config" / "Insomnia"
+    insomnia_dir.mkdir(parents=True, exist_ok=True)
+    (insomnia_dir / "insomnia.Environment.db").write_text(
+        '{"_id": "env_1", "name": "Production", "data": {"api_key": "' + DUMMIES["insomnia_env_api_key"] + '", "base_url": "https://api.example.com"}}\n',
+        encoding="utf-8")
+    (insomnia_dir / "insomnia.Request.db").write_text(
+        '{"_id": "req_1", "name": "Get Users", "url": "https://api.example.com/users", "method": "GET", "authentication": {"type": "bearer", "token": "' + DUMMIES["insomnia_request_token"] + '"}}\n',
+        encoding="utf-8")
+
     # --- Qovery CLI (qovery): ~/.qovery/context.json
     # Per the official Qovery CLI documentation,
     # the CLI stores configuration in
@@ -11489,6 +11516,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.json", "ionic_user_token"),
     (".koyeb.yaml", "generic_assignment"),
     ("context.json", "generic_assignment"),
+    ("insomnia.Environment.db", "generic_assignment"),
+    ("insomnia.Request.db", "generic_assignment"),
     ("profiles.yaml", "generic_assignment"),
     ("profiles.yaml", "aws_access_key_id"),
     ("profiles.yaml", "resticprofile_azure_account_key"),

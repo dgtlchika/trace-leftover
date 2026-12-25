@@ -17709,6 +17709,50 @@ def iter_ionic_targets(home: Path):
             yield path
 
 
+def iter_insomnia_targets(home: Path):
+    """Yield the Insomnia NeDB environment / request files.
+
+    Insomnia (Kong's API client) stores workspaces,
+    requests and environments in NeDB database
+    files (one JSON document per line, plaintext)
+    under the Electron userData directory: Linux
+    ~/.config/Insomnia, macOS ~/Library/Application
+    Support/Insomnia, Windows %APPDATA%/Insomnia
+    (home-relative ~/AppData/Roaming/Insomnia).
+    File names follow insomnia.<Model>.db.
+    Environment variables (where API keys and
+    tokens commonly end up in plaintext) live in
+    the `data` object of insomnia.Environment.db
+    as key-value pairs; request authentication
+    lives in insomnia.Request.db. A leftover
+    Insomnia data directory is therefore a
+    plaintext credential file on disk. No
+    existing target reached those locations
+    (verified by grepping for "insomnia"). A
+    pre-implementation probe confirmed the
+    existing generic_assignment pattern fires
+    with count=1 on a realistic Environment.db
+    line holding one dummy 64-character value
+    under `api_key` inside `data`, and with
+    count=1 on a realistic Request.db line
+    holding one dummy 64-character bearer token
+    under `authentication.token`. Only the
+    default per-platform locations are scanned;
+    the INSOMNIA_DATA_PATH environment variable
+    can relocate the data directory and is out
+    of scope.
+    """
+    for base in (
+        home / ".config" / "Insomnia",
+        home / "Library" / "Application Support" / "Insomnia",
+        home / "AppData" / "Roaming" / "Insomnia",
+    ):
+        for name in ("insomnia.Environment.db", "insomnia.Request.db"):
+            path = base / name
+            if path.is_file() and not path.is_symlink():
+                yield path
+
+
 def iter_qovery_targets(home: Path):
     """Yield the Qovery CLI context file.
 
@@ -26274,6 +26318,12 @@ def run(
             targets.extend(ionic_files)
         else:
             print("note: ionic config not found, skipped", file=sys.stderr)
+    if only in (None, "insomnia"):
+        insomnia_files = list(iter_insomnia_targets(home))
+        if insomnia_files:
+            targets.extend(insomnia_files)
+        else:
+            print("note: insomnia data files not found, skipped", file=sys.stderr)
     if only in (None, "qovery"):
         qovery_files = list(iter_qovery_targets(home))
         if qovery_files:
@@ -28028,6 +28078,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("koyeb")
     only_argument.choices.append("northflank")
     only_argument.choices.append("qovery")
+    only_argument.choices.append("insomnia")
     only_argument.choices.append("duplicati")
     only_argument.choices.append("rustic")
     only_argument.choices.append("autorestic")

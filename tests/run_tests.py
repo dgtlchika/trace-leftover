@@ -7206,6 +7206,67 @@ def test_ionic() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_insomnia() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".config" / "Insomnia"
+        cfgdir.mkdir(parents=True)
+        env = cfgdir / "insomnia.Environment.db"
+        env.write_text(
+            '{"_id": "env_1", "name": "Production", "data": {"api_key": "' + DUMMIES["insomnia_env_api_key"] + '", "base_url": "https://api.example.com"}}\n',
+            encoding="utf-8")
+        req = cfgdir / "insomnia.Request.db"
+        req.write_text(
+            '{"_id": "req_1", "name": "Get Users", "url": "https://api.example.com/users", "method": "GET", "authentication": {"type": "bearer", "token": "' + DUMMIES["insomnia_request_token"] + '"}}\n',
+            encoding="utf-8")
+        result = run_cli(home, "--only", "insomnia", "--json")
+        if result.returncode not in (0, 1):
+            check("--only insomnia accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("insomnia detects the env api_key and the request token",
+              result.returncode == 1 and len(ga) == 2
+              and all(f["count"] == 1 for f in ga)
+              and {Path(f["path"]).name for f in ga}
+              == {"insomnia.Environment.db", "insomnia.Request.db"})
+        check("insomnia credentials are masked",
+              DUMMIES["insomnia_env_api_key"] not in result.stdout
+              and DUMMIES["insomnia_request_token"] not in result.stdout)
+        env.rename(cfgdir / "insomnia.Environment.db.broken")
+        req.rename(cfgdir / "insomnia.Request.db.broken")
+        broken = run_cli(home, "--only", "insomnia", "--json")
+        check("breaking insomnia paths makes --only insomnia empty",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / "AppData" / "Roaming" / "Insomnia"
+        cfgdir.mkdir(parents=True)
+        (cfgdir / "insomnia.Environment.db").write_text(
+            '{"_id": "env_1", "name": "Production", "data": {"api_key": "' + DUMMIES["insomnia_env_api_key"] + '"}}\n',
+            encoding="utf-8")
+        win = run_cli(home, "--only", "insomnia", "--json")
+        ga = [f for f in json.loads(win.stdout)["findings"]
+              if f["pattern"] == "generic_assignment"]
+        check("insomnia scans the Windows AppData location",
+              win.returncode == 1 and len(ga) == 1 and ga[0]["count"] == 1)
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".config" / "Insomnia"
+        cfgdir.mkdir(parents=True)
+        (cfgdir / "insomnia.Environment.db").write_text(
+            '{"_id": "env_1", "name": "Production Env", "data": {"region": "us"}}\n',
+            encoding="utf-8")
+        (cfgdir / "insomnia.Request.db").write_text(
+            '{"_id": "req_1", "name": "List Users", "method": "GET"}\n',
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "insomnia", "--json")
+        check("insomnia data without credentials does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_qovery() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -12514,6 +12575,7 @@ def main() -> int:
     test_clevercloud()
     test_serverless()
     test_ionic()
+    test_insomnia()
     test_qovery()
     test_northflank()
     test_koyeb()
