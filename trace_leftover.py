@@ -11218,6 +11218,48 @@ def iter_nix_targets(home: Path):
         yield candidate
 
 
+def iter_twarc_targets(home: Path):
+    """Yield the twarc credentials file in the home root.
+
+    Per the official twarc documentation
+    (twarc-project.readthedocs.io, twarc1 page,
+    verified 2026-12-26), the Configure section
+    states "This will store your credentials in a
+    file called `.twarc` in your home directory so
+    you don't have to keep entering them in", for the
+    consumer key, consumer secret, access token and
+    access token secret of a Twitter application;
+    the twarc2 page likewise states `twarc2
+    configure` stores the credentials in the home
+    directory, that most functionality needs the
+    bearer token, and that the API key and API
+    secret can also be entered. No hashing, encoding
+    or keyring step is documented for this file, so
+    ~/.twarc holds those Twitter API credentials in
+    plaintext. No existing target reached this file
+    (verified by grepping for "twarc": 0 hits). A
+    pre-implementation probe confirmed a realistic
+    JSON credentials document fires the existing
+    generic_assignment pattern with count=4 (the
+    consumer_secret, access_token,
+    access_token_secret and bearer_token values; the
+    consumer_key value is an identifier and does not
+    fire on its own), and fires nothing when it holds
+    no secret, so no dedicated pattern is added.
+    Only the documented $HOME/.twarc location is
+    scanned; credentials supplied only through the
+    CONSUMER_KEY / CONSUMER_SECRET / ACCESS_TOKEN /
+    ACCESS_TOKEN_SECRET environment variables or the
+    command line options leave no file there, and a
+    custom --config file is out of scope. No local
+    twarc file existed on kohaku-01 (no ~/.twarc),
+    so the fixture layout is documentation-based.
+    """
+    candidate = home / ".twarc"
+    if candidate.is_file() and not candidate.is_symlink():
+        yield candidate
+
+
 def iter_kubelogin_targets(home: Path):
     """Yield the kubelogin (kubectl oidc-login) token cache files.
 
@@ -25964,6 +26006,12 @@ def run(
             targets.extend(dart_pub_files)
         else:
             print("note: dart pub credentials not found, skipped", file=sys.stderr)
+    if only in (None, "twarc"):
+        twarc_files = list(iter_twarc_targets(home))
+        if twarc_files:
+            targets.extend(twarc_files)
+        else:
+            print("note: twarc credentials file not found, skipped", file=sys.stderr)
     if only in (None, "kubelogin"):
         kubelogin_files = list(iter_kubelogin_targets(home))
         if kubelogin_files:
@@ -29026,6 +29074,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("jenkins-cli")
     only_argument.choices.append("semaphore")
     only_argument.choices.append("kubelogin")
+    only_argument.choices.append("twarc")
     only_argument.choices.append("ecmwfapi")
     only_argument.choices.append("twurl")
     only_argument.choices.append("cmus")

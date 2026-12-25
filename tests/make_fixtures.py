@@ -52,6 +52,11 @@ DUMMIES: dict[str, str] = {
     "semaphore_token": "Se" * 10,
     "kubelogin_id_token": "eyJ" + "a" * 20 + "." + "eyJ" + "b" * 30 + "." + "c" * 40,
     "kubelogin_refresh_token": "Rt" * 15,
+    "twarc_consumer_key": "Ck1234567890abcd",
+    "twarc_consumer_secret": "Cs1234567890abcdefghijklmnopqrstuv",
+    "twarc_access_token": "1234567890-At1234567890abcdefghij",
+    "twarc_access_token_secret": "As1234567890abcdefghijklmnopqrstuv",
+    "twarc_bearer_token": "AAAAAAAAAAAAAAAAAAAAAAa1b2c3d4e5f6g7h8i9j0",
     "semgrep_api_token": "ab" * 32,
     "semgrep_guardian_token": "Gd" * 24,
     "ecmwfapi_key": "Ec" * 20,
@@ -3560,6 +3565,33 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "{\"token\": \"" + DUMMIES["generic_assignment"] + "\"}}\n",
         encoding="utf-8",
     )
+
+    # --- twarc (twarc):
+    # ~/.twarc
+    # Per the official twarc documentation
+    # (twarc1 page), `twarc configure` stores the
+    # credentials in a file called .twarc in the
+    # home directory, holding the consumer key,
+    # consumer secret, access token and access token
+    # secret in plaintext; twarc2 can also store the
+    # bearer token there. The dummy consumer_secret,
+    # access_token, access_token_secret and
+    # bearer_token values fire the existing
+    # generic_assignment pattern (count=4; the
+    # consumer_key value is an identifier and does
+    # not fire on its own, probe-confirmed); the
+    # (".twarc", "generic_assignment") EXPECTED pair
+    # is added with this target because no other
+    # target yields a file named ".twarc".
+    (root / ".twarc").write_text(
+        "{\n"
+        "  \"consumer_key\": \"" + DUMMIES["twarc_consumer_key"] + "\",\n"
+        "  \"consumer_secret\": \"" + DUMMIES["twarc_consumer_secret"] + "\",\n"
+        "  \"access_token\": \"" + DUMMIES["twarc_access_token"] + "\",\n"
+        "  \"access_token_secret\": \"" + DUMMIES["twarc_access_token_secret"] + "\",\n"
+        "  \"bearer_token\": \"" + DUMMIES["twarc_bearer_token"] + "\"\n"
+        "}\n",
+        encoding="utf-8")
 
     # --- kubelogin (kubelogin):
     # ~/.kube/cache/oidc-login/<sha256 digest>
@@ -12336,6 +12368,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".cdsapirc", "cdsapi_key"),
     (".jenkins.toml", "generic_assignment"),
     (".sem.yaml", "generic_assignment"),
+    (".twarc", "generic_assignment"),
     ("f0e1d2c3b4a59687f0e1d2c3b4a59687f0e1d2c3b4a59687f0e1d2c3b4a59687", "jwt"),
     ("f0e1d2c3b4a59687f0e1d2c3b4a59687f0e1d2c3b4a59687f0e1d2c3b4a59687", "generic_assignment"),
     (".ecmwfapirc", "ecmwfapi_key"),

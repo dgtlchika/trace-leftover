@@ -580,6 +580,51 @@ def test_semgrep() -> None:
               missing.returncode == 0 and not json.loads(missing.stdout)["findings"])
 
 
+def test_twarc() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        config_file = home / ".twarc"
+        config_file.write_text(
+            "{\n"
+            "  \"consumer_key\": \"" + DUMMIES["twarc_consumer_key"] + "\",\n"
+            "  \"consumer_secret\": \"" + DUMMIES["twarc_consumer_secret"] + "\",\n"
+            "  \"access_token\": \"" + DUMMIES["twarc_access_token"] + "\",\n"
+            "  \"access_token_secret\": \"" + DUMMIES["twarc_access_token_secret"] + "\",\n"
+            "  \"bearer_token\": \"" + DUMMIES["twarc_bearer_token"] + "\"\n"
+            "}\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "twarc", "--json")
+        if result.returncode not in (0, 1):
+            check("--only twarc accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("twarc detects the stored credentials",
+              result.returncode == 1 and len(ga) == 1 and ga[0]["count"] == 4
+              and all(Path(f["path"]).name == ".twarc" for f in findings))
+        check("twarc credentials are masked",
+              DUMMIES["twarc_consumer_secret"] not in result.stdout
+              and DUMMIES["twarc_access_token"] not in result.stdout
+              and DUMMIES["twarc_access_token_secret"] not in result.stdout
+              and DUMMIES["twarc_bearer_token"] not in result.stdout)
+        config_file.rename(home / ".twarc.broken")
+        broken = run_cli(home, "--only", "twarc", "--json")
+        check("breaking the twarc file path makes --only twarc empty",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        (home / ".twarc").write_text(
+            "{\n"
+            "  \"screen_name\": \"dummy\"\n"
+            "}\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "twarc", "--json")
+        check("twarc file without a secret does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_kubelogin() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -13387,6 +13432,7 @@ def main() -> int:
     test_jenkins_cli()
     test_semaphore()
     test_kubelogin()
+    test_twarc()
     test_ecmwfapi()
     test_twurl()
     test_cmus()
