@@ -7601,6 +7601,57 @@ def test_madonctl() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_bugwarrior() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        bugwarrior_dir = home / ".config" / "bugwarrior"
+        bugwarrior_dir.mkdir(parents=True)
+        config_file = bugwarrior_dir / "bugwarriorrc"
+        config_file.write_text(
+            "[general]\n"
+            "  targets = my_github\n"
+            "\n"
+            "[my_github]\n"
+            "  service = github\n"
+            "  github.login = user\n"
+            "  github.token = " + DUMMIES["bugwarrior_github_token"] + "\n"
+            "  github.username = user\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "bugwarrior", "--json")
+        if result.returncode not in (0, 1):
+            check("--only bugwarrior accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("bugwarrior detects the stored github token",
+              result.returncode == 1 and len(ga) == 1 and ga[0]["count"] == 1
+              and all(Path(f["path"]).name == "bugwarriorrc" for f in findings))
+        check("bugwarrior github token is masked",
+              DUMMIES["bugwarrior_github_token"] not in result.stdout)
+        config_file.rename(bugwarrior_dir / "bugwarriorrc.broken")
+        broken = run_cli(home, "--only", "bugwarrior", "--json")
+        check("breaking the bugwarrior config path makes --only bugwarrior empty",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        bugwarrior_dir = home / ".config" / "bugwarrior"
+        bugwarrior_dir.mkdir(parents=True)
+        (bugwarrior_dir / "bugwarriorrc").write_text(
+            "[general]\n"
+            "  targets = my_github\n"
+            "\n"
+            "[my_github]\n"
+            "  service = github\n"
+            "  github.login = user\n"
+            "  github.username = user\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "bugwarrior", "--json")
+        check("bugwarrior file without a secret does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_depot() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -13283,6 +13334,7 @@ def main() -> int:
     test_truss()
     test_mmctl()
     test_madonctl()
+    test_bugwarrior()
     test_terminus()
     test_storj()
     test_acquia()

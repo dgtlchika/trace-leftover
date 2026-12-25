@@ -599,6 +599,7 @@ DUMMIES: dict[str, str] = {
     "truss_api_key": "Ts" * 21,
     "mmctl_auth_token": "mc34tl56" + "qr78st90" + "uv12wx34" + "yz",
     "madonctl_access_token": "Md" * 22,
+    "bugwarrior_github_token": "Bw" * 20,
     "resend_api_key": "re_" + "E" * 32,
     "linear_api_key": "lin_api_" + "F" * 40,
     "notion_integration_token": "ntn_" + "1234567890" + "_" + "G" * 35,
@@ -8142,6 +8143,36 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         '  access_token: "' + DUMMIES["madonctl_access_token"] + '"\n',
         encoding="utf-8")
 
+    # --- bugwarrior (bugwarrior):
+    # ~/.config/bugwarrior/bugwarriorrc
+    # Per the official GothenburgBitFactory/
+    # bugwarrior documentation (manpage.rst,
+    # "Configuration files"), the configuration
+    # is read from ~/.config/bugwarrior/
+    # bugwarriorrc (among the default locations),
+    # and common_configuration.rst shows the
+    # service credential held in plaintext in
+    # that file ("github.token = ..."), with the
+    # @oracle: forms as the non-plaintext
+    # alternative. The dummy token fires the
+    # existing generic_assignment pattern; the
+    # ("bugwarriorrc", "generic_assignment")
+    # EXPECTED pair is new with this target
+    # because no other target yields a file named
+    # "bugwarriorrc".
+    bugwarrior_dir = root / ".config" / "bugwarrior"
+    bugwarrior_dir.mkdir(parents=True, exist_ok=True)
+    (bugwarrior_dir / "bugwarriorrc").write_text(
+        "[general]\n"
+        "  targets = my_github\n"
+        "\n"
+        "[my_github]\n"
+        "  service = github\n"
+        "  github.login = user\n"
+        "  github.token = " + DUMMIES["bugwarrior_github_token"] + "\n"
+        "  github.username = user\n",
+        encoding="utf-8")
+
     # --- Depot CLI (depot):
     # ~/.config/depot/depot.yaml
     # Per Depot's official documentation, the CLI
@@ -11894,6 +11925,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("depot.yaml", "generic_assignment"),
     (".trussrc", "generic_assignment"),
     ("madonctl.yaml", "generic_assignment"),
+    ("bugwarriorrc", "generic_assignment"),
     ("config", "sanity_auth_token"),
     ("config.yaml", "digitalocean_token"),
     (".tugboat", "generic_assignment"),
