@@ -516,6 +516,8 @@ DUMMIES: dict[str, str] = {
     "bundler_password": "Bb" * 12,
     "k6_token": "Kk" * 24,
     "conan_password": "Cc" * 12,
+    "spacectl_key_secret": "Ss" * 20,
+    "spacectl_access_token": "Sa" * 30,
     "zrok_token": "Zz" * 18,
     "gotify_token": "Gg" * 20,
     "ntfy_token": "tk_" + "Tt" * 20,
@@ -7819,6 +7821,43 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "[Login]\n"
         "Username = user@example.com\n"
         "Password = " + DUMMIES["megatools_password"] + "\n",
+        encoding="utf-8")
+
+    # --- spacectl (spacectl): ~/.spacelift/config.json
+    # Per the official Spacelift documentation and
+    # the spacectl session package reference, the
+    # profiles stored under ~/.spacelift hold their
+    # credentials (key_secret / access_token) in
+    # plaintext JSON. The ("config.json",
+    # "generic_assignment") EXPECTED pair already
+    # exists from other targets, so no new pair is
+    # added with this target (regctl / spotdl / k6 /
+    # conan precedent).
+    spacectl_dir = root / ".spacelift"
+    spacectl_dir.mkdir(parents=True, exist_ok=True)
+    (spacectl_dir / "config.json").write_text(
+        "{\n"
+        '    "profiles": [\n'
+        "        {\n"
+        '            "alias": "my-account",\n'
+        '            "credentials": {\n'
+        '                "type": 1,\n'
+        '                "endpoint": "https://example.app.spacelift.io",\n'
+        '                "key_id": "01EXAMPLEKEYID",\n'
+        '                "key_secret": "' + DUMMIES["spacectl_key_secret"] + '"\n'
+        "            }\n"
+        "        },\n"
+        "        {\n"
+        '            "alias": "token-account",\n'
+        '            "credentials": {\n'
+        '                "type": 3,\n'
+        '                "endpoint": "https://example.app.spacelift.io",\n'
+        '                "access_token": "' + DUMMIES["spacectl_access_token"] + '"\n'
+        "            }\n"
+        "        }\n"
+        "    ],\n"
+        '    "current_profile": "my-account"\n'
+        "}\n",
         encoding="utf-8")
 
     # --- Conan (conan): ~/.conan2/credentials.json

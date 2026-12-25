@@ -6964,6 +6964,80 @@ def test_spotdl() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_spacectl() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".spacelift"
+        cfgdir.mkdir(parents=True)
+        cfg = cfgdir / "config.json"
+        cfg.write_text(
+            "{\n"
+            '    "profiles": [\n'
+            "        {\n"
+            '            "alias": "my-account",\n'
+            '            "credentials": {\n'
+            '                "type": 1,\n'
+            '                "endpoint": "https://example.app.spacelift.io",\n'
+            '                "key_id": "01EXAMPLEKEYID",\n'
+            '                "key_secret": "' + DUMMIES["spacectl_key_secret"] + '"\n'
+            "            }\n"
+            "        },\n"
+            "        {\n"
+            '            "alias": "token-account",\n'
+            '            "credentials": {\n'
+            '                "type": 3,\n'
+            '                "endpoint": "https://example.app.spacelift.io",\n'
+            '                "access_token": "' + DUMMIES["spacectl_access_token"] + '"\n'
+            "            }\n"
+            "        }\n"
+            "    ],\n"
+            '    "current_profile": "my-account"\n'
+            "}\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "spacectl", "--json")
+        if result.returncode not in (0, 1):
+            check("--only spacectl accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("spacectl detects the key secret and access token",
+              result.returncode == 1 and len(ga) == 1 and ga[0]["count"] == 2
+              and all(Path(f["path"]).name == "config.json" for f in findings))
+        check("spacectl values are masked",
+              DUMMIES["spacectl_key_secret"] not in result.stdout
+              and DUMMIES["spacectl_access_token"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        cfg.rename(cfgdir / "config.json.broken")
+        broken = run_cli(home, "--only", "spacectl", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking spacectl paths removes the expected pairs",
+              (before - after) == {("config.json", "generic_assignment")})
+        check("breaking spacectl paths makes --only spacectl empty",
+              broken.returncode == 0 and not after)
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".spacelift"
+        cfgdir.mkdir(parents=True)
+        (cfgdir / "config.json").write_text(
+            "{\n"
+            '    "profiles": [\n'
+            "        {\n"
+            '            "alias": "my-account",\n'
+            '            "credentials": {\n'
+            '                "type": 1,\n'
+            '                "endpoint": "https://example.app.spacelift.io",\n'
+            '                "key_id": "01EXAMPLEKEYID"\n'
+            "            }\n"
+            "        }\n"
+            "    ]\n"
+            "}\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "spacectl", "--json")
+        check("spacectl profiles without secrets do not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_conan() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -11964,6 +12038,7 @@ def main() -> int:
     test_duplicacy()
     test_spotdl()
     test_megatools()
+    test_spacectl()
     test_conan()
     test_k6()
     test_bundler()

@@ -17449,6 +17449,54 @@ def iter_megatools_targets(home: Path):
             yield candidate
 
 
+def iter_spacectl_targets(home: Path):
+    """Yield the spacectl (Spacelift CLI) credential stores.
+
+    Per the official Spacelift documentation
+    (docs.spacelift.io, "spacectl, the Spacelift
+    CLI", verified 2026-12-25) and the spacectl
+    README, after `spacectl profile login <alias>`
+    validates the entered credentials the CLI
+    persists them in a credentials file in
+    .spacelift/<alias> under the home directory.
+    The official Go package reference for the
+    session package (pkg.go.dev, verified
+    2026-12-25) shows the config directory is
+    ".spacelift", the config file name is
+    "config.json", and StoredCredentials -- a
+    "filesystem representation of the
+    credentials" -- serializes as JSON with
+    access_token, key_id and key_secret fields,
+    so the API key secret and access token sit
+    in plaintext JSON on disk. No existing
+    target reached that directory (verified by
+    grepping for "spacelift" / "spacectl"). A
+    pre-implementation probe confirmed the
+    existing generic_assignment pattern fires
+    with count=2 on a config.json whose profiles
+    hold one dummy key_secret and one dummy
+    access_token and does not fire on a config
+    holding only an endpoint and a key_id. The
+    `current` symlink is skipped so the selected
+    profile is not scanned twice, and a
+    $SPACELIFT_CONFIG_DIR location outside the
+    documented default is not derivable from
+    the home directory, so only the default
+    ~/.spacelift directory is scanned.
+    """
+    base = home / ".spacelift"
+    if not base.is_dir():
+        return
+    for path in sorted(base.iterdir()):
+        if path.name == "current" or path.is_symlink():
+            continue
+        # The current store is config.json; the legacy
+        # per-profile credentials files are named by
+        # their alias and carry no suffix.
+        if path.is_file() and (path.name == "config.json" or path.suffix == ""):
+            yield path
+
+
 def iter_conan_targets(home: Path):
     """Yield the Conan credentials file.
 
@@ -25750,6 +25798,12 @@ def run(
             targets.extend(megatools_files)
         else:
             print("note: megatools config not found, skipped", file=sys.stderr)
+    if only in (None, "spacectl"):
+        spacectl_files = list(iter_spacectl_targets(home))
+        if spacectl_files:
+            targets.extend(spacectl_files)
+        else:
+            print("note: spacectl credentials not found, skipped", file=sys.stderr)
     if only in (None, "conan"):
         conan_files = list(iter_conan_targets(home))
         if conan_files:
@@ -27457,6 +27511,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("bundler")
     only_argument.choices.append("k6")
     only_argument.choices.append("conan")
+    only_argument.choices.append("spacectl")
     only_argument.choices.append("duplicati")
     only_argument.choices.append("rustic")
     only_argument.choices.append("autorestic")
