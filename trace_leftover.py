@@ -17709,6 +17709,46 @@ def iter_ionic_targets(home: Path):
             yield path
 
 
+def iter_qovery_targets(home: Path):
+    """Yield the Qovery CLI context file.
+
+    Per the official Qovery CLI documentation
+    (qovery.com/docs/cli/overview,
+    "Configuration", verified 2026-12-25), the
+    CLI stores configuration in
+    ~/.qovery/context.json after authentication
+    with `qovery auth`, and multiple contexts
+    can be managed there. The official Qovery
+    CLI repository's Go package reference
+    (pkg.go.dev/github.com/qovery/qovery-cli/
+    utils) shows the QoveryContext struct
+    serializing its AccessToken as the JSON
+    field `access_token` and its RefreshToken
+    as `refresh_token`, persisted by
+    StoreContext / SetAccessToken. A leftover
+    ~/.qovery/context.json is therefore a
+    plaintext access token / refresh token file
+    on disk. No existing target reached that
+    location (verified by grepping for
+    "qovery"). A pre-implementation probe
+    confirmed the existing generic_assignment
+    pattern fires with count=2 on a realistic
+    context holding one dummy access token
+    under `access_token` and one dummy refresh
+    token under `refresh_token`, while a
+    context holding only organization / project
+    / environment IDs fires nothing. Only the
+    documented default location is scanned; the
+    QOVERY_CLI_ACCESS_TOKEN / Q_CLI_ACCESS_TOKEN
+    environment variables leave no file.
+    """
+    for path in (
+        home / ".qovery" / "context.json",
+    ):
+        if path.is_file() and not path.is_symlink():
+            yield path
+
+
 def iter_northflank_targets(home: Path):
     """Yield the Northflank CLI config file.
 
@@ -26234,6 +26274,12 @@ def run(
             targets.extend(ionic_files)
         else:
             print("note: ionic config not found, skipped", file=sys.stderr)
+    if only in (None, "qovery"):
+        qovery_files = list(iter_qovery_targets(home))
+        if qovery_files:
+            targets.extend(qovery_files)
+        else:
+            print("note: qovery context not found, skipped", file=sys.stderr)
     if only in (None, "northflank"):
         northflank_files = list(iter_northflank_targets(home))
         if northflank_files:
@@ -27981,6 +28027,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("ionic")
     only_argument.choices.append("koyeb")
     only_argument.choices.append("northflank")
+    only_argument.choices.append("qovery")
     only_argument.choices.append("duplicati")
     only_argument.choices.append("rustic")
     only_argument.choices.append("autorestic")

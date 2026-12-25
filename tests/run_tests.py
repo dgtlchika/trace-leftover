@@ -7206,6 +7206,56 @@ def test_ionic() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_qovery() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".qovery"
+        cfgdir.mkdir(parents=True)
+        cfg = cfgdir / "context.json"
+        cfg.write_text(
+            '{\n'
+            '  "access_token": "' + DUMMIES["qovery_access_token"] + '",\n'
+            '  "access_token_expiration": "2026-12-25T00:00:00Z",\n'
+            '  "refresh_token": "' + DUMMIES["qovery_refresh_token"] + '",\n'
+            '  "organization_id": "123e4567-e89b-12d3-a456-426614174000"\n'
+            '}\n',
+            encoding="utf-8")
+        result = run_cli(home, "--only", "qovery", "--json")
+        if result.returncode not in (0, 1):
+            check("--only qovery accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("qovery detects the access and refresh tokens",
+              result.returncode == 1 and len(ga) == 1 and ga[0]["count"] == 2
+              and all(Path(f["path"]).name == "context.json" for f in findings))
+        check("qovery credentials are masked",
+              DUMMIES["qovery_access_token"] not in result.stdout
+              and DUMMIES["qovery_refresh_token"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        cfg.rename(cfgdir / "context.json.broken")
+        broken = run_cli(home, "--only", "qovery", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking qovery paths removes the expected pairs",
+              (before - after) == {("context.json", "generic_assignment")})
+        check("breaking qovery paths makes --only qovery empty",
+              broken.returncode == 0 and not after)
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".qovery"
+        cfgdir.mkdir(parents=True)
+        (cfgdir / "context.json").write_text(
+            '{\n'
+            '  "organization_id": "123e4567-e89b-12d3-a456-426614174000",\n'
+            '  "project_id": "123e4567-e89b-12d3-a456-426614174001"\n'
+            '}\n',
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "qovery", "--json")
+        check("qovery context without credentials does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_northflank() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -12464,6 +12514,7 @@ def main() -> int:
     test_clevercloud()
     test_serverless()
     test_ionic()
+    test_qovery()
     test_northflank()
     test_koyeb()
     test_daytona()

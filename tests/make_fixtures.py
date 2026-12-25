@@ -528,6 +528,8 @@ DUMMIES: dict[str, str] = {
     "ionic_user_token": "Iu" * 24,
     "koyeb_token": "Ky" * 32,
     "northflank_token": "Nf" * 32,
+    "qovery_access_token": "Qv" * 32,
+    "qovery_refresh_token": "Qr" * 32,
     "ionic_telemetry_token": "It" * 24,
     "spacectl_access_token": "Sa" * 30,
     "zrok_token": "Zz" * 18,
@@ -7940,6 +7942,30 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         '}\n',
         encoding="utf-8")
 
+    # --- Qovery CLI (qovery): ~/.qovery/context.json
+    # Per the official Qovery CLI documentation,
+    # the CLI stores configuration in
+    # ~/.qovery/context.json, and the CLI's
+    # QoveryContext struct serializes the access
+    # token as `access_token` and the refresh
+    # token as `refresh_token` in that file. The
+    # dummy tokens fire the existing
+    # generic_assignment pattern; the
+    # ("context.json", "generic_assignment")
+    # EXPECTED pair is new with this target
+    # because no other target yields that file
+    # name.
+    qovery_dir = root / ".qovery"
+    qovery_dir.mkdir(parents=True, exist_ok=True)
+    (qovery_dir / "context.json").write_text(
+        '{\n'
+        '  "access_token": "' + DUMMIES["qovery_access_token"] + '",\n'
+        '  "access_token_expiration": "2026-12-25T00:00:00Z",\n'
+        '  "refresh_token": "' + DUMMIES["qovery_refresh_token"] + '",\n'
+        '  "organization_id": "123e4567-e89b-12d3-a456-426614174000"\n'
+        '}\n',
+        encoding="utf-8")
+
     # --- Northflank CLI (northflank): ~/.northflank/config.json
     # Per the official Northflank CLI
     # documentation, `northflank login` prompts
@@ -11462,6 +11488,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".serverlessrc", "serverless_rc_key"),
     ("config.json", "ionic_user_token"),
     (".koyeb.yaml", "generic_assignment"),
+    ("context.json", "generic_assignment"),
     ("profiles.yaml", "generic_assignment"),
     ("profiles.yaml", "aws_access_key_id"),
     ("profiles.yaml", "resticprofile_azure_account_key"),
