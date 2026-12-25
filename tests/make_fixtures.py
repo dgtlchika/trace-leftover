@@ -515,6 +515,7 @@ DUMMIES: dict[str, str] = {
     "megatools_password": "Mm" * 12,
     "bundler_password": "Bb" * 12,
     "k6_token": "Kk" * 24,
+    "conan_password": "Cc" * 12,
     "zrok_token": "Zz" * 18,
     "gotify_token": "Gg" * 20,
     "ntfy_token": "tk_" + "Tt" * 20,
@@ -7818,6 +7819,29 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "[Login]\n"
         "Username = user@example.com\n"
         "Password = " + DUMMIES["megatools_password"] + "\n",
+        encoding="utf-8")
+
+    # --- Conan (conan): ~/.conan2/credentials.json
+    # Per the official Conan documentation, a
+    # credentials.json file put in the Conan cache
+    # (default home ~/.conan2) holds remote
+    # credentials as remote / user / password entries
+    # in plaintext JSON. The ("credentials.json",
+    # "generic_assignment") EXPECTED pair already
+    # exists from other targets, so no new pair is
+    # added with this target (regctl / spotdl / k6
+    # precedent).
+    (root / ".conan2").mkdir(parents=True, exist_ok=True)
+    (root / ".conan2" / "credentials.json").write_text(
+        "{\n"
+        '    "credentials": [\n'
+        "        {\n"
+        '            "remote": "default",\n'
+        '            "user": "fixtureuser",\n'
+        '            "password": "' + DUMMIES["conan_password"] + '"\n'
+        "        }\n"
+        "    ]\n"
+        "}\n",
         encoding="utf-8")
 
     # --- Grafana k6 (k6): ~/.config/k6/config.json

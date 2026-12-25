@@ -6964,6 +6964,63 @@ def test_spotdl() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_conan() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".conan2"
+        cfgdir.mkdir(parents=True)
+        cfg = cfgdir / "credentials.json"
+        cfg.write_text(
+            "{\n"
+            '    "credentials": [\n'
+            "        {\n"
+            '            "remote": "default",\n'
+            '            "user": "fixtureuser",\n'
+            '            "password": "' + DUMMIES["conan_password"] + '"\n'
+            "        }\n"
+            "    ]\n"
+            "}\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "conan", "--json")
+        if result.returncode not in (0, 1):
+            check("--only conan accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("conan detects the plaintext remote password",
+              result.returncode == 1 and len(ga) == 1 and ga[0]["count"] == 1
+              and all(Path(f["path"]).name == "credentials.json" for f in findings))
+        check("conan values are masked",
+              DUMMIES["conan_password"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        cfg.rename(cfgdir / "credentials.json.broken")
+        broken = run_cli(home, "--only", "conan", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking conan paths removes the expected pairs",
+              ("credentials.json", "generic_assignment") in (before - after))
+        check("breaking conan paths makes --only conan empty",
+              broken.returncode == 0 and not after)
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".conan2"
+        cfgdir.mkdir(parents=True)
+        (cfgdir / "credentials.json").write_text(
+            "{\n"
+            '    "credentials": [\n'
+            "        {\n"
+            '            "remote": "default",\n'
+            '            "user": "fixtureuser",\n'
+            '            "password": ""\n'
+            "        }\n"
+            "    ]\n"
+            "}\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "conan", "--json")
+        check("conan credentials without a password do not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_k6() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -11907,6 +11964,7 @@ def main() -> int:
     test_duplicacy()
     test_spotdl()
     test_megatools()
+    test_conan()
     test_k6()
     test_bundler()
     test_zrok()

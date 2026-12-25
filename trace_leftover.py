@@ -17449,6 +17449,39 @@ def iter_megatools_targets(home: Path):
             yield candidate
 
 
+def iter_conan_targets(home: Path):
+    """Yield the Conan credentials file.
+
+    Per the official Conan documentation
+    (docs.conan.io, "credentials.json" reference page,
+    verified 2026-12-25), Conan can authenticate
+    against its remotes with a credentials.json file
+    put in the Conan cache, whose entries carry a
+    remote name plus `user` and `password` fields in
+    plaintext JSON, and Conan extracts the credentials
+    from that file automatically when a server
+    requests authentication. The "Environment
+    variables" reference page (verified 2026-12-25)
+    states the Conan home folder defaults to
+    ~/.conan2, so the documented default location is
+    ~/.conan2/credentials.json. No existing target
+    reached that path (verified by grepping for
+    "conan"). A pre-implementation probe confirmed the
+    existing generic_assignment pattern fires with
+    count=1 on a credentials.json holding one dummy
+    password value and does not fire on a file holding
+    only non-secret entries or an empty password. A
+    $CONAN_HOME location outside the documented
+    default is not derivable from the home directory,
+    and the Conan 1 home (~/.conan) is out of scope
+    because credentials.json is documented for
+    Conan 2, so only the default file is scanned.
+    """
+    candidate = home / ".conan2" / "credentials.json"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_k6_targets(home: Path):
     """Yield the Grafana k6 configuration files.
 
@@ -25717,6 +25750,12 @@ def run(
             targets.extend(megatools_files)
         else:
             print("note: megatools config not found, skipped", file=sys.stderr)
+    if only in (None, "conan"):
+        conan_files = list(iter_conan_targets(home))
+        if conan_files:
+            targets.extend(conan_files)
+        else:
+            print("note: conan credentials not found, skipped", file=sys.stderr)
     if only in (None, "k6"):
         k6_files = list(iter_k6_targets(home))
         if k6_files:
@@ -27417,6 +27456,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("spotdl")
     only_argument.choices.append("bundler")
     only_argument.choices.append("k6")
+    only_argument.choices.append("conan")
     only_argument.choices.append("duplicati")
     only_argument.choices.append("rustic")
     only_argument.choices.append("autorestic")
