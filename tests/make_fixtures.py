@@ -48,6 +48,7 @@ DUMMIES: dict[str, str] = {
     "pip_extra_index_password": "Px" * 12,
     "cdsapi_key": "123456:" + "Cd" * 20,
     "openfaas_token": "YWRtaW46" + "Rm" * 28,
+    "jenkins_cli_token": "11" + "a1b2c3d4" * 4,
     "semgrep_api_token": "ab" * 32,
     "semgrep_guardian_token": "Gd" * 24,
     "ecmwfapi_key": "Ec" * 20,
@@ -3556,6 +3557,32 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "{\"token\": \"" + DUMMIES["generic_assignment"] + "\"}}\n",
         encoding="utf-8",
     )
+
+    # --- Jenkins CLI (jenkins-cli):
+    # ~/.jenkins.toml
+    # Per the official kairyou/jenkins-cli
+    # documentation (the project readme), the
+    # Configuration section instructs the user to
+    # create a file named `.jenkins.toml` in the
+    # home directory, holding per [[jenkins]]
+    # service entry a `token` value glossed as
+    # "Your Jenkins API token" in plaintext. The
+    # dummy token fires the existing
+    # generic_assignment pattern; the
+    # (".jenkins.toml", "generic_assignment")
+    # EXPECTED pair is added with this target
+    # because no other target yields a file named
+    # ".jenkins.toml".
+    (root / ".jenkins.toml").write_text(
+        "[config]\n"
+        "timeout = 30\n"
+        "\n"
+        "[[jenkins]]\n"
+        "name = \"SIT\"\n"
+        "url = \"https://jenkins-sit.example.com\"\n"
+        "user = \"dummy-user\"\n"
+        "token = \"" + DUMMIES["jenkins_cli_token"] + "\"\n",
+        encoding="utf-8")
 
     # --- OpenFaaS faas-cli (openfaas):
     # ~/.openfaas/config.yml
@@ -12259,6 +12286,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("nix.conf", "nix_access_token"),
     ("pip.conf", "pip_index_password"),
     (".cdsapirc", "cdsapi_key"),
+    (".jenkins.toml", "generic_assignment"),
     (".ecmwfapirc", "ecmwfapi_key"),
     (".twurlrc", "twurl_credential"),
     (".twurlrc", "generic_assignment"),

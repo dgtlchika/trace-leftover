@@ -580,6 +580,53 @@ def test_semgrep() -> None:
               missing.returncode == 0 and not json.loads(missing.stdout)["findings"])
 
 
+def test_jenkins_cli() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        config_file = home / ".jenkins.toml"
+        config_file.write_text(
+            "[config]\n"
+            "timeout = 30\n"
+            "\n"
+            "[[jenkins]]\n"
+            "name = \"SIT\"\n"
+            "url = \"https://jenkins-sit.example.com\"\n"
+            "user = \"dummy-user\"\n"
+            "token = \"" + DUMMIES["jenkins_cli_token"] + "\"\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "jenkins-cli", "--json")
+        if result.returncode not in (0, 1):
+            check("--only jenkins-cli accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("jenkins-cli detects the stored API token",
+              result.returncode == 1 and len(ga) == 1 and ga[0]["count"] == 1
+              and all(Path(f["path"]).name == ".jenkins.toml" for f in findings))
+        check("jenkins-cli token is masked",
+              DUMMIES["jenkins_cli_token"] not in result.stdout)
+        config_file.rename(home / ".jenkins.toml.broken")
+        broken = run_cli(home, "--only", "jenkins-cli", "--json")
+        check("breaking the jenkins-cli config path makes --only jenkins-cli empty",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        (home / ".jenkins.toml").write_text(
+            "[config]\n"
+            "timeout = 30\n"
+            "\n"
+            "[[jenkins]]\n"
+            "name = \"SIT\"\n"
+            "url = \"https://jenkins-sit.example.com\"\n"
+            "user = \"dummy-user\"\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "jenkins-cli", "--json")
+        check("jenkins-cli file without a secret does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_openfaas() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -13253,6 +13300,7 @@ def main() -> int:
     test_kodi()
     test_cdsapi()
     test_openfaas()
+    test_jenkins_cli()
     test_ecmwfapi()
     test_twurl()
     test_cmus()

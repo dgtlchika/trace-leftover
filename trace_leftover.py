@@ -11218,6 +11218,46 @@ def iter_nix_targets(home: Path):
         yield candidate
 
 
+def iter_jenkins_cli_targets(home: Path):
+    """Yield the kairyou jenkins-cli configuration file.
+
+    Per the official kairyou/jenkins-cli documentation
+    (the project readme, verified 2026-12-26), the
+    Configuration section instructs the user to create
+    a file named `.jenkins.toml` in the home directory
+    holding, per [[jenkins]] service entry, the
+    service `name`, `url`, `user` and a `token` value
+    glossed as "Your Jenkins API token", and to copy
+    the generated Jenkins API token into that file, so
+    ~/.jenkins.toml holds each configured Jenkins
+    service's API token in plaintext. No existing
+    target reached this file (verified by grepping
+    for "jenkins-cli" / "jenkins.toml": 0 hits; the
+    only "jenkins" hits are the unrelated
+    identifier-anchored API token pattern, which scans
+    no file by itself). A pre-implementation probe
+    confirmed the existing generic_assignment pattern
+    fires with count=1 on a realistic .jenkins.toml
+    holding one dummy 34-character hex API token value
+    on the `token = "..."` line, and fires nothing on
+    a config holding only the [config] / name / url /
+    user fields, so no dedicated pattern is added.
+    Only the documented $HOME/.jenkins.toml location
+    is scanned; the runtime files this CLI writes
+    under ~/.jenkins-cli/ (history.toml /
+    presets.toml, which record build parameters and
+    parameter presets, not the service configuration)
+    and the unrelated same-named Jenkins CLIs
+    (jenkins-zh's `jcli` with ~/.jenkins-cli/config.yaml
+    and others) are out of scope. No local jenkins-cli
+    config existed on kohaku-01 (no ~/.jenkins.toml),
+    so the fixture layout is documentation-based.
+    """
+    candidate = home / ".jenkins.toml"
+    if candidate.is_file() and not candidate.is_symlink():
+        yield candidate
+
+
 def iter_openfaas_targets(home: Path):
     """Yield the OpenFaaS faas-cli configuration file.
 
@@ -25836,6 +25876,12 @@ def run(
             targets.extend(dart_pub_files)
         else:
             print("note: dart pub credentials not found, skipped", file=sys.stderr)
+    if only in (None, "jenkins-cli"):
+        jenkins_cli_files = list(iter_jenkins_cli_targets(home))
+        if jenkins_cli_files:
+            targets.extend(jenkins_cli_files)
+        else:
+            print("note: jenkins-cli config not found, skipped", file=sys.stderr)
     if only in (None, "openfaas"):
         openfaas_files = list(iter_openfaas_targets(home))
         if openfaas_files:
@@ -28877,6 +28923,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("nix")
     only_argument.choices.append("cdsapi")
     only_argument.choices.append("openfaas")
+    only_argument.choices.append("jenkins-cli")
     only_argument.choices.append("ecmwfapi")
     only_argument.choices.append("twurl")
     only_argument.choices.append("cmus")
