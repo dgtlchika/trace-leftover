@@ -7020,6 +7020,50 @@ def test_openvpn() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_lakefs() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfg = home / ".lakectl.yaml"
+        cfg.write_text(
+            'credentials:\n'
+            '  access_key_id: ' + DUMMIES["lakefs_access_key_id"] + '\n'
+            '  secret_access_key: ' + DUMMIES["lakefs_secret_access_key"] + '\n'
+            'server:\n'
+            '  endpoint_url: "http://localhost:8000"\n',
+            encoding="utf-8")
+        result = run_cli(home, "--only", "lakefs", "--json")
+        if result.returncode not in (0, 1):
+            check("--only lakefs accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        ak = [f for f in findings if f["pattern"] == "aws_access_key_id"]
+        check("lakefs detects the access key pair",
+              result.returncode == 1 and len(ak) == 1 and ak[0]["count"] == 1
+              and all(Path(f["path"]).name == ".lakectl.yaml" for f in findings))
+        check("lakefs credentials are masked",
+              DUMMIES["lakefs_access_key_id"] not in result.stdout
+              and DUMMIES["lakefs_secret_access_key"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        cfg.rename(home / ".lakectl.yaml.broken")
+        broken = run_cli(home, "--only", "lakefs", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking lakefs paths removes the expected pairs",
+              (before - after) == {(".lakectl.yaml", "aws_access_key_id"),
+                                   (".lakectl.yaml", "generic_assignment")})
+        check("breaking lakefs paths makes --only lakefs empty",
+              broken.returncode == 0 and not after)
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        (home / ".lakectl.yaml").write_text(
+            'server:\n'
+            '  endpoint_url: "http://localhost:8000"\n',
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "lakefs", "--json")
+        check("lakectl config without credentials does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_daytona() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -12188,6 +12232,7 @@ def main() -> int:
     test_spotdl()
     test_megatools()
     test_openvpn()
+    test_lakefs()
     test_daytona()
     test_runpod()
     test_spacectl()

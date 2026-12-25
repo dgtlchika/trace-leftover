@@ -519,6 +519,8 @@ DUMMIES: dict[str, str] = {
     "spacectl_key_secret": "Ss" * 20,
     "runpod_api_key": "rpa_" + "Rp" * 20,
     "daytona_access_token": "Dt" * 24,
+    "lakefs_access_key_id": "AKIA" + "LF" * 8,
+    "lakefs_secret_access_key": "Lf" * 22,
     "spacectl_access_token": "Sa" * 30,
     "zrok_token": "Zz" * 18,
     "gotify_token": "Gg" * 20,
@@ -7844,6 +7846,26 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "</key>\n",
         encoding="utf-8")
 
+    # --- lakeFS (lakefs): ~/.lakectl.yaml
+    # Per the official lakeFS documentation,
+    # `lakectl config` writes the credentials
+    # (credentials.access_key_id /
+    # credentials.secret_access_key) and the server
+    # endpoint to ~/.lakectl.yaml in plaintext YAML.
+    # The access key ID fires the existing
+    # aws_access_key_id pattern and the secret
+    # fires the existing generic_assignment
+    # pattern; the (".lakectl.yaml", ...) EXPECTED
+    # pairs are new with this target because no
+    # other target yields that file name.
+    (root / ".lakectl.yaml").write_text(
+        'credentials:\n'
+        '  access_key_id: ' + DUMMIES["lakefs_access_key_id"] + '\n'
+        '  secret_access_key: ' + DUMMIES["lakefs_secret_access_key"] + '\n'
+        'server:\n'
+        '  endpoint_url: "http://localhost:8000"\n',
+        encoding="utf-8")
+
     # --- Daytona (daytona): ~/.config/daytona/config.json
     # Per the official Daytona documentation, the
     # CLI profile (API URL plus an API key or a JWT
@@ -11322,6 +11344,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("cli.toml", "generic_assignment"),
     ("linode-cli", "generic_assignment"),
     (".vultr-cli.yaml", "generic_assignment"),
+    (".lakectl.yaml", "aws_access_key_id"),
+    (".lakectl.yaml", "generic_assignment"),
     ("profiles.yaml", "generic_assignment"),
     ("profiles.yaml", "aws_access_key_id"),
     ("profiles.yaml", "resticprofile_azure_account_key"),

@@ -17497,6 +17497,40 @@ def iter_openvpn_targets(home: Path):
             yield path
 
 
+def iter_lakefs_targets(home: Path):
+    """Yield the lakeFS lakectl config file under the home directory.
+
+    Per the official lakeFS documentation
+    (docs.lakefs.io, lakectl reference, verified
+    2026-12-25), `lakectl config` sets up a
+    $HOME/.lakectl.yaml file with the credentials
+    and API endpoint supplied, and lakectl reads
+    credentials.access_key_id and
+    credentials.secret_access_key (both required)
+    from that YAML file, whose default path is
+    ~/.lakectl.yaml (overridable with --config or
+    LAKECTL_CONFIG_FILE). A leftover .lakectl.yaml
+    is therefore a plaintext access key pair on
+    disk. No existing target reached that location
+    (verified by grepping for "lakectl"). A
+    pre-implementation probe confirmed the existing
+    aws_access_key_id pattern fires with count=1 on
+    the access_key_id value and the existing
+    generic_assignment pattern fires with count=1
+    on the secret_access_key value, while a config
+    holding only the server endpoint fires nothing.
+    Only the documented default ~/.lakectl.yaml is
+    scanned; a --config / LAKECTL_CONFIG_FILE
+    location outside the default is not derivable
+    from the home directory, and the
+    LAKECTL_CREDENTIALS_* environment variables
+    leave no file.
+    """
+    path = home / ".lakectl.yaml"
+    if path.is_file() and not path.is_symlink():
+        yield path
+
+
 def iter_daytona_targets(home: Path):
     """Yield the Daytona CLI config files under the home directory.
 
@@ -25924,6 +25958,12 @@ def run(
             targets.extend(openvpn_files)
         else:
             print("note: openvpn profiles not found, skipped", file=sys.stderr)
+    if only in (None, "lakefs"):
+        lakefs_files = list(iter_lakefs_targets(home))
+        if lakefs_files:
+            targets.extend(lakefs_files)
+        else:
+            print("note: lakectl config not found, skipped", file=sys.stderr)
     if only in (None, "daytona"):
         daytona_files = list(iter_daytona_targets(home))
         if daytona_files:
@@ -27653,6 +27693,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("openvpn")
     only_argument.choices.append("runpod")
     only_argument.choices.append("daytona")
+    only_argument.choices.append("lakefs")
     only_argument.choices.append("duplicati")
     only_argument.choices.append("rustic")
     only_argument.choices.append("autorestic")
