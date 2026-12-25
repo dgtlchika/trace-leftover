@@ -17363,6 +17363,36 @@ def iter_duplicacy_targets(home: Path):
         yield candidate
 
 
+def iter_ntfy_targets(home: Path):
+    """Yield the ntfy CLI client configuration files.
+
+    Per ntfy's official CLI documentation (docs.ntfy.sh,
+    "Subscribe via CLI" and install pages, verified
+    2026-12-25), the client config is client.yml at
+    ~/.config/ntfy/client.yml on Linux and
+    ~/Library/Application Support/ntfy/client.yml on
+    macOS, and it can hold default-user with
+    default-password, or default-token, in plaintext
+    YAML. No existing target reached those paths
+    (verified by grepping for "ntfy"). A
+    pre-implementation probe confirmed the existing
+    generic_assignment pattern fires with count=1 on a
+    client.yml holding one dummy default-token value
+    and also count=1 on one holding a dummy
+    default-password value, and that a file holding
+    only default-host does not fire. Only the documented
+    per-user locations are scanned; the root user's
+    /etc/ntfy/client.yml is outside the home directory
+    and out of scope.
+    """
+    for candidate in (
+        home / ".config" / "ntfy" / "client.yml",
+        home / "Library" / "Application Support" / "ntfy" / "client.yml",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_immich_targets(home: Path):
     """Yield the Immich CLI auth file.
 
@@ -25452,6 +25482,12 @@ def run(
             targets.extend(duplicacy_files)
         else:
             print("note: duplicacy preferences not found, skipped", file=sys.stderr)
+    if only in (None, "ntfy"):
+        ntfy_files = list(iter_ntfy_targets(home))
+        if ntfy_files:
+            targets.extend(ntfy_files)
+        else:
+            print("note: ntfy client.yml not found, skipped", file=sys.stderr)
     if only in (None, "immich"):
         immich_files = list(iter_immich_targets(home))
         if immich_files:
@@ -27115,6 +27151,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("suwayomi")
     only_argument.choices.append("karakeep")
     only_argument.choices.append("immich")
+    only_argument.choices.append("ntfy")
     only_argument.choices.append("duplicati")
     only_argument.choices.append("rustic")
     only_argument.choices.append("autorestic")

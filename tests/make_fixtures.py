@@ -511,6 +511,7 @@ DUMMIES: dict[str, str] = {
     "duplicacy_azure_key": "Da" * 20,
     "suwayomi_auth_password": "Sa" * 20,
     "suwayomi_socks_proxy_password": "Ss" * 20,
+    "ntfy_token": "tk_" + "Tt" * 20,
     "immich_api_key": "Ii" * 20,
     "karakeep_api_key": "Kk" * 20,
     "jupyter_token": "Jt" * 24,
@@ -7785,6 +7786,21 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "]\n",
         encoding="utf-8")
 
+    # --- ntfy (ntfy): ~/.config/ntfy/client.yml
+    # Per ntfy's official CLI documentation, the client
+    # config client.yml (~/.config/ntfy/client.yml on
+    # Linux) can hold default-token in plaintext YAML.
+    # The ("client.yml", "generic_assignment") EXPECTED
+    # pair is added with this target because the file
+    # name "client.yml" is unique to it among the
+    # fixture files.
+    ntfy_dir = root / ".config" / "ntfy"
+    ntfy_dir.mkdir(parents=True, exist_ok=True)
+    (ntfy_dir / "client.yml").write_text(
+        "default-host: https://ntfy.example.org\n"
+        "default-token: " + DUMMIES["ntfy_token"] + "\n",
+        encoding="utf-8")
+
     # --- immich (immich): ~/.config/immich/auth.yml
     # Per Immich's official CLI documentation, `immich
     # login <url> <key>` stores the credentials in an
@@ -11008,6 +11024,7 @@ def build_fixture_home(root: Path) -> dict[str, str]:
 EXPECTED: set[tuple[str, str]] = {
     ("config.yml", "kafkactl_credential"),
     ("auth.yml", "generic_assignment"),
+    ("client.yml", "generic_assignment"),
     ("auth.yml", "nzbhydra_api_key"),
     ("NBSWY3DPEB3W64TDFQ", "database_connection_url"),
     ("NBSWY3DPEB3W64TDFQ", "generic_assignment"),

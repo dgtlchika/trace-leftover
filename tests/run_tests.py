@@ -6904,6 +6904,60 @@ def test_duplicacy() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_ntfy() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".config" / "ntfy"
+        cfgdir.mkdir(parents=True)
+        cfg = cfgdir / "client.yml"
+        cfg.write_text(
+            "default-host: https://ntfy.example.org\n"
+            "default-token: " + DUMMIES["ntfy_token"] + "\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "ntfy", "--json")
+        if result.returncode not in (0, 1):
+            check("--only ntfy accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("ntfy detects the plaintext default token",
+              result.returncode == 1 and len(ga) == 1 and ga[0]["count"] == 1
+              and all(Path(f["path"]).name == "client.yml" for f in findings))
+        check("ntfy values are masked",
+              DUMMIES["ntfy_token"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        cfg.rename(cfgdir / "client.yml.broken")
+        broken = run_cli(home, "--only", "ntfy", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking ntfy paths removes the expected pairs",
+              ("client.yml", "generic_assignment") in (before - after))
+        check("breaking ntfy paths makes --only ntfy empty",
+              broken.returncode == 0 and not after)
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / "Library" / "Application Support" / "ntfy"
+        cfgdir.mkdir(parents=True)
+        (cfgdir / "client.yml").write_text(
+            "default-host: https://ntfy.example.org\n"
+            "default-token: " + DUMMIES["ntfy_token"] + "\n",
+            encoding="utf-8")
+        mac = run_cli(home, "--only", "ntfy", "--json")
+        check("ntfy macOS client.yml is scanned",
+              mac.returncode == 1
+              and json.loads(mac.stdout)["findings"] != [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".config" / "ntfy"
+        cfgdir.mkdir(parents=True)
+        (cfgdir / "client.yml").write_text(
+            "default-host: https://ntfy.example.org\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "ntfy", "--json")
+        check("ntfy client config without credentials does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_immich() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -11498,6 +11552,7 @@ def main() -> int:
     test_winscp()
     test_mremoteng()
     test_duplicacy()
+    test_ntfy()
     test_immich()
     test_karakeep()
     test_suwayomi()
