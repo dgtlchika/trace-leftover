@@ -517,6 +517,7 @@ DUMMIES: dict[str, str] = {
     "k6_token": "Kk" * 24,
     "conan_password": "Cc" * 12,
     "spacectl_key_secret": "Ss" * 20,
+    "runpod_api_key": "rpa_" + "Rp" * 20,
     "spacectl_access_token": "Sa" * 30,
     "zrok_token": "Zz" * 18,
     "gotify_token": "Gg" * 20,
@@ -7840,6 +7841,23 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         + DUMMIES["private_key_block"] + "\n"
         "-----END PRIVATE KEY-----\n"
         "</key>\n",
+        encoding="utf-8")
+
+    # --- RunPod (runpod): ~/.runpod/config.toml
+    # Per the official RunPod documentation, the
+    # API key saved by runpodctl config / doctor /
+    # login sits in plaintext TOML in
+    # ~/.runpod/config.toml. The ("config.toml",
+    # "generic_assignment") EXPECTED pair already
+    # exists from other targets, so no new pair is
+    # added with this target (spacectl / conan
+    # precedent).
+    runpod_dir = root / ".runpod"
+    runpod_dir.mkdir(parents=True, exist_ok=True)
+    (runpod_dir / "config.toml").write_text(
+        'apikey = "' + DUMMIES["runpod_api_key"] + '"\n'
+        'apiUrl = "https://api.runpod.io/graphql"\n'
+        'restApiUrl = "https://api.runpod.io/v2"\n',
         encoding="utf-8")
 
     # --- spacectl (spacectl): ~/.spacelift/config.json

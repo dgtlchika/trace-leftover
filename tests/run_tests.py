@@ -7020,6 +7020,50 @@ def test_openvpn() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_runpod() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".runpod"
+        cfgdir.mkdir(parents=True)
+        cfg = cfgdir / "config.toml"
+        cfg.write_text(
+            'apikey = "' + DUMMIES["runpod_api_key"] + '"\n'
+            'apiUrl = "https://api.runpod.io/graphql"\n'
+            'restApiUrl = "https://api.runpod.io/v2"\n',
+            encoding="utf-8")
+        result = run_cli(home, "--only", "runpod", "--json")
+        if result.returncode not in (0, 1):
+            check("--only runpod accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("runpod detects the api key",
+              result.returncode == 1 and len(ga) == 1 and ga[0]["count"] == 1
+              and all(Path(f["path"]).name == "config.toml" for f in findings))
+        check("runpod api key is masked",
+              DUMMIES["runpod_api_key"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        cfg.rename(cfgdir / "config.toml.broken")
+        broken = run_cli(home, "--only", "runpod", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking runpod paths removes the expected pairs",
+              (before - after) == {("config.toml", "generic_assignment")})
+        check("breaking runpod paths makes --only runpod empty",
+              broken.returncode == 0 and not after)
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".runpod"
+        cfgdir.mkdir(parents=True)
+        (cfgdir / "config.toml").write_text(
+            'apiUrl = "https://api.runpod.io/graphql"\n'
+            'restApiUrl = "https://api.runpod.io/v2"\n',
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "runpod", "--json")
+        check("runpod config without an api key does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_spacectl() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -12095,6 +12139,7 @@ def main() -> int:
     test_spotdl()
     test_megatools()
     test_openvpn()
+    test_runpod()
     test_spacectl()
     test_conan()
     test_k6()

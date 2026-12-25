@@ -17497,6 +17497,39 @@ def iter_openvpn_targets(home: Path):
             yield path
 
 
+def iter_runpod_targets(home: Path):
+    """Yield the RunPod CLI config file under the home directory.
+
+    Per the official RunPod documentation
+    (docs.runpod.io, "Runpod CLI / Overview",
+    verified 2026-12-25), `rp login` / `flash login`
+    save the API key to ~/.runpod/config.toml, the
+    same file runpodctl reads its configuration
+    from, and the key saved with `runpodctl config`
+    or `runpodctl doctor` is the key runpodctl
+    uses; the same page also shows network-volume
+    S3 credentials can be set as s3AccessKey /
+    s3SecretKey in that file, so a leftover
+    config.toml is a plaintext API key on disk. No
+    existing target reached that location
+    (verified by grepping for "runpod"). A
+    pre-implementation probe confirmed the
+    existing generic_assignment pattern fires
+    with count=1 on a config.toml whose apikey
+    line holds a dummy key and does not fire on a
+    config.toml holding only the apiUrl /
+    restApiUrl endpoint lines. Only the documented
+    default ~/.runpod/config.toml is scanned;
+    keys saved to a named profile are not read by
+    runpodctl per the same documentation, and the
+    RUNPOD_API_KEY environment variable leaves no
+    file.
+    """
+    path = home / ".runpod" / "config.toml"
+    if path.is_file() and not path.is_symlink():
+        yield path
+
+
 def iter_spacectl_targets(home: Path):
     """Yield the spacectl (Spacelift CLI) credential stores.
 
@@ -25852,6 +25885,12 @@ def run(
             targets.extend(openvpn_files)
         else:
             print("note: openvpn profiles not found, skipped", file=sys.stderr)
+    if only in (None, "runpod"):
+        runpod_files = list(iter_runpod_targets(home))
+        if runpod_files:
+            targets.extend(runpod_files)
+        else:
+            print("note: runpod config not found, skipped", file=sys.stderr)
     if only in (None, "spacectl"):
         spacectl_files = list(iter_spacectl_targets(home))
         if spacectl_files:
@@ -27567,6 +27606,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("conan")
     only_argument.choices.append("spacectl")
     only_argument.choices.append("openvpn")
+    only_argument.choices.append("runpod")
     only_argument.choices.append("duplicati")
     only_argument.choices.append("rustic")
     only_argument.choices.append("autorestic")
