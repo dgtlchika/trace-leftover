@@ -47,6 +47,7 @@ DUMMIES: dict[str, str] = {
     "pip_index_password": "Pi" * 12,
     "pip_extra_index_password": "Px" * 12,
     "cdsapi_key": "123456:" + "Cd" * 20,
+    "openfaas_token": "YWRtaW46" + "Rm" * 28,
     "semgrep_api_token": "ab" * 32,
     "semgrep_guardian_token": "Gd" * 24,
     "ecmwfapi_key": "Ec" * 20,
@@ -3555,6 +3556,31 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "{\"token\": \"" + DUMMIES["generic_assignment"] + "\"}}\n",
         encoding="utf-8",
     )
+
+    # --- OpenFaaS faas-cli (openfaas):
+    # ~/.openfaas/config.yml
+    # Per the official OpenFaaS faas-cli
+    # documentation (the openfaas/faas-cli readme),
+    # `faas-cli login` stores basic auth credentials
+    # in the default config file
+    # ~/.openfaas/config.yml, and the official
+    # config package documentation shows the
+    # credential held as a base64 `token` value
+    # (EncodeAuth of the username and password) in
+    # each entry of the file's `auths` list. The
+    # dummy token fires the existing
+    # generic_assignment pattern; the
+    # ("config.yml", "generic_assignment") EXPECTED
+    # pair already exists from other targets, so no
+    # new pair is added with this target.
+    openfaas_dir = root / ".openfaas"
+    openfaas_dir.mkdir(parents=True, exist_ok=True)
+    (openfaas_dir / "config.yml").write_text(
+        "auths:\n"
+        "- gateway: http://127.0.0.1:8080\n"
+        "  auth: basic\n"
+        "  token: " + DUMMIES["openfaas_token"] + "\n",
+        encoding="utf-8")
 
     # --- cdsapi (cdsapi): ~/.cdsapirc
     # Per the CDS API setup documentation, the cdsapi

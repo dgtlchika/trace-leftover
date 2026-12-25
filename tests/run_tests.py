@@ -580,6 +580,49 @@ def test_semgrep() -> None:
               missing.returncode == 0 and not json.loads(missing.stdout)["findings"])
 
 
+def test_openfaas() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        openfaas_dir = home / ".openfaas"
+        openfaas_dir.mkdir(parents=True)
+        config_file = openfaas_dir / "config.yml"
+        config_file.write_text(
+            "auths:\n"
+            "- gateway: http://127.0.0.1:8080\n"
+            "  auth: basic\n"
+            "  token: " + DUMMIES["openfaas_token"] + "\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "openfaas", "--json")
+        if result.returncode not in (0, 1):
+            check("--only openfaas accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("openfaas detects the stored basic-auth token",
+              result.returncode == 1 and len(ga) == 1 and ga[0]["count"] == 1
+              and all(Path(f["path"]).name == "config.yml" for f in findings))
+        check("openfaas token is masked",
+              DUMMIES["openfaas_token"] not in result.stdout)
+        config_file.rename(openfaas_dir / "config.yml.broken")
+        broken = run_cli(home, "--only", "openfaas", "--json")
+        check("breaking the openfaas config path makes --only openfaas empty",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        openfaas_dir = home / ".openfaas"
+        openfaas_dir.mkdir(parents=True)
+        (openfaas_dir / "config.yml").write_text(
+            "auths:\n"
+            "- gateway: http://127.0.0.1:8080\n"
+            "  auth: basic\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "openfaas", "--json")
+        check("openfaas file without a secret does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_cdsapi() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -13209,6 +13252,7 @@ def main() -> int:
     test_clash()
     test_kodi()
     test_cdsapi()
+    test_openfaas()
     test_ecmwfapi()
     test_twurl()
     test_cmus()

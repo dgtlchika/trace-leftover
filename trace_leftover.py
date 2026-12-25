@@ -11218,6 +11218,46 @@ def iter_nix_targets(home: Path):
         yield candidate
 
 
+def iter_openfaas_targets(home: Path):
+    """Yield the OpenFaaS faas-cli configuration file.
+
+    Per the official OpenFaaS faas-cli documentation
+    (the openfaas/faas-cli readme, verified
+    2026-12-26), `faas-cli login` stores basic auth
+    credentials for the OpenFaaS gateway, and the
+    readme fixes the default config location as
+    ~/.openfaas/config.yml. The official faas-cli
+    config package documentation (config package,
+    pkg.go.dev) fixes DefaultDir "~/.openfaas" and
+    DefaultFile "config.yml", documents EncodeAuth
+    as base64-encoding the username and password and
+    DecodeAuth as decoding them back, and shows the
+    credential held on the `token` YAML field of
+    each entry in the file's `auths` list, so the
+    stored token reversibly encodes the gateway
+    password. No existing target reached this file
+    (verified by grepping for "openfaas": 0 hits).
+    A pre-implementation probe confirmed the
+    existing generic_assignment pattern fires with
+    count=1 on a realistic config.yml holding one
+    dummy 64-character base64 token value, and
+    fires nothing on a config holding only the
+    gateway / auth fields, so no dedicated pattern
+    is added. Only the default location is scanned;
+    a config directory relocated via the
+    OPENFAAS_CONFIG environment variable, the CI
+    working-directory .openfaas/config.yml, and the
+    `faas-cli pro auth` OAuth token (explicitly not
+    saved to the config file) are out of scope. No
+    local OpenFaaS config existed on kohaku-01 (no
+    ~/.openfaas), so the fixture layout is
+    documentation-based.
+    """
+    candidate = home / ".openfaas" / "config.yml"
+    if candidate.is_file() and not candidate.is_symlink():
+        yield candidate
+
+
 def iter_cdsapi_targets(home: Path):
     """Yield the per-user Copernicus CDS API configuration file.
 
@@ -25796,6 +25836,12 @@ def run(
             targets.extend(dart_pub_files)
         else:
             print("note: dart pub credentials not found, skipped", file=sys.stderr)
+    if only in (None, "openfaas"):
+        openfaas_files = list(iter_openfaas_targets(home))
+        if openfaas_files:
+            targets.extend(openfaas_files)
+        else:
+            print("note: openfaas config not found, skipped", file=sys.stderr)
     if only in (None, "cdsapi"):
         cdsapi_files = list(iter_cdsapi_targets(home))
         if cdsapi_files:
@@ -28830,6 +28876,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("conda")
     only_argument.choices.append("nix")
     only_argument.choices.append("cdsapi")
+    only_argument.choices.append("openfaas")
     only_argument.choices.append("ecmwfapi")
     only_argument.choices.append("twurl")
     only_argument.choices.append("cmus")
