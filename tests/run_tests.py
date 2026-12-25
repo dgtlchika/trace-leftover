@@ -7206,6 +7206,55 @@ def test_ionic() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_northflank() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".northflank"
+        cfgdir.mkdir(parents=True)
+        cfg = cfgdir / "config.json"
+        cfg.write_text(
+            '{\n'
+            '  "contexts": [\n'
+            '    {"name": "default", "apiToken": "' + DUMMIES["northflank_token"] + '"}\n'
+            '  ]\n'
+            '}\n',
+            encoding="utf-8")
+        result = run_cli(home, "--only", "northflank", "--json")
+        if result.returncode not in (0, 1):
+            check("--only northflank accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("northflank detects the API token",
+              result.returncode == 1 and len(ga) == 1 and ga[0]["count"] == 1
+              and all(Path(f["path"]).name == "config.json" for f in findings))
+        check("northflank credentials are masked",
+              DUMMIES["northflank_token"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        cfg.rename(cfgdir / "config.json.broken")
+        broken = run_cli(home, "--only", "northflank", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking northflank paths removes the expected pairs",
+              (before - after) == {("config.json", "generic_assignment")})
+        check("breaking northflank paths makes --only northflank empty",
+              broken.returncode == 0 and not after)
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".northflank"
+        cfgdir.mkdir(parents=True)
+        (cfgdir / "config.json").write_text(
+            '{\n'
+            '  "contexts": [\n'
+            '    {"name": "default", "apiUrl": "https://api.northflank.com"}\n'
+            '  ]\n'
+            '}\n',
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "northflank", "--json")
+        check("northflank config without credentials does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_koyeb() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -12415,6 +12464,7 @@ def main() -> int:
     test_clevercloud()
     test_serverless()
     test_ionic()
+    test_northflank()
     test_koyeb()
     test_daytona()
     test_runpod()

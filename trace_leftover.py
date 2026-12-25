@@ -17709,6 +17709,42 @@ def iter_ionic_targets(home: Path):
             yield path
 
 
+def iter_northflank_targets(home: Path):
+    """Yield the Northflank CLI config file.
+
+    Per the official Northflank CLI documentation
+    (npm @northflank/cli, verified 2026-12-25),
+    `northflank login` prompts for an API token
+    (created in the Web UI under Account Settings
+    > API > Tokens) and creates a context that is
+    then used by default, and the headless-usage
+    notes refer to running "without reading or
+    writing ~/.northflank/config.json", so the
+    persisted config lives at
+    ~/.northflank/config.json and its contexts
+    cache the auth info. A leftover
+    ~/.northflank/config.json is therefore a
+    plaintext API token file on disk. No existing
+    target reached that location (verified by
+    grepping for "northflank"). A
+    pre-implementation probe confirmed the
+    existing generic_assignment pattern fires with
+    count=1 on a realistic config holding one
+    dummy token under an `apiToken` key inside
+    `contexts`, while a config holding only a
+    context name and API URL fires nothing. Only
+    the documented default location is scanned;
+    locations moved outside the default via
+    NF_API_TOKEN, NORTHFLANK_API_TOKEN_FILE or
+    NF_CONFIG_DIR are out of scope.
+    """
+    for path in (
+        home / ".northflank" / "config.json",
+    ):
+        if path.is_file() and not path.is_symlink():
+            yield path
+
+
 def iter_koyeb_targets(home: Path):
     """Yield the Koyeb CLI config file.
 
@@ -26198,6 +26234,12 @@ def run(
             targets.extend(ionic_files)
         else:
             print("note: ionic config not found, skipped", file=sys.stderr)
+    if only in (None, "northflank"):
+        northflank_files = list(iter_northflank_targets(home))
+        if northflank_files:
+            targets.extend(northflank_files)
+        else:
+            print("note: northflank config not found, skipped", file=sys.stderr)
     if only in (None, "koyeb"):
         koyeb_files = list(iter_koyeb_targets(home))
         if koyeb_files:
@@ -27938,6 +27980,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("serverless")
     only_argument.choices.append("ionic")
     only_argument.choices.append("koyeb")
+    only_argument.choices.append("northflank")
     only_argument.choices.append("duplicati")
     only_argument.choices.append("rustic")
     only_argument.choices.append("autorestic")

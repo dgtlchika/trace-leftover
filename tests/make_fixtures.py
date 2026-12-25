@@ -527,6 +527,7 @@ DUMMIES: dict[str, str] = {
     "serverless_license_key": "Sl" * 24,
     "ionic_user_token": "Iu" * 24,
     "koyeb_token": "Ky" * 32,
+    "northflank_token": "Nf" * 32,
     "ionic_telemetry_token": "It" * 24,
     "spacectl_access_token": "Sa" * 30,
     "zrok_token": "Zz" * 18,
@@ -7936,6 +7937,28 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         '    "user": "' + DUMMIES["ionic_user_token"] + '"\n'
         '  },\n'
         '  "user": {"id": "12345", "email": "dev@example.com"}\n'
+        '}\n',
+        encoding="utf-8")
+
+    # --- Northflank CLI (northflank): ~/.northflank/config.json
+    # Per the official Northflank CLI
+    # documentation, `northflank login` prompts
+    # for an API token and creates a context, and
+    # the persisted config lives at
+    # ~/.northflank/config.json with the contexts
+    # caching the auth info. The dummy token
+    # fires the existing generic_assignment
+    # pattern; the ("config.json",
+    # "generic_assignment") EXPECTED pair already
+    # exists from other targets, so no new pair
+    # is added with this target.
+    northflank_dir = root / ".northflank"
+    northflank_dir.mkdir(parents=True, exist_ok=True)
+    (northflank_dir / "config.json").write_text(
+        '{\n'
+        '  "contexts": [\n'
+        '    {"name": "default", "apiToken": "' + DUMMIES["northflank_token"] + '"}\n'
+        '  ]\n'
         '}\n',
         encoding="utf-8")
 
