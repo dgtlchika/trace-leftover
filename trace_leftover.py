@@ -11218,6 +11218,49 @@ def iter_nix_targets(home: Path):
         yield candidate
 
 
+def iter_semaphore_targets(home: Path):
+    """Yield the Semaphore CLI configuration file.
+
+    Per the official Semaphore documentation for the
+    sem-ai command line (docs.semaphore.io/reference/
+    sem-ai-cli, verified 2026-12-26), the `sem-ai
+    connect` section states "The token is stored in
+    `~/.sem.yaml`, shared with the Semaphore CLI",
+    the signin section states the resulting token is
+    stored in ~/.sem.yaml the same way `connect`
+    stores one, each connected organization is stored
+    in that file as a named context, and `context
+    switch` rewrites the shared `active-context` key
+    in it; the official Semaphore CLI documentation
+    (docs.semaphore.io/CE/reference/semaphore-cli)
+    likewise shows `sem connect <semaphore-server-url>
+    <API_TOKEN>` and states the authentication token
+    is stored on the local machine. No hashing,
+    encoding or keyring step is documented for this
+    file, so ~/.sem.yaml holds each connected
+    organization's Semaphore API token in plaintext.
+    No existing target reached this file (verified by
+    grepping for "semaphore" / ".sem.yaml": 0 hits).
+    A pre-implementation probe confirmed the existing
+    generic_assignment pattern fires with count=1 on
+    a realistic .sem.yaml holding one dummy
+    20-character token value on the `token:` line of
+    a named context, and fires nothing on a config
+    holding only the context host / active-context
+    fields, so no dedicated pattern is added. Only
+    the documented $HOME/.sem.yaml location is
+    scanned; credentials supplied only through the
+    SEMAPHORE_HOST / SEMAPHORE_API_TOKEN environment
+    variables leave no file there and are out of
+    scope. No local Semaphore config existed on
+    kohaku-01 (no ~/.sem.yaml), so the fixture layout
+    is documentation-based.
+    """
+    candidate = home / ".sem.yaml"
+    if candidate.is_file() and not candidate.is_symlink():
+        yield candidate
+
+
 def iter_jenkins_cli_targets(home: Path):
     """Yield the kairyou jenkins-cli configuration file.
 
@@ -25876,6 +25919,12 @@ def run(
             targets.extend(dart_pub_files)
         else:
             print("note: dart pub credentials not found, skipped", file=sys.stderr)
+    if only in (None, "semaphore"):
+        semaphore_files = list(iter_semaphore_targets(home))
+        if semaphore_files:
+            targets.extend(semaphore_files)
+        else:
+            print("note: semaphore config not found, skipped", file=sys.stderr)
     if only in (None, "jenkins-cli"):
         jenkins_cli_files = list(iter_jenkins_cli_targets(home))
         if jenkins_cli_files:
@@ -28924,6 +28973,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("cdsapi")
     only_argument.choices.append("openfaas")
     only_argument.choices.append("jenkins-cli")
+    only_argument.choices.append("semaphore")
     only_argument.choices.append("ecmwfapi")
     only_argument.choices.append("twurl")
     only_argument.choices.append("cmus")

@@ -580,6 +580,46 @@ def test_semgrep() -> None:
               missing.returncode == 0 and not json.loads(missing.stdout)["findings"])
 
 
+def test_semaphore() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        config_file = home / ".sem.yaml"
+        config_file.write_text(
+            "contexts:\n"
+            "  dummy.semaphoreci.com:\n"
+            "    token: " + DUMMIES["semaphore_token"] + "\n"
+            "active-context: dummy.semaphoreci.com\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "semaphore", "--json")
+        if result.returncode not in (0, 1):
+            check("--only semaphore accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("semaphore detects the stored API token",
+              result.returncode == 1 and len(ga) == 1 and ga[0]["count"] == 1
+              and all(Path(f["path"]).name == ".sem.yaml" for f in findings))
+        check("semaphore token is masked",
+              DUMMIES["semaphore_token"] not in result.stdout)
+        config_file.rename(home / ".sem.yaml.broken")
+        broken = run_cli(home, "--only", "semaphore", "--json")
+        check("breaking the semaphore config path makes --only semaphore empty",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        (home / ".sem.yaml").write_text(
+            "contexts:\n"
+            "  dummy.semaphoreci.com:\n"
+            "    host: dummy.semaphoreci.com\n"
+            "active-context: dummy.semaphoreci.com\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "semaphore", "--json")
+        check("semaphore file without a secret does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_jenkins_cli() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -13301,6 +13341,7 @@ def main() -> int:
     test_cdsapi()
     test_openfaas()
     test_jenkins_cli()
+    test_semaphore()
     test_ecmwfapi()
     test_twurl()
     test_cmus()

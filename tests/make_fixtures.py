@@ -49,6 +49,7 @@ DUMMIES: dict[str, str] = {
     "cdsapi_key": "123456:" + "Cd" * 20,
     "openfaas_token": "YWRtaW46" + "Rm" * 28,
     "jenkins_cli_token": "11" + "a1b2c3d4" * 4,
+    "semaphore_token": "Se" * 10,
     "semgrep_api_token": "ab" * 32,
     "semgrep_guardian_token": "Gd" * 24,
     "ecmwfapi_key": "Ec" * 20,
@@ -3557,6 +3558,26 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "{\"token\": \"" + DUMMIES["generic_assignment"] + "\"}}\n",
         encoding="utf-8",
     )
+
+    # --- Semaphore CLI (semaphore):
+    # ~/.sem.yaml
+    # Per the official Semaphore documentation
+    # (the sem-ai command line reference), the
+    # token from `sem connect` / `sem-ai connect`
+    # is stored in ~/.sem.yaml, shared with the
+    # Semaphore CLI, with each organization held
+    # as a named context in plaintext. The dummy
+    # token fires the existing generic_assignment
+    # pattern; the (".sem.yaml",
+    # "generic_assignment") EXPECTED pair is added
+    # with this target because no other target
+    # yields a file named ".sem.yaml".
+    (root / ".sem.yaml").write_text(
+        "contexts:\n"
+        "  dummy.semaphoreci.com:\n"
+        "    token: " + DUMMIES["semaphore_token"] + "\n"
+        "active-context: dummy.semaphoreci.com\n",
+        encoding="utf-8")
 
     # --- Jenkins CLI (jenkins-cli):
     # ~/.jenkins.toml
@@ -12287,6 +12308,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("pip.conf", "pip_index_password"),
     (".cdsapirc", "cdsapi_key"),
     (".jenkins.toml", "generic_assignment"),
+    (".sem.yaml", "generic_assignment"),
     (".ecmwfapirc", "ecmwfapi_key"),
     (".twurlrc", "twurl_credential"),
     (".twurlrc", "generic_assignment"),
