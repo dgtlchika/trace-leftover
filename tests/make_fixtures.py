@@ -588,6 +588,7 @@ DUMMIES: dict[str, str] = {
     "groq_api_key": "gsk_" + "B" * 52,
     "perplexity_api_key": "pplx-" + "C" * 48,
     "replicate_api_token": "r8_" + "D" * 40,
+    "teleport_key_body": "Tk" * 32,
     "resend_api_key": "re_" + "E" * 32,
     "linear_api_key": "lin_api_" + "F" * 40,
     "notion_integration_token": "ntn_" + "1234567890" + "_" + "G" * 35,
@@ -8008,6 +8009,32 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "    token: " + DUMMIES["replicate_api_token"] + "\n",
         encoding="utf-8")
 
+    # --- Teleport tsh (teleport): ~/.tsh/keys/<proxy>/<user>[.key]
+    # Per the official gravitational/teleport source
+    # (api/utils/keypaths/keypaths.go), `tsh login`
+    # stores the SSH private key at
+    # ~/.tsh/keys/<proxy>/<username> (no extension)
+    # and the TLS private key at
+    # ~/.tsh/keys/<proxy>/<username>.key, both as PEM
+    # private-key blocks. The dummy key bodies fire
+    # the existing private_key_block pattern; the
+    # ("alice", "private_key_block") and
+    # ("alice.key", "private_key_block") EXPECTED
+    # pairs are new with this target because no
+    # other target yields those file names.
+    teleport_dir = root / ".tsh" / "keys" / "teleport.example.com"
+    teleport_dir.mkdir(parents=True, exist_ok=True)
+    (teleport_dir / "alice").write_text(
+        "-----BEGIN OPENSSH PRIVATE KEY-----\n"
+        + DUMMIES["teleport_key_body"] + "\n"
+        "-----END OPENSSH PRIVATE KEY-----\n",
+        encoding="utf-8")
+    (teleport_dir / "alice.key").write_text(
+        "-----BEGIN PRIVATE KEY-----\n"
+        + DUMMIES["teleport_key_body"] + "\n"
+        "-----END PRIVATE KEY-----\n",
+        encoding="utf-8")
+
     # --- Acquia CLI (acquia): ~/.acquia/cloud_api.conf
     # Per the official Acquia CLI documentation,
     # `acli auth:login` stores the API key and
@@ -11628,6 +11655,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".astrarc", "astra_application_token"),
     ("access.json", "storj_access_grant"),
     ("hosts", "replicate_api_token"),
+    ("alice", "private_key_block"),
+    ("alice.key", "private_key_block"),
     ("profiles.yaml", "generic_assignment"),
     ("profiles.yaml", "aws_access_key_id"),
     ("profiles.yaml", "resticprofile_azure_account_key"),

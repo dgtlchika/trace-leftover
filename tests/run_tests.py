@@ -7368,6 +7368,61 @@ def test_replicate() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_teleport() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        keydir = home / ".tsh" / "keys" / "teleport.example.com"
+        keydir.mkdir(parents=True)
+        sshkey = keydir / "alice"
+        sshkey.write_text(
+            "-----BEGIN OPENSSH PRIVATE KEY-----\n"
+            + DUMMIES["teleport_key_body"] + "\n"
+            "-----END OPENSSH PRIVATE KEY-----\n",
+            encoding="utf-8")
+        (keydir / "alice.key").write_text(
+            "-----BEGIN PRIVATE KEY-----\n"
+            + DUMMIES["teleport_key_body"] + "\n"
+            "-----END PRIVATE KEY-----\n",
+            encoding="utf-8")
+        (keydir / "alice.pub").write_text(
+            "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDummy alice@host\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "teleport", "--json")
+        if result.returncode not in (0, 1):
+            check("--only teleport accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        pk = [f for f in findings if f["pattern"] == "private_key_block"]
+        check("teleport detects the SSH and TLS private keys",
+              result.returncode == 1 and len(pk) == 2
+              and all(f["count"] == 1 for f in pk)
+              and {Path(f["path"]).name for f in findings}
+              == {"alice", "alice.key"})
+        check("teleport key material is masked",
+              DUMMIES["teleport_key_body"] not in result.stdout)
+        (home / ".tsh" / "keys").rename(home / ".tsh" / "keys.broken")
+        broken = run_cli(home, "--only", "teleport", "--json")
+        check("breaking the teleport keys path makes --only teleport empty",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        keydir = home / ".tsh" / "keys" / "teleport.example.com"
+        keydir.mkdir(parents=True)
+        (keydir / "alice.pub").write_text(
+            "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDummy alice@host\n",
+            encoding="utf-8")
+        (keydir / "alice.crt").write_text(
+            "-----BEGIN CERTIFICATE-----\n"
+            + "Ce" * 32 + "\n"
+            "-----END CERTIFICATE-----\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "teleport", "--json")
+        check("teleport public material without private keys does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_acquia() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -12866,6 +12921,7 @@ def main() -> int:
     test_ionic()
     test_astra()
     test_replicate()
+    test_teleport()
     test_storj()
     test_acquia()
     test_mkcert()

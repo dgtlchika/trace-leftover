@@ -8042,6 +8042,66 @@ def iter_replicate_targets(home: Path):
         yield config_file
 
 
+def iter_teleport_targets(home: Path):
+    """Yield the Teleport tsh session key files under ~/.tsh.
+
+    Per the official Teleport documentation
+    (goteleport.com, "Using the tsh Command Line
+    Tool"), `tsh login` retrieves the user's
+    certificates and saves them into ~/.tsh, and the
+    official gravitational/teleport source fixes the
+    exact layout: lib/client/keystore.go (FSKeyStore,
+    whose default base directory is ~/.tsh) stores
+    session keys under that base, and
+    api/utils/keypaths/keypaths.go documents the
+    tree: the SSH private key at
+    keys/<proxy>/<username> (no extension), the TLS
+    private key at keys/<proxy>/<username>.key, app /
+    database / Windows-desktop private keys under
+    keys/<proxy>/<username>-app|db|windowsdesktop/
+    <cluster>/<name>.key, combined TLS key+cert kube
+    credentials at keys/<proxy>/<username>-kube/
+    <cluster>/<name>.cred, and the VNet client SSH
+    private key at <base>/id_vnet. With the default
+    software keystore those private keys are written
+    as PEM private-key blocks; the certificates next
+    to them are short-lived (12h by default) but the
+    private-key files carry no expiry and stay on
+    disk until `tsh logout` / deletion, so a leftover
+    ~/.tsh is a plaintext private-key store. No
+    existing target reached that location (verified
+    by grepping for "teleport" / ".tsh": 0 hits). A
+    pre-implementation probe confirmed the existing
+    private_key_block pattern fires with count=1 (as
+    the only finding) on dummy SSH key, TLS key and
+    combined .cred files, and fires nothing on
+    public-key (.pub), certificate (.crt) and SSH
+    certificate (-cert.pub) files, so no dedicated
+    pattern is added. Every regular file under
+    ~/.tsh/keys (recursively) plus ~/.tsh/id_vnet is
+    yielded and the patterns decide; the profile
+    YAML files and known_hosts at the ~/.tsh top
+    level hold no key material and are not scanned.
+    Hardware (PIV) keys keep the key on the device
+    and leave no key block in the file, and the
+    PuTTY .ppk keypair is not a PEM block, so neither
+    is caught. A profile directory relocated via
+    --profile / TELEPORT_PROFILE is out of scope.
+    No local tsh profile existed on kohaku-01, so
+    the fixture layout is source-based.
+    """
+    tsh_dir = home / ".tsh"
+    keys_dir = tsh_dir / "keys"
+    if keys_dir.is_dir():
+        for path in sorted(keys_dir.rglob("*")):
+            if path.is_symlink() or not path.is_file():
+                continue
+            yield path
+    vnet_key = tsh_dir / "id_vnet"
+    if vnet_key.is_file() and not vnet_key.is_symlink():
+        yield vnet_key
+
+
 def iter_supabase_targets(home: Path):
     """Yield Supabase CLI's plaintext access-token file under ~/.supabase.
 
@@ -24366,6 +24426,12 @@ def run(
             targets.extend(replicate_files)
         else:
             print("note: ~/.config/replicate/hosts not found, skipped", file=sys.stderr)
+    if only in (None, "teleport"):
+        teleport_files = list(iter_teleport_targets(home))
+        if teleport_files:
+            targets.extend(teleport_files)
+        else:
+            print("note: ~/.tsh key files not found, skipped", file=sys.stderr)
     if only in (None, "supabase"):
         supabase_files = list(iter_supabase_targets(home))
         if supabase_files:
@@ -28184,7 +28250,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     only_argument = parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "cloudmonkey", "doctl", "tugboat", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "ionosctl", "stackit", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pnpm", "yarn", "hexpm", "leiningen", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "ivy-credentials", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "spin", "regctl", "talos", "ansible", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "aerc", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "yafc", "weex", "w3m", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr", "readarr", "mylar3", "whisparr", "lazylibrarian", "headphones", "sickchill", "couchpotato", "medusa", "plex", "navidrome", "nzbhydra", "autobrr", "notifiarr", "glances", "komga", "listenarr", "jellyseerr", "kavita", "overseerr", "gallerydl", "authinfo", "newsboat", "himalaya", "signal", "borgmatic", "bitcoin", "akamai", "replicate"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "cloudmonkey", "doctl", "tugboat", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "ionosctl", "stackit", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pnpm", "yarn", "hexpm", "leiningen", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "ivy-credentials", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "spin", "regctl", "talos", "ansible", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "aerc", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "yafc", "weex", "w3m", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr", "readarr", "mylar3", "whisparr", "lazylibrarian", "headphones", "sickchill", "couchpotato", "medusa", "plex", "navidrome", "nzbhydra", "autobrr", "notifiarr", "glances", "komga", "listenarr", "jellyseerr", "kavita", "overseerr", "gallerydl", "authinfo", "newsboat", "himalaya", "signal", "borgmatic", "bitcoin", "akamai", "replicate", "teleport"],
         default=None,
         help="Scan only one agent's records.",
     )
