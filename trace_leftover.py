@@ -11218,6 +11218,51 @@ def iter_nix_targets(home: Path):
         yield candidate
 
 
+def iter_kubelogin_targets(home: Path):
+    """Yield the kubelogin (kubectl oidc-login) token cache files.
+
+    Per the kubelogin documentation (int128/kubelogin
+    README, verified 2026-12-26), "Kubelogin writes
+    the ID token and refresh token to the token cache
+    file" and "You can log out by removing the token
+    cache directory (default
+    `~/.kube/cache/oidc-login`)"; the troubleshooting
+    section states the token cache is stored to the
+    file system by default and recommends the keyring
+    for enhanced security. The
+    pkg/tokencache/repository package documentation
+    states the filename of a token cache is the sha256
+    digest of the issuer, a zero character and the
+    client ID, so cache files carry a 64-hex-character
+    digest name with no extension, next to flock lock
+    files in the same directory. The cache entry is a
+    JSON document holding the id_token (a JWT) and the
+    refresh_token in plaintext. No existing target
+    reached this directory (verified by grepping for
+    "kubelogin" / "oidc-login": 0 hits; the kubeconfig
+    target scans ~/.kube/config only). A
+    pre-implementation probe confirmed a realistic
+    cache entry fires the existing jwt pattern with
+    count=1 and the existing generic_assignment
+    pattern with count=2, and fires nothing when it
+    holds no token, so no dedicated pattern is added.
+    Only the default disk cache directory is scanned,
+    and .lock files are excluded; with
+    --token-cache-storage=keyring the tokens live in
+    the OS keyring, with storage=none nothing is
+    persisted, and a custom --token-cache-dir is out
+    of scope. No local kubelogin cache existed on
+    kohaku-01 (no ~/.kube/cache/oidc-login), so the
+    fixture layout is documentation-based.
+    """
+    cache_dir = home / ".kube" / "cache" / "oidc-login"
+    if cache_dir.is_dir() and not cache_dir.is_symlink():
+        for candidate in sorted(cache_dir.iterdir()):
+            if (candidate.is_file() and not candidate.is_symlink()
+                    and not candidate.name.endswith(".lock")):
+                yield candidate
+
+
 def iter_semaphore_targets(home: Path):
     """Yield the Semaphore CLI configuration file.
 
@@ -25919,6 +25964,12 @@ def run(
             targets.extend(dart_pub_files)
         else:
             print("note: dart pub credentials not found, skipped", file=sys.stderr)
+    if only in (None, "kubelogin"):
+        kubelogin_files = list(iter_kubelogin_targets(home))
+        if kubelogin_files:
+            targets.extend(kubelogin_files)
+        else:
+            print("note: kubelogin token cache not found, skipped", file=sys.stderr)
     if only in (None, "semaphore"):
         semaphore_files = list(iter_semaphore_targets(home))
         if semaphore_files:
@@ -28974,6 +29025,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("openfaas")
     only_argument.choices.append("jenkins-cli")
     only_argument.choices.append("semaphore")
+    only_argument.choices.append("kubelogin")
     only_argument.choices.append("ecmwfapi")
     only_argument.choices.append("twurl")
     only_argument.choices.append("cmus")

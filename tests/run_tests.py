@@ -580,6 +580,50 @@ def test_semgrep() -> None:
               missing.returncode == 0 and not json.loads(missing.stdout)["findings"])
 
 
+def test_kubelogin() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cache_dir = home / ".kube" / "cache" / "oidc-login"
+        cache_dir.mkdir(parents=True)
+        (cache_dir / "f0e1d2c3b4a59687f0e1d2c3b4a59687f0e1d2c3b4a59687f0e1d2c3b4a59687").write_text(
+            "{\"id_token\": \"" + DUMMIES["kubelogin_id_token"] + "\", "
+            "\"refresh_token\": \"" + DUMMIES["kubelogin_refresh_token"] + "\", "
+            "\"token_type\": \"Bearer\"}\n",
+            encoding="utf-8")
+        (cache_dir / "f0e1d2c3b4a59687f0e1d2c3b4a59687f0e1d2c3b4a59687f0e1d2c3b4a59687.lock").write_text("", encoding="utf-8")
+        result = run_cli(home, "--only", "kubelogin", "--json")
+        if result.returncode not in (0, 1):
+            check("--only kubelogin accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        jwt = [f for f in findings if f["pattern"] == "jwt"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("kubelogin detects the cached ID token and refresh token",
+              result.returncode == 1 and len(jwt) == 1 and jwt[0]["count"] == 1
+              and len(ga) == 1 and ga[0]["count"] == 2
+              and all("oidc-login" in Path(f["path"]).parts for f in findings)
+              and all(not f["path"].endswith(".lock") for f in findings))
+        check("kubelogin tokens are masked",
+              DUMMIES["kubelogin_id_token"] not in result.stdout
+              and DUMMIES["kubelogin_refresh_token"] not in result.stdout)
+        cache_dir.rename(home / ".kube" / "cache" / "oidc-login.broken")
+        broken = run_cli(home, "--only", "kubelogin", "--json")
+        check("breaking the kubelogin cache path makes --only kubelogin empty",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cache_dir = home / ".kube" / "cache" / "oidc-login"
+        cache_dir.mkdir(parents=True)
+        (cache_dir / "f0e1d2c3b4a59687f0e1d2c3b4a59687f0e1d2c3b4a59687f0e1d2c3b4a59687").write_text(
+            "{\"token_type\": \"Bearer\"}\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "kubelogin", "--json")
+        check("kubelogin cache entry without a secret does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_semaphore() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -13342,6 +13386,7 @@ def main() -> int:
     test_openfaas()
     test_jenkins_cli()
     test_semaphore()
+    test_kubelogin()
     test_ecmwfapi()
     test_twurl()
     test_cmus()

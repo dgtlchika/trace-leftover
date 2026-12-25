@@ -50,6 +50,8 @@ DUMMIES: dict[str, str] = {
     "openfaas_token": "YWRtaW46" + "Rm" * 28,
     "jenkins_cli_token": "11" + "a1b2c3d4" * 4,
     "semaphore_token": "Se" * 10,
+    "kubelogin_id_token": "eyJ" + "a" * 20 + "." + "eyJ" + "b" * 30 + "." + "c" * 40,
+    "kubelogin_refresh_token": "Rt" * 15,
     "semgrep_api_token": "ab" * 32,
     "semgrep_guardian_token": "Gd" * 24,
     "ecmwfapi_key": "Ec" * 20,
@@ -3558,6 +3560,31 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "{\"token\": \"" + DUMMIES["generic_assignment"] + "\"}}\n",
         encoding="utf-8",
     )
+
+    # --- kubelogin (kubelogin):
+    # ~/.kube/cache/oidc-login/<sha256 digest>
+    # Per the kubelogin documentation (int128/
+    # kubelogin README), kubelogin writes the ID
+    # token and refresh token to a token cache file
+    # under the default token cache directory
+    # ~/.kube/cache/oidc-login, and the
+    # pkg/tokencache/repository documentation states
+    # the filename is the sha256 digest of the issuer,
+    # a zero character and the client ID (a
+    # 64-hex-character name, no extension). The dummy
+    # id_token fires the existing jwt pattern and both
+    # dummy tokens fire generic_assignment; the
+    # (digest-name, "jwt") and (digest-name,
+    # "generic_assignment") EXPECTED pairs are added
+    # with this target because no other target yields
+    # a file with this digest name.
+    kubelogin_dir = root / ".kube" / "cache" / "oidc-login"
+    kubelogin_dir.mkdir(parents=True, exist_ok=True)
+    (kubelogin_dir / "f0e1d2c3b4a59687f0e1d2c3b4a59687f0e1d2c3b4a59687f0e1d2c3b4a59687").write_text(
+        "{\"id_token\": \"" + DUMMIES["kubelogin_id_token"] + "\", "
+        "\"refresh_token\": \"" + DUMMIES["kubelogin_refresh_token"] + "\", "
+        "\"token_type\": \"Bearer\"}\n",
+        encoding="utf-8")
 
     # --- Semaphore CLI (semaphore):
     # ~/.sem.yaml
@@ -12309,6 +12336,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".cdsapirc", "cdsapi_key"),
     (".jenkins.toml", "generic_assignment"),
     (".sem.yaml", "generic_assignment"),
+    ("f0e1d2c3b4a59687f0e1d2c3b4a59687f0e1d2c3b4a59687f0e1d2c3b4a59687", "jwt"),
+    ("f0e1d2c3b4a59687f0e1d2c3b4a59687f0e1d2c3b4a59687f0e1d2c3b4a59687", "generic_assignment"),
     (".ecmwfapirc", "ecmwfapi_key"),
     (".twurlrc", "twurl_credential"),
     (".twurlrc", "generic_assignment"),
