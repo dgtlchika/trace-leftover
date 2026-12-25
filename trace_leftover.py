@@ -17363,6 +17363,39 @@ def iter_duplicacy_targets(home: Path):
         yield candidate
 
 
+def iter_megatools_targets(home: Path):
+    """Yield the megatools configuration files.
+
+    Per the official megatools manual page megarc(5)
+    (verified 2026-12-25), megatools use an INI
+    configuration file to store commonly used login
+    credentials: ~/.megarc on Unix, and on Windows the
+    file is called mega.ini in the user profile
+    directory. The [Login] section holds the Username
+    and the plaintext Password (the man page example is
+    literally "Password = yourpassword" and warns the
+    file should only be readable by its owner); current
+    versions also document a TwoFactorSecret entry in
+    the same section. The ./.megarc in the current
+    directory is also read by megatools but is outside
+    a home scan, so only the two in-home locations are
+    scanned. No existing target reached those paths
+    (verified by grepping for "megatools" / "megarc").
+    A pre-implementation probe confirmed the existing
+    generic_assignment pattern fires with count=1 on a
+    .megarc holding one dummy Password value, count=2
+    when a dummy TwoFactorSecret is also present, and
+    does not fire on a file holding only the Username
+    and non-secret settings, or an empty Password.
+    """
+    for candidate in (
+        home / ".megarc",
+        home / "mega.ini",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_zrok_targets(home: Path):
     """Yield the zrok environment file.
 
@@ -25539,6 +25572,12 @@ def run(
             targets.extend(duplicacy_files)
         else:
             print("note: duplicacy preferences not found, skipped", file=sys.stderr)
+    if only in (None, "megatools"):
+        megatools_files = list(iter_megatools_targets(home))
+        if megatools_files:
+            targets.extend(megatools_files)
+        else:
+            print("note: megatools config not found, skipped", file=sys.stderr)
     if only in (None, "zrok"):
         zrok_files = list(iter_zrok_targets(home))
         if zrok_files:
@@ -27223,6 +27262,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("ntfy")
     only_argument.choices.append("gotify")
     only_argument.choices.append("zrok")
+    only_argument.choices.append("megatools")
     only_argument.choices.append("duplicati")
     only_argument.choices.append("rustic")
     only_argument.choices.append("autorestic")

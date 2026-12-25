@@ -6904,6 +6904,59 @@ def test_duplicacy() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_megatools() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        rc = home / ".megarc"
+        rc.write_text(
+            "[Login]\n"
+            "Username = user@example.com\n"
+            "Password = " + DUMMIES["megatools_password"] + "\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "megatools", "--json")
+        if result.returncode not in (0, 1):
+            check("--only megatools accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("megatools detects the plaintext login password",
+              result.returncode == 1 and len(ga) == 1 and ga[0]["count"] == 1
+              and all(Path(f["path"]).name == ".megarc" for f in findings))
+        check("megatools values are masked",
+              DUMMIES["megatools_password"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        rc.rename(home / ".megarc.broken")
+        broken = run_cli(home, "--only", "megatools", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking megatools paths removes the expected pairs",
+              (".megarc", "generic_assignment") in (before - after))
+        check("breaking megatools paths makes --only megatools empty",
+              broken.returncode == 0 and not after)
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        (home / "mega.ini").write_text(
+            "[Login]\n"
+            "Username = user@example.com\n"
+            "Password = " + DUMMIES["megatools_password"] + "\n",
+            encoding="utf-8")
+        win = run_cli(home, "--only", "megatools", "--json")
+        check("megatools mega.ini (Windows profile) is scanned",
+              win.returncode == 1
+              and json.loads(win.stdout)["findings"] != [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        (home / ".megarc").write_text(
+            "[Login]\n"
+            "Username = user@example.com\n"
+            "[Network]\n"
+            "SpeedLimit = 1024\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "megatools", "--json")
+        check("megatools config without a password does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_zrok() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -11662,6 +11715,7 @@ def main() -> int:
     test_winscp()
     test_mremoteng()
     test_duplicacy()
+    test_megatools()
     test_zrok()
     test_gotify()
     test_ntfy()

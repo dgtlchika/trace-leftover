@@ -511,6 +511,7 @@ DUMMIES: dict[str, str] = {
     "duplicacy_azure_key": "Da" * 20,
     "suwayomi_auth_password": "Sa" * 20,
     "suwayomi_socks_proxy_password": "Ss" * 20,
+    "megatools_password": "Mm" * 12,
     "zrok_token": "Zz" * 18,
     "gotify_token": "Gg" * 20,
     "ntfy_token": "tk_" + "Tt" * 20,
@@ -7788,6 +7789,19 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "]\n",
         encoding="utf-8")
 
+    # --- megatools (megatools): ~/.megarc
+    # Per the megatools manual page megarc(5), the INI
+    # config file ~/.megarc holds the login credentials
+    # in plaintext in its [Login] section. The
+    # (".megarc", "generic_assignment") EXPECTED pair
+    # is added with this target; the file name is
+    # unique among the fixture files.
+    (root / ".megarc").write_text(
+        "[Login]\n"
+        "Username = user@example.com\n"
+        "Password = " + DUMMIES["megatools_password"] + "\n",
+        encoding="utf-8")
+
     # --- zrok (zrok): ~/.zrok/environment.json
     # Per the official zrok documentation, `zrok enable
     # <account_token>` persists the environment as
@@ -11059,6 +11073,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("client.yml", "generic_assignment"),
     ("cli.json", "generic_assignment"),
     ("environment.json", "generic_assignment"),
+    (".megarc", "generic_assignment"),
     ("auth.yml", "nzbhydra_api_key"),
     ("NBSWY3DPEB3W64TDFQ", "database_connection_url"),
     ("NBSWY3DPEB3W64TDFQ", "generic_assignment"),
