@@ -7206,6 +7206,54 @@ def test_ionic() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_astra() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfg = home / ".astrarc"
+        cfg.write_text(
+            "[default]\n"
+            "ASTRA_DB_APPLICATION_TOKEN=" + DUMMIES["astra_token"] + "\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "astra", "--json")
+        if result.returncode not in (0, 1):
+            check("--only astra accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        at = [f for f in findings if f["pattern"] == "astra_application_token"]
+        check("astra detects the application token",
+              result.returncode == 1 and len(at) == 1 and at[0]["count"] == 1
+              and all(Path(f["path"]).name == ".astrarc" for f in findings))
+        check("astra credentials are masked",
+              DUMMIES["astra_token"] not in result.stdout)
+        cfg.rename(home / ".astrarc.broken")
+        broken = run_cli(home, "--only", "astra", "--json")
+        check("breaking the astra path makes --only astra empty",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".config" / "astra"
+        cfgdir.mkdir(parents=True)
+        (cfgdir / ".astrarc").write_text(
+            "[default]\n"
+            "ASTRA_DB_APPLICATION_TOKEN=" + DUMMIES["astra_token"] + "\n",
+            encoding="utf-8")
+        xdg = run_cli(home, "--only", "astra", "--json")
+        at = [f for f in json.loads(xdg.stdout)["findings"]
+              if f["pattern"] == "astra_application_token"]
+        check("astra scans the XDG config location",
+              xdg.returncode == 1 and len(at) == 1 and at[0]["count"] == 1)
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        (home / ".astrarc").write_text(
+            "[default]\nlabel = work\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "astra", "--json")
+        check("astra file without credentials does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_acquia() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -12702,6 +12750,7 @@ def main() -> int:
     test_clevercloud()
     test_serverless()
     test_ionic()
+    test_astra()
     test_acquia()
     test_mkcert()
     test_insomnia()

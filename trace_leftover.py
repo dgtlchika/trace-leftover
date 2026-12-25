@@ -6866,6 +6866,28 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # DataStax Astra CLI application tokens consist
+        # of the documented prefix "AstraCS:" followed
+        # by a client ID and a client secret joined by
+        # colons (DataStax Docs: tokens start with
+        # "AstraCS", verified 2026-12-25). `astra setup`
+        # / `astra config create` store the token in
+        # plaintext in ~/.astrarc under
+        # ASTRA_DB_APPLICATION_TOKEN. generic_assignment
+        # cannot catch it: its value charset excludes
+        # ":", so the value stops after "AstraCS" (7
+        # characters, below the 20-character minimum) --
+        # verified by a pre-implementation probe in
+        # which a realistic .astrarc matched no pattern
+        # at all. So this pattern is anchored on the
+        # documented prefix itself, and group 1 is the
+        # token body after the prefix. A bare short
+        # prefix does not fire.
+        "astra_application_token",
+        re.compile(rb"AstraCS:([A-Za-z0-9][A-Za-z0-9:_\.\-]{19,})"),
+        1,
+    ),
+    (
         # Travis CI CLI's user config (~/.travis/config.yml)
         # stores each endpoint's access token in plaintext
         # YAML as endpoints -> https://api.travis-ci.<tld>/ ->
@@ -17709,6 +17731,50 @@ def iter_ionic_targets(home: Path):
             yield path
 
 
+def iter_astra_targets(home: Path):
+    """Yield the DataStax Astra CLI config file (.astrarc).
+
+    Per the official DataStax documentation
+    ("Connect and manage the Astra CLI",
+    docs.datastax.com, verified 2026-12-25),
+    Astra CLI configuration profiles -- each a
+    name plus an application token -- are stored
+    in the `.astrarc` file in the format
+    `[profile]` / `ASTRA_DB_APPLICATION_TOKEN=
+    AstraCS:...`, at ~/.astrarc by default on
+    macOS and Linux (%USERPROFILE%\\.astrarc on
+    Windows, the same home-root file). The
+    official datastax/astra-cli README adds the
+    XDG location $XDG_CONFIG_HOME/astra/.astrarc
+    (~/.config/astra/.astrarc by default). The
+    application token is the whole credential,
+    so a leftover .astrarc is a plaintext token
+    file on disk. No existing target reached
+    those locations (verified by grepping for
+    "astrarc" / "AstraCS"; the single "astra"
+    substring hit is the unrelated docs.astral.sh
+    in the uv target). A pre-implementation
+    probe confirmed NO existing pattern fires on
+    a realistic .astrarc: generic_assignment's
+    value charset excludes ":", so the value
+    stops after "AstraCS". This target therefore
+    adds the dedicated `astra_application_token`
+    pattern, anchored on the documented
+    `AstraCS:` prefix (precedent:
+    render_cli_token). Only the two documented
+    default locations are scanned; a location
+    relocated via the ASTRARC environment
+    variable and the --token flag are out of
+    scope.
+    """
+    for path in (
+        home / ".astrarc",
+        home / ".config" / "astra" / ".astrarc",
+    ):
+        if path.is_file() and not path.is_symlink():
+            yield path
+
+
 def iter_acquia_targets(home: Path):
     """Yield the Acquia CLI (acli) credentials file.
 
@@ -26398,6 +26464,12 @@ def run(
             targets.extend(ionic_files)
         else:
             print("note: ionic config not found, skipped", file=sys.stderr)
+    if only in (None, "astra"):
+        astra_files = list(iter_astra_targets(home))
+        if astra_files:
+            targets.extend(astra_files)
+        else:
+            print("note: astra credentials not found, skipped", file=sys.stderr)
     if only in (None, "acquia"):
         acquia_files = list(iter_acquia_targets(home))
         if acquia_files:
@@ -28173,6 +28245,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("insomnia")
     only_argument.choices.append("mkcert")
     only_argument.choices.append("acquia")
+    only_argument.choices.append("astra")
     only_argument.choices.append("duplicati")
     only_argument.choices.append("rustic")
     only_argument.choices.append("autorestic")

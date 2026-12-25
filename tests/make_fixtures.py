@@ -535,6 +535,7 @@ DUMMIES: dict[str, str] = {
     "mkcert_ca_key_body": "Mk" * 32,
     "acquia_key": "Aq" * 32,
     "acquia_secret": "As" * 32,
+    "astra_token": "AstraCS:" + "Aa" * 16 + ":" + "Bb" * 24,
     "ionic_telemetry_token": "It" * 24,
     "spacectl_access_token": "Sa" * 30,
     "zrok_token": "Zz" * 18,
@@ -7947,6 +7948,24 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         '}\n',
         encoding="utf-8")
 
+    # --- Astra CLI (astra): ~/.astrarc
+    # Per the official DataStax documentation,
+    # Astra CLI configuration profiles are stored
+    # in .astrarc as INI sections holding
+    # ASTRA_DB_APPLICATION_TOKEN=AstraCS:... in
+    # plaintext. The dummy token fires the
+    # dedicated astra_application_token pattern
+    # (generic_assignment cannot fire: its value
+    # charset excludes ":"); the
+    # (".astrarc", "astra_application_token")
+    # EXPECTED pair is new with this target
+    # because no other target yields that file
+    # name.
+    (root / ".astrarc").write_text(
+        "[default]\n"
+        "ASTRA_DB_APPLICATION_TOKEN=" + DUMMIES["astra_token"] + "\n",
+        encoding="utf-8")
+
     # --- Acquia CLI (acquia): ~/.acquia/cloud_api.conf
     # Per the official Acquia CLI documentation,
     # `acli auth:login` stores the API key and
@@ -11564,6 +11583,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("insomnia.Request.db", "generic_assignment"),
     ("rootCA-key.pem", "private_key_block"),
     ("cloud_api.conf", "generic_assignment"),
+    (".astrarc", "astra_application_token"),
     ("profiles.yaml", "generic_assignment"),
     ("profiles.yaml", "aws_access_key_id"),
     ("profiles.yaml", "resticprofile_azure_account_key"),
