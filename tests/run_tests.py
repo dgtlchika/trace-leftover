@@ -1416,6 +1416,52 @@ def test_meli() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_catgirl() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        conf_dir = home / ".config" / "catgirl"
+        conf_dir.mkdir(parents=True)
+        conf = conf_dir / "libera"
+        conf.write_text(
+            "host = irc.libera.chat\n"
+            "nick = fixture\n"
+            "pass = " + DUMMIES["catgirl_password"] + "\n"
+            "sasl-plain = fixture:" + DUMMIES["catgirl_sasl_password"] + "\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "catgirl", "--json")
+        if result.returncode not in (0, 1):
+            check("--only catgirl accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "catgirl_password"]
+        check("catgirl detects the stored server and SASL passwords",
+              result.returncode == 1 and len(matches) == 1 and matches[0]["count"] == 2
+              and all(Path(f["path"]).name == "libera" for f in matches))
+        check("catgirl values are masked",
+              DUMMIES["catgirl_password"] not in result.stdout
+              and DUMMIES["catgirl_sasl_password"] not in result.stdout)
+        check("catgirl pattern does not affect other targets",
+              "catgirl_password" not in trace_leftover.scan_bytes(
+                  b"pass = " + DUMMIES["catgirl_password"].encode() + b"\n", ".codex/records.jsonl"))
+        conf_dir.rename(home / ".config" / "catgirl.broken")
+        broken = run_cli(home, "--only", "catgirl", "--json")
+        check("breaking the catgirl config directory makes --only catgirl empty",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        conf_dir = home / ".config" / "catgirl"
+        conf_dir.mkdir(parents=True)
+        (conf_dir / "libera").write_text(
+            "host = irc.libera.chat\n"
+            "nick = fixture\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "catgirl", "--json")
+        check("catgirl config without a password does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_senpai() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -13491,6 +13537,7 @@ def main() -> int:
     test_sq()
     test_usql()
     test_meli()
+    test_catgirl()
     test_senpai()
     test_sylpheed()
     test_slrn()

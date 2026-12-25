@@ -73,6 +73,8 @@ DUMMIES: dict[str, str] = {
     "sq_dsn_password": "Sq" * 20,
     "usql_dsn_password": "Uq" * 20,
     "meli_server_password": "Ml" * 20,
+    "catgirl_password": "CgDummyPassZx9876543210",
+    "catgirl_sasl_password": "CgDummySaslQw1234567890",
     "senpai_password": "Sp" * 20,
     "sylpheed_password": "Sy" * 20,
     "slrn_password": "Sl" * 20,
@@ -3859,6 +3861,26 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "server_password = \"" + DUMMIES["meli_server_password"] + "\"\n",
         encoding="utf-8",
     )
+    # --- catgirl (catgirl):
+    # ~/.config/catgirl/<name>
+    # Per catgirl(1), config files live in
+    # ~/.config/catgirl, each option on a line with
+    # an optional `=`; the pass option holds the
+    # server password and sasl-plain holds
+    # user:pass, both in plaintext. The dummy values
+    # fire only the dedicated catgirl_password
+    # pattern (count=2: one pass line and one
+    # sasl-plain line); a new EXPECTED pair
+    # ("libera", "catgirl_password") is added.
+    catgirl_dir = root / ".config" / "catgirl"
+    catgirl_dir.mkdir(parents=True, exist_ok=True)
+    (catgirl_dir / "libera").write_text(
+        "host = irc.libera.chat\n"
+        "nick = fixture\n"
+        "pass = " + DUMMIES["catgirl_password"] + "\n"
+        "sasl-plain = fixture:" + DUMMIES["catgirl_sasl_password"] + "\n",
+        encoding="utf-8")
+
     # --- senpai (senpai): ~/.config/senpai/senpai.scfg
     # Per senpai(5), senpai reads senpai.scfg in
     # ~/.config/senpai, and the password directive
@@ -12410,6 +12432,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.yaml", "database_connection_url"),
     ("config.toml", "meli_server_password"),
     ("config.toml", "generic_assignment"),
+    ("libera", "catgirl_password"),
     ("senpai.scfg", "senpai_password"),
     ("accountrc", "sylpheed_password"),
     (".slrnrc", "slrn_password"),

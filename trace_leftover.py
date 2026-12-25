@@ -4718,6 +4718,30 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # catgirl IRC passwords have no format prefix of
+        # their own: the catgirl(1) man page (verified
+        # 2026-12-26) documents config files under
+        # ~/.config/catgirl/ where each option is placed
+        # on a line with an optional `=` before its
+        # value, the `pass` option holding the server
+        # password and the `sasl-plain` option holding
+        # SASL PLAIN credentials as user:pass. Leaving
+        # the pass blank prompts at startup, so a pass
+        # written in the file sits in cleartext; no
+        # hashing, encoding or keyring step is
+        # documented. This pattern is anchored on those
+        # two line shapes; the scan_bytes path guard
+        # restricts it to paths under .config/catgirl/
+        # only. A pre-implementation probe confirmed a
+        # realistic catgirl config matched no existing
+        # pattern, so no existing pattern is reused.
+        "catgirl_password",
+        re.compile(
+            rb"(?im)^[ \t]*(?:pass[ \t]*=?[ \t]*|sasl-plain[ \t]*=?[ \t]*[^ \t:]+:)[\"']?([A-Za-z0-9][A-Za-z0-9._\-!#%^*+~]{7,})[\"']?[ \t]*\r?$"
+        ),
+        1,
+    ),
+    (
         # bip IRC server passwords: the bip.conf(5)
         # man page (verified 2026-12-13) gives the
         # configuration file as ~/.bip/bip.conf
@@ -7469,6 +7493,8 @@ def scan_bytes(
         if name == "meli_server_password" and path != ".config/meli/config.toml":
             continue
         if name == "senpai_password" and path != ".config/senpai/senpai.scfg":
+            continue
+        if name == "catgirl_password" and not path.startswith(".config/catgirl/"):
             continue
         if name == "sylpheed_password" and path not in (".sylpheed-2.0/accountrc", ".sylpheed/accountrc"):
             continue
@@ -11701,6 +11727,40 @@ def iter_meli_targets(home: Path):
     candidate = home / ".config" / "meli" / "config.toml"
     if candidate.is_file():
         yield candidate
+
+
+def iter_catgirl_targets(home: Path):
+    """Yield the catgirl IRC client configuration files.
+
+    Per the catgirl(1) man page (verified 2026-12-26),
+    catgirl loads options from files searched for in
+    $XDG_CONFIG_HOME/catgirl (usually
+    ~/.config/catgirl), each option on a line with an
+    optional `=` before its value; the `pass` option
+    holds the server password and the `sasl-plain`
+    option holds SASL PLAIN credentials as user:pass,
+    in plaintext (leaving the pass blank to prompt at
+    startup is the documented alternative). No
+    existing target reached this directory (verified
+    by grepping for "catgirl": 0 hits). A
+    pre-implementation probe confirmed a realistic
+    config matched no existing pattern, so the
+    dedicated catgirl_password pattern (guarded to
+    paths under .config/catgirl/) catches the stored
+    passwords. All regular files directly under
+    ~/.config/catgirl/ are yielded, including client
+    certificate / key files a user generated into the
+    same directory (a PEM private key among them is
+    caught by the existing PEM pattern). Save files
+    under ~/.local/share/catgirl/ are out of scope.
+    No local catgirl config existed on kohaku-01, so
+    the fixture layout is documentation-based.
+    """
+    config_dir = home / ".config" / "catgirl"
+    if config_dir.is_dir():
+        for candidate in sorted(config_dir.iterdir()):
+            if candidate.is_file() and not candidate.is_symlink():
+                yield candidate
 
 
 def iter_senpai_targets(home: Path):
@@ -26121,6 +26181,12 @@ def run(
             targets.extend(usql_files)
         else:
             print("note: usql config not found, skipped", file=sys.stderr)
+    if only in (None, "catgirl"):
+        catgirl_files = list(iter_catgirl_targets(home))
+        if catgirl_files:
+            targets.extend(catgirl_files)
+        else:
+            print("note: catgirl config files not found, skipped", file=sys.stderr)
     if only in (None, "senpai"):
         senpai_files = list(iter_senpai_targets(home))
         if senpai_files:
@@ -29124,6 +29190,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("usql")
     only_argument.choices.append("meli")
     only_argument.choices.append("senpai")
+    only_argument.choices.append("catgirl")
     only_argument.choices.append("sylpheed")
     only_argument.choices.append("slrn")
     only_argument.choices.append("tin")
