@@ -17363,6 +17363,36 @@ def iter_duplicacy_targets(home: Path):
         yield candidate
 
 
+def iter_spotdl_targets(home: Path):
+    """Yield the spotDL configuration files.
+
+    Per spotDL's official documentation ("Usage" page,
+    Config file section, verified 2026-12-25), the
+    config file is located at ~/.config/spotdl/config.json
+    under Linux (prior to v4.4.3 the default was
+    ~/.spotdl/config.json, still used if the new
+    directory does not exist), and at
+    %USERPROFILE%\\.spotdl\\config.json under Windows
+    (the same ~/.spotdl/config.json relative path).
+    The documented default config holds the Spotify API
+    credentials client_id and client_secret in plaintext
+    JSON, and a user-generated config stores the user's
+    own Spotify app secret there the same way. No
+    existing target reached those paths (verified by
+    grepping for "spotdl"). A pre-implementation probe
+    confirmed the existing generic_assignment pattern
+    fires with count=1 on a config.json holding one
+    dummy client_secret value and does not fire on a
+    config holding only non-secret settings.
+    """
+    for candidate in (
+        home / ".config" / "spotdl" / "config.json",
+        home / ".spotdl" / "config.json",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_megatools_targets(home: Path):
     """Yield the megatools configuration files.
 
@@ -25572,6 +25602,12 @@ def run(
             targets.extend(duplicacy_files)
         else:
             print("note: duplicacy preferences not found, skipped", file=sys.stderr)
+    if only in (None, "spotdl"):
+        spotdl_files = list(iter_spotdl_targets(home))
+        if spotdl_files:
+            targets.extend(spotdl_files)
+        else:
+            print("note: spotdl config not found, skipped", file=sys.stderr)
     if only in (None, "megatools"):
         megatools_files = list(iter_megatools_targets(home))
         if megatools_files:
@@ -27263,6 +27299,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("gotify")
     only_argument.choices.append("zrok")
     only_argument.choices.append("megatools")
+    only_argument.choices.append("spotdl")
     only_argument.choices.append("duplicati")
     only_argument.choices.append("rustic")
     only_argument.choices.append("autorestic")

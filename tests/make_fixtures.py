@@ -511,6 +511,7 @@ DUMMIES: dict[str, str] = {
     "duplicacy_azure_key": "Da" * 20,
     "suwayomi_auth_password": "Sa" * 20,
     "suwayomi_socks_proxy_password": "Ss" * 20,
+    "spotdl_client_secret": "Ss" * 16,
     "megatools_password": "Mm" * 12,
     "zrok_token": "Zz" * 18,
     "gotify_token": "Gg" * 20,
@@ -7787,6 +7788,21 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "    }\n"
         "  }\n"
         "]\n",
+        encoding="utf-8")
+
+    # --- spotDL (spotdl): ~/.config/spotdl/config.json
+    # Per spotDL's official documentation, the config
+    # file holds the Spotify client_id / client_secret
+    # in plaintext JSON. The ("config.json",
+    # "generic_assignment") EXPECTED pair already
+    # exists from other targets, so no new pair is
+    # added with this target (regctl precedent).
+    (root / ".config" / "spotdl").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "spotdl" / "config.json").write_text(
+        "{\n"
+        '  "client_id": "dummyclientid123456",\n'
+        '  "client_secret": "' + DUMMIES["spotdl_client_secret"] + '"\n'
+        "}\n",
         encoding="utf-8")
 
     # --- megatools (megatools): ~/.megarc
