@@ -6836,6 +6836,36 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Ionic CLI's global config (~/.ionic/config.json;
+        # Ionic CLI documentation, "ionic login",
+        # "ionic logout" and "Configuration", verified
+        # 2026-12-25) stores the user token retrieved
+        # by `ionic login` in the CLI config, logout
+        # removes the user token from the CLI config,
+        # and the global configuration file is usually
+        # located at ~/.ionic/config.json, where the
+        # token sits under the `user` key of the
+        # `tokens` object in plaintext JSON. The saved
+        # token is an opaque string with no documented
+        # fixed prefix, so the pattern is
+        # semi-generic: it only fires behind the exact
+        # `tokens` object and its `user` key (allowing
+        # one preceding entry such as `telemetry`),
+        # and group 1 is the value. No existing
+        # pattern fires on it (generic_assignment does
+        # not recognise the plain `user` key inside
+        # the `tokens` object; verified by a
+        # pre-implementation probe in which a
+        # realistic config matched no pattern at all).
+        # A bare long string elsewhere is
+        # intentionally not matched, and the pattern
+        # is path-guarded to .ionic/config.json in
+        # scan_bytes.
+        "ionic_user_token",
+        re.compile(rb"\"tokens\"\s*:\s*\{\s*(?:\"[^\"]{1,32}\"\s*:\s*\"[^\"]*\"\s*,\s*)?\"user\"\s*:\s*\"([A-Za-z0-9._\-/+=]{20,})\""),
+        1,
+    ),
+    (
         # Travis CI CLI's user config (~/.travis/config.yml)
         # stores each endpoint's access token in plaintext
         # YAML as endpoints -> https://api.travis-ci.<tld>/ ->
@@ -7270,6 +7300,8 @@ def scan_bytes(
         if name == "bundler_source_credentials" and path != ".bundle/config":
             continue
         if name == "serverless_rc_key" and path not in (".serverlessrc", ".config/.serverlessrc"):
+            continue
+        if name == "ionic_user_token" and path != ".ionic/config.json":
             continue
         if name == "duplicati_option_secret" and path != ".config/Duplicati/Duplicati-server.sqlite":
             continue
@@ -17640,6 +17672,43 @@ def iter_serverless_targets(home: Path):
             yield path
 
 
+def iter_ionic_targets(home: Path):
+    """Yield the Ionic CLI global config file.
+
+    Per the official Ionic CLI documentation
+    (ionicframework.com/docs/cli, "ionic login",
+    "ionic logout" and "Configuration", verified
+    2026-12-25), `ionic login` authenticates with
+    Ionic and retrieves a user token, which is
+    stored in the CLI config, logout removes the
+    Ionic user token from the CLI config, and the
+    CLI maintains a global configuration file,
+    usually located at ~/.ionic/config.json
+    (IONIC_CONFIG_DIRECTORY defaults to ~/.ionic),
+    where the token sits under the `user` key of
+    the `tokens` object. A leftover
+    ~/.ionic/config.json is therefore a plaintext
+    user token file on disk. No existing target
+    reached that location (verified by grepping
+    for "ionic"). A pre-implementation probe
+    confirmed no existing pattern fires on a
+    realistic config whose tokens object holds one
+    dummy user token, so the scan uses the
+    dedicated ionic_user_token pattern,
+    path-guarded to the config file. Only the
+    documented default location is scanned; the
+    IONIC_TOKEN environment variable leaves no
+    file, and an IONIC_CONFIG_DIRECTORY location
+    outside the default is not derivable from the
+    home directory.
+    """
+    for path in (
+        home / ".ionic" / "config.json",
+    ):
+        if path.is_file() and not path.is_symlink():
+            yield path
+
+
 def iter_daytona_targets(home: Path):
     """Yield the Daytona CLI config files under the home directory.
 
@@ -26085,6 +26154,12 @@ def run(
             targets.extend(serverless_files)
         else:
             print("note: serverless rc file not found, skipped", file=sys.stderr)
+    if only in (None, "ionic"):
+        ionic_files = list(iter_ionic_targets(home))
+        if ionic_files:
+            targets.extend(ionic_files)
+        else:
+            print("note: ionic config not found, skipped", file=sys.stderr)
     if only in (None, "daytona"):
         daytona_files = list(iter_daytona_targets(home))
         if daytona_files:
@@ -27817,6 +27892,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("lakefs")
     only_argument.choices.append("clevercloud")
     only_argument.choices.append("serverless")
+    only_argument.choices.append("ionic")
     only_argument.choices.append("duplicati")
     only_argument.choices.append("rustic")
     only_argument.choices.append("autorestic")

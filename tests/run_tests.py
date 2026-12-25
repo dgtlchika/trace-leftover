@@ -7156,6 +7156,56 @@ def test_serverless() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_ionic() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".ionic"
+        cfgdir.mkdir(parents=True)
+        cfg = cfgdir / "config.json"
+        cfg.write_text(
+            '{\n'
+            '  "tokens": {\n'
+            '    "telemetry": "' + DUMMIES["ionic_telemetry_token"] + '",\n'
+            '    "user": "' + DUMMIES["ionic_user_token"] + '"\n'
+            '  },\n'
+            '  "user": {"id": "12345", "email": "dev@example.com"}\n'
+            '}\n',
+            encoding="utf-8")
+        result = run_cli(home, "--only", "ionic", "--json")
+        if result.returncode not in (0, 1):
+            check("--only ionic accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        it = [f for f in findings if f["pattern"] == "ionic_user_token"]
+        check("ionic detects the user token",
+              result.returncode == 1 and len(it) == 1 and it[0]["count"] == 1
+              and all(Path(f["path"]).name == "config.json" for f in findings))
+        check("ionic credentials are masked",
+              DUMMIES["ionic_user_token"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        cfg.rename(cfgdir / "config.json.broken")
+        broken = run_cli(home, "--only", "ionic", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking ionic paths removes the expected pairs",
+              (before - after) == {("config.json", "ionic_user_token")})
+        check("breaking ionic paths makes --only ionic empty",
+              broken.returncode == 0 and not after)
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".ionic"
+        cfgdir.mkdir(parents=True)
+        (cfgdir / "config.json").write_text(
+            '{\n'
+            '  "user": {"id": "12345", "email": "dev@example.com"},\n'
+            '  "telemetry": true\n'
+            '}\n',
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "ionic", "--json")
+        check("ionic config without credentials does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_daytona() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -12327,6 +12377,7 @@ def main() -> int:
     test_lakefs()
     test_clevercloud()
     test_serverless()
+    test_ionic()
     test_daytona()
     test_runpod()
     test_spacectl()

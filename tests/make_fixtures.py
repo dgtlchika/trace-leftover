@@ -525,6 +525,8 @@ DUMMIES: dict[str, str] = {
     "clevercloud_secret": "Cs" * 22,
     "serverless_access_key": "Sa" * 24,
     "serverless_license_key": "Sl" * 24,
+    "ionic_user_token": "Iu" * 24,
+    "ionic_telemetry_token": "It" * 24,
     "spacectl_access_token": "Sa" * 30,
     "zrok_token": "Zz" * 18,
     "gotify_token": "Gg" * 20,
@@ -7912,6 +7914,30 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         '}\n',
         encoding="utf-8")
 
+    # --- Ionic CLI (ionic): ~/.ionic/config.json
+    # Per the official Ionic CLI documentation,
+    # `ionic login` retrieves a user token which is
+    # stored in the CLI config, and the global
+    # configuration file is usually located at
+    # ~/.ionic/config.json, with the token under
+    # the `user` key of the `tokens` object. Only
+    # the user token fires the dedicated
+    # ionic_user_token pattern; the
+    # ("config.json", "ionic_user_token") EXPECTED
+    # pair is new with this target because no other
+    # target fires that pattern on that file name.
+    ionic_dir = root / ".ionic"
+    ionic_dir.mkdir(parents=True, exist_ok=True)
+    (ionic_dir / "config.json").write_text(
+        '{\n'
+        '  "tokens": {\n'
+        '    "telemetry": "' + DUMMIES["ionic_telemetry_token"] + '",\n'
+        '    "user": "' + DUMMIES["ionic_user_token"] + '"\n'
+        '  },\n'
+        '  "user": {"id": "12345", "email": "dev@example.com"}\n'
+        '}\n',
+        encoding="utf-8")
+
     # --- Daytona (daytona): ~/.config/daytona/config.json
     # Per the official Daytona documentation, the
     # CLI profile (API URL plus an API key or a JWT
@@ -11394,6 +11420,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".lakectl.yaml", "generic_assignment"),
     ("clever-tools.json", "generic_assignment"),
     (".serverlessrc", "serverless_rc_key"),
+    ("config.json", "ionic_user_token"),
     ("profiles.yaml", "generic_assignment"),
     ("profiles.yaml", "aws_access_key_id"),
     ("profiles.yaml", "resticprofile_azure_account_key"),
