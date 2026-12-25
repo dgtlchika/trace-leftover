@@ -17363,6 +17363,33 @@ def iter_duplicacy_targets(home: Path):
         yield candidate
 
 
+def iter_zrok_targets(home: Path):
+    """Yield the zrok environment file.
+
+    Per the official zrok documentation (NetFoundry docs,
+    "Getting Started", verified 2026-12-25), a zrok
+    environment lives in ~/.zrok on a Unix machine and is
+    enabled with `zrok enable <account_token>`; the account
+    token "identifies and authenticates in a single step"
+    and the docs say to protect it as a secret. The official
+    zrokdir package documentation
+    (pkg.go.dev/github.com/openziti/zrok/zrokdir) shows the
+    Environment struct serialized as JSON with the fields
+    zrok_token, ziti_identity and api_endpoint, persisted
+    as ~/.zrok/environment.json, so the account token is
+    stored in plaintext JSON there. No existing target
+    reached that path (verified by grepping for "zrok").
+    A pre-implementation probe confirmed the existing
+    generic_assignment pattern fires with count=1 on an
+    environment.json holding one dummy zrok_token value,
+    and that a file holding only ziti_identity and
+    api_endpoint, or an empty zrok_token, does not fire.
+    """
+    candidate = home / ".zrok" / "environment.json"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_gotify_targets(home: Path):
     """Yield the Gotify CLI configuration files.
 
@@ -25512,6 +25539,12 @@ def run(
             targets.extend(duplicacy_files)
         else:
             print("note: duplicacy preferences not found, skipped", file=sys.stderr)
+    if only in (None, "zrok"):
+        zrok_files = list(iter_zrok_targets(home))
+        if zrok_files:
+            targets.extend(zrok_files)
+        else:
+            print("note: zrok environment.json not found, skipped", file=sys.stderr)
     if only in (None, "gotify"):
         gotify_files = list(iter_gotify_targets(home))
         if gotify_files:
@@ -27189,6 +27222,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("immich")
     only_argument.choices.append("ntfy")
     only_argument.choices.append("gotify")
+    only_argument.choices.append("zrok")
     only_argument.choices.append("duplicati")
     only_argument.choices.append("rustic")
     only_argument.choices.append("autorestic")

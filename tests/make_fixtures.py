@@ -511,6 +511,7 @@ DUMMIES: dict[str, str] = {
     "duplicacy_azure_key": "Da" * 20,
     "suwayomi_auth_password": "Sa" * 20,
     "suwayomi_socks_proxy_password": "Ss" * 20,
+    "zrok_token": "Zz" * 18,
     "gotify_token": "Gg" * 20,
     "ntfy_token": "tk_" + "Tt" * 20,
     "immich_api_key": "Ii" * 20,
@@ -7787,6 +7788,22 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "]\n",
         encoding="utf-8")
 
+    # --- zrok (zrok): ~/.zrok/environment.json
+    # Per the official zrok documentation, `zrok enable
+    # <account_token>` persists the environment as
+    # ~/.zrok/environment.json, whose JSON holds the
+    # plaintext account token in the zrok_token field.
+    # The ("environment.json", "generic_assignment")
+    # EXPECTED pair is added with this target; the file
+    # name is unique among the fixture files.
+    zrok_dir = root / ".zrok"
+    zrok_dir.mkdir(parents=True, exist_ok=True)
+    (zrok_dir / "environment.json").write_text(
+        "{\"zrok_token\": \"" + DUMMIES["zrok_token"] + "\", "
+        "\"ziti_identity\": \"default\", "
+        "\"api_endpoint\": \"https://api.zrok.io\"}\n",
+        encoding="utf-8")
+
     # --- gotify (gotify): ~/.config/gotify/cli.json
     # Per the gotify/cli README, the CLI config cli.json
     # (~/.config/gotify/cli.json) holds a plaintext
@@ -11041,6 +11058,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("auth.yml", "generic_assignment"),
     ("client.yml", "generic_assignment"),
     ("cli.json", "generic_assignment"),
+    ("environment.json", "generic_assignment"),
     ("auth.yml", "nzbhydra_api_key"),
     ("NBSWY3DPEB3W64TDFQ", "database_connection_url"),
     ("NBSWY3DPEB3W64TDFQ", "generic_assignment"),

@@ -6904,6 +6904,50 @@ def test_duplicacy() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_zrok() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        zrok_dir = home / ".zrok"
+        zrok_dir.mkdir(parents=True)
+        env = zrok_dir / "environment.json"
+        env.write_text(
+            "{\"zrok_token\": \"" + DUMMIES["zrok_token"] + "\", "
+            "\"ziti_identity\": \"default\", "
+            "\"api_endpoint\": \"https://api.zrok.io\"}\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "zrok", "--json")
+        if result.returncode not in (0, 1):
+            check("--only zrok accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("zrok detects the plaintext account token",
+              result.returncode == 1 and len(ga) == 1 and ga[0]["count"] == 1
+              and all(Path(f["path"]).name == "environment.json" for f in findings))
+        check("zrok values are masked",
+              DUMMIES["zrok_token"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        env.rename(zrok_dir / "environment.json.broken")
+        broken = run_cli(home, "--only", "zrok", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking zrok paths removes the expected pairs",
+              ("environment.json", "generic_assignment") in (before - after))
+        check("breaking zrok paths makes --only zrok empty",
+              broken.returncode == 0 and not after)
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        zrok_dir = home / ".zrok"
+        zrok_dir.mkdir(parents=True)
+        (zrok_dir / "environment.json").write_text(
+            "{\"ziti_identity\": \"default\", "
+            "\"api_endpoint\": \"https://api.zrok.io\"}\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "zrok", "--json")
+        check("zrok environment without a token does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_gotify() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -11618,6 +11662,7 @@ def main() -> int:
     test_winscp()
     test_mremoteng()
     test_duplicacy()
+    test_zrok()
     test_gotify()
     test_ntfy()
     test_immich()
