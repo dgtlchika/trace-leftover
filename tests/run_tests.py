@@ -6964,6 +6964,90 @@ def test_spotdl() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_k6() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".config" / "k6"
+        cfgdir.mkdir(parents=True)
+        cfg = cfgdir / "config.json"
+        cfg.write_text(
+            "{\n"
+            '  "collectors": {\n'
+            '    "cloud": {\n'
+            '      "token": "' + DUMMIES["k6_token"] + '"\n'
+            "    }\n"
+            "  }\n"
+            "}\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "k6", "--json")
+        if result.returncode not in (0, 1):
+            check("--only k6 accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("k6 detects the plaintext cloud token",
+              result.returncode == 1 and len(ga) == 1 and ga[0]["count"] == 1
+              and all(Path(f["path"]).name == "config.json" for f in findings))
+        check("k6 values are masked",
+              DUMMIES["k6_token"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        cfg.rename(cfgdir / "config.json.broken")
+        broken = run_cli(home, "--only", "k6", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking k6 paths removes the expected pairs",
+              ("config.json", "generic_assignment") in (before - after))
+        check("breaking k6 paths makes --only k6 empty",
+              broken.returncode == 0 and not after)
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        legacy = home / ".config" / "loadimpact" / "k6"
+        legacy.mkdir(parents=True)
+        (legacy / "config.json").write_text(
+            "{\n"
+            '  "collectors": {\n'
+            '    "cloud": {\n'
+            '      "token": "' + DUMMIES["k6_token"] + '"\n'
+            "    }\n"
+            "  }\n"
+            "}\n",
+            encoding="utf-8")
+        leg = run_cli(home, "--only", "k6", "--json")
+        check("k6 legacy loadimpact/k6 config.json is scanned",
+              leg.returncode == 1
+              and json.loads(leg.stdout)["findings"] != [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        macdir = home / "Library" / "Application Support" / "k6"
+        macdir.mkdir(parents=True)
+        (macdir / "config.json").write_text(
+            "{\n"
+            '  "collectors": {\n'
+            '    "cloud": {\n'
+            '      "token": "' + DUMMIES["k6_token"] + '"\n'
+            "    }\n"
+            "  }\n"
+            "}\n",
+            encoding="utf-8")
+        mac = run_cli(home, "--only", "k6", "--json")
+        check("k6 macOS config.json is scanned",
+              mac.returncode == 1
+              and json.loads(mac.stdout)["findings"] != [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".config" / "k6"
+        cfgdir.mkdir(parents=True)
+        (cfgdir / "config.json").write_text(
+            "{\n"
+            '  "vus": 10,\n'
+            '  "duration": "30s"\n'
+            "}\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "k6", "--json")
+        check("k6 config without a token does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_bundler() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -11823,6 +11907,7 @@ def main() -> int:
     test_duplicacy()
     test_spotdl()
     test_megatools()
+    test_k6()
     test_bundler()
     test_zrok()
     test_gotify()

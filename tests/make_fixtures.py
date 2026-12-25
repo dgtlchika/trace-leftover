@@ -514,6 +514,7 @@ DUMMIES: dict[str, str] = {
     "spotdl_client_secret": "Ss" * 16,
     "megatools_password": "Mm" * 12,
     "bundler_password": "Bb" * 12,
+    "k6_token": "Kk" * 24,
     "zrok_token": "Zz" * 18,
     "gotify_token": "Gg" * 20,
     "ntfy_token": "tk_" + "Tt" * 20,
@@ -7817,6 +7818,26 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "[Login]\n"
         "Username = user@example.com\n"
         "Password = " + DUMMIES["megatools_password"] + "\n",
+        encoding="utf-8")
+
+    # --- Grafana k6 (k6): ~/.config/k6/config.json
+    # Per the official Grafana k6 documentation, the
+    # default config file config.json holds the Grafana
+    # Cloud API token (collectors.cloud.token) in
+    # plaintext JSON after `k6 cloud login`. The
+    # ("config.json", "generic_assignment") EXPECTED
+    # pair already exists from other targets, so no new
+    # pair is added with this target (regctl / spotdl
+    # precedent).
+    (root / ".config" / "k6").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "k6" / "config.json").write_text(
+        "{\n"
+        '  "collectors": {\n'
+        '    "cloud": {\n'
+        '      "token": "' + DUMMIES["k6_token"] + '"\n'
+        "    }\n"
+        "  }\n"
+        "}\n",
         encoding="utf-8")
 
     # --- Bundler (bundler): ~/.bundle/config

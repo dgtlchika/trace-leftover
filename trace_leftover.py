@@ -17449,6 +17449,53 @@ def iter_megatools_targets(home: Path):
             yield candidate
 
 
+def iter_k6_targets(home: Path):
+    """Yield the Grafana k6 configuration files.
+
+    Per the official Grafana k6 documentation
+    (grafana.com/docs/k6, "Options reference", Config
+    section, verified 2026-12-25), the default config
+    file is config.json in the k6/ directory inside the
+    OS configuration directory: ~/.config/k6/config.json
+    on Unix, ~/Library/Application Support/k6/
+    config.json on macOS and %AppData%/k6/config.json on
+    Windows, and the docs note says to specify the
+    cloud token inside the config file to
+    authenticate; `k6 cloud login` saves the Grafana
+    Cloud API token there (the collectors.cloud.token
+    field), so the token sits in plaintext JSON. The
+    older documented locations are scanned too: the
+    pre-v2 options reference put the file under
+    loadimpact/k6 in the same OS directories, and the
+    pre-1.0 location was loadimpact/config.json in the
+    OS configuration directory (the v2 release notes
+    tell users to move a file left at that old path, so
+    it can still hold a token on disk). No existing
+    target reached those paths (verified by grepping
+    for "k6" and "loadimpact"). A pre-implementation
+    probe confirmed the existing generic_assignment
+    pattern fires with count=1 on a config.json holding
+    one dummy token value and does not fire on a config
+    holding only non-secret settings or an empty token.
+    A --config location outside the documented
+    defaults is not derivable from the home directory,
+    so only the documented defaults are scanned.
+    """
+    for candidate in (
+        home / ".config" / "k6" / "config.json",
+        home / "Library" / "Application Support" / "k6" / "config.json",
+        home / "AppData" / "Roaming" / "k6" / "config.json",
+        home / ".config" / "loadimpact" / "k6" / "config.json",
+        home / "Library" / "Application Support" / "loadimpact" / "k6" / "config.json",
+        home / "AppData" / "Roaming" / "loadimpact" / "k6" / "config.json",
+        home / ".config" / "loadimpact" / "config.json",
+        home / "Library" / "Application Support" / "loadimpact" / "config.json",
+        home / "AppData" / "Roaming" / "loadimpact" / "config.json",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_bundler_targets(home: Path):
     """Yield Bundler's global configuration file.
 
@@ -25670,6 +25717,12 @@ def run(
             targets.extend(megatools_files)
         else:
             print("note: megatools config not found, skipped", file=sys.stderr)
+    if only in (None, "k6"):
+        k6_files = list(iter_k6_targets(home))
+        if k6_files:
+            targets.extend(k6_files)
+        else:
+            print("note: k6 config not found, skipped", file=sys.stderr)
     if only in (None, "bundler"):
         bundler_files = list(iter_bundler_targets(home))
         if bundler_files:
@@ -27363,6 +27416,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("megatools")
     only_argument.choices.append("spotdl")
     only_argument.choices.append("bundler")
+    only_argument.choices.append("k6")
     only_argument.choices.append("duplicati")
     only_argument.choices.append("rustic")
     only_argument.choices.append("autorestic")
