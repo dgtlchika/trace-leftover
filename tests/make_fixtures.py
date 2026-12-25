@@ -526,6 +526,7 @@ DUMMIES: dict[str, str] = {
     "serverless_access_key": "Sa" * 24,
     "serverless_license_key": "Sl" * 24,
     "ionic_user_token": "Iu" * 24,
+    "koyeb_token": "Ky" * 32,
     "ionic_telemetry_token": "It" * 24,
     "spacectl_access_token": "Sa" * 30,
     "zrok_token": "Zz" * 18,
@@ -7938,6 +7939,22 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         '}\n',
         encoding="utf-8")
 
+    # --- Koyeb CLI (koyeb): ~/.koyeb.yaml
+    # Per the official Koyeb CLI README, `koyeb
+    # login` creates a new configuration file in
+    # ~/.koyeb.yaml and prompts for the personal
+    # access token, which the CLI's login source
+    # stores under the `token` key (the token is
+    # validated to be exactly 64 characters long).
+    # The dummy token fires the existing
+    # generic_assignment pattern; the
+    # (".koyeb.yaml", "generic_assignment")
+    # EXPECTED pair is new with this target because
+    # no other target yields that file name.
+    (root / ".koyeb.yaml").write_text(
+        'token: ' + DUMMIES["koyeb_token"] + '\n',
+        encoding="utf-8")
+
     # --- Daytona (daytona): ~/.config/daytona/config.json
     # Per the official Daytona documentation, the
     # CLI profile (API URL plus an API key or a JWT
@@ -11421,6 +11438,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("clever-tools.json", "generic_assignment"),
     (".serverlessrc", "serverless_rc_key"),
     ("config.json", "ionic_user_token"),
+    (".koyeb.yaml", "generic_assignment"),
     ("profiles.yaml", "generic_assignment"),
     ("profiles.yaml", "aws_access_key_id"),
     ("profiles.yaml", "resticprofile_azure_account_key"),

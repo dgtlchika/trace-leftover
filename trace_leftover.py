@@ -17709,6 +17709,44 @@ def iter_ionic_targets(home: Path):
             yield path
 
 
+def iter_koyeb_targets(home: Path):
+    """Yield the Koyeb CLI config file.
+
+    Per the official Koyeb CLI README
+    (github.com/koyeb/koyeb-cli, "Getting started /
+    Initial configuration", verified 2026-12-25),
+    you generate an API token and run `koyeb login`
+    to create a new configuration file in
+    ~/.koyeb.yaml, entering your personal access
+    token at the prompt, and the global --config
+    flag defaults to $HOME/.koyeb.yaml. The CLI's
+    own login source (pkg/koyeb/login.go in the
+    same repository) validates that the token is
+    exactly 64 characters long, stores it under
+    the `token` key, and writes the YAML config
+    file to ~/.koyeb.yaml. A leftover
+    ~/.koyeb.yaml is therefore a plaintext
+    personal access token file on disk. No
+    existing target reached that location
+    (verified by grepping for "koyeb"). A
+    pre-implementation probe confirmed the
+    existing generic_assignment pattern fires with
+    count=1 on a realistic config holding one
+    dummy 64-character token behind the `token`
+    key, while a config holding only an
+    organization line fires nothing. Only the
+    documented default location is scanned; the
+    --token flag leaves no file, and a
+    $KOYEB_CONFIG location outside the default is
+    not derivable from the home directory.
+    """
+    for path in (
+        home / ".koyeb.yaml",
+    ):
+        if path.is_file() and not path.is_symlink():
+            yield path
+
+
 def iter_daytona_targets(home: Path):
     """Yield the Daytona CLI config files under the home directory.
 
@@ -26160,6 +26198,12 @@ def run(
             targets.extend(ionic_files)
         else:
             print("note: ionic config not found, skipped", file=sys.stderr)
+    if only in (None, "koyeb"):
+        koyeb_files = list(iter_koyeb_targets(home))
+        if koyeb_files:
+            targets.extend(koyeb_files)
+        else:
+            print("note: koyeb config not found, skipped", file=sys.stderr)
     if only in (None, "daytona"):
         daytona_files = list(iter_daytona_targets(home))
         if daytona_files:
@@ -27893,6 +27937,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("clevercloud")
     only_argument.choices.append("serverless")
     only_argument.choices.append("ionic")
+    only_argument.choices.append("koyeb")
     only_argument.choices.append("duplicati")
     only_argument.choices.append("rustic")
     only_argument.choices.append("autorestic")

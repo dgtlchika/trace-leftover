@@ -7206,6 +7206,43 @@ def test_ionic() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_koyeb() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfg = home / ".koyeb.yaml"
+        cfg.write_text(
+            'token: ' + DUMMIES["koyeb_token"] + '\n',
+            encoding="utf-8")
+        result = run_cli(home, "--only", "koyeb", "--json")
+        if result.returncode not in (0, 1):
+            check("--only koyeb accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("koyeb detects the personal access token",
+              result.returncode == 1 and len(ga) == 1 and ga[0]["count"] == 1
+              and all(Path(f["path"]).name == ".koyeb.yaml" for f in findings))
+        check("koyeb credentials are masked",
+              DUMMIES["koyeb_token"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        cfg.rename(home / ".koyeb.yaml.broken")
+        broken = run_cli(home, "--only", "koyeb", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking koyeb paths removes the expected pairs",
+              (before - after) == {(".koyeb.yaml", "generic_assignment")})
+        check("breaking koyeb paths makes --only koyeb empty",
+              broken.returncode == 0 and not after)
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        (home / ".koyeb.yaml").write_text(
+            'organization: myorg\n',
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "koyeb", "--json")
+        check("koyeb config without credentials does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_daytona() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -12378,6 +12415,7 @@ def main() -> int:
     test_clevercloud()
     test_serverless()
     test_ionic()
+    test_koyeb()
     test_daytona()
     test_runpod()
     test_spacectl()
