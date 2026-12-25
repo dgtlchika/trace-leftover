@@ -7206,6 +7206,63 @@ def test_ionic() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_acquia() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".acquia"
+        cfgdir.mkdir(parents=True)
+        cfg = cfgdir / "cloud_api.conf"
+        cfg.write_text(
+            '{\n'
+            '  "acli_key": "' + DUMMIES["acquia_key"] + '",\n'
+            '  "acli_secret": "' + DUMMIES["acquia_secret"] + '"\n'
+            '}\n',
+            encoding="utf-8")
+        result = run_cli(home, "--only", "acquia", "--json")
+        if result.returncode not in (0, 1):
+            check("--only acquia accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("acquia detects the API secret",
+              result.returncode == 1 and len(ga) == 1 and ga[0]["count"] == 1
+              and all(Path(f["path"]).name == "cloud_api.conf" for f in findings))
+        check("acquia credentials are masked",
+              DUMMIES["acquia_key"] not in result.stdout
+              and DUMMIES["acquia_secret"] not in result.stdout)
+        cfg.rename(cfgdir / "cloud_api.conf.broken")
+        broken = run_cli(home, "--only", "acquia", "--json")
+        check("breaking the acquia path makes --only acquia empty",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".config" / "acquia"
+        cfgdir.mkdir(parents=True)
+        (cfgdir / "cloud_api.conf").write_text(
+            '{\n'
+            '  "acli_key": "' + DUMMIES["acquia_key"] + '",\n'
+            '  "acli_secret": "' + DUMMIES["acquia_secret"] + '"\n'
+            '}\n',
+            encoding="utf-8")
+        xdg = run_cli(home, "--only", "acquia", "--json")
+        ga = [f for f in json.loads(xdg.stdout)["findings"]
+              if f["pattern"] == "generic_assignment"]
+        check("acquia scans the XDG config location",
+              xdg.returncode == 1 and len(ga) == 1 and ga[0]["count"] == 1)
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".acquia"
+        cfgdir.mkdir(parents=True)
+        (cfgdir / "cloud_api.conf").write_text(
+            '{\n  "label": "work"\n}\n',
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "acquia", "--json")
+        check("acquia file without credentials does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_mkcert() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -12645,6 +12702,7 @@ def main() -> int:
     test_clevercloud()
     test_serverless()
     test_ionic()
+    test_acquia()
     test_mkcert()
     test_insomnia()
     test_qovery()

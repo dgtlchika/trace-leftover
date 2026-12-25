@@ -17709,6 +17709,43 @@ def iter_ionic_targets(home: Path):
             yield path
 
 
+def iter_acquia_targets(home: Path):
+    """Yield the Acquia CLI (acli) credentials file.
+
+    Per the official Acquia CLI documentation
+    (Acquia Dev Portal, verified 2026-12-25) and
+    the Acquia CLI README, `acli auth:login`
+    stores credentials in cloud_api.conf inside
+    the CLI config directory: ~/.acquia/ when
+    that directory exists, otherwise
+    $XDG_CONFIG_HOME/acquia/ or
+    ~/.config/acquia/. The stored API key is
+    read from the file's `acli_key` field and
+    the file also holds the API secret
+    (`acli_secret`), so a leftover cloud_api.conf
+    is a plaintext API key / secret file on
+    disk. No existing target reached those
+    locations (verified by grepping for
+    "acquia" / "cloud_api.conf"). A
+    pre-implementation probe confirmed the
+    existing generic_assignment pattern fires
+    with count=1 on a realistic cloud_api.conf
+    holding one dummy secret under `acli_secret`,
+    and that a file holding only a label fires
+    nothing. Only the two documented default
+    locations are scanned; a config directory
+    relocated via ACLI_HOME and the ACLI_KEY /
+    ACLI_SECRET environment variables are out
+    of scope.
+    """
+    for path in (
+        home / ".acquia" / "cloud_api.conf",
+        home / ".config" / "acquia" / "cloud_api.conf",
+    ):
+        if path.is_file() and not path.is_symlink():
+            yield path
+
+
 def iter_mkcert_targets(home: Path):
     """Yield the mkcert local root CA private key file.
 
@@ -26361,6 +26398,12 @@ def run(
             targets.extend(ionic_files)
         else:
             print("note: ionic config not found, skipped", file=sys.stderr)
+    if only in (None, "acquia"):
+        acquia_files = list(iter_acquia_targets(home))
+        if acquia_files:
+            targets.extend(acquia_files)
+        else:
+            print("note: acquia credentials not found, skipped", file=sys.stderr)
     if only in (None, "mkcert"):
         mkcert_files = list(iter_mkcert_targets(home))
         if mkcert_files:
@@ -28129,6 +28172,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("qovery")
     only_argument.choices.append("insomnia")
     only_argument.choices.append("mkcert")
+    only_argument.choices.append("acquia")
     only_argument.choices.append("duplicati")
     only_argument.choices.append("rustic")
     only_argument.choices.append("autorestic")

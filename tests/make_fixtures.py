@@ -533,6 +533,8 @@ DUMMIES: dict[str, str] = {
     "insomnia_env_api_key": "Ie" * 32,
     "insomnia_request_token": "Ir" * 32,
     "mkcert_ca_key_body": "Mk" * 32,
+    "acquia_key": "Aq" * 32,
+    "acquia_secret": "As" * 32,
     "ionic_telemetry_token": "It" * 24,
     "spacectl_access_token": "Sa" * 30,
     "zrok_token": "Zz" * 18,
@@ -7945,6 +7947,26 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         '}\n',
         encoding="utf-8")
 
+    # --- Acquia CLI (acquia): ~/.acquia/cloud_api.conf
+    # Per the official Acquia CLI documentation,
+    # `acli auth:login` stores the API key and
+    # secret in cloud_api.conf in the CLI config
+    # directory (~/.acquia, or ~/.config/acquia).
+    # The dummy secret fires the existing
+    # generic_assignment pattern; the
+    # ("cloud_api.conf", "generic_assignment")
+    # EXPECTED pair is new with this target
+    # because no other target yields that file
+    # name.
+    acquia_dir = root / ".acquia"
+    acquia_dir.mkdir(parents=True, exist_ok=True)
+    (acquia_dir / "cloud_api.conf").write_text(
+        '{\n'
+        '  "acli_key": "' + DUMMIES["acquia_key"] + '",\n'
+        '  "acli_secret": "' + DUMMIES["acquia_secret"] + '"\n'
+        '}\n',
+        encoding="utf-8")
+
     # --- mkcert (mkcert): ~/.local/share/mkcert/rootCA-key.pem
     # mkcert stores its local root CA in the CAROOT
     # directory; rootCA-key.pem is the CA private
@@ -11541,6 +11563,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("insomnia.Environment.db", "generic_assignment"),
     ("insomnia.Request.db", "generic_assignment"),
     ("rootCA-key.pem", "private_key_block"),
+    ("cloud_api.conf", "generic_assignment"),
     ("profiles.yaml", "generic_assignment"),
     ("profiles.yaml", "aws_access_key_id"),
     ("profiles.yaml", "resticprofile_azure_account_key"),
