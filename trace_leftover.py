@@ -17709,6 +17709,49 @@ def iter_ionic_targets(home: Path):
             yield path
 
 
+def iter_mkcert_targets(home: Path):
+    """Yield the mkcert local root CA private key file.
+
+    mkcert (FiloSottile/mkcert) creates a local root
+    CA and stores its certificate and private key in
+    the CAROOT directory: Linux ~/.local/share/mkcert
+    (or $XDG_DATA_HOME/mkcert), macOS ~/Library/
+    Application Support/mkcert, Windows
+    %LOCALAPPDATA%/mkcert (home-relative
+    ~/AppData/Local/mkcert; ~/AppData/Roaming/mkcert
+    is scanned as well). The certificate is
+    rootCA.pem and the key is rootCA-key.pem, an
+    unencrypted PKCS#8 PEM file ("PRIVATE KEY"
+    block) written with mode 0400; whoever holds
+    that key can mint certificates trusted by every
+    store the CA was installed into, so a leftover
+    copy is a high-value credential on disk. Only
+    the key file is yielded; the companion
+    certificate is public material and is not a
+    finding on its own. No existing target reached
+    those locations (verified by grepping for
+    "mkcert" / "rootCA"). A pre-implementation
+    probe confirmed the existing private_key_block
+    pattern fires with count=1 on a dummy
+    rootCA-key.pem (an openssl-generated PKCS#8
+    PEM) and does not fire on a rootCA.pem
+    certificate block. Only the default
+    per-platform locations are scanned; the
+    CAROOT environment variable (and XDG_DATA_HOME
+    on Linux) can relocate the CA directory and is
+    out of scope.
+    """
+    for base in (
+        home / ".local" / "share" / "mkcert",
+        home / "Library" / "Application Support" / "mkcert",
+        home / "AppData" / "Roaming" / "mkcert",
+        home / "AppData" / "Local" / "mkcert",
+    ):
+        path = base / "rootCA-key.pem"
+        if path.is_file() and not path.is_symlink():
+            yield path
+
+
 def iter_insomnia_targets(home: Path):
     """Yield the Insomnia NeDB environment / request files.
 
@@ -26318,6 +26361,12 @@ def run(
             targets.extend(ionic_files)
         else:
             print("note: ionic config not found, skipped", file=sys.stderr)
+    if only in (None, "mkcert"):
+        mkcert_files = list(iter_mkcert_targets(home))
+        if mkcert_files:
+            targets.extend(mkcert_files)
+        else:
+            print("note: mkcert root CA key not found, skipped", file=sys.stderr)
     if only in (None, "insomnia"):
         insomnia_files = list(iter_insomnia_targets(home))
         if insomnia_files:
@@ -28079,6 +28128,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("northflank")
     only_argument.choices.append("qovery")
     only_argument.choices.append("insomnia")
+    only_argument.choices.append("mkcert")
     only_argument.choices.append("duplicati")
     only_argument.choices.append("rustic")
     only_argument.choices.append("autorestic")

@@ -532,6 +532,7 @@ DUMMIES: dict[str, str] = {
     "qovery_refresh_token": "Qr" * 32,
     "insomnia_env_api_key": "Ie" * 32,
     "insomnia_request_token": "Ir" * 32,
+    "mkcert_ca_key_body": "Mk" * 32,
     "ionic_telemetry_token": "It" * 24,
     "spacectl_access_token": "Sa" * 30,
     "zrok_token": "Zz" * 18,
@@ -7944,6 +7945,27 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         '}\n',
         encoding="utf-8")
 
+    # --- mkcert (mkcert): ~/.local/share/mkcert/rootCA-key.pem
+    # mkcert stores its local root CA in the CAROOT
+    # directory; rootCA-key.pem is the CA private
+    # key, an unencrypted PKCS#8 PEM file. The
+    # dummy key body fires the existing
+    # private_key_block pattern; the
+    # ("rootCA-key.pem", "private_key_block")
+    # EXPECTED pair is new with this target
+    # because no other target yields that file
+    # name. The companion rootCA.pem certificate
+    # is public material and is not planted: the
+    # dedicated test pins that a certificate-only
+    # directory does not fire.
+    mkcert_dir = root / ".local" / "share" / "mkcert"
+    mkcert_dir.mkdir(parents=True, exist_ok=True)
+    (mkcert_dir / "rootCA-key.pem").write_text(
+        "-----BEGIN PRIVATE KEY-----\n"
+        + DUMMIES["mkcert_ca_key_body"] + "\n"
+        "-----END PRIVATE KEY-----\n",
+        encoding="utf-8")
+
     # --- Insomnia (insomnia): ~/.config/Insomnia/insomnia.*.db
     # Insomnia stores workspaces, requests and
     # environments in NeDB database files (one
@@ -11518,6 +11540,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("context.json", "generic_assignment"),
     ("insomnia.Environment.db", "generic_assignment"),
     ("insomnia.Request.db", "generic_assignment"),
+    ("rootCA-key.pem", "private_key_block"),
     ("profiles.yaml", "generic_assignment"),
     ("profiles.yaml", "aws_access_key_id"),
     ("profiles.yaml", "resticprofile_azure_account_key"),

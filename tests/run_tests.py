@@ -7206,6 +7206,76 @@ def test_ionic() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_mkcert() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cadir = home / ".local" / "share" / "mkcert"
+        cadir.mkdir(parents=True)
+        key = cadir / "rootCA-key.pem"
+        key.write_text(
+            "-----BEGIN PRIVATE KEY-----\n"
+            + DUMMIES["mkcert_ca_key_body"] + "\n"
+            "-----END PRIVATE KEY-----\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "mkcert", "--json")
+        if result.returncode not in (0, 1):
+            check("--only mkcert accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        pk = [f for f in findings if f["pattern"] == "private_key_block"]
+        check("mkcert detects the root CA private key",
+              result.returncode == 1 and len(pk) == 1 and pk[0]["count"] == 1
+              and all(Path(f["path"]).name == "rootCA-key.pem" for f in findings))
+        check("mkcert key material is masked",
+              DUMMIES["mkcert_ca_key_body"] not in result.stdout)
+        key.rename(cadir / "rootCA-key.pem.broken")
+        broken = run_cli(home, "--only", "mkcert", "--json")
+        check("breaking the mkcert path makes --only mkcert empty",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cadir = home / "AppData" / "Roaming" / "mkcert"
+        cadir.mkdir(parents=True)
+        (cadir / "rootCA-key.pem").write_text(
+            "-----BEGIN PRIVATE KEY-----\n"
+            + DUMMIES["mkcert_ca_key_body"] + "\n"
+            "-----END PRIVATE KEY-----\n",
+            encoding="utf-8")
+        win = run_cli(home, "--only", "mkcert", "--json")
+        pk = [f for f in json.loads(win.stdout)["findings"]
+              if f["pattern"] == "private_key_block"]
+        check("mkcert scans the Windows AppData Roaming location",
+              win.returncode == 1 and len(pk) == 1 and pk[0]["count"] == 1)
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cadir = home / "AppData" / "Local" / "mkcert"
+        cadir.mkdir(parents=True)
+        (cadir / "rootCA-key.pem").write_text(
+            "-----BEGIN PRIVATE KEY-----\n"
+            + DUMMIES["mkcert_ca_key_body"] + "\n"
+            "-----END PRIVATE KEY-----\n",
+            encoding="utf-8")
+        winlocal = run_cli(home, "--only", "mkcert", "--json")
+        pk = [f for f in json.loads(winlocal.stdout)["findings"]
+              if f["pattern"] == "private_key_block"]
+        check("mkcert scans the Windows LocalAppData location",
+              winlocal.returncode == 1 and len(pk) == 1 and pk[0]["count"] == 1)
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cadir = home / ".local" / "share" / "mkcert"
+        cadir.mkdir(parents=True)
+        (cadir / "rootCA.pem").write_text(
+            "-----BEGIN CERTIFICATE-----\n"
+            + "Ce" * 32 + "\n"
+            "-----END CERTIFICATE-----\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "mkcert", "--json")
+        check("mkcert certificate without the key does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_insomnia() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -12575,6 +12645,7 @@ def main() -> int:
     test_clevercloud()
     test_serverless()
     test_ionic()
+    test_mkcert()
     test_insomnia()
     test_qovery()
     test_northflank()
