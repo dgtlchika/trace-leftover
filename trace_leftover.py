@@ -5792,6 +5792,28 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # The Coder CLI's file-based session store
+        # (used when the OS keyring is unavailable,
+        # --global-config is set, or --use-keyring=false)
+        # writes the session token raw -- the whole
+        # file is the token, with no key name -- into
+        # the "session" file of the coderv2 config
+        # directory (coder/coder cli/config/file.go
+        # Root.Session() and cli/sessionstore's File
+        # backend). No existing pattern fires on a
+        # bare token (probe-verified), so this pattern
+        # matches a whole single-line token and
+        # scan_bytes gates it to exactly the three
+        # per-platform coderv2 session paths
+        # (precedents: xurl_bearer_token,
+        # toot_access_token).
+        "coder_session_token",
+        re.compile(
+            rb"(?m)^([A-Za-z0-9._\-]{20,})[ \t]*\r?$"
+        ),
+        1,
+    ),
+    (
         "toot_access_token",
         re.compile(
             rb'(?:^|[{,])[ \t\r\n]*"access_token"[ \t\r\n]*:'
@@ -7334,6 +7356,11 @@ def scan_bytes(
             continue
         if name == "xurl_bearer_token" and path not in (".xurl/auth.yml", ".xurl"):
             continue
+        if name == "coder_session_token" and path not in (
+                ".config/coderv2/session",
+                "Library/Application Support/coderv2/session",
+                "AppData/Roaming/coderv2/session"):
+            continue
         if name == "storj_access_grant" and path not in (".config/storj/uplink/access.json", ".local/share/storj/uplink/config.yaml", "Library/Application Support/Storj/Uplink/access.json", "Library/Application Support/Storj/Uplink/config.yaml", "AppData/Roaming/Storj/Uplink/access.json", "AppData/Roaming/Storj/Uplink/config.yaml"):
             continue
         if name == "legendary_token" and path != ".config/legendary/user.json":
@@ -8122,6 +8149,53 @@ def iter_teleport_targets(home: Path):
     vnet_key = tsh_dir / "id_vnet"
     if vnet_key.is_file() and not vnet_key.is_symlink():
         yield vnet_key
+
+
+def iter_coder_targets(home: Path):
+    """Yield the Coder CLI file-based session token file.
+
+    Per the official Coder CLI documentation
+    (coder.com/docs CLI reference, verified
+    2026-12-25), the global config directory
+    defaults to ~/.config/coderv2 and session
+    tokens are kept in the OS keyring by default;
+    the official coder/coder source (cli/config/
+    file.go and cli/sessionstore/sessionstore.go,
+    verified 2026-12-25 via gh api) shows the
+    file-based backend -- used when the keyring is
+    not supported, when --global-config is set, or
+    when --use-keyring=false forces it -- writes
+    the session token raw into the file "session"
+    inside that config directory (Root.Session()),
+    whose per-platform defaults are
+    ~/.config/coderv2 (Linux),
+    ~/Library/Application Support/coderv2 (macOS)
+    and ~/AppData/Roaming/coderv2 (Windows, the
+    kirsle/configdir LocalConfig layout), so a
+    leftover session file is a plaintext session
+    token file on disk. No existing target reached
+    that location (verified by grepping for
+    "coderv2": no iterator reached it). A
+    pre-implementation probe confirmed no existing
+    pattern fires on a raw token-only file, so
+    this target adds the dedicated
+    coder_session_token pattern, gated in
+    scan_bytes to exactly the three session paths.
+    Only the default per-platform locations are
+    scanned; the keyring form leaves no file, and
+    a directory relocated via $CODER_CONFIG_DIR /
+    --global-config is out of scope. No local
+    Coder config existed on kohaku-01 (no
+    ~/.config/coderv2), so the fixture layout is
+    source- and documentation-based.
+    """
+    for candidate in (
+        home / ".config" / "coderv2" / "session",
+        home / "Library" / "Application Support" / "coderv2" / "session",
+        home / "AppData" / "Roaming" / "coderv2" / "session",
+    ):
+        if candidate.is_file() and not candidate.is_symlink():
+            yield candidate
 
 
 def iter_xurl_targets(home: Path):
@@ -24504,6 +24578,12 @@ def run(
             targets.extend(teleport_files)
         else:
             print("note: ~/.tsh key files not found, skipped", file=sys.stderr)
+    if only in (None, "coder"):
+        coder_files = list(iter_coder_targets(home))
+        if coder_files:
+            targets.extend(coder_files)
+        else:
+            print("note: ~/.config/coderv2 session file not found, skipped", file=sys.stderr)
     if only in (None, "xurl"):
         xurl_files = list(iter_xurl_targets(home))
         if xurl_files:
@@ -28328,7 +28408,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     only_argument = parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "cloudmonkey", "doctl", "tugboat", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "ionosctl", "stackit", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pnpm", "yarn", "hexpm", "leiningen", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "ivy-credentials", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "spin", "regctl", "talos", "ansible", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "aerc", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "yafc", "weex", "w3m", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr", "readarr", "mylar3", "whisparr", "lazylibrarian", "headphones", "sickchill", "couchpotato", "medusa", "plex", "navidrome", "nzbhydra", "autobrr", "notifiarr", "glances", "komga", "listenarr", "jellyseerr", "kavita", "overseerr", "gallerydl", "authinfo", "newsboat", "himalaya", "signal", "borgmatic", "bitcoin", "akamai", "replicate", "teleport", "xurl"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "cloudmonkey", "doctl", "tugboat", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "ionosctl", "stackit", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pnpm", "yarn", "hexpm", "leiningen", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "ivy-credentials", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "spin", "regctl", "talos", "ansible", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "aerc", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "yafc", "weex", "w3m", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr", "readarr", "mylar3", "whisparr", "lazylibrarian", "headphones", "sickchill", "couchpotato", "medusa", "plex", "navidrome", "nzbhydra", "autobrr", "notifiarr", "glances", "komga", "listenarr", "jellyseerr", "kavita", "overseerr", "gallerydl", "authinfo", "newsboat", "himalaya", "signal", "borgmatic", "bitcoin", "akamai", "replicate", "teleport", "xurl", "coder"],
         default=None,
         help="Scan only one agent's records.",
     )

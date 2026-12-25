@@ -592,6 +592,7 @@ DUMMIES: dict[str, str] = {
     "xurl_client_secret": "Xs" * 32,
     "xurl_access_token": "Xa" * 24,
     "xurl_bearer_token": "AAAA" + "Xb" * 28,
+    "coder_session_token": "Cs" * 16,
     "resend_api_key": "re_" + "E" * 32,
     "linear_api_key": "lin_api_" + "F" * 40,
     "notion_integration_token": "ntn_" + "1234567890" + "_" + "G" * 35,
@@ -8038,6 +8039,23 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "-----END PRIVATE KEY-----\n",
         encoding="utf-8")
 
+    # --- Coder CLI (coder): ~/.config/coderv2/session
+    # Per the official coder/coder source
+    # (cli/config/file.go Root.Session() and
+    # cli/sessionstore's File backend), the
+    # file-based session store writes the session
+    # token raw into the "session" file of the
+    # coderv2 config directory. The dummy token
+    # fires the new coder_session_token pattern;
+    # the ("session", "coder_session_token")
+    # EXPECTED pair is new with this target
+    # because no other target yields that pattern.
+    coder_dir = root / ".config" / "coderv2"
+    coder_dir.mkdir(parents=True, exist_ok=True)
+    (coder_dir / "session").write_text(
+        DUMMIES["coder_session_token"] + "\n",
+        encoding="utf-8")
+
     # --- xurl CLI (xurl): ~/.xurl/auth.yml
     # Per the official xurl README ("Token
     # Storage"), ~/.xurl/auth.yml stores each
@@ -11696,6 +11714,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("alice", "private_key_block"),
     ("alice.key", "private_key_block"),
     ("auth.yml", "xurl_bearer_token"),
+    ("session", "coder_session_token"),
     ("profiles.yaml", "generic_assignment"),
     ("profiles.yaml", "aws_access_key_id"),
     ("profiles.yaml", "resticprofile_azure_account_key"),

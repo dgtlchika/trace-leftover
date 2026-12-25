@@ -7423,6 +7423,41 @@ def test_teleport() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_coder() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        coder_dir = home / ".config" / "coderv2"
+        coder_dir.mkdir(parents=True)
+        session = coder_dir / "session"
+        session.write_text(DUMMIES["coder_session_token"] + "\n",
+                           encoding="utf-8")
+        result = run_cli(home, "--only", "coder", "--json")
+        if result.returncode not in (0, 1):
+            check("--only coder accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        ct = [f for f in findings if f["pattern"] == "coder_session_token"]
+        check("coder detects the session token",
+              result.returncode == 1 and len(ct) == 1 and ct[0]["count"] == 1
+              and all(Path(f["path"]).name == "session" for f in findings))
+        check("coder session token is masked",
+              DUMMIES["coder_session_token"] not in result.stdout)
+        session.rename(coder_dir / "session.broken")
+        broken = run_cli(home, "--only", "coder", "--json")
+        check("breaking the coder session path makes --only coder empty",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        coder_dir = home / ".config" / "coderv2"
+        coder_dir.mkdir(parents=True)
+        (coder_dir / "session").write_text("short\n", encoding="utf-8")
+        clean = run_cli(home, "--only", "coder", "--json")
+        check("coder file without a token does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_xurl() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -12984,6 +13019,7 @@ def main() -> int:
     test_replicate()
     test_teleport()
     test_xurl()
+    test_coder()
     test_storj()
     test_acquia()
     test_mkcert()
