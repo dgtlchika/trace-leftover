@@ -7601,6 +7601,45 @@ def test_madonctl() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_zulip() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        config_file = home / ".zuliprc"
+        config_file.write_text(
+            "[api]\n"
+            "email = user@example.com\n"
+            "key=" + DUMMIES["zuliprc_api_key"] + "\n"
+            "site = https://example.zulipchat.com\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "zulip", "--json")
+        if result.returncode not in (0, 1):
+            check("--only zulip accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        zk = [f for f in findings if f["pattern"] == "zuliprc_api_key"]
+        check("zulip detects the stored api key",
+              result.returncode == 1 and len(zk) == 1 and zk[0]["count"] == 1
+              and all(Path(f["path"]).name == ".zuliprc" for f in findings))
+        check("zulip api key is masked",
+              DUMMIES["zuliprc_api_key"] not in result.stdout)
+        config_file.rename(home / ".zuliprc.broken")
+        broken = run_cli(home, "--only", "zulip", "--json")
+        check("breaking the zuliprc path makes --only zulip empty",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        (home / ".zuliprc").write_text(
+            "[api]\n"
+            "email = user@example.com\n"
+            "site = https://example.zulipchat.com\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "zulip", "--json")
+        check("zuliprc file without a secret does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_bugwarrior() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -13335,6 +13374,7 @@ def main() -> int:
     test_mmctl()
     test_madonctl()
     test_bugwarrior()
+    test_zulip()
     test_terminus()
     test_storj()
     test_acquia()

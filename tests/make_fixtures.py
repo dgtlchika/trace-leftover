@@ -600,6 +600,7 @@ DUMMIES: dict[str, str] = {
     "mmctl_auth_token": "mc34tl56" + "qr78st90" + "uv12wx34" + "yz",
     "madonctl_access_token": "Md" * 22,
     "bugwarrior_github_token": "Bw" * 20,
+    "zuliprc_api_key": "Zu" * 16,
     "resend_api_key": "re_" + "E" * 32,
     "linear_api_key": "lin_api_" + "F" * 40,
     "notion_integration_token": "ntn_" + "1234567890" + "_" + "G" * 35,
@@ -8173,6 +8174,24 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "  github.username = user\n",
         encoding="utf-8")
 
+    # --- Zulip (zulip):
+    # ~/.zuliprc
+    # Per the official Zulip Python API bindings
+    # documentation (zulip package readme), the
+    # bindings automatically read the API key from
+    # ~/.zuliprc, whose [api] section holds the key
+    # in plaintext on a `key=` line. The dummy key
+    # fires the dedicated zuliprc_api_key pattern;
+    # the (".zuliprc", "zuliprc_api_key") EXPECTED
+    # pair is new with this target because no other
+    # target yields a file named ".zuliprc".
+    (root / ".zuliprc").write_text(
+        "[api]\n"
+        "email = user@example.com\n"
+        "key=" + DUMMIES["zuliprc_api_key"] + "\n"
+        "site = https://example.zulipchat.com\n",
+        encoding="utf-8")
+
     # --- Depot CLI (depot):
     # ~/.config/depot/depot.yaml
     # Per Depot's official documentation, the CLI
@@ -11926,6 +11945,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".trussrc", "generic_assignment"),
     ("madonctl.yaml", "generic_assignment"),
     ("bugwarriorrc", "generic_assignment"),
+    (".zuliprc", "zuliprc_api_key"),
     ("config", "sanity_auth_token"),
     ("config.yaml", "digitalocean_token"),
     (".tugboat", "generic_assignment"),

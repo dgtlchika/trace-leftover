@@ -4254,6 +4254,31 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Zulip API keys have no format prefix of their
+        # own: the Zulip Python API bindings documentation
+        # (zulip package readme, verified 2026-12-26)
+        # states the bindings automatically read the API
+        # key in plaintext from the `key=` line of the
+        # [api] section of ~/.zuliprc, and the official
+        # zulip-terminal documentation shows the same
+        # file (looked for by default in the home
+        # directory, downloadable from the Zulip settings
+        # page, granting all the permissions of the user)
+        # holding a 32-character key on that line. The
+        # bare word `key` is not a secret-bearing name
+        # for generic_assignment (verified by a
+        # pre-implementation probe in which a realistic
+        # zuliprc matched no pattern at all), so this
+        # pattern is anchored on that exact line shape;
+        # the scan_bytes path guard restricts it to
+        # .zuliprc / zuliprc files only.
+        "zuliprc_api_key",
+        re.compile(
+            rb"(?im)^[ \t]*key[ \t]*=[ \t]*([A-Za-z0-9][A-Za-z0-9._\-]{19,})[ \t]*\r?$"
+        ),
+        1,
+    ),
+    (
         # Copernicus CDS API keys have no format prefix of
         # their own: the CDS API setup documentation
         # (Copernicus Atmosphere / Climate Data Store
@@ -7381,6 +7406,8 @@ def scan_bytes(
             continue
         if name == "cdsapi_key" and path != ".cdsapirc":
             continue
+        if name == "zuliprc_api_key" and path not in (".zuliprc", "zuliprc"):
+            continue
         if name == "ecmwfapi_key" and path != ".ecmwfapirc":
             continue
         if name == "twurl_credential" and path != ".twurlrc":
@@ -8311,6 +8338,45 @@ def iter_madonctl_targets(home: Path):
     for config_file in (
         home / ".config" / "madonctl" / "madonctl.yaml",
         home / ".madonctl" / "madonctl.yaml",
+    ):
+        if config_file.is_file() and not config_file.is_symlink():
+            yield config_file
+
+
+def iter_zulip_targets(home: Path):
+    """Yield the Zulip zuliprc config files.
+
+    Per the official Zulip Python API bindings
+    documentation (zulip package readme, verified
+    2026-12-26), the bindings automatically read the
+    API key from ~/.zuliprc, whose [api] section
+    holds the key in plaintext on a `key=` line
+    alongside the account email and the server site;
+    the file can be downloaded pre-filled from the
+    Zulip settings page. The official zulip-terminal
+    documentation states zulip-term looks for a
+    zuliprc file by default in the home directory
+    and that the downloaded file "gives you all the
+    permissions you have as that user". No existing
+    target reached those locations (verified by
+    grepping for "zulip": 0 hits). A
+    pre-implementation probe confirmed no existing
+    pattern fires on a realistic zuliprc holding one
+    dummy 32-character key value -- the bare word
+    `key` is not recognised by generic_assignment --
+    so the dedicated `zuliprc_api_key` pattern
+    (path-guarded to .zuliprc / zuliprc) is added.
+    Only the two default home-directory locations
+    are scanned; a custom --config / -c path, the
+    ZULIP_CONFIG environment variable and per-server
+    files under ~/.zulip.d/ are out of scope. No
+    local zuliprc existed on kohaku-01 (no
+    ~/.zuliprc, no ~/zuliprc), so the fixture layout
+    is documentation-based.
+    """
+    for config_file in (
+        home / ".zuliprc",
+        home / "zuliprc",
     ):
         if config_file.is_file() and not config_file.is_symlink():
             yield config_file
@@ -24892,6 +24958,12 @@ def run(
             targets.extend(madonctl_files)
         else:
             print("note: madonctl config file not found, skipped", file=sys.stderr)
+    if only in (None, "zulip"):
+        zulip_files = list(iter_zulip_targets(home))
+        if zulip_files:
+            targets.extend(zulip_files)
+        else:
+            print("note: zuliprc file not found, skipped", file=sys.stderr)
     if only in (None, "bugwarrior"):
         bugwarrior_files = list(iter_bugwarrior_targets(home))
         if bugwarrior_files:
@@ -28740,7 +28812,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     only_argument = parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "cloudmonkey", "doctl", "tugboat", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "ionosctl", "stackit", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pnpm", "yarn", "hexpm", "leiningen", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "ivy-credentials", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "spin", "regctl", "talos", "ansible", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "aerc", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "yafc", "weex", "w3m", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr", "readarr", "mylar3", "whisparr", "lazylibrarian", "headphones", "sickchill", "couchpotato", "medusa", "plex", "navidrome", "nzbhydra", "autobrr", "notifiarr", "glances", "komga", "listenarr", "jellyseerr", "kavita", "overseerr", "gallerydl", "authinfo", "newsboat", "himalaya", "signal", "borgmatic", "bitcoin", "akamai", "replicate", "teleport", "xurl", "coder", "terminus", "anyscale", "depot", "truss", "mmctl", "madonctl", "bugwarrior"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "cloudmonkey", "doctl", "tugboat", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "ionosctl", "stackit", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pnpm", "yarn", "hexpm", "leiningen", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "ivy-credentials", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "spin", "regctl", "talos", "ansible", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "aerc", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "yafc", "weex", "w3m", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr", "readarr", "mylar3", "whisparr", "lazylibrarian", "headphones", "sickchill", "couchpotato", "medusa", "plex", "navidrome", "nzbhydra", "autobrr", "notifiarr", "glances", "komga", "listenarr", "jellyseerr", "kavita", "overseerr", "gallerydl", "authinfo", "newsboat", "himalaya", "signal", "borgmatic", "bitcoin", "akamai", "replicate", "teleport", "xurl", "coder", "terminus", "anyscale", "depot", "truss", "mmctl", "madonctl", "bugwarrior", "zulip"],
         default=None,
         help="Scan only one agent's records.",
     )
