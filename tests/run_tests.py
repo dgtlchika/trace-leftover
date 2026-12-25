@@ -580,6 +580,53 @@ def test_semgrep() -> None:
               missing.returncode == 0 and not json.loads(missing.stdout)["findings"])
 
 
+def test_matrix_commander() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        config_dir = home / ".config" / "matrix-commander"
+        config_dir.mkdir(parents=True)
+        config_file = config_dir / "credentials.json"
+        config_file.write_text(
+            "{\n"
+            "  \"homeserver\": \"https://matrix.example.org\",\n"
+            "  \"user_id\": \"@dummy:matrix.example.org\",\n"
+            "  \"access_token\": \"" + DUMMIES["matrix_commander_access_token"] + "\",\n"
+            "  \"device_id\": \"DUMMYDEVICE\",\n"
+            "  \"room_id\": \"!dummyroom:matrix.example.org\"\n"
+            "}\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "matrix-commander", "--json")
+        if result.returncode not in (0, 1):
+            check("--only matrix-commander accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("matrix-commander detects the stored access token",
+              result.returncode == 1 and len(ga) == 1 and ga[0]["count"] == 1
+              and all(Path(f["path"]).name == "credentials.json" for f in findings))
+        check("matrix-commander access token is masked",
+              DUMMIES["matrix_commander_access_token"] not in result.stdout)
+        config_file.rename(config_dir / "credentials.json.broken")
+        broken = run_cli(home, "--only", "matrix-commander", "--json")
+        check("breaking the matrix-commander file path makes --only matrix-commander empty",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        config_dir = home / ".config" / "matrix-commander"
+        config_dir.mkdir(parents=True)
+        (config_dir / "credentials.json").write_text(
+            "{\n"
+            "  \"homeserver\": \"https://matrix.example.org\",\n"
+            "  \"user_id\": \"@dummy:matrix.example.org\"\n"
+            "}\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "matrix-commander", "--json")
+        check("matrix-commander file without a token does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_twarc() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -13433,6 +13480,7 @@ def main() -> int:
     test_semaphore()
     test_kubelogin()
     test_twarc()
+    test_matrix_commander()
     test_ecmwfapi()
     test_twurl()
     test_cmus()

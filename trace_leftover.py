@@ -11218,6 +11218,37 @@ def iter_nix_targets(home: Path):
         yield candidate
 
 
+def iter_matrix_commander_targets(home: Path):
+    """Yield the matrix-commander credentials file.
+
+    Per the matrix-commander documentation
+    (8go/matrix-commander README / PyPI page,
+    verified 2026-12-26), the first `--login` run
+    creates a credentials.json file storing the
+    homeserver, user id, access token, device id
+    and room id, and the program looks for it first
+    in the local directory and then in
+    $HOME/.config/matrix-commander/. No hashing,
+    encoding or keyring step is documented, so the
+    Matrix access token sits in plaintext JSON
+    there. No existing target reached this file
+    (verified by grepping for "matrix": 0 hits). A
+    pre-implementation probe confirmed a realistic
+    credentials.json fires the existing
+    generic_assignment pattern with count=1 on the
+    access_token value, and fires nothing when it
+    holds no token, so no dedicated pattern is
+    added. Only the documented
+    ~/.config/matrix-commander/credentials.json
+    location is scanned; a credentials.json kept in
+    an arbitrary working directory and the e2ee
+    store directory are out of scope.
+    """
+    candidate = home / ".config" / "matrix-commander" / "credentials.json"
+    if candidate.is_file() and not candidate.is_symlink():
+        yield candidate
+
+
 def iter_twarc_targets(home: Path):
     """Yield the twarc credentials file in the home root.
 
@@ -26006,6 +26037,12 @@ def run(
             targets.extend(dart_pub_files)
         else:
             print("note: dart pub credentials not found, skipped", file=sys.stderr)
+    if only in (None, "matrix-commander"):
+        mc_files = list(iter_matrix_commander_targets(home))
+        if mc_files:
+            targets.extend(mc_files)
+        else:
+            print("note: matrix-commander credentials file not found, skipped", file=sys.stderr)
     if only in (None, "twarc"):
         twarc_files = list(iter_twarc_targets(home))
         if twarc_files:
@@ -29075,6 +29112,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("semaphore")
     only_argument.choices.append("kubelogin")
     only_argument.choices.append("twarc")
+    only_argument.choices.append("matrix-commander")
     only_argument.choices.append("ecmwfapi")
     only_argument.choices.append("twurl")
     only_argument.choices.append("cmus")

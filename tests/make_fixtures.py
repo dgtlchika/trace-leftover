@@ -52,6 +52,7 @@ DUMMIES: dict[str, str] = {
     "semaphore_token": "Se" * 10,
     "kubelogin_id_token": "eyJ" + "a" * 20 + "." + "eyJ" + "b" * 30 + "." + "c" * 40,
     "kubelogin_refresh_token": "Rt" * 15,
+    "matrix_commander_access_token": "syt_DummyToken1234567890abcdefghij",
     "twarc_consumer_key": "Ck1234567890abcd",
     "twarc_consumer_secret": "Cs1234567890abcdefghijklmnopqrstuv",
     "twarc_access_token": "1234567890-At1234567890abcdefghij",
@@ -3565,6 +3566,31 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "{\"token\": \"" + DUMMIES["generic_assignment"] + "\"}}\n",
         encoding="utf-8",
     )
+
+    # --- matrix-commander (matrix-commander):
+    # ~/.config/matrix-commander/credentials.json
+    # Per the matrix-commander documentation, the
+    # first --login run creates a credentials.json
+    # holding the homeserver, user id, access token,
+    # device id and room id in plaintext, and the
+    # program also looks for it in
+    # ~/.config/matrix-commander/. The dummy
+    # access_token fires the existing
+    # generic_assignment pattern (count=1); the
+    # ("credentials.json", "generic_assignment")
+    # EXPECTED pair already exists from other
+    # targets, so no new pair is added.
+    mc_dir = root / ".config" / "matrix-commander"
+    mc_dir.mkdir(parents=True, exist_ok=True)
+    (mc_dir / "credentials.json").write_text(
+        "{\n"
+        "  \"homeserver\": \"https://matrix.example.org\",\n"
+        "  \"user_id\": \"@dummy:matrix.example.org\",\n"
+        "  \"access_token\": \"" + DUMMIES["matrix_commander_access_token"] + "\",\n"
+        "  \"device_id\": \"DUMMYDEVICE\",\n"
+        "  \"room_id\": \"!dummyroom:matrix.example.org\"\n"
+        "}\n",
+        encoding="utf-8")
 
     # --- twarc (twarc):
     # ~/.twarc
