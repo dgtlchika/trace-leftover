@@ -595,6 +595,7 @@ DUMMIES: dict[str, str] = {
     "coder_session_token": "Cs" * 16,
     "terminus_token": "Tt" * 21,
     "anyscale_cli_token": "As" * 21,
+    "depot_api_token": "Dp" * 21,
     "resend_api_key": "re_" + "E" * 32,
     "linear_api_key": "lin_api_" + "F" * 40,
     "notion_integration_token": "ntn_" + "1234567890" + "_" + "G" * 35,
@@ -8063,6 +8064,26 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "}\n",
         encoding="utf-8")
 
+    # --- Depot CLI (depot):
+    # ~/.config/depot/depot.yaml
+    # Per Depot's official documentation, the CLI
+    # resolves the token stored locally via
+    # `depot login`, and the official depot/cli
+    # source (pkg/config/config.go) fixes that
+    # store as depot.yaml in the XDG config
+    # directory holding the token in plaintext
+    # under the "api_token" field. The dummy token
+    # fires the existing generic_assignment
+    # pattern; the ("depot.yaml",
+    # "generic_assignment") EXPECTED pair is new
+    # with this target because no other target
+    # yields that file name.
+    depot_dir = root / ".config" / "depot"
+    depot_dir.mkdir(parents=True, exist_ok=True)
+    (depot_dir / "depot.yaml").write_text(
+        "api_token: " + DUMMIES["depot_api_token"] + "\n",
+        encoding="utf-8")
+
     # --- Anyscale CLI (anyscale):
     # ~/.anyscale/credentials.json
     # Per Anyscale's official documentation,
@@ -11792,6 +11813,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("WinSCP.ini", "generic_assignment"),
     ("config.yaml", "generic_assignment"),
     ("credentials.json", "generic_assignment"),
+    ("depot.yaml", "generic_assignment"),
     ("config.yaml", "digitalocean_token"),
     (".tugboat", "generic_assignment"),
     ("credentials.tfrc.json", "openai_api_key"),

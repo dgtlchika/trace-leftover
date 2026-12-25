@@ -7466,6 +7466,44 @@ def test_terminus() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_depot() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        depot_dir = home / ".config" / "depot"
+        depot_dir.mkdir(parents=True)
+        config_file = depot_dir / "depot.yaml"
+        config_file.write_text(
+            "api_token: " + DUMMIES["depot_api_token"] + "\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "depot", "--json")
+        if result.returncode not in (0, 1):
+            check("--only depot accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("depot detects the stored api token",
+              result.returncode == 1 and len(ga) == 1 and ga[0]["count"] == 1
+              and all(Path(f["path"]).name == "depot.yaml" for f in findings))
+        check("depot api token is masked",
+              DUMMIES["depot_api_token"] not in result.stdout)
+        config_file.rename(home / "depot.yaml.broken")
+        broken = run_cli(home, "--only", "depot", "--json")
+        check("breaking the depot config path makes --only depot empty",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        depot_dir = home / ".config" / "depot"
+        depot_dir.mkdir(parents=True)
+        (depot_dir / "depot.yaml").write_text(
+            "org_id: fixture-org\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "depot", "--json")
+        check("depot file without a token does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_anyscale() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -13106,6 +13144,7 @@ def main() -> int:
     test_xurl()
     test_coder()
     test_anyscale()
+    test_depot()
     test_terminus()
     test_storj()
     test_acquia()
