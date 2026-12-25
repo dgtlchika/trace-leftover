@@ -536,6 +536,7 @@ DUMMIES: dict[str, str] = {
     "acquia_key": "Aq" * 32,
     "acquia_secret": "As" * 32,
     "astra_token": "AstraCS:" + "Aa" * 16 + ":" + "Bb" * 24,
+    "storj_access_grant": "1" + "Aa1Bb2Cc3Dd4Ee5Ff6Gg7Hh8" * 8,
     "ionic_telemetry_token": "It" * 24,
     "spacectl_access_token": "Sa" * 30,
     "zrok_token": "Zz" * 18,
@@ -7966,6 +7967,29 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "ASTRA_DB_APPLICATION_TOKEN=" + DUMMIES["astra_token"] + "\n",
         encoding="utf-8")
 
+    # --- Storj Uplink CLI (storj): ~/.config/storj/uplink/access.json
+    # Per the official storj/storj source, uplink
+    # stores serialized access grants in access.json
+    # in the CLI config directory as {"Default":
+    # <name>, "Accesses": {<name>: <grant>}}. The
+    # dummy grant fires the dedicated
+    # storj_access_grant pattern (no existing pattern
+    # fires on it: the grant is an opaque serialized
+    # string under a non-secret-bearing access name);
+    # the ("access.json", "storj_access_grant")
+    # EXPECTED pair is new with this target because
+    # no other target yields that file name.
+    storj_dir = root / ".config" / "storj" / "uplink"
+    storj_dir.mkdir(parents=True, exist_ok=True)
+    (storj_dir / "access.json").write_text(
+        '{\n'
+        '\t"Default": "default",\n'
+        '\t"Accesses": {\n'
+        '\t\t"default": "' + DUMMIES["storj_access_grant"] + '"\n'
+        '\t}\n'
+        '}\n',
+        encoding="utf-8")
+
     # --- Acquia CLI (acquia): ~/.acquia/cloud_api.conf
     # Per the official Acquia CLI documentation,
     # `acli auth:login` stores the API key and
@@ -11584,6 +11608,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("rootCA-key.pem", "private_key_block"),
     ("cloud_api.conf", "generic_assignment"),
     (".astrarc", "astra_application_token"),
+    ("access.json", "storj_access_grant"),
     ("profiles.yaml", "generic_assignment"),
     ("profiles.yaml", "aws_access_key_id"),
     ("profiles.yaml", "resticprofile_azure_account_key"),

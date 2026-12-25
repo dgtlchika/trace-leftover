@@ -6888,6 +6888,33 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Storj Uplink CLI serialized access grants have
+        # no fixed prefix: a grant is an opaque serialized
+        # bearer credential (satellite address + API key +
+        # encryption keys, per Storj Docs) stored as a
+        # >=100-character alphanumeric string under a
+        # non-secret-bearing access name in access.json
+        # ({"Accesses": {"default": "<grant>"}}) and in
+        # the legacy config.yaml (accesses.<name>:,
+        # a nested accesses: entry, or a bare access:
+        # value) -- see iter_storj_targets. No existing
+        # pattern fires on either file (verified by a
+        # pre-implementation probe: generic_assignment
+        # never sees a secret-shaped assignment), so this
+        # pattern matches the grant value in those
+        # documented entry shapes, and scan_bytes gates
+        # it to exactly the six storj file paths
+        # (precedents: b2_application_key, toot_access_token).
+        "storj_access_grant",
+        re.compile(
+            rb"(?m)(?:\"[A-Za-z0-9._\-]+\"[ \t]*:[ \t]*\""
+            rb"|accesses\.[A-Za-z0-9._\-]+[ \t]*:[ \t]*"
+            rb"|^[ \t]+[A-Za-z0-9._\-]+[ \t]*:[ \t]*"
+            rb"|^access[ \t]*:[ \t]*)([A-Za-z0-9]{100,})"
+        ),
+        1,
+    ),
+    (
         # Travis CI CLI's user config (~/.travis/config.yml)
         # stores each endpoint's access token in plaintext
         # YAML as endpoints -> https://api.travis-ci.<tld>/ ->
@@ -7284,6 +7311,8 @@ def scan_bytes(
                      or len(parts) == 7 and parts[:5] == ("Library", "Application Support", "obs-studio", "basic", "profiles"))):
                 continue
         if name == "toot_access_token" and path != ".config/toot/config.json":
+            continue
+        if name == "storj_access_grant" and path not in (".config/storj/uplink/access.json", ".local/share/storj/uplink/config.yaml", "Library/Application Support/Storj/Uplink/access.json", "Library/Application Support/Storj/Uplink/config.yaml", "AppData/Roaming/Storj/Uplink/access.json", "AppData/Roaming/Storj/Uplink/config.yaml"):
             continue
         if name == "legendary_token" and path != ".config/legendary/user.json":
             continue
@@ -17731,6 +17760,73 @@ def iter_ionic_targets(home: Path):
             yield path
 
 
+def iter_storj_targets(home: Path):
+    """Yield the Storj Uplink CLI access store files.
+
+    Per the official storj/storj source (cmd/uplink/
+    external.go and external_access.go, verified
+    2026-12-25), `uplink setup` / `uplink access
+    import` save serialized access grants in
+    access.json inside the CLI config directory, as
+    JSON {"Default": <name>, "Accesses": {<name>:
+    <serialized grant>}} written with mode 0600; an
+    access grant is a bearer credential encapsulating
+    a satellite address, an API key and encryption
+    keys (Storj Docs, "Understand and Manage Access
+    Grants", storj.dev). The default config directory
+    is platform-specific (appDir +
+    defaultUplinkSubdir in external.go):
+    $XDG_CONFIG_HOME/storj/uplink (~/.config/storj/
+    uplink) on Linux, ~/Library/Application Support/
+    Storj/Uplink on macOS and the AppData Storj/Uplink
+    folder on Windows; --config-dir can relocate it.
+    The legacy config directory (appDir with
+    legacy=true: $XDG_DATA_HOME/storj/uplink, i.e.
+    ~/.local/share/storj/uplink on Linux, the same
+    Storj/Uplink folder on macOS / Windows) holds the
+    legacy config.yaml, whose accesses.<name> entries
+    (or nested accesses: mapping, or a bare access:
+    value) hold the same serialized grants; current
+    versions migrate it on first run, but a leftover
+    copy is the same credential on disk. No existing
+    target reached those locations (verified by
+    grepping for "storj" / "uplink"). A
+    pre-implementation probe confirmed NO existing
+    pattern fires on a realistic access.json or
+    legacy config.yaml holding one dummy serialized
+    grant, and that a label-only file fires nothing:
+    the grant is an opaque serialized string stored
+    under a non-secret-bearing access name, so
+    generic_assignment never sees a secret-shaped
+    assignment. This target therefore adds the
+    dedicated `storj_access_grant` pattern, which
+    matches a >=100-character alphanumeric value in
+    the documented entry shapes of the two files and
+    is gated in scan_bytes to exactly these storj
+    paths (precedents: b2_application_key's field
+    anchor and toot_access_token's path gate). Only
+    the documented default locations are scanned; a
+    config directory relocated via --config-dir is
+    out of scope.
+    """
+    for base in (
+        home / ".config" / "storj" / "uplink",
+        home / "Library" / "Application Support" / "Storj" / "Uplink",
+        home / "AppData" / "Roaming" / "Storj" / "Uplink",
+    ):
+        path = base / "access.json"
+        if path.is_file() and not path.is_symlink():
+            yield path
+    for base in (
+        home / ".local" / "share" / "storj" / "uplink",
+        home / "Library" / "Application Support" / "Storj" / "Uplink",
+        home / "AppData" / "Roaming" / "Storj" / "Uplink",
+    ):
+        path = base / "config.yaml"
+        if path.is_file() and not path.is_symlink():
+            yield path
+
+
 def iter_astra_targets(home: Path):
     """Yield the DataStax Astra CLI config file (.astrarc).
 
@@ -26464,6 +26560,12 @@ def run(
             targets.extend(ionic_files)
         else:
             print("note: ionic config not found, skipped", file=sys.stderr)
+    if only in (None, "storj"):
+        storj_files = list(iter_storj_targets(home))
+        if storj_files:
+            targets.extend(storj_files)
+        else:
+            print("note: storj credentials not found, skipped", file=sys.stderr)
     if only in (None, "astra"):
         astra_files = list(iter_astra_targets(home))
         if astra_files:
@@ -28246,6 +28348,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("mkcert")
     only_argument.choices.append("acquia")
     only_argument.choices.append("astra")
+    only_argument.choices.append("storj")
     only_argument.choices.append("duplicati")
     only_argument.choices.append("rustic")
     only_argument.choices.append("autorestic")

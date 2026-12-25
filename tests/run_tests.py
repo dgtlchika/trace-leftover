@@ -7254,6 +7254,80 @@ def test_astra() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_storj() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".config" / "storj" / "uplink"
+        cfgdir.mkdir(parents=True)
+        cfg = cfgdir / "access.json"
+        cfg.write_text(
+            '{\n'
+            '\t"Default": "default",\n'
+            '\t"Accesses": {\n'
+            '\t\t"default": "' + DUMMIES["storj_access_grant"] + '"\n'
+            '\t}\n'
+            '}\n',
+            encoding="utf-8")
+        result = run_cli(home, "--only", "storj", "--json")
+        if result.returncode not in (0, 1):
+            check("--only storj accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        sg = [f for f in findings if f["pattern"] == "storj_access_grant"]
+        check("storj detects the access grant",
+              result.returncode == 1 and len(sg) == 1 and sg[0]["count"] == 1
+              and all(Path(f["path"]).name == "access.json" for f in findings))
+        check("storj credentials are masked",
+              DUMMIES["storj_access_grant"] not in result.stdout)
+        cfg.rename(cfgdir / "access.json.broken")
+        broken = run_cli(home, "--only", "storj", "--json")
+        check("breaking the storj path makes --only storj empty",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        legacydir = home / ".local" / "share" / "storj" / "uplink"
+        legacydir.mkdir(parents=True)
+        (legacydir / "config.yaml").write_text(
+            "access: default\n"
+            "accesses:\n"
+            "  default: " + DUMMIES["storj_access_grant"] + "\n",
+            encoding="utf-8")
+        legacy = run_cli(home, "--only", "storj", "--json")
+        sg = [f for f in json.loads(legacy.stdout)["findings"]
+              if f["pattern"] == "storj_access_grant"]
+        check("storj scans the legacy config.yaml location",
+              legacy.returncode == 1 and len(sg) == 1 and sg[0]["count"] == 1)
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        macdir = home / "Library" / "Application Support" / "Storj" / "Uplink"
+        macdir.mkdir(parents=True)
+        (macdir / "access.json").write_text(
+            '{\n'
+            '\t"Default": "default",\n'
+            '\t"Accesses": {\n'
+            '\t\t"default": "' + DUMMIES["storj_access_grant"] + '"\n'
+            '\t}\n'
+            '}\n',
+            encoding="utf-8")
+        mac = run_cli(home, "--only", "storj", "--json")
+        sg = [f for f in json.loads(mac.stdout)["findings"]
+              if f["pattern"] == "storj_access_grant"]
+        check("storj scans the macOS config location",
+              mac.returncode == 1 and len(sg) == 1 and sg[0]["count"] == 1)
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".config" / "storj" / "uplink"
+        cfgdir.mkdir(parents=True)
+        (cfgdir / "access.json").write_text(
+            '{\n\t"Default": "default",\n\t"Accesses": {}\n}\n',
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "storj", "--json")
+        check("storj file without credentials does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_acquia() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -12751,6 +12825,7 @@ def main() -> int:
     test_serverless()
     test_ionic()
     test_astra()
+    test_storj()
     test_acquia()
     test_mkcert()
     test_insomnia()
