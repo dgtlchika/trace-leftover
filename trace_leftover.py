@@ -4012,6 +4012,27 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Bundler's global config (~/.bundle/config) stores
+        # gem source credentials as a YAML line of the form
+        # BUNDLE_<HOST>: "username:password" (bundle config
+        # documentation, "Credentials For Gem Sources",
+        # verified 2026-12-25). The key carries no
+        # secret-bearing component and the value is a bare
+        # user:password pair with no URL, so no existing
+        # pattern fires on it (verified by a
+        # pre-implementation probe). The dedicated pattern
+        # is anchored on a BUNDLE_ key at line start,
+        # requires a colon inside the value with a password
+        # part of at least 8 characters containing no
+        # slash (so mirror URLs such as
+        # "https://mirror.example.com" and plain paths such
+        # as "vendor/bundle" do not fire), and is
+        # path-guarded to .bundle/config in scan_bytes.
+        "bundler_source_credentials",
+        re.compile(rb"(?m)^BUNDLE_[^\r\n]*?:[ \t]*\"?[^:\s\"/]+:([^\s\"/]{8,})\"?[ \t]*\r?$"),
+        1,
+    ),
+    (
         # Apache Maven's user settings (~/.m2/settings.xml) hold
         # repository/server credentials as XML elements such as
         # <password>...</password>; Maven's settings reference
@@ -7217,6 +7238,8 @@ def scan_bytes(
         if name == "regctl_registry_password" and path not in (".regctl/config.json", ".config/regctl/config.json", "Library/Application Support/regctl/config.json", "AppData/Roaming/regctl/config.json"):
             continue
         if name in ("jupyter_config_token", "jupyter_config_password") and path not in (".jupyter/jupyter_server_config.py", ".jupyter/jupyter_server_config.json", ".jupyter/jupyter_notebook_config.py", ".jupyter/jupyter_notebook_config.json"):
+            continue
+        if name == "bundler_source_credentials" and path != ".bundle/config":
             continue
         if name == "duplicati_option_secret" and path != ".config/Duplicati/Duplicati-server.sqlite":
             continue
@@ -17426,6 +17449,39 @@ def iter_megatools_targets(home: Path):
             yield candidate
 
 
+def iter_bundler_targets(home: Path):
+    """Yield Bundler's global configuration file.
+
+    Per the official bundle config documentation
+    (bundler.io, "bundle config" page, verified
+    2026-12-25), the global configuration file is
+    ~/.bundle/config, and its "Credentials For Gem
+    Sources" section documents storing credentials for
+    any gem source in that file with
+    `bundle config set --global SOURCE_HOSTNAME
+    USERNAME:PASSWORD` (the documentation's own example
+    saves the credentials of a user for a private gem
+    server that way), so a plaintext username:password
+    pair sits in the YAML value of a BUNDLE_<host> key.
+    No existing target reached that path (verified by
+    grepping for "bundler"). A pre-implementation probe
+    confirmed no existing pattern fires on a config
+    holding one dummy credential value (the key carries
+    no secret-bearing component and the value is a bare
+    user:password pair), and that the dedicated
+    bundler_source_credentials pattern fires with
+    count=1 on it and does not fire on a config holding
+    only non-secret settings (a path, a mirror URL, a
+    jobs count). The local <project>/.bundle/config is
+    outside a home scan and a $BUNDLE_APP_CONFIG
+    location is not derivable from the home directory,
+    so only the global file is scanned.
+    """
+    candidate = home / ".bundle" / "config"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_zrok_targets(home: Path):
     """Yield the zrok environment file.
 
@@ -25614,6 +25670,12 @@ def run(
             targets.extend(megatools_files)
         else:
             print("note: megatools config not found, skipped", file=sys.stderr)
+    if only in (None, "bundler"):
+        bundler_files = list(iter_bundler_targets(home))
+        if bundler_files:
+            targets.extend(bundler_files)
+        else:
+            print("note: bundler config not found, skipped", file=sys.stderr)
     if only in (None, "zrok"):
         zrok_files = list(iter_zrok_targets(home))
         if zrok_files:
@@ -27300,6 +27362,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("zrok")
     only_argument.choices.append("megatools")
     only_argument.choices.append("spotdl")
+    only_argument.choices.append("bundler")
     only_argument.choices.append("duplicati")
     only_argument.choices.append("rustic")
     only_argument.choices.append("autorestic")

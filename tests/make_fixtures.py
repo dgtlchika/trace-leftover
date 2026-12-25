@@ -513,6 +513,7 @@ DUMMIES: dict[str, str] = {
     "suwayomi_socks_proxy_password": "Ss" * 20,
     "spotdl_client_secret": "Ss" * 16,
     "megatools_password": "Mm" * 12,
+    "bundler_password": "Bb" * 12,
     "zrok_token": "Zz" * 18,
     "gotify_token": "Gg" * 20,
     "ntfy_token": "tk_" + "Tt" * 20,
@@ -7818,6 +7819,21 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "Password = " + DUMMIES["megatools_password"] + "\n",
         encoding="utf-8")
 
+    # --- Bundler (bundler): ~/.bundle/config
+    # Per the official bundle config documentation, the
+    # global config ~/.bundle/config holds gem source
+    # credentials as BUNDLE_<HOST>: "user:password".
+    # The ("config", "bundler_source_credentials")
+    # EXPECTED pair is added with this target; the file
+    # name "config" is unique among the fixture files
+    # for this pattern.
+    (root / ".bundle").mkdir(parents=True, exist_ok=True)
+    (root / ".bundle" / "config").write_text(
+        "---\n"
+        'BUNDLE_GEMS__EXAMPLE__COM: "fixtureuser:' + DUMMIES["bundler_password"] + '"\n'
+        'BUNDLE_PATH: "vendor/bundle"\n',
+        encoding="utf-8")
+
     # --- zrok (zrok): ~/.zrok/environment.json
     # Per the official zrok documentation, `zrok enable
     # <account_token>` persists the environment as
@@ -11090,6 +11106,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("cli.json", "generic_assignment"),
     ("environment.json", "generic_assignment"),
     (".megarc", "generic_assignment"),
+    ("config", "bundler_source_credentials"),
     ("auth.yml", "nzbhydra_api_key"),
     ("NBSWY3DPEB3W64TDFQ", "database_connection_url"),
     ("NBSWY3DPEB3W64TDFQ", "generic_assignment"),

@@ -6964,6 +6964,52 @@ def test_spotdl() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_bundler() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".bundle"
+        cfgdir.mkdir(parents=True)
+        cfg = cfgdir / "config"
+        cfg.write_text(
+            "---\n"
+            'BUNDLE_GEMS__EXAMPLE__COM: "fixtureuser:' + DUMMIES["bundler_password"] + '"\n'
+            'BUNDLE_PATH: "vendor/bundle"\n',
+            encoding="utf-8")
+        result = run_cli(home, "--only", "bundler", "--json")
+        if result.returncode not in (0, 1):
+            check("--only bundler accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        bc = [f for f in findings if f["pattern"] == "bundler_source_credentials"]
+        check("bundler detects the plaintext gem source credentials",
+              result.returncode == 1 and len(bc) == 1 and bc[0]["count"] == 1
+              and all(Path(f["path"]).name == "config" for f in findings))
+        check("bundler values are masked",
+              DUMMIES["bundler_password"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        cfg.rename(cfgdir / "config.broken")
+        broken = run_cli(home, "--only", "bundler", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking bundler paths removes the expected pairs",
+              ("config", "bundler_source_credentials") in (before - after))
+        check("breaking bundler paths makes --only bundler empty",
+              broken.returncode == 0 and not after)
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".bundle"
+        cfgdir.mkdir(parents=True)
+        (cfgdir / "config").write_text(
+            "---\n"
+            'BUNDLE_PATH: "vendor/bundle"\n'
+            'BUNDLE_MIRROR__HTTPS://RUBYGEMS__ORG/: "https://mirror.example.com"\n'
+            'BUNDLE_JOBS: "4"\n',
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "bundler", "--json")
+        check("bundler config without credentials does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_megatools() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -11777,6 +11823,7 @@ def main() -> int:
     test_duplicacy()
     test_spotdl()
     test_megatools()
+    test_bundler()
     test_zrok()
     test_gotify()
     test_ntfy()
