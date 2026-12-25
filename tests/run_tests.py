@@ -7466,6 +7466,48 @@ def test_terminus() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_anyscale() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        anyscale_dir = home / ".anyscale"
+        anyscale_dir.mkdir(parents=True)
+        credentials_file = anyscale_dir / "credentials.json"
+        credentials_file.write_text(
+            "{\n"
+            '    "cli_token": "' + DUMMIES["anyscale_cli_token"] + '"\n'
+            "}\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "anyscale", "--json")
+        if result.returncode not in (0, 1):
+            check("--only anyscale accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("anyscale detects the stored cli token",
+              result.returncode == 1 and len(ga) == 1 and ga[0]["count"] == 1
+              and all(Path(f["path"]).name == "credentials.json" for f in findings))
+        check("anyscale cli token is masked",
+              DUMMIES["anyscale_cli_token"] not in result.stdout)
+        credentials_file.rename(home / "credentials.json.broken")
+        broken = run_cli(home, "--only", "anyscale", "--json")
+        check("breaking the anyscale credentials path makes --only anyscale empty",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        anyscale_dir = home / ".anyscale"
+        anyscale_dir.mkdir(parents=True)
+        (anyscale_dir / "credentials.json").write_text(
+            "{\n"
+            '    "host": "https://console.anyscale.com"\n'
+            "}\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "anyscale", "--json")
+        check("anyscale file without a token does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_coder() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -13063,6 +13105,7 @@ def main() -> int:
     test_teleport()
     test_xurl()
     test_coder()
+    test_anyscale()
     test_terminus()
     test_storj()
     test_acquia()

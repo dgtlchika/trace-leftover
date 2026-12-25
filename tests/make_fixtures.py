@@ -594,6 +594,7 @@ DUMMIES: dict[str, str] = {
     "xurl_bearer_token": "AAAA" + "Xb" * 28,
     "coder_session_token": "Cs" * 16,
     "terminus_token": "Tt" * 21,
+    "anyscale_cli_token": "As" * 21,
     "resend_api_key": "re_" + "E" * 32,
     "linear_api_key": "lin_api_" + "F" * 40,
     "notion_integration_token": "ntn_" + "1234567890" + "_" + "G" * 35,
@@ -8059,6 +8060,29 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "{\n"
         '    "token": "' + DUMMIES["terminus_token"] + '",\n'
         '    "email": "fixture@example.com"\n'
+        "}\n",
+        encoding="utf-8")
+
+    # --- Anyscale CLI (anyscale):
+    # ~/.anyscale/credentials.json
+    # Per Anyscale's official documentation,
+    # `anyscale login` stores a user API key in
+    # ~/.anyscale/credentials.json, and the
+    # official anyscale/terraform-provider-anyscale
+    # source (client.go Credentials struct) plus
+    # the anyscale/templates install script fix
+    # the shape as a JSON object whose "cli_token"
+    # field holds the token in plaintext. The
+    # dummy token fires the existing
+    # generic_assignment pattern; the
+    # ("credentials.json", "generic_assignment")
+    # EXPECTED pair already exists via other
+    # credentials.json fixtures, so none is added.
+    anyscale_dir = root / ".anyscale"
+    anyscale_dir.mkdir(parents=True, exist_ok=True)
+    (anyscale_dir / "credentials.json").write_text(
+        "{\n"
+        '    "cli_token": "' + DUMMIES["anyscale_cli_token"] + '"\n'
         "}\n",
         encoding="utf-8")
 
