@@ -7502,6 +7502,62 @@ def test_truss() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_mmctl() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        mmctl_dir = home / ".config" / "mmctl"
+        mmctl_dir.mkdir(parents=True)
+        config_file = mmctl_dir / "config"
+        config_file.write_text(
+            "{\n"
+            '    "local": {\n'
+            '        "name": "local",\n'
+            '        "username": "sysadmin",\n'
+            '        "authToken": "' + DUMMIES["mmctl_auth_token"] + '",\n'
+            '        "authMethod": "T",\n'
+            '        "instanceUrl": "https://chat.example.com",\n'
+            '        "active": true\n'
+            "    }\n"
+            "}\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "mmctl", "--json")
+        if result.returncode not in (0, 1):
+            check("--only mmctl accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("mmctl detects the stored auth token",
+              result.returncode == 1 and len(ga) == 1 and ga[0]["count"] == 1
+              and all(Path(f["path"]).name == "config" for f in findings))
+        check("mmctl auth token is masked",
+              DUMMIES["mmctl_auth_token"] not in result.stdout)
+        config_file.rename(mmctl_dir / "config.broken")
+        broken = run_cli(home, "--only", "mmctl", "--json")
+        check("breaking the mmctl config path makes --only mmctl empty",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        mmctl_dir = home / ".config" / "mmctl"
+        mmctl_dir.mkdir(parents=True)
+        (mmctl_dir / "config").write_text(
+            "{\n"
+            '    "local": {\n'
+            '        "name": "local",\n'
+            '        "username": "sysadmin",\n'
+            '        "authToken": "",\n'
+            '        "authMethod": "T",\n'
+            '        "instanceUrl": "https://chat.example.com",\n'
+            '        "active": true\n'
+            "    }\n"
+            "}\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "mmctl", "--json")
+        check("mmctl file without a secret does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_depot() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -13182,6 +13238,7 @@ def main() -> int:
     test_anyscale()
     test_depot()
     test_truss()
+    test_mmctl()
     test_terminus()
     test_storj()
     test_acquia()

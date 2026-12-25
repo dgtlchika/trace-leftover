@@ -597,6 +597,7 @@ DUMMIES: dict[str, str] = {
     "anyscale_cli_token": "As" * 21,
     "depot_api_token": "Dp" * 21,
     "truss_api_key": "Ts" * 21,
+    "mmctl_auth_token": "mc34tl56" + "qr78st90" + "uv12wx34" + "yz",
     "resend_api_key": "re_" + "E" * 32,
     "linear_api_key": "lin_api_" + "F" * 40,
     "notion_integration_token": "ntn_" + "1234567890" + "_" + "G" * 35,
@@ -8084,6 +8085,38 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "api_key = " + DUMMIES["truss_api_key"] + "\n",
         encoding="utf-8")
 
+    # --- mmctl / Mattermost CLI (mmctl):
+    # ~/.config/mmctl/config
+    # Per the official mattermost/mattermost
+    # source (server/cmd/mmctl/commands/
+    # auth_utils.go), credentials are written in
+    # plaintext JSON to ~/.config/mmctl/config
+    # with the token under the "authToken" field.
+    # The dummy token fires the existing
+    # generic_assignment pattern (whose
+    # ("config", "generic_assignment") EXPECTED
+    # pair already exists from other targets) and
+    # the sanity_auth_token pattern anchored on
+    # the same authToken key; the
+    # ("config", "sanity_auth_token") EXPECTED
+    # pair is new with this target because no
+    # other target yields a file named "config"
+    # holding an authToken field.
+    mmctl_dir = root / ".config" / "mmctl"
+    mmctl_dir.mkdir(parents=True, exist_ok=True)
+    (mmctl_dir / "config").write_text(
+        "{\n"
+        '    "local": {\n'
+        '        "name": "local",\n'
+        '        "username": "sysadmin",\n'
+        '        "authToken": "' + DUMMIES["mmctl_auth_token"] + '",\n'
+        '        "authMethod": "T",\n'
+        '        "instanceUrl": "https://chat.example.com",\n'
+        '        "active": true\n'
+        "    }\n"
+        "}\n",
+        encoding="utf-8")
+
     # --- Depot CLI (depot):
     # ~/.config/depot/depot.yaml
     # Per Depot's official documentation, the CLI
@@ -11835,6 +11868,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("credentials.json", "generic_assignment"),
     ("depot.yaml", "generic_assignment"),
     (".trussrc", "generic_assignment"),
+    ("config", "sanity_auth_token"),
     ("config.yaml", "digitalocean_token"),
     (".tugboat", "generic_assignment"),
     ("credentials.tfrc.json", "openai_api_key"),
