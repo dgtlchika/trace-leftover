@@ -7558,6 +7558,49 @@ def test_mmctl() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_madonctl() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        madonctl_dir = home / ".config" / "madonctl"
+        madonctl_dir.mkdir(parents=True)
+        config_file = madonctl_dir / "madonctl.yaml"
+        config_file.write_text(
+            "default:\n"
+            "  instance: https://mastodon.social\n"
+            "  login: user@example.com\n"
+            '  access_token: "' + DUMMIES["madonctl_access_token"] + '"\n',
+            encoding="utf-8")
+        result = run_cli(home, "--only", "madonctl", "--json")
+        if result.returncode not in (0, 1):
+            check("--only madonctl accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("madonctl detects the stored access token",
+              result.returncode == 1 and len(ga) == 1 and ga[0]["count"] == 1
+              and all(Path(f["path"]).name == "madonctl.yaml" for f in findings))
+        check("madonctl access token is masked",
+              DUMMIES["madonctl_access_token"] not in result.stdout)
+        config_file.rename(madonctl_dir / "madonctl.yaml.broken")
+        broken = run_cli(home, "--only", "madonctl", "--json")
+        check("breaking the madonctl config path makes --only madonctl empty",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        madonctl_dir = home / ".config" / "madonctl"
+        madonctl_dir.mkdir(parents=True)
+        (madonctl_dir / "madonctl.yaml").write_text(
+            "default:\n"
+            "  instance: https://mastodon.social\n"
+            "  login: user@example.com\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "madonctl", "--json")
+        check("madonctl file without a secret does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_depot() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -13239,6 +13282,7 @@ def main() -> int:
     test_depot()
     test_truss()
     test_mmctl()
+    test_madonctl()
     test_terminus()
     test_storj()
     test_acquia()
