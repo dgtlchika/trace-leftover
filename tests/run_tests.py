@@ -7423,6 +7423,49 @@ def test_teleport() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_terminus() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        tokens_dir = home / ".terminus" / "cache" / "tokens"
+        tokens_dir.mkdir(parents=True)
+        token_file = tokens_dir / "fixture@example.com"
+        token_file.write_text(
+            "{\n"
+            '    "token": "' + DUMMIES["terminus_token"] + '",\n'
+            '    "email": "fixture@example.com"\n'
+            "}\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "terminus", "--json")
+        if result.returncode not in (0, 1):
+            check("--only terminus accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("terminus detects the saved machine token",
+              result.returncode == 1 and len(ga) == 1 and ga[0]["count"] == 1
+              and all(Path(f["path"]).name == "fixture@example.com" for f in findings))
+        check("terminus machine token is masked",
+              DUMMIES["terminus_token"] not in result.stdout)
+        token_file.rename(home / "fixture@example.com.broken")
+        broken = run_cli(home, "--only", "terminus", "--json")
+        check("breaking the terminus token path makes --only terminus empty",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        tokens_dir = home / ".terminus" / "cache" / "tokens"
+        tokens_dir.mkdir(parents=True)
+        (tokens_dir / "fixture@example.com").write_text(
+            "{\n"
+            '    "email": "fixture@example.com"\n'
+            "}\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "terminus", "--json")
+        check("terminus file without a token does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_coder() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -13020,6 +13063,7 @@ def main() -> int:
     test_teleport()
     test_xurl()
     test_coder()
+    test_terminus()
     test_storj()
     test_acquia()
     test_mkcert()

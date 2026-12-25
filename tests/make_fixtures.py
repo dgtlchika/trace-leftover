@@ -593,6 +593,7 @@ DUMMIES: dict[str, str] = {
     "xurl_access_token": "Xa" * 24,
     "xurl_bearer_token": "AAAA" + "Xb" * 28,
     "coder_session_token": "Cs" * 16,
+    "terminus_token": "Tt" * 21,
     "resend_api_key": "re_" + "E" * 32,
     "linear_api_key": "lin_api_" + "F" * 40,
     "notion_integration_token": "ntn_" + "1234567890" + "_" + "G" * 35,
@@ -8039,6 +8040,28 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "-----END PRIVATE KEY-----\n",
         encoding="utf-8")
 
+    # --- Pantheon Terminus CLI (terminus):
+    # ~/.terminus/cache/tokens/<email>
+    # Per the official pantheon-systems/terminus
+    # source (SavedTokens / SavedToken /
+    # FileStore), a saved machine token is a JSON
+    # file named by account email in the tokens
+    # cache dir, whose "token" field holds the
+    # machine token in plaintext. The dummy token
+    # fires the existing generic_assignment
+    # pattern; the ("fixture@example.com",
+    # "generic_assignment") EXPECTED pair is new
+    # with this target because the basename is the
+    # fixture account email.
+    terminus_dir = root / ".terminus" / "cache" / "tokens"
+    terminus_dir.mkdir(parents=True, exist_ok=True)
+    (terminus_dir / "fixture@example.com").write_text(
+        "{\n"
+        '    "token": "' + DUMMIES["terminus_token"] + '",\n'
+        '    "email": "fixture@example.com"\n'
+        "}\n",
+        encoding="utf-8")
+
     # --- Coder CLI (coder): ~/.config/coderv2/session
     # Per the official coder/coder source
     # (cli/config/file.go Root.Session() and
@@ -11715,6 +11738,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("alice.key", "private_key_block"),
     ("auth.yml", "xurl_bearer_token"),
     ("session", "coder_session_token"),
+    ("fixture@example.com", "generic_assignment"),
     ("profiles.yaml", "generic_assignment"),
     ("profiles.yaml", "aws_access_key_id"),
     ("profiles.yaml", "resticprofile_azure_account_key"),
