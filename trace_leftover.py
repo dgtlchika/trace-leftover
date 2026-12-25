@@ -6808,6 +6808,34 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Serverless Framework's rc file (~/.serverlessrc;
+        # Serverless Framework documentation, "serverless
+        # login" and "License Keys", verified 2026-12-25)
+        # stores the Dashboard user session, an Access Key
+        # created for an org, and License Keys saved at
+        # login (under the key's org) in plaintext JSON in
+        # that file (or in ~/.config/.serverlessrc when
+        # only that file exists). The saved keys are
+        # opaque strings with no documented fixed prefix,
+        # so the pattern is semi-generic: it only fires
+        # behind the exact `accessKey` / `licenseKey` /
+        # `accessKeys` / `licenseKeys` JSON keys (for the
+        # plural maps, behind the first org entry), and
+        # group 1 is the value. No existing pattern fires
+        # on them (generic_assignment does not recognise
+        # the camelCase key components and the map values
+        # sit behind an org name; verified by a
+        # pre-implementation probe in which a realistic
+        # .serverlessrc matched no pattern at all). A bare
+        # long string elsewhere is intentionally not
+        # matched, and the pattern is path-guarded to
+        # .serverlessrc / .config/.serverlessrc in
+        # scan_bytes.
+        "serverless_rc_key",
+        re.compile(rb"\"(?:accessKey|licenseKey|accessKeys|licenseKeys)\"\s*:\s*(?:\{\s*\"[^\"]{1,64}\"\s*:\s*)?\"([A-Za-z0-9._\-/+]{20,})\""),
+        1,
+    ),
+    (
         # Travis CI CLI's user config (~/.travis/config.yml)
         # stores each endpoint's access token in plaintext
         # YAML as endpoints -> https://api.travis-ci.<tld>/ ->
@@ -7240,6 +7268,8 @@ def scan_bytes(
         if name in ("jupyter_config_token", "jupyter_config_password") and path not in (".jupyter/jupyter_server_config.py", ".jupyter/jupyter_server_config.json", ".jupyter/jupyter_notebook_config.py", ".jupyter/jupyter_notebook_config.json"):
             continue
         if name == "bundler_source_credentials" and path != ".bundle/config":
+            continue
+        if name == "serverless_rc_key" and path not in (".serverlessrc", ".config/.serverlessrc"):
             continue
         if name == "duplicati_option_secret" and path != ".config/Duplicati/Duplicati-server.sqlite":
             continue
@@ -17568,6 +17598,48 @@ def iter_clevercloud_targets(home: Path):
             yield path
 
 
+def iter_serverless_targets(home: Path):
+    """Yield the Serverless Framework rc files.
+
+    Per the official Serverless Framework
+    documentation (serverless.com/framework/docs,
+    "serverless login" CLI reference and the
+    "License Keys" guide, verified 2026-12-25),
+    `serverless login` signs you in to the
+    Serverless Framework Dashboard or saves a
+    License Key, it saves the session or key in
+    ~/.serverlessrc, it writes the user session
+    and the saved License Key to ~/.serverlessrc
+    (or to ~/.config/.serverlessrc when only that
+    file exists), a License Key saved at login is
+    stored under the key's org, and with a user
+    session the first command that runs against an
+    org also creates an Access Key for that org
+    and saves it in the same file. A leftover
+    .serverlessrc is therefore a plaintext
+    session / access key / license key file on
+    disk. No existing target reached that location
+    (verified by grepping for "serverless"). A
+    pre-implementation probe confirmed no existing
+    pattern fires on a realistic rc file whose
+    accessKeys / licenseKeys maps hold one dummy
+    key each, so the scan uses the dedicated
+    serverless_rc_key pattern, path-guarded to
+    the rc files. Only the documented default
+    locations are scanned; the
+    SERVERLESS_ACCESS_KEY / SERVERLESS_LICENSE_KEY
+    environment variables leave no file, and a
+    working-directory .serverlessrc is outside a
+    home scan.
+    """
+    for path in (
+        home / ".serverlessrc",
+        home / ".config" / ".serverlessrc",
+    ):
+        if path.is_file() and not path.is_symlink():
+            yield path
+
+
 def iter_daytona_targets(home: Path):
     """Yield the Daytona CLI config files under the home directory.
 
@@ -26007,6 +26079,12 @@ def run(
             targets.extend(clevercloud_files)
         else:
             print("note: clever-tools config not found, skipped", file=sys.stderr)
+    if only in (None, "serverless"):
+        serverless_files = list(iter_serverless_targets(home))
+        if serverless_files:
+            targets.extend(serverless_files)
+        else:
+            print("note: serverless rc file not found, skipped", file=sys.stderr)
     if only in (None, "daytona"):
         daytona_files = list(iter_daytona_targets(home))
         if daytona_files:
@@ -27738,6 +27816,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("daytona")
     only_argument.choices.append("lakefs")
     only_argument.choices.append("clevercloud")
+    only_argument.choices.append("serverless")
     only_argument.choices.append("duplicati")
     only_argument.choices.append("rustic")
     only_argument.choices.append("autorestic")

@@ -523,6 +523,8 @@ DUMMIES: dict[str, str] = {
     "lakefs_secret_access_key": "Lf" * 22,
     "clevercloud_token": "Ct" * 24,
     "clevercloud_secret": "Cs" * 22,
+    "serverless_access_key": "Sa" * 24,
+    "serverless_license_key": "Sl" * 24,
     "spacectl_access_token": "Sa" * 30,
     "zrok_token": "Zz" * 18,
     "gotify_token": "Gg" * 20,
@@ -7891,6 +7893,25 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         '}\n',
         encoding="utf-8")
 
+    # --- Serverless Framework (serverless): ~/.serverlessrc
+    # Per the official Serverless Framework
+    # documentation, `serverless login` saves the
+    # session or a License Key in ~/.serverlessrc,
+    # a License Key saved at login is stored under
+    # the key's org, and with a user session an
+    # Access Key created for an org is saved in the
+    # same file. Both saved keys fire the dedicated
+    # serverless_rc_key pattern; the
+    # (".serverlessrc", "serverless_rc_key")
+    # EXPECTED pair is new with this target because
+    # no other target yields that file name.
+    (root / ".serverlessrc").write_text(
+        '{\n'
+        '  "accessKeys": {"myorg": "' + DUMMIES["serverless_access_key"] + '"},\n'
+        '  "licenseKeys": {"myorg": "' + DUMMIES["serverless_license_key"] + '"}\n'
+        '}\n',
+        encoding="utf-8")
+
     # --- Daytona (daytona): ~/.config/daytona/config.json
     # Per the official Daytona documentation, the
     # CLI profile (API URL plus an API key or a JWT
@@ -11372,6 +11393,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".lakectl.yaml", "aws_access_key_id"),
     (".lakectl.yaml", "generic_assignment"),
     ("clever-tools.json", "generic_assignment"),
+    (".serverlessrc", "serverless_rc_key"),
     ("profiles.yaml", "generic_assignment"),
     ("profiles.yaml", "aws_access_key_id"),
     ("profiles.yaml", "resticprofile_azure_account_key"),

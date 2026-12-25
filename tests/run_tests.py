@@ -7112,6 +7112,50 @@ def test_clevercloud() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_serverless() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfg = home / ".serverlessrc"
+        cfg.write_text(
+            '{\n'
+            '  "accessKeys": {"myorg": "' + DUMMIES["serverless_access_key"] + '"},\n'
+            '  "licenseKeys": {"myorg": "' + DUMMIES["serverless_license_key"] + '"}\n'
+            '}\n',
+            encoding="utf-8")
+        result = run_cli(home, "--only", "serverless", "--json")
+        if result.returncode not in (0, 1):
+            check("--only serverless accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        sk = [f for f in findings if f["pattern"] == "serverless_rc_key"]
+        check("serverless detects the access key and license key pair",
+              result.returncode == 1 and len(sk) == 1 and sk[0]["count"] == 2
+              and all(Path(f["path"]).name == ".serverlessrc" for f in findings))
+        check("serverless credentials are masked",
+              DUMMIES["serverless_access_key"] not in result.stdout
+              and DUMMIES["serverless_license_key"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        cfg.rename(home / ".serverlessrc.broken")
+        broken = run_cli(home, "--only", "serverless", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking serverless paths removes the expected pairs",
+              (before - after) == {(".serverlessrc", "serverless_rc_key")})
+        check("breaking serverless paths makes --only serverless empty",
+              broken.returncode == 0 and not after)
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        (home / ".serverlessrc").write_text(
+            '{\n'
+            '  "frameworkVersion": "4.0.0",\n'
+            '  "userId": "12345"\n'
+            '}\n',
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "serverless", "--json")
+        check("serverless rc without credentials does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_daytona() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -12282,6 +12326,7 @@ def main() -> int:
     test_openvpn()
     test_lakefs()
     test_clevercloud()
+    test_serverless()
     test_daytona()
     test_runpod()
     test_spacectl()
