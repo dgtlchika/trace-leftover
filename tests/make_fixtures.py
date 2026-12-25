@@ -511,6 +511,7 @@ DUMMIES: dict[str, str] = {
     "duplicacy_azure_key": "Da" * 20,
     "suwayomi_auth_password": "Sa" * 20,
     "suwayomi_socks_proxy_password": "Ss" * 20,
+    "gotify_token": "Gg" * 20,
     "ntfy_token": "tk_" + "Tt" * 20,
     "immich_api_key": "Ii" * 20,
     "karakeep_api_key": "Kk" * 20,
@@ -7786,6 +7787,20 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "]\n",
         encoding="utf-8")
 
+    # --- gotify (gotify): ~/.config/gotify/cli.json
+    # Per the gotify/cli README, the CLI config cli.json
+    # (~/.config/gotify/cli.json) holds a plaintext
+    # application token and the server url. The
+    # ("cli.json", "generic_assignment") EXPECTED pair is
+    # added with this target; the file name is shared with
+    # the witsy fixture (github_token_classic pair).
+    gotify_dir = root / ".config" / "gotify"
+    gotify_dir.mkdir(parents=True, exist_ok=True)
+    (gotify_dir / "cli.json").write_text(
+        "{\"token\": \"" + DUMMIES["gotify_token"] + "\", "
+        "\"url\": \"https://gotify.example.org\"}\n",
+        encoding="utf-8")
+
     # --- ntfy (ntfy): ~/.config/ntfy/client.yml
     # Per ntfy's official CLI documentation, the client
     # config client.yml (~/.config/ntfy/client.yml on
@@ -11025,6 +11040,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.yml", "kafkactl_credential"),
     ("auth.yml", "generic_assignment"),
     ("client.yml", "generic_assignment"),
+    ("cli.json", "generic_assignment"),
     ("auth.yml", "nzbhydra_api_key"),
     ("NBSWY3DPEB3W64TDFQ", "database_connection_url"),
     ("NBSWY3DPEB3W64TDFQ", "generic_assignment"),

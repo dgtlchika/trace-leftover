@@ -17363,6 +17363,36 @@ def iter_duplicacy_targets(home: Path):
         yield candidate
 
 
+def iter_gotify_targets(home: Path):
+    """Yield the Gotify CLI configuration files.
+
+    Per the gotify/cli project README (github.com/gotify/cli,
+    verified 2026-12-25), the CLI config file is cli.json,
+    searched in /etc/gotify/cli.json, then
+    $XDG_CONFIG_HOME/gotify/cli.json
+    (~/.config/gotify/cli.json), then ~/.gotify/cli.json,
+    then ./cli.json in the working directory, and it holds
+    a plaintext application token and the server url. No
+    existing target reached the in-home paths (verified by
+    grepping for "gotify"). A pre-implementation probe
+    confirmed the existing generic_assignment pattern
+    fires with count=1 on a cli.json holding one dummy
+    token value, and that a file holding only the url
+    does not fire. Only the in-home locations are scanned
+    (the macOS path follows the OS config-directory
+    convention used by the other targets); /etc and the
+    working directory are outside the home directory and
+    out of scope.
+    """
+    for candidate in (
+        home / ".config" / "gotify" / "cli.json",
+        home / ".gotify" / "cli.json",
+        home / "Library" / "Application Support" / "gotify" / "cli.json",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_ntfy_targets(home: Path):
     """Yield the ntfy CLI client configuration files.
 
@@ -25482,6 +25512,12 @@ def run(
             targets.extend(duplicacy_files)
         else:
             print("note: duplicacy preferences not found, skipped", file=sys.stderr)
+    if only in (None, "gotify"):
+        gotify_files = list(iter_gotify_targets(home))
+        if gotify_files:
+            targets.extend(gotify_files)
+        else:
+            print("note: gotify cli.json not found, skipped", file=sys.stderr)
     if only in (None, "ntfy"):
         ntfy_files = list(iter_ntfy_targets(home))
         if ntfy_files:
@@ -27152,6 +27188,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("karakeep")
     only_argument.choices.append("immich")
     only_argument.choices.append("ntfy")
+    only_argument.choices.append("gotify")
     only_argument.choices.append("duplicati")
     only_argument.choices.append("rustic")
     only_argument.choices.append("autorestic")

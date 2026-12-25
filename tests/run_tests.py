@@ -6904,6 +6904,72 @@ def test_duplicacy() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_gotify() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".config" / "gotify"
+        cfgdir.mkdir(parents=True)
+        cfg = cfgdir / "cli.json"
+        cfg.write_text(
+            "{\"token\": \"" + DUMMIES["gotify_token"] + "\", "
+            "\"url\": \"https://gotify.example.org\"}\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "gotify", "--json")
+        if result.returncode not in (0, 1):
+            check("--only gotify accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("gotify detects the plaintext application token",
+              result.returncode == 1 and len(ga) == 1 and ga[0]["count"] == 1
+              and all(Path(f["path"]).name == "cli.json" for f in findings))
+        check("gotify values are masked",
+              DUMMIES["gotify_token"] not in result.stdout)
+        before = {(Path(f["path"]).name, f["pattern"]) for f in findings}
+        cfg.rename(cfgdir / "cli.json.broken")
+        broken = run_cli(home, "--only", "gotify", "--json")
+        after = {(Path(f["path"]).name, f["pattern"]) for f in json.loads(broken.stdout)["findings"]}
+        check("breaking gotify paths removes the expected pairs",
+              ("cli.json", "generic_assignment") in (before - after))
+        check("breaking gotify paths makes --only gotify empty",
+              broken.returncode == 0 and not after)
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".gotify"
+        cfgdir.mkdir(parents=True)
+        (cfgdir / "cli.json").write_text(
+            "{\"token\": \"" + DUMMIES["gotify_token"] + "\", "
+            "\"url\": \"https://gotify.example.org\"}\n",
+            encoding="utf-8")
+        dotdir = run_cli(home, "--only", "gotify", "--json")
+        check("gotify ~/.gotify/cli.json is scanned",
+              dotdir.returncode == 1
+              and json.loads(dotdir.stdout)["findings"] != [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / "Library" / "Application Support" / "gotify"
+        cfgdir.mkdir(parents=True)
+        (cfgdir / "cli.json").write_text(
+            "{\"token\": \"" + DUMMIES["gotify_token"] + "\", "
+            "\"url\": \"https://gotify.example.org\"}\n",
+            encoding="utf-8")
+        mac = run_cli(home, "--only", "gotify", "--json")
+        check("gotify macOS cli.json is scanned",
+              mac.returncode == 1
+              and json.loads(mac.stdout)["findings"] != [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".config" / "gotify"
+        cfgdir.mkdir(parents=True)
+        (cfgdir / "cli.json").write_text(
+            "{\"url\": \"https://gotify.example.org\"}\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "gotify", "--json")
+        check("gotify cli config without a token does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_ntfy() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -11552,6 +11618,7 @@ def main() -> int:
     test_winscp()
     test_mremoteng()
     test_duplicacy()
+    test_gotify()
     test_ntfy()
     test_immich()
     test_karakeep()
