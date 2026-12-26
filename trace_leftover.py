@@ -4845,6 +4845,36 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # calcurse-caldav passwords have no format
+        # prefix of their own: the official sample
+        # configuration (lfos/calcurse,
+        # contrib/caldav/config.sample, verified
+        # 2026-12-26) states for its [Auth] section
+        # "Set `Password` to your password in
+        # plaintext (unsafe)", and the calcurse.org
+        # calcurse-caldav page confirms a username
+        # and password for basic authentication can
+        # be specified in the config file. A
+        # pre-implementation probe confirmed a
+        # realistic config holding a dummy password
+        # matched only generic_assignment and no
+        # pattern named the calcurse file itself, so
+        # this dedicated pattern is anchored on the
+        # `Password =` line; the anchor requires
+        # `Password` followed by `=`, so the
+        # recommended `PasswordCommand =` form and
+        # commented-out sample lines do not fire it,
+        # and the scan_bytes path guard restricts it
+        # to the two documented paths
+        # .config/calcurse/caldav/config and
+        # .calcurse/caldav/config only.
+        "calcurse_caldav_password",
+        re.compile(
+            rb"(?im)^[ \t]*Password[ \t]*=[ \t]*[\"']?([A-Za-z0-9][A-Za-z0-9._\-!#%^*+~]{7,})[\"']?[ \t]*\r?$"
+        ),
+        1,
+    ),
+    (
         # bip IRC server passwords: the bip.conf(5)
         # man page (verified 2026-12-13) gives the
         # configuration file as ~/.bip/bip.conf
@@ -7606,6 +7636,8 @@ def scan_bytes(
         if name == "pimsync_password" and path != ".config/pimsync/pimsync.conf":
             continue
         if name == "gandi_api_key" and path != ".config/gandi/config.yaml":
+            continue
+        if name == "calcurse_caldav_password" and path not in (".config/calcurse/caldav/config", ".calcurse/caldav/config"):
             continue
         if name == "sylpheed_password" and path not in (".sylpheed-2.0/accountrc", ".sylpheed/accountrc"):
             continue
@@ -11881,6 +11913,48 @@ def iter_meli_targets(home: Path):
     candidate = home / ".config" / "meli" / "config.toml"
     if candidate.is_file():
         yield candidate
+
+
+def iter_calcurse_targets(home: Path):
+    """Yield the calcurse-caldav configuration files.
+
+    Per the calcurse project's official
+    calcurse-caldav page and the official sample
+    configuration (lfos/calcurse,
+    contrib/caldav/config.sample; both verified
+    2026-12-26), calcurse-caldav reads a
+    configuration file at
+    $XDG_CONFIG_HOME/calcurse/caldav/config (i.e.
+    ~/.config/calcurse/caldav/config), or at
+    ~/.calcurse/caldav/config when the legacy
+    ~/.calcurse directory is used, and its [Auth]
+    section holds the CalDAV account password in
+    plaintext on a `Password =` line (the sample
+    states verbatim: "Set `Password` to your
+    password in plaintext (unsafe)"). No existing
+    target reached either file (verified by
+    grepping for "calcurse": 0 hits), and a
+    pre-implementation probe confirmed a realistic
+    config holding a dummy password matched only
+    generic_assignment, so the dedicated
+    calcurse_caldav_password pattern (guarded to
+    the two documented paths) catches the stored
+    password. Only the two documented config
+    locations are scanned; the
+    CALCURSE_CALDAV_PASSWORD environment variable
+    form and the `PasswordCommand =` form, which
+    hold no password value in the file, are out of
+    scope. No local calcurse config existed on
+    kohaku-01 (no ~/.config/calcurse, no
+    ~/.calcurse), so the fixture layout is
+    documentation-based.
+    """
+    for candidate in (
+        home / ".config" / "calcurse" / "caldav" / "config",
+        home / ".calcurse" / "caldav" / "config",
+    ):
+        if candidate.is_file() and not candidate.is_symlink():
+            yield candidate
 
 
 def iter_gandi_targets(home: Path):
@@ -26516,6 +26590,12 @@ def run(
             targets.extend(usql_files)
         else:
             print("note: usql config not found, skipped", file=sys.stderr)
+    if only in (None, "calcurse"):
+        calcurse_files = list(iter_calcurse_targets(home))
+        if calcurse_files:
+            targets.extend(calcurse_files)
+        else:
+            print("note: calcurse caldav config file not found, skipped", file=sys.stderr)
     if only in (None, "gandi"):
         gandi_files = list(iter_gandi_targets(home))
         if gandi_files:
@@ -29562,6 +29642,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("ncspot")
     only_argument.choices.append("pimsync")
     only_argument.choices.append("gandi")
+    only_argument.choices.append("calcurse")
     only_argument.choices.append("sylpheed")
     only_argument.choices.append("slrn")
     only_argument.choices.append("tin")

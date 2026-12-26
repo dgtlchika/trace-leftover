@@ -78,6 +78,7 @@ DUMMIES: dict[str, str] = {
     "ncspot_auth_data": "TmNTcG90RHVtbXlBdXRoRGF0YVpoOTg3NjU0MzIxMA==",
     "pimsync_password": "PmDummyPassZx9876543210",
     "gandi_api_key": "GdDummyApiKeyZx9876543210Ab",
+    "calcurse_caldav_password": "CcDummyPassZx9876543210",
     "catgirl_sasl_password": "CgDummySaslQw1234567890",
     "senpai_password": "Sp" * 20,
     "sylpheed_password": "Sy" * 20,
@@ -3894,6 +3895,39 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "server_password = \"" + DUMMIES["meli_server_password"] + "\"\n",
         encoding="utf-8",
     )
+    # --- calcurse (calcurse):
+    # ~/.config/calcurse/caldav/config
+    # Per the official calcurse sample configuration
+    # (contrib/caldav/config.sample), calcurse-caldav
+    # reads its configuration from
+    # $XDG_CONFIG_HOME/calcurse/caldav/config and the
+    # [Auth] section holds the CalDAV password in
+    # plaintext on a `Password =` line. The dummy
+    # value fires the dedicated
+    # calcurse_caldav_password pattern (count=1); a
+    # new EXPECTED pair is added with this target
+    # because the pair is keyed by file name and no
+    # other target pairs the name "config" with this
+    # pattern.
+    calcurse_dir = root / ".config" / "calcurse" / "caldav"
+    calcurse_dir.mkdir(parents=True, exist_ok=True)
+    (calcurse_dir / "config").write_text(
+        "[General]\n"
+        "Binary = calcurse\n"
+        "Hostname = cloud.example.com\n"
+        "Path = /remote.php/dav/calendars/user/personal/\n"
+        "AuthMethod = basic\n"
+        "InsecureSSL = No\n"
+        "HTTPS = Yes\n"
+        "SyncFilter = cal\n"
+        "DryRun = No\n"
+        "Verbose = Yes\n"
+        "\n"
+        "[Auth]\n"
+        "Username = testuser\n"
+        "Password = " + DUMMIES["calcurse_caldav_password"] + "\n",
+        encoding="utf-8")
+
     # --- gandi (gandi):
     # ~/.config/gandi/config.yaml
     # Per the gandi.cli man page, the configuration
@@ -12592,6 +12626,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.toml", "meli_server_password"),
     ("config.toml", "generic_assignment"),
     ("config.yaml", "gandi_api_key"),
+    ("config", "calcurse_caldav_password"),
     ("pimsync.conf", "pimsync_password"),
     ("pimsync.conf", "msmtp_password"),
     ("pimsync.conf", "mpop_password"),

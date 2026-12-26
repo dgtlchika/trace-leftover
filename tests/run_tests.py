@@ -1461,6 +1461,75 @@ def test_meli() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_calcurse() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        conf_dir = home / ".config" / "calcurse" / "caldav"
+        conf_dir.mkdir(parents=True)
+        conf = conf_dir / "config"
+        conf.write_text(
+            "[General]\n"
+            "Binary = calcurse\n"
+            "Hostname = cloud.example.com\n"
+            "AuthMethod = basic\n"
+            "HTTPS = Yes\n"
+            "\n"
+            "[Auth]\n"
+            "Username = testuser\n"
+            "Password = " + DUMMIES["calcurse_caldav_password"] + "\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "calcurse", "--json")
+        if result.returncode not in (0, 1):
+            check("--only calcurse accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "calcurse_caldav_password"]
+        check("calcurse detects the stored CalDAV password",
+              result.returncode == 1 and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == "config" for f in matches))
+        check("calcurse values are masked",
+              DUMMIES["calcurse_caldav_password"] not in result.stdout)
+        check("calcurse pattern does not affect other targets",
+              "calcurse_caldav_password" not in trace_leftover.scan_bytes(
+                  b"Password = " + DUMMIES["calcurse_caldav_password"].encode() + b"\n", ".config/pimsync/pimsync.conf"))
+        check("calcurse PasswordCommand form does not fire the dedicated pattern",
+              "calcurse_caldav_password" not in trace_leftover.scan_bytes(
+                  b"PasswordCommand = pass baikal\n", ".config/calcurse/caldav/config"))
+        conf.rename(conf_dir / "config.broken")
+        broken = run_cli(home, "--only", "calcurse", "--json")
+        check("breaking the calcurse config path makes --only calcurse empty",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        legacy_dir = home / ".calcurse" / "caldav"
+        legacy_dir.mkdir(parents=True)
+        (legacy_dir / "config").write_text(
+            "[Auth]\n"
+            "Username = testuser\n"
+            "Password = " + DUMMIES["calcurse_caldav_password"] + "\n",
+            encoding="utf-8")
+        legacy = run_cli(home, "--only", "calcurse", "--json")
+        legacy_matches = [f for f in json.loads(legacy.stdout)["findings"]
+                          if f["pattern"] == "calcurse_caldav_password"]
+        check("calcurse legacy ~/.calcurse config is scanned",
+              legacy.returncode == 1 and len(legacy_matches) == 1)
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        conf_dir = home / ".config" / "calcurse" / "caldav"
+        conf_dir.mkdir(parents=True)
+        (conf_dir / "config").write_text(
+            "[General]\n"
+            "Binary = calcurse\n"
+            "Hostname = cloud.example.com\n"
+            "HTTPS = Yes\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "calcurse", "--json")
+        check("calcurse config file without a password does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_gandi() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -13829,6 +13898,7 @@ def main() -> int:
     test_sq()
     test_usql()
     test_meli()
+    test_calcurse()
     test_gandi()
     test_pimsync()
     test_ncspot()
