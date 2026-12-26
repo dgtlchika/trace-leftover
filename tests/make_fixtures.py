@@ -4079,6 +4079,28 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "}\n",
         encoding="utf-8")
 
+    # --- ocm (ocm):
+    # ~/.config/ocm/ocm.json
+    # The ocm CLI README (openshift-online/ocm-cli)
+    # states the login tokens are saved to this
+    # file, and its config package defines the
+    # access_token / refresh_token / client_secret /
+    # password JSON fields stored there. All three
+    # planted secret fields fire generic_assignment
+    # (probe-confirmed count=3); a file holding only
+    # non-secret fields fires nothing.
+    (root / ".config" / "ocm").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "ocm" / "ocm.json").write_text(
+        "{\n"
+        "  \"access_token\": \"" + DUMMIES["generic_assignment"] + "\",\n"
+        "  \"refresh_token\": \"" + DUMMIES["generic_assignment"] + "\",\n"
+        "  \"client_id\": \"cloud-services\",\n"
+        "  \"client_secret\": \"" + DUMMIES["generic_assignment"] + "\",\n"
+        "  \"url\": \"https://api.openshift.com\",\n"
+        "  \"token_url\": \"https://sso.redhat.com/auth/realms/redhat-external/protocol/openid-connect/token\"\n"
+        "}\n",
+        encoding="utf-8")
+
     # --- unixODBC user DSN file (odbc):
     # ~/.odbc.ini
     # Per odbc.ini(5), the user-specific DSN file
@@ -12998,6 +13020,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("prefs.json", "appwrite_api_key"),
     ("config.json", "convex_access_token"),
     ("config.json", "e2b_api_key"),
+    ("ocm.json", "generic_assignment"),
     (".odbc.ini", "odbc_pwd"),
     (".passwd-s3fs", "s3fs_secret_access_key"),
     ("pipecatcloud.toml", "generic_assignment"),

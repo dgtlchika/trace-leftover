@@ -1782,6 +1782,51 @@ def test_datocms() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_ocm() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        confdir = home / ".config" / "ocm"
+        confdir.mkdir(parents=True)
+        config = confdir / "ocm.json"
+        config.write_text(
+        "{\n"
+        "  \"access_token\": \"" + DUMMIES["generic_assignment"] + "\",\n"
+        "  \"refresh_token\": \"" + DUMMIES["generic_assignment"] + "\",\n"
+        "  \"client_id\": \"cloud-services\",\n"
+        "  \"client_secret\": \"" + DUMMIES["generic_assignment"] + "\",\n"
+        "  \"url\": \"https://api.openshift.com\",\n"
+        "  \"token_url\": \"https://sso.redhat.com/auth/realms/redhat-external/protocol/openid-connect/token\"\n"
+        "}\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "ocm", "--json")
+        if result.returncode not in (0, 1):
+            check("--only ocm accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("ocm detects the stored tokens and client secret",
+              result.returncode == 1 and len(matches) == 1 and matches[0]["count"] == 3
+              and all(Path(f["path"]).name == "ocm.json" for f in matches))
+        check("ocm values are masked",
+              DUMMIES["generic_assignment"] not in result.stdout)
+        config.rename(confdir / "ocm.json.broken")
+        broken = run_cli(home, "--only", "ocm", "--json")
+        check("breaking the ocm config path makes --only ocm empty",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        confdir = home / ".config" / "ocm"
+        confdir.mkdir(parents=True)
+        (confdir / "ocm.json").write_text(
+            "{\"url\": \"https://api.openshift.com\", \"client_id\": \"cloud-services\"}\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "ocm", "--json")
+        check("ocm config file without secrets does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_odbc() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -14718,6 +14763,7 @@ def main() -> int:
     test_shopify_cli()
     test_chainstack()
     test_datocms()
+    test_ocm()
     test_odbc()
     test_s3fs()
     test_pipecatcloud()

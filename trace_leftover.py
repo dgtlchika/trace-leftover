@@ -12304,6 +12304,44 @@ def iter_datocms_targets(home: Path):
         yield candidate
 
 
+def iter_ocm_targets(home: Path):
+    """Yield the Red Hat OpenShift Cluster Manager (ocm) CLI config file.
+
+    The ocm CLI (openshift-online/ocm-cli) keeps the
+    signed-in user's tokens in ~/.config/ocm/ocm.json:
+    its README states that `ocm login --token=...`
+    uses the provided offline token to request OpenID
+    access and refresh tokens from sso.redhat.com and
+    that the tokens will be saved for future use to
+    the ~/.config/ocm/ocm.json file (and that
+    `ocm logout` removes that file), and its config
+    package (pkg.go.dev/github.com/openshift-online/
+    ocm-cli/pkg/config, verified 2026-12-26) defines
+    the stored Config struct with the JSON fields
+    access_token, refresh_token, client_secret and
+    password, all serialized into that JSON file --
+    in plaintext whenever the file backend is used
+    (an OS-keyring backend is opt-in via OCM_KEYRING).
+    No existing target reached that file (verified by
+    grepping for "ocm.json" / ".config/ocm": 0 hits),
+    and a pre-implementation probe confirmed a
+    realistic ocm.json holding dummy access_token /
+    refresh_token / client_secret values matched
+    generic_assignment (count=3) while a file holding
+    only non-secret fields (url / client_id) matched
+    nothing, so no dedicated pattern is added. Only
+    the per-user default location is scanned; the
+    macOS location, the legacy pre-0.1.56 ~/.ocm.json
+    location, OCM_CONFIG overrides and the keyring
+    backend are out of scope. No local ocm config
+    existed on kohaku-01, so the fixture layout is
+    documentation/source-based.
+    """
+    candidate = home / ".config" / "ocm" / "ocm.json"
+    if candidate.is_file() and not candidate.is_symlink():
+        yield candidate
+
+
 def iter_odbc_targets(home: Path):
     """Yield the unixODBC user DSN file.
 
@@ -27369,6 +27407,12 @@ def run(
             targets.extend(datocms_files)
         else:
             print("note: datocms credentials file not found, skipped", file=sys.stderr)
+    if only in (None, "ocm"):
+        ocm_files = list(iter_ocm_targets(home))
+        if ocm_files:
+            targets.extend(ocm_files)
+        else:
+            print("note: ocm config file not found, skipped", file=sys.stderr)
     if only in (None, "odbc"):
         odbc_files = list(iter_odbc_targets(home))
         if odbc_files:
@@ -30486,6 +30530,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("shopify-cli")
     only_argument.choices.append("chainstack")
     only_argument.choices.append("datocms")
+    only_argument.choices.append("ocm")
     only_argument.choices.append("odbc")
     only_argument.choices.append("s3fs")
     only_argument.choices.append("pipecatcloud")
