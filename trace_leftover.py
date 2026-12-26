@@ -4299,6 +4299,30 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # ODBC DSN passwords under the short PWD
+        # keyword have no secret-bearing component
+        # for generic_assignment to anchor on:
+        # odbc.ini(5) (the unixODBC manual page,
+        # verified 2026-12-26) fixes $HOME/.odbc.ini
+        # as the user-specific DSN file, and driver
+        # documentation for that file (Vertica ODBC
+        # DSN docs; MySQL Connector/ODBC) names the
+        # password parameter PWD (long form
+        # PASSWORD). A pre-implementation probe
+        # confirmed a `Password=` line matched
+        # generic_assignment while a `PWD=` line
+        # with the same value matched nothing, so
+        # this dedicated pattern is anchored on the
+        # PWD line shape and captures its value; the
+        # scan_bytes path guard restricts it to
+        # .odbc.ini files only.
+        "odbc_pwd",
+        re.compile(
+            rb"(?im)^[ \t]*PWD[ \t]*=[ \t]*([^\s;]{8,})[ \t]*\r?$"
+        ),
+        1,
+    ),
+    (
         # s3fs secret access keys have no keyword
         # of their own: the s3fs(1) man page (the
         # s3fs-fuse project's official manual,
@@ -7734,6 +7758,8 @@ def scan_bytes(
         if name == "pip_index_password" and path not in (".config/pip/pip.conf", ".pip/pip.conf"):
             continue
         if name == "cdsapi_key" and path != ".cdsapirc":
+            continue
+        if name == "odbc_pwd" and path != ".odbc.ini":
             continue
         if name == "s3fs_secret_access_key" and path != ".passwd-s3fs":
             continue
@@ -12274,6 +12300,42 @@ def iter_datocms_targets(home: Path):
     documentation-based.
     """
     candidate = home / ".config" / "datocms" / "credentials.json"
+    if candidate.is_file() and not candidate.is_symlink():
+        yield candidate
+
+
+def iter_odbc_targets(home: Path):
+    """Yield the unixODBC user DSN file.
+
+    unixODBC reads per-user Data Source Names from
+    ~/.odbc.ini: odbc.ini(5) (the unixODBC manual
+    page, verified 2026-12-26) names /etc/odbc.ini
+    as the system-wide DSN configuration file and
+    $HOME/.odbc.ini as the user-specific one, in ini
+    syntax ([section] headings followed by
+    key = value lines). Driver documentation for
+    that file (the Vertica ODBC DSN documentation,
+    verified 2026-12-26) lists UID as the user name
+    parameter and PWD as "the password for the
+    specified user name", and MySQL Connector/ODBC
+    uses PASSWORD (or PWD) for the same slot, so a
+    DSN section can hold the database password in
+    plaintext. No existing target reached that file
+    (verified by grepping for "odbc.ini": only the
+    unrelated isql-history target mentions
+    unixODBC), and a pre-implementation probe
+    confirmed a `Password=` line matched
+    generic_assignment while a `PWD=` line with the
+    same value matched nothing, so the dedicated
+    odbc_pwd pattern (guarded to this path) catches
+    the short-form password. Only the per-user
+    default location is scanned; the system-wide
+    /etc/odbc.ini and the ODBCINI / ODBCSYSINI
+    override locations are out of scope. No local
+    ~/.odbc.ini existed on kohaku-01, so the fixture
+    layout is documentation-based.
+    """
+    candidate = home / ".odbc.ini"
     if candidate.is_file() and not candidate.is_symlink():
         yield candidate
 
@@ -27307,6 +27369,12 @@ def run(
             targets.extend(datocms_files)
         else:
             print("note: datocms credentials file not found, skipped", file=sys.stderr)
+    if only in (None, "odbc"):
+        odbc_files = list(iter_odbc_targets(home))
+        if odbc_files:
+            targets.extend(odbc_files)
+        else:
+            print("note: unixODBC user DSN file not found, skipped", file=sys.stderr)
     if only in (None, "s3fs"):
         s3fs_files = list(iter_s3fs_targets(home))
         if s3fs_files:
@@ -30418,6 +30486,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("shopify-cli")
     only_argument.choices.append("chainstack")
     only_argument.choices.append("datocms")
+    only_argument.choices.append("odbc")
     only_argument.choices.append("s3fs")
     only_argument.choices.append("pipecatcloud")
     only_argument.choices.append("e2b")

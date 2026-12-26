@@ -47,6 +47,7 @@ DUMMIES: dict[str, str] = {
     "pip_index_password": "Pi" * 12,
     "pip_extra_index_password": "Px" * 12,
     "cdsapi_key": "123456:" + "Cd" * 20,
+    "odbc_pwd": "Od" * 14,
     "s3fs_secret_access_key": "Sf" * 20,
     "openfaas_token": "YWRtaW46" + "Rm" * 28,
     "jenkins_cli_token": "11" + "a1b2c3d4" * 4,
@@ -4076,6 +4077,33 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "  \"access_token\": \"" + DUMMIES["generic_assignment"] + "\",\n"
         "  \"refresh_token\": \"" + DUMMIES["generic_assignment"] + "\"\n"
         "}\n",
+        encoding="utf-8")
+
+    # --- unixODBC user DSN file (odbc):
+    # ~/.odbc.ini
+    # Per odbc.ini(5), the user-specific DSN file
+    # holds one [section] per DSN with key = value
+    # lines; driver documentation (Vertica ODBC /
+    # MySQL Connector/ODBC) names the password
+    # parameter PWD (long form PASSWORD). Both
+    # documented forms are planted: the PWD line
+    # fires the dedicated odbc_pwd pattern
+    # (count=2, one per DSN section) and the
+    # PASSWORD line fires generic_assignment; a
+    # DSN section without a password fires nothing.
+    (root / ".odbc.ini").write_text(
+        "[fixturedb]\n"
+        "Driver = ODBC Driver 18 for SQL Server\n"
+        "Server = tcp:fixture.example.invalid,1433\n"
+        "Database = fixture\n"
+        "UID = fixtureuser\n"
+        "PWD = " + DUMMIES["odbc_pwd"] + "\n"
+        "[fixturedb2]\n"
+        "Driver = MySQL ODBC 8.0\n"
+        "SERVER = fixture.example.invalid\n"
+        "DATABASE = fixture\n"
+        "USER = fixtureuser\n"
+        "PWD=" + DUMMIES["odbc_pwd"] + "\n",
         encoding="utf-8")
 
     # --- s3fs (s3fs):
@@ -12970,6 +12998,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("prefs.json", "appwrite_api_key"),
     ("config.json", "convex_access_token"),
     ("config.json", "e2b_api_key"),
+    (".odbc.ini", "odbc_pwd"),
     (".passwd-s3fs", "s3fs_secret_access_key"),
     ("pipecatcloud.toml", "generic_assignment"),
     (".dogrc", "datadog_api_key"),

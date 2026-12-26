@@ -1782,6 +1782,50 @@ def test_datocms() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_odbc() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        odbc_ini = home / ".odbc.ini"
+        odbc_ini.write_text(
+            "[fixturedb]\n"
+            "Driver = ODBC Driver 18 for SQL Server\n"
+            "Server = tcp:fixture.example.invalid,1433\n"
+            "Database = fixture\n"
+            "UID = fixtureuser\n"
+            "PWD = " + DUMMIES["odbc_pwd"] + "\n"
+            "[fixturedb2]\n"
+            "PWD=" + DUMMIES["odbc_pwd"] + "\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "odbc", "--json")
+        if result.returncode not in (0, 1):
+            check("--only odbc accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "odbc_pwd"]
+        check("odbc detects the stored PWD passwords",
+              result.returncode == 1 and len(matches) == 1 and matches[0]["count"] == 2
+              and all(Path(f["path"]).name == ".odbc.ini" for f in matches))
+        check("odbc values are masked",
+              DUMMIES["odbc_pwd"] not in result.stdout)
+        check("odbc pattern does not affect other targets",
+              "odbc_pwd" not in trace_leftover.scan_bytes(
+                  b"PWD = " + DUMMIES["odbc_pwd"].encode() + b"\n", ".config/other/config.ini"))
+        odbc_ini.rename(home / ".odbc.ini.broken")
+        broken = run_cli(home, "--only", "odbc", "--json")
+        check("breaking the odbc DSN file path makes --only odbc empty",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        (home / ".odbc.ini").write_text(
+            "[fixturedb]\nDriver = ODBC Driver 18 for SQL Server\nDatabase = fixture\nUID = fixtureuser\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "odbc", "--json")
+        check("odbc DSN file without passwords does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_s3fs() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -14674,6 +14718,7 @@ def main() -> int:
     test_shopify_cli()
     test_chainstack()
     test_datocms()
+    test_odbc()
     test_s3fs()
     test_pipecatcloud()
     test_e2b()
