@@ -81,6 +81,8 @@ DUMMIES: dict[str, str] = {
     "calcurse_caldav_password": "CcDummyPassZx9876543210",
     "davmail_password": "DmDummyStorePassZx9876",
     "twitch_cli_secret": "TwDummyClientSecretZx98765",
+    "electrum_xprv": "xprv9s21ZrQH143K" + "A" * 95,
+    "electrum_seed": "abandon ability able about above absent absorb abstract absurd abuse access accident",
     "catgirl_sasl_password": "CgDummySaslQw1234567890",
     "senpai_password": "Sp" * 20,
     "sylpheed_password": "Sy" * 20,
@@ -3963,6 +3965,31 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "port = 1883\n"
         "username = admin\n"
         f"password = {DUMMIES['generic_assignment']}\n",
+        encoding="utf-8")
+
+    # --- electrum (electrum):
+    # ~/.electrum/wallets/default_wallet
+    # Per the Electrum FAQ, wallet files live under
+    # ~/.electrum/wallets/ (default name
+    # default_wallet, no extension), and a wallet
+    # created without a password is plain JSON whose
+    # keystore holds the seed and the master private
+    # key (xprv) in plain text. The dummy values fire
+    # the dedicated electrum_xprv and electrum_seed
+    # patterns (count=1 each, probe-confirmed: no
+    # existing pattern fires on the wallet JSON at
+    # all). New EXPECTED pairs are added with this
+    # target because the pairs are keyed by file name
+    # and no other target pairs the name
+    # "default_wallet" with these patterns.
+    (root / ".electrum" / "wallets").mkdir(parents=True, exist_ok=True)
+    (root / ".electrum" / "wallets" / "default_wallet").write_text(
+        "{\"keystore\": {\"type\": \"bip32\", "
+        f"\"xprv\": \"{DUMMIES['electrum_xprv']}\", "
+        "\"xpub\": \"xpubDummyPublicKeyOnlyNoSecretValue00000000000000000000000000000000000000000000000000000000000000000000000000000\"}, "
+        f"\"seed\": \"{DUMMIES['electrum_seed']}\", "
+        "\"seed_type\": \"standard\", \"use_encryption\": false, "
+        "\"wallet_type\": \"standard\"}\n",
         encoding="utf-8")
 
     # --- twitch-cli (twitch-cli):
@@ -12750,6 +12777,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".davmail.properties", "davmail_password"),
     ("user.json", "generic_assignment"),
     (".twitch-cli.env", "twitch_cli_secret"),
+    ("default_wallet", "electrum_xprv"),
+    ("default_wallet", "electrum_seed"),
     (".twitch-cli.env", "generic_assignment"),
     ("pimsync.conf", "pimsync_password"),
     ("pimsync.conf", "msmtp_password"),

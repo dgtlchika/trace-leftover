@@ -1588,6 +1588,68 @@ def test_mqttx_cli() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_electrum() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        wallets = home / ".electrum" / "wallets"
+        wallets.mkdir(parents=True)
+        wallet = wallets / "default_wallet"
+        wallet.write_text(
+            "{\"keystore\": {\"type\": \"bip32\", "
+            f"\"xprv\": \"{DUMMIES['electrum_xprv']}\", "
+            "\"xpub\": \"xpubDummyPublicKeyOnlyNoSecretValue00000000000000000000000000000000000000000000000000000000000000000000000000000\"}, "
+            f"\"seed\": \"{DUMMIES['electrum_seed']}\", "
+            "\"seed_type\": \"standard\", \"use_encryption\": false, "
+            "\"wallet_type\": \"standard\"}\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "electrum", "--json")
+        if result.returncode not in (0, 1):
+            check("--only electrum accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        xprv_matches = [f for f in findings if f["pattern"] == "electrum_xprv"]
+        seed_matches = [f for f in findings if f["pattern"] == "electrum_seed"]
+        check("electrum detects the stored master private key and seed",
+              result.returncode == 1 and len(xprv_matches) == 1 and xprv_matches[0]["count"] == 1
+              and len(seed_matches) == 1 and seed_matches[0]["count"] == 1
+              and all(Path(f["path"]).name == "default_wallet" for f in xprv_matches + seed_matches))
+        check("electrum values are masked",
+              DUMMIES["electrum_xprv"] not in result.stdout
+              and DUMMIES["electrum_seed"] not in result.stdout)
+        check("electrum patterns do not fire outside .electrum/wallets",
+              "electrum_xprv" not in trace_leftover.scan_bytes(
+                  wallet.read_bytes(), "other/default_wallet")
+              and "electrum_seed" not in trace_leftover.scan_bytes(
+                  wallet.read_bytes(), ".electrum/default_wallet"))
+        (home / ".electrum").rename(home / ".electrum-broken")
+        broken = run_cli(home, "--only", "electrum", "--json")
+        check("breaking the electrum wallets path makes --only electrum empty",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        wallets = home / ".electrum" / "wallets"
+        wallets.mkdir(parents=True)
+        (wallets / "default_wallet").write_text(
+            "{\"data\": \"RU5DUllQVEVEQkxPQg==\", \"use_encryption\": true}\n",
+            encoding="utf-8")
+        encrypted = run_cli(home, "--only", "electrum", "--json")
+        check("encrypted electrum wallet does not fire",
+              encrypted.returncode == 0
+              and json.loads(encrypted.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        wallets = home / ".electrum" / "wallets"
+        wallets.mkdir(parents=True)
+        (wallets / "watchonly_wallet").write_text(
+            "{\"wallet_type\": \"standard\", \"use_encryption\": false}\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "electrum", "--json")
+        check("electrum wallet file without secrets does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_twitch_cli() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -14150,6 +14212,7 @@ def main() -> int:
     test_exercism()
     test_webex_cli()
     test_mqttx_cli()
+    test_electrum()
     test_twitch_cli()
     test_davmail()
     test_calcurse()

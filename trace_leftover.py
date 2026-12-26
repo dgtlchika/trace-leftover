@@ -4950,6 +4950,51 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Electrum wallet master private keys: per the
+        # Electrum FAQ (faq.rst in the official
+        # electrum-docs, verified 2026-12-26), wallet
+        # files live under ~/.electrum/wallets/ (default
+        # name "default_wallet", no extension). A wallet
+        # created without a password is plain JSON and
+        # its keystore holds the master private key in
+        # plain text as an "xprv" field; with a password
+        # set, the seed and private keys are encrypted
+        # with AES-256-CBC (and since 2.8 the whole file
+        # is encrypted), so an encrypted wallet is an
+        # opaque blob this pattern cannot match. A
+        # pre-implementation probe confirmed a realistic
+        # unencrypted wallet JSON holding dummy xprv and
+        # seed values matched NO existing pattern at all
+        # (the JSON "key": "value" shape is not reached
+        # by generic_assignment), so this dedicated
+        # pattern is anchored on the documented "xprv"
+        # JSON field, and the scan_bytes path guard
+        # restricts it to files under
+        # .electrum/wallets/ only.
+        "electrum_xprv",
+        re.compile(
+            rb'"xprv"\s*:\s*"(xprv[1-9A-HJ-NP-Za-km-z]{80,})"'
+        ),
+        1,
+    ),
+    (
+        # Electrum wallet seed phrases: the same FAQ
+        # documents that an unencrypted wallet file
+        # stores the seed (the plain word list that can
+        # regenerate every key in the wallet) in plain
+        # text in the keystore "seed" field. The probe
+        # above confirmed no existing pattern fires on
+        # it. This pattern is anchored on the "seed"
+        # JSON field holding a 12-to-24-word lower-case
+        # mnemonic, and the same scan_bytes path guard
+        # restricts it to .electrum/wallets/ only.
+        "electrum_seed",
+        re.compile(
+            rb'"seed"\s*:\s*"([a-z]{2,}(?: [a-z]{2,}){10,23})"'
+        ),
+        1,
+    ),
+    (
         # bip IRC server passwords: the bip.conf(5)
         # man page (verified 2026-12-13) gives the
         # configuration file as ~/.bip/bip.conf
@@ -7718,6 +7763,10 @@ def scan_bytes(
             continue
         if name == "twitch_cli_secret" and path not in (".config/twitch-cli/.twitch-cli.env", ".twitch-cli/.twitch-cli.env"):
             continue
+        if name in ("electrum_xprv", "electrum_seed"):
+            parts = Path(path).parts
+            if not (len(parts) >= 3 and parts[:2] == (".electrum", "wallets")):
+                continue
         if name == "sylpheed_password" and path not in (".sylpheed-2.0/accountrc", ".sylpheed/accountrc"):
             continue
         if name == "slrn_password" and path != ".slrnrc":
@@ -12094,6 +12143,35 @@ def iter_mqttx_cli_targets(home: Path):
     candidate = home / ".mqttx-cli" / "config"
     if candidate.is_file() and not candidate.is_symlink():
         yield candidate
+
+
+def iter_electrum_targets(home: Path):
+    """Yield the Electrum wallet files under ~/.electrum/wallets/.
+
+    Per the Electrum FAQ (faq.rst in the official
+    electrum-docs, verified 2026-12-26), wallet files
+    live in the wallets subdirectory of the Electrum
+    data directory, ~/.electrum/wallets/ on Linux,
+    with "default_wallet" (no extension) as the
+    default name; users can keep several wallet files
+    there under arbitrary names, so every regular
+    file in that directory is yielded (symlinks are
+    excluded). A wallet created without a password is
+    plain JSON whose keystore holds the seed and the
+    master private key ("xprv") in plain text; with a
+    password set, the secrets are AES-256-CBC
+    encrypted (whole-file encryption since 2.8), so
+    encrypted wallets match nothing. No existing
+    target reached that directory (verified by
+    grepping for "electrum": 0 hits). Only the
+    documented Linux ~/.electrum/wallets/ location
+    is scanned.
+    """
+    wallets_dir = home / ".electrum" / "wallets"
+    if wallets_dir.is_dir() and not wallets_dir.is_symlink():
+        for candidate in sorted(wallets_dir.iterdir()):
+            if candidate.is_file() and not candidate.is_symlink():
+                yield candidate
 
 
 def iter_twitch_cli_targets(home: Path):
@@ -26872,6 +26950,12 @@ def run(
             targets.extend(mqttx_cli_files)
         else:
             print("note: mqttx-cli configuration file not found, skipped", file=sys.stderr)
+    if only in (None, "electrum"):
+        electrum_files = list(iter_electrum_targets(home))
+        if electrum_files:
+            targets.extend(electrum_files)
+        else:
+            print("note: electrum wallet files not found, skipped", file=sys.stderr)
     if only in (None, "twitch-cli"):
         twitch_cli_files = list(iter_twitch_cli_targets(home))
         if twitch_cli_files:
@@ -29939,6 +30023,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("exercism")
     only_argument.choices.append("webex-cli")
     only_argument.choices.append("mqttx-cli")
+    only_argument.choices.append("electrum")
     only_argument.choices.append("twitch-cli")
     only_argument.choices.append("davmail")
     only_argument.choices.append("calcurse")
