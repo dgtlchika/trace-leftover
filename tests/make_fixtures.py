@@ -49,6 +49,7 @@ DUMMIES: dict[str, str] = {
     "cdsapi_key": "123456:" + "Cd" * 20,
     "odbc_pwd": "Od" * 14,
     "s3fs_secret_access_key": "Sf" * 20,
+    "onedrive_refresh_token": "0." + "On" * 60,
     "openfaas_token": "YWRtaW46" + "Rm" * 28,
     "jenkins_cli_token": "11" + "a1b2c3d4" * 4,
     "semaphore_token": "Se" * 10,
@@ -4099,6 +4100,21 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "  \"url\": \"https://api.openshift.com\",\n"
         "  \"token_url\": \"https://sso.redhat.com/auth/realms/redhat-external/protocol/openid-connect/token\"\n"
         "}\n",
+        encoding="utf-8")
+
+    # --- onedrive (onedrive):
+    # ~/.config/onedrive/refresh_token
+    # Per the OneDrive Client for Linux docs
+    # (docs/install.md calls this file "the
+    # application key"), the whole file is the
+    # OAuth refresh token in plaintext. The
+    # planted dummy token fires the dedicated
+    # onedrive_refresh_token pattern (count=1);
+    # a file holding only a short placeholder
+    # fires nothing.
+    (root / ".config" / "onedrive").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "onedrive" / "refresh_token").write_text(
+        DUMMIES["onedrive_refresh_token"] + "\n",
         encoding="utf-8")
 
     # --- qinglong (qinglong):
@@ -13041,6 +13057,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("ocm.json", "generic_assignment"),
     (".odbc.ini", "odbc_pwd"),
     (".passwd-s3fs", "s3fs_secret_access_key"),
+    ("refresh_token", "onedrive_refresh_token"),
     ("pipecatcloud.toml", "generic_assignment"),
     (".dogrc", "datadog_api_key"),
     ("config.yml", "gitea_tea_token"),

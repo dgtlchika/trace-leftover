@@ -4349,6 +4349,39 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # OneDrive refresh tokens have no keyword
+        # of their own: the OneDrive Client for
+        # Linux (abraunegg/onedrive) keeps the
+        # OAuth refresh token as the entire
+        # content of ~/.config/onedrive/
+        # refresh_token -- its official docs
+        # (docs/install.md, verified 2026-12-26)
+        # call that file "the application key",
+        # docs/client-architecture.md states the
+        # client uses the stored refresh token to
+        # acquire new access tokens (bearer
+        # credentials for Microsoft Graph), and
+        # the project's container docs state the
+        # file can be copied between containers
+        # to reuse the same credentials, so the
+        # file holds the raw token in plaintext
+        # with no field names for
+        # generic_assignment to anchor on. A
+        # pre-implementation probe confirmed a
+        # realistic token-shaped file matched
+        # nothing, so this dedicated pattern is
+        # anchored on the Microsoft refresh token
+        # shape (a digit, a dot, and a long token
+        # body as the file's only line) and the
+        # scan_bytes path guard restricts it to
+        # .config/onedrive/refresh_token only.
+        "onedrive_refresh_token",
+        re.compile(
+            rb"(?im)^[ \t]*([0-9]\.[A-Za-z0-9][A-Za-z0-9._\-~+/=]{39,})[ \t]*\r?$"
+        ),
+        1,
+    ),
+    (
         # twurl (the Twitter/X API command-line client)
         # stores OAuth credentials in cleartext in
         # ~/.twurlrc: per the twurl README (verified
@@ -7762,6 +7795,8 @@ def scan_bytes(
         if name == "odbc_pwd" and path != ".odbc.ini":
             continue
         if name == "s3fs_secret_access_key" and path != ".passwd-s3fs":
+            continue
+        if name == "onedrive_refresh_token" and path != ".config/onedrive/refresh_token":
             continue
         if name == "zuliprc_api_key" and path not in (".zuliprc", "zuliprc"):
             continue
@@ -12338,6 +12373,46 @@ def iter_ocm_targets(home: Path):
     documentation/source-based.
     """
     candidate = home / ".config" / "ocm" / "ocm.json"
+    if candidate.is_file() and not candidate.is_symlink():
+        yield candidate
+
+
+def iter_onedrive_targets(home: Path):
+    """Yield the OneDrive Client for Linux refresh token file.
+
+    The OneDrive Client for Linux (abraunegg/onedrive)
+    keeps its OAuth refresh token as the entire
+    content of ~/.config/onedrive/refresh_token:
+    the project's official documentation
+    (docs/install.md, verified 2026-12-26) calls
+    that file "the application key" ("If you want
+    to just delete the application key, but keep
+    the items database: rm -f
+    ~/.config/onedrive/refresh_token"),
+    docs/client-architecture.md states that after
+    initial authorisation the client uses the
+    stored refresh token to acquire new access
+    tokens (bearer credentials for Microsoft
+    Graph), and the project's container docs
+    state the refresh_token file can be copied
+    between containers to reuse the same OneDrive
+    credentials without re-authenticating, so the
+    file holds the raw token in plaintext. No
+    existing target reached that file (verified
+    by grepping for "onedrive": 0 hits, and a
+    full-scan probe of a home containing only
+    that file reported files_scanned=0), and a
+    pre-implementation probe confirmed a
+    realistic token-shaped file matched nothing,
+    so the dedicated onedrive_refresh_token
+    pattern (guarded to this path) catches the
+    stored token. Only the per-user default
+    location is scanned; custom --confdir
+    locations are out of scope. No local OneDrive
+    client config existed on kohaku-01, so the
+    fixture layout is documentation-based.
+    """
+    candidate = home / ".config" / "onedrive" / "refresh_token"
     if candidate.is_file() and not candidate.is_symlink():
         yield candidate
 
@@ -27445,6 +27520,12 @@ def run(
             targets.extend(ocm_files)
         else:
             print("note: ocm config file not found, skipped", file=sys.stderr)
+    if only in (None, "onedrive"):
+        onedrive_files = list(iter_onedrive_targets(home))
+        if onedrive_files:
+            targets.extend(onedrive_files)
+        else:
+            print("note: onedrive refresh token file not found, skipped", file=sys.stderr)
     if only in (None, "qinglong"):
         qinglong_files = list(iter_qinglong_targets(home))
         if qinglong_files:
@@ -30569,6 +30650,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("chainstack")
     only_argument.choices.append("datocms")
     only_argument.choices.append("ocm")
+    only_argument.choices.append("onedrive")
     only_argument.choices.append("qinglong")
     only_argument.choices.append("odbc")
     only_argument.choices.append("s3fs")

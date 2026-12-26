@@ -1827,6 +1827,47 @@ def test_ocm() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_onedrive() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        confdir = home / ".config" / "onedrive"
+        confdir.mkdir(parents=True)
+        token = confdir / "refresh_token"
+        token.write_text(
+            DUMMIES["onedrive_refresh_token"] + "\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "onedrive", "--json")
+        if result.returncode not in (0, 1):
+            check("--only onedrive accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "onedrive_refresh_token"]
+        check("onedrive detects the stored refresh token",
+              result.returncode == 1 and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == "refresh_token" for f in matches))
+        check("onedrive values are masked",
+              DUMMIES["onedrive_refresh_token"] not in result.stdout)
+        check("onedrive pattern does not affect other targets",
+              "onedrive_refresh_token" not in trace_leftover.scan_bytes(
+                  (DUMMIES["onedrive_refresh_token"] + "\n").encode(), ".config/other/refresh_token"))
+        token.rename(confdir / "refresh_token.broken")
+        broken = run_cli(home, "--only", "onedrive", "--json")
+        check("breaking the onedrive refresh token path makes --only onedrive empty",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        confdir = home / ".config" / "onedrive"
+        confdir.mkdir(parents=True)
+        (confdir / "refresh_token").write_text(
+            "placeholder\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "onedrive", "--json")
+        check("onedrive refresh token file without a token does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_qinglong() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -14808,6 +14849,7 @@ def main() -> int:
     test_chainstack()
     test_datocms()
     test_ocm()
+    test_onedrive()
     test_qinglong()
     test_odbc()
     test_s3fs()
