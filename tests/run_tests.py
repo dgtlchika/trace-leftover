@@ -1461,6 +1461,92 @@ def test_meli() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_prism_launcher() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        datadir = home / ".local" / "share" / "PrismLauncher"
+        datadir.mkdir(parents=True)
+        accounts = datadir / "accounts.json"
+        accounts.write_text(
+        json.dumps({
+            "accounts": [{
+                "entityID": "00000000441cc123",
+                "type": "MSA",
+                "msa": {
+                    "user_id": "00000000441cc123",
+                    "access_token": DUMMIES["generic_assignment"],
+                    "access_token_expires_in": 86400,
+                    "refresh_token": DUMMIES["generic_assignment"],
+                    "token_type": "Bearer",
+                },
+                "profile": {"name": "FixturePlayer", "id": "2533274790395904"},
+            }],
+            "activeAccountLocalId": "00000000441cc123",
+        }, indent=4),
+            encoding="utf-8")
+        result = run_cli(home, "--only", "prism-launcher", "--json")
+        if result.returncode not in (0, 1):
+            check("--only prism-launcher accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("prism-launcher detects the stored MSA tokens",
+              result.returncode == 1 and len(matches) == 1 and matches[0]["count"] == 2
+              and all(Path(f["path"]).name == "accounts.json" for f in matches))
+        check("prism-launcher values are masked",
+              DUMMIES["generic_assignment"] not in result.stdout)
+        accounts.rename(datadir / "accounts.json.broken")
+        broken = run_cli(home, "--only", "prism-launcher", "--json")
+        check("breaking the prism-launcher accounts path makes --only prism-launcher empty",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        datadir = (home / ".var" / "app" / "org.prismlauncher.PrismLauncher"
+                   / "data" / "PrismLauncher")
+        datadir.mkdir(parents=True)
+        (datadir / "accounts.json").write_text(
+        json.dumps({
+            "accounts": [{
+                "entityID": "00000000441cc123",
+                "type": "MSA",
+                "msa": {
+                    "user_id": "00000000441cc123",
+                    "access_token": DUMMIES["generic_assignment"],
+                    "access_token_expires_in": 86400,
+                    "refresh_token": DUMMIES["generic_assignment"],
+                    "token_type": "Bearer",
+                },
+                "profile": {"name": "FixturePlayer", "id": "2533274790395904"},
+            }],
+            "activeAccountLocalId": "00000000441cc123",
+        }, indent=4),
+            encoding="utf-8")
+        result = run_cli(home, "--only", "prism-launcher", "--json")
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("prism-launcher detects the stored MSA tokens at the Flatpak path",
+              result.returncode == 1 and len(matches) == 1 and matches[0]["count"] == 2)
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        datadir = home / ".local" / "share" / "PrismLauncher"
+        datadir.mkdir(parents=True)
+        (datadir / "accounts.json").write_text(
+            json.dumps({
+                "accounts": [{
+                    "entityID": "00000000441cc123",
+                    "type": "MSA",
+                    "profile": {"name": "FixturePlayer", "id": "2533274790395904"},
+                }],
+                "activeAccountLocalId": "00000000441cc123",
+            }, indent=4),
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "prism-launcher", "--json")
+        check("prism-launcher accounts file without tokens does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_exercism() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -14209,6 +14295,7 @@ def main() -> int:
     test_sq()
     test_usql()
     test_meli()
+    test_prism_launcher()
     test_exercism()
     test_webex_cli()
     test_mqttx_cli()

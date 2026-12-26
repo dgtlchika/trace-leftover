@@ -12043,6 +12043,45 @@ def iter_meli_targets(home: Path):
         yield candidate
 
 
+def iter_prism_launcher_targets(home: Path):
+    """Yield the Prism Launcher accounts files.
+
+    Prism Launcher keeps its signed-in accounts in an
+    accounts.json file in the launcher data directory
+    (on Linux ~/.local/share/PrismLauncher/, and for
+    the Flatpak build
+    ~/.var/app/org.prismlauncher.PrismLauncher/data/
+    PrismLauncher/). For Microsoft (MSA) accounts the
+    file is plain JSON whose per-account "msa" object
+    holds the account's access_token and refresh_token
+    in plaintext; the tokens are stored unencrypted on
+    disk, a known upstream limitation tracked in
+    PrismLauncher issue #4073. No existing target
+    reached that file (verified by grepping for
+    "prism": 0 hits), and a pre-implementation probe
+    confirmed a realistic accounts.json holding dummy
+    access_token and refresh_token values matched
+    only the existing generic_assignment pattern
+    (count=2, one per token) and a file holding only
+    non-secret account/profile fields matched
+    nothing, so no dedicated pattern is added. Only
+    the two documented Linux locations are scanned;
+    the macOS / Windows data directories and a
+    portable / --dir relocated data directory are out
+    of scope. No local Prism Launcher accounts file
+    existed on kohaku-01, so the fixture layout is
+    source/documentation-based.
+    """
+    candidates = (
+        home / ".local" / "share" / "PrismLauncher" / "accounts.json",
+        home / ".var" / "app" / "org.prismlauncher.PrismLauncher"
+        / "data" / "PrismLauncher" / "accounts.json",
+    )
+    for candidate in candidates:
+        if candidate.is_file() and not candidate.is_symlink():
+            yield candidate
+
+
 def iter_exercism_targets(home: Path):
     """Yield the Exercism CLI configuration file.
 
@@ -26932,6 +26971,12 @@ def run(
             targets.extend(usql_files)
         else:
             print("note: usql config not found, skipped", file=sys.stderr)
+    if only in (None, "prism-launcher"):
+        prism_launcher_files = list(iter_prism_launcher_targets(home))
+        if prism_launcher_files:
+            targets.extend(prism_launcher_files)
+        else:
+            print("note: prism-launcher accounts file not found, skipped", file=sys.stderr)
     if only in (None, "exercism"):
         exercism_files = list(iter_exercism_targets(home))
         if exercism_files:
@@ -30020,6 +30065,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("ncspot")
     only_argument.choices.append("pimsync")
     only_argument.choices.append("gandi")
+    only_argument.choices.append("prism-launcher")
     only_argument.choices.append("exercism")
     only_argument.choices.append("webex-cli")
     only_argument.choices.append("mqttx-cli")

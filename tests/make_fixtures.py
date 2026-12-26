@@ -3899,6 +3899,57 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "server_password = \"" + DUMMIES["meli_server_password"] + "\"\n",
         encoding="utf-8",
     )
+    # --- prism-launcher (prism-launcher):
+    # ~/.local/share/PrismLauncher/accounts.json and the
+    # Flatpak ~/.var/app/org.prismlauncher.PrismLauncher/
+    # data/PrismLauncher/accounts.json
+    # Prism Launcher stores Microsoft (MSA) account
+    # access_token / refresh_token values in plaintext
+    # in accounts.json (upstream issue #4073). The dummy
+    # values fire the existing generic_assignment
+    # pattern (count=2, one per token, probe-confirmed);
+    # a file holding only non-secret fields fires
+    # nothing. The ("accounts.json",
+    # "generic_assignment") EXPECTED pair is added with
+    # this target because no other fixture yields a
+    # file named "accounts.json".
+    (root / ".local" / "share" / "PrismLauncher").mkdir(parents=True, exist_ok=True)
+    (root / ".local" / "share" / "PrismLauncher" / "accounts.json").write_text(
+        json.dumps({
+            "accounts": [{
+                "entityID": "00000000441cc123",
+                "type": "MSA",
+                "msa": {
+                    "user_id": "00000000441cc123",
+                    "access_token": DUMMIES["generic_assignment"],
+                    "access_token_expires_in": 86400,
+                    "refresh_token": DUMMIES["generic_assignment"],
+                    "token_type": "Bearer",
+                },
+                "profile": {"name": "FixturePlayer", "id": "2533274790395904"},
+            }],
+            "activeAccountLocalId": "00000000441cc123",
+        }, indent=4),
+        encoding="utf-8")
+    (root / ".var" / "app" / "org.prismlauncher.PrismLauncher" / "data" / "PrismLauncher").mkdir(parents=True, exist_ok=True)
+    (root / ".var" / "app" / "org.prismlauncher.PrismLauncher" / "data" / "PrismLauncher" / "accounts.json").write_text(
+        json.dumps({
+            "accounts": [{
+                "entityID": "00000000441cc123",
+                "type": "MSA",
+                "msa": {
+                    "user_id": "00000000441cc123",
+                    "access_token": DUMMIES["generic_assignment"],
+                    "access_token_expires_in": 86400,
+                    "refresh_token": DUMMIES["generic_assignment"],
+                    "token_type": "Bearer",
+                },
+                "profile": {"name": "FixturePlayer", "id": "2533274790395904"},
+            }],
+            "activeAccountLocalId": "00000000441cc123",
+        }, indent=4),
+        encoding="utf-8")
+
     # --- exercism (exercism):
     # ~/.config/exercism/user.json
     # Per the official Exercism CLI documentation,
@@ -12775,6 +12826,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.yaml", "gandi_api_key"),
     ("config", "calcurse_caldav_password"),
     (".davmail.properties", "davmail_password"),
+    ("accounts.json", "generic_assignment"),
     ("user.json", "generic_assignment"),
     (".twitch-cli.env", "twitch_cli_secret"),
     ("default_wallet", "electrum_xprv"),
