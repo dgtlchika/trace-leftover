@@ -716,6 +716,51 @@ def test_kubelogin() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_minikube() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        mk_dir = home / ".minikube"
+        profile_dir = mk_dir / "profiles" / "minikube"
+        profile_dir.mkdir(parents=True)
+        key_text = (DUMMIES["private_key_block"] + "\n"
+                    "-----END PRIVATE KEY-----\n")
+        (mk_dir / "ca.key").write_text(key_text, encoding="utf-8")
+        client_key = profile_dir / "client.key"
+        client_key.write_text(key_text, encoding="utf-8")
+        (profile_dir / "client.crt").write_text(
+            "-----BEGIN CERTIFICATE-----\nfixture\n-----END CERTIFICATE-----\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "minikube", "--json")
+        if result.returncode not in (0, 1):
+            check("--only minikube accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        pk = [f for f in findings if f["pattern"] == "private_key_block"]
+        check("minikube detects the stored PEM private keys",
+              result.returncode == 1 and len(pk) == 2
+              and all(f["count"] == 1 for f in pk)
+              and {Path(f["path"]).name for f in pk} == {"ca.key", "client.key"})
+        check("minikube values are masked",
+              DUMMIES["private_key_block"] not in result.stdout)
+        client_key.rename(profile_dir / "client.key.broken")
+        broken = run_cli(home, "--only", "minikube", "--json")
+        broken_findings = json.loads(broken.stdout)["findings"]
+        check("breaking the minikube client key path drops that finding",
+              broken.returncode == 1 and len(broken_findings) == 1
+              and Path(broken_findings[0]["path"]).name == "ca.key")
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        profile_dir = home / ".minikube" / "profiles" / "minikube"
+        profile_dir.mkdir(parents=True)
+        (profile_dir / "client.crt").write_text(
+            "-----BEGIN CERTIFICATE-----\nfixture\n-----END CERTIFICATE-----\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "minikube", "--json")
+        check("minikube tree without key files does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_semaphore() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -13567,6 +13612,7 @@ def main() -> int:
     test_cdsapi()
     test_openfaas()
     test_jenkins_cli()
+    test_minikube()
     test_semaphore()
     test_kubelogin()
     test_twarc()

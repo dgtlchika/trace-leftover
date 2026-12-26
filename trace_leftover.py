@@ -11388,6 +11388,49 @@ def iter_kubelogin_targets(home: Path):
                 yield candidate
 
 
+def iter_minikube_targets(home: Path):
+    """Yield the minikube private-key files under ~/.minikube.
+
+    minikube keeps everything under ~/.minikube
+    (MINIKUBE_HOME aside). The kubeconfig it writes
+    references the client key at
+    ~/.minikube/profiles/<profile>/client.key and
+    the CA certificate at ~/.minikube/ca.crt, and
+    the ~/.minikube tree also holds the CA private
+    key (ca.key), the apiserver key (apiserver.key),
+    proxy client keys (proxy-client.key /
+    proxy-client-ca.key), and PEM keys under certs/
+    (key.pem / ca-key.pem) and machines/<name>/
+    (server-key.pem) -- all unencrypted PEM private
+    keys that stay on disk until the profile is
+    deleted. No existing target reached this tree
+    (verified by grepping for "minikube": 0 hits),
+    and a pre-implementation probe confirmed the
+    existing private_key_block pattern fires with
+    count=1 (as the only finding) on a dummy PEM
+    private-key block at the client.key path, so no
+    dedicated pattern is added. Only key files are
+    yielded: names ending in ".key", plus "key.pem"
+    and "*-key.pem". Certificates and other public
+    material (.crt / cert.pem), the image / iso
+    cache and logs hold no private keys and are out
+    of scope, as is a relocated MINIKUBE_HOME. No
+    local minikube tree existed on kohaku-01 (no
+    ~/.minikube), so the fixture layout is
+    documentation-based.
+    """
+    minikube_dir = home / ".minikube"
+    if not minikube_dir.is_dir():
+        return
+    for candidate in sorted(minikube_dir.rglob("*")):
+        if not candidate.is_file() or candidate.is_symlink():
+            continue
+        name = candidate.name
+        if (name.endswith(".key") or name == "key.pem"
+                or name.endswith("-key.pem")):
+            yield candidate
+
+
 def iter_semaphore_targets(home: Path):
     """Yield the Semaphore CLI configuration file.
 
@@ -26170,6 +26213,12 @@ def run(
             targets.extend(kubelogin_files)
         else:
             print("note: kubelogin token cache not found, skipped", file=sys.stderr)
+    if only in (None, "minikube"):
+        minikube_files = list(iter_minikube_targets(home))
+        if minikube_files:
+            targets.extend(minikube_files)
+        else:
+            print("note: minikube key files not found, skipped", file=sys.stderr)
     if only in (None, "semaphore"):
         semaphore_files = list(iter_semaphore_targets(home))
         if semaphore_files:
@@ -29237,6 +29286,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("openfaas")
     only_argument.choices.append("jenkins-cli")
     only_argument.choices.append("semaphore")
+    only_argument.choices.append("minikube")
     only_argument.choices.append("kubelogin")
     only_argument.choices.append("twarc")
     only_argument.choices.append("matrix-commander")

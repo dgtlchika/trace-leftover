@@ -3647,6 +3647,35 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "\"token_type\": \"Bearer\"}\n",
         encoding="utf-8")
 
+    # --- minikube (minikube):
+    # ~/.minikube/ca.key and
+    # ~/.minikube/profiles/minikube/client.key
+    # The kubeconfig minikube writes references
+    # profiles/<profile>/client.key as the client
+    # key, and the ~/.minikube tree holds ca.key
+    # (the CA private key) alongside it; both are
+    # unencrypted PEM private keys, caught by the
+    # existing private_key_block pattern. The
+    # ("ca.key", "private_key_block") and
+    # ("client.key", "private_key_block") EXPECTED
+    # pairs are added with this target because no
+    # other target yields those file names.
+    minikube_dir = root / ".minikube"
+    (minikube_dir / "profiles" / "minikube").mkdir(parents=True, exist_ok=True)
+    (minikube_dir / "ca.key").write_text(
+        DUMMIES["private_key_block"] + "\n"
+        "-----END PRIVATE KEY-----\n",
+        encoding="utf-8")
+    (minikube_dir / "profiles" / "minikube" / "client.key").write_text(
+        DUMMIES["private_key_block"] + "\n"
+        "-----END PRIVATE KEY-----\n",
+        encoding="utf-8")
+    (minikube_dir / "ca.crt").write_text(
+        "-----BEGIN CERTIFICATE-----\n"
+        "fixture\n"
+        "-----END CERTIFICATE-----\n",
+        encoding="utf-8")
+
     # --- Semaphore CLI (semaphore):
     # ~/.sem.yaml
     # Per the official Semaphore documentation
@@ -12437,6 +12466,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".cdsapirc", "cdsapi_key"),
     (".jenkins.toml", "generic_assignment"),
     (".sem.yaml", "generic_assignment"),
+    ("ca.key", "private_key_block"),
+    ("client.key", "private_key_block"),
     (".twarc", "generic_assignment"),
     ("f0e1d2c3b4a59687f0e1d2c3b4a59687f0e1d2c3b4a59687f0e1d2c3b4a59687", "jwt"),
     ("f0e1d2c3b4a59687f0e1d2c3b4a59687f0e1d2c3b4a59687f0e1d2c3b4a59687", "generic_assignment"),
