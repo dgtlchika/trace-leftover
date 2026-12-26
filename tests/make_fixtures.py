@@ -79,6 +79,7 @@ DUMMIES: dict[str, str] = {
     "pimsync_password": "PmDummyPassZx9876543210",
     "gandi_api_key": "GdDummyApiKeyZx9876543210Ab",
     "calcurse_caldav_password": "CcDummyPassZx9876543210",
+    "davmail_password": "DmDummyStorePassZx9876",
     "catgirl_sasl_password": "CgDummySaslQw1234567890",
     "senpai_password": "Sp" * 20,
     "sylpheed_password": "Sy" * 20,
@@ -3895,6 +3896,34 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "server_password = \"" + DUMMIES["meli_server_password"] + "\"\n",
         encoding="utf-8",
     )
+    # --- davmail (davmail):
+    # ~/.davmail.properties
+    # Per the DavMail project's official FAQ page, the
+    # default location for DavMail settings is a file
+    # named .davmail.properties in the user home folder,
+    # and the official sample davmail.properties lists
+    # davmail.ssl.keystorePass as a plain key=value
+    # line holding the key store password in plaintext.
+    # The dummy value fires the dedicated
+    # davmail_password pattern (count=1); the
+    # keystorePass line alone is used here because the
+    # proxyPassword line would also fire
+    # generic_assignment (probe-confirmed). A new
+    # EXPECTED pair is added with this target because
+    # the pair is keyed by file name and no other
+    # target pairs the name ".davmail.properties" with
+    # this pattern.
+    (root / ".davmail.properties").write_text(
+        "# DavMail settings\n"
+        "davmail.server=true\n"
+        "davmail.mode=EWS\n"
+        "davmail.url=https://exchange.example.com/EWS/Exchange.asmx\n"
+        "davmail.imapPort=1143\n"
+        "davmail.ssl.keystoreType=PKCS12\n"
+        "davmail.ssl.keystoreFile=/home/testuser/davmail.p12\n"
+        "davmail.ssl.keystorePass=" + DUMMIES["davmail_password"] + "\n",
+        encoding="utf-8")
+
     # --- calcurse (calcurse):
     # ~/.config/calcurse/caldav/config
     # Per the official calcurse sample configuration
@@ -12627,6 +12656,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.toml", "generic_assignment"),
     ("config.yaml", "gandi_api_key"),
     ("config", "calcurse_caldav_password"),
+    (".davmail.properties", "davmail_password"),
     ("pimsync.conf", "pimsync_password"),
     ("pimsync.conf", "msmtp_password"),
     ("pimsync.conf", "mpop_password"),

@@ -4875,6 +4875,42 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # DavMail password keys have no format prefix
+        # of their own: the official sample
+        # davmail.properties on the DavMail server
+        # setup page (davmail.sourceforge.net/
+        # serversetup.html, verified 2026-12-26)
+        # lists davmail.proxyPassword,
+        # davmail.ssl.keystorePass, davmail.ssl.keyPass
+        # and davmail.ssl.clientKeystorePass as plain
+        # key=value lines, and the official advanced
+        # settings page describes them as the proxy
+        # password, key store password and key
+        # password, each with sample value "password";
+        # no hashing, encoding or keyring step is
+        # documented, so a set value is stored in
+        # plaintext. A pre-implementation probe
+        # confirmed a realistic file holding dummy
+        # values on those lines matched only
+        # generic_assignment (count=1, on the
+        # proxyPassword value; the keystorePass and
+        # keyPass lines matched nothing) and no
+        # pattern named the DavMail file itself, so
+        # this dedicated pattern is anchored on the
+        # documented davmail.* password key lines;
+        # the anchor requires the line to start with
+        # the key, so commented-out sample lines and
+        # empty values do not fire it, and the
+        # scan_bytes path guard restricts it to the
+        # documented home path .davmail.properties
+        # only.
+        "davmail_password",
+        re.compile(
+            rb"(?im)^[ \t]*davmail\.(?:proxyPassword|ssl\.keystorePass|ssl\.keyPass|ssl\.clientKeystorePass|ssl\.truststorePass)[ \t]*=[ \t]*[\"']?([A-Za-z0-9][A-Za-z0-9._\-!#%^*+~]{7,})[\"']?[ \t]*\r?$"
+        ),
+        1,
+    ),
+    (
         # bip IRC server passwords: the bip.conf(5)
         # man page (verified 2026-12-13) gives the
         # configuration file as ~/.bip/bip.conf
@@ -7638,6 +7674,8 @@ def scan_bytes(
         if name == "gandi_api_key" and path != ".config/gandi/config.yaml":
             continue
         if name == "calcurse_caldav_password" and path not in (".config/calcurse/caldav/config", ".calcurse/caldav/config"):
+            continue
+        if name == "davmail_password" and path != ".davmail.properties":
             continue
         if name == "sylpheed_password" and path not in (".sylpheed-2.0/accountrc", ".sylpheed/accountrc"):
             continue
@@ -11912,6 +11950,45 @@ def iter_meli_targets(home: Path):
     """
     candidate = home / ".config" / "meli" / "config.toml"
     if candidate.is_file():
+        yield candidate
+
+
+def iter_davmail_targets(home: Path):
+    """Yield the DavMail settings file.
+
+    Per the DavMail project's official FAQ page
+    (davmail.sourceforge.net/faq.html; verified
+    2026-12-26), "The default location for DavMail
+    settings is a file named .davmail.properties in
+    user home folder", and the official server
+    setup page's sample davmail.properties lists the
+    password-bearing keys davmail.proxyPassword,
+    davmail.ssl.keystorePass, davmail.ssl.keyPass
+    and davmail.ssl.clientKeystorePass as plain
+    key=value lines (the advanced settings page
+    describes them as the proxy password, key store
+    password and key password), with no hashing,
+    encoding or keyring step documented, so a set
+    value sits there in plaintext. No existing
+    target reached that file (verified by grepping
+    for "davmail": 0 hits), and a pre-implementation
+    probe confirmed a realistic file holding dummy
+    values on those lines matched only
+    generic_assignment (count=1, on the
+    proxyPassword value only), so the dedicated
+    davmail_password pattern (guarded to the
+    documented home path) catches the stored
+    passwords. Only the documented user-mode
+    location ~/.davmail.properties is scanned; a
+    server-mode davmail.properties passed on the
+    command line can live anywhere, and the OAuth
+    token file is a separate file, so both are out
+    of scope. No local DavMail settings file
+    existed on kohaku-01 (no ~/.davmail.properties),
+    so the fixture layout is documentation-based.
+    """
+    candidate = home / ".davmail.properties"
+    if candidate.is_file() and not candidate.is_symlink():
         yield candidate
 
 
@@ -26590,6 +26667,12 @@ def run(
             targets.extend(usql_files)
         else:
             print("note: usql config not found, skipped", file=sys.stderr)
+    if only in (None, "davmail"):
+        davmail_files = list(iter_davmail_targets(home))
+        if davmail_files:
+            targets.extend(davmail_files)
+        else:
+            print("note: davmail settings file not found, skipped", file=sys.stderr)
     if only in (None, "calcurse"):
         calcurse_files = list(iter_calcurse_targets(home))
         if calcurse_files:
@@ -29642,6 +29725,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("ncspot")
     only_argument.choices.append("pimsync")
     only_argument.choices.append("gandi")
+    only_argument.choices.append("davmail")
     only_argument.choices.append("calcurse")
     only_argument.choices.append("sylpheed")
     only_argument.choices.append("slrn")

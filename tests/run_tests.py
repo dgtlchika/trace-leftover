@@ -1461,6 +1461,63 @@ def test_meli() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_davmail() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        conf = home / ".davmail.properties"
+        conf.write_text(
+            "# DavMail settings\n"
+            "davmail.server=true\n"
+            "davmail.mode=EWS\n"
+            "davmail.url=https://exchange.example.com/EWS/Exchange.asmx\n"
+            "davmail.imapPort=1143\n"
+            "davmail.ssl.keystoreType=PKCS12\n"
+            "davmail.ssl.keystoreFile=/home/testuser/davmail.p12\n"
+            "davmail.ssl.keystorePass=" + DUMMIES["davmail_password"] + "\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "davmail", "--json")
+        if result.returncode not in (0, 1):
+            check("--only davmail accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "davmail_password"]
+        check("davmail detects the stored keystore password",
+              result.returncode == 1 and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == ".davmail.properties" for f in matches))
+        check("davmail values are masked",
+              DUMMIES["davmail_password"] not in result.stdout)
+        check("davmail pattern does not affect other targets",
+              "davmail_password" not in trace_leftover.scan_bytes(
+                  b"davmail.ssl.keystorePass=" + DUMMIES["davmail_password"].encode() + b"\n", ".config/calcurse/caldav/config"))
+        check("davmail proxyPassword and keyPass lines also fire the dedicated pattern",
+              "davmail_password" in trace_leftover.scan_bytes(
+                  b"davmail.proxyPassword=" + DUMMIES["davmail_password"].encode() + b"\n", ".davmail.properties")
+              and "davmail_password" in trace_leftover.scan_bytes(
+                  b"davmail.ssl.keyPass=" + DUMMIES["davmail_password"].encode() + b"\n", ".davmail.properties"))
+        check("davmail commented-out and empty password lines do not fire the dedicated pattern",
+              "davmail_password" not in trace_leftover.scan_bytes(
+                  b"#davmail.ssl.keystorePass=" + DUMMIES["davmail_password"].encode() + b"\n", ".davmail.properties")
+              and "davmail_password" not in trace_leftover.scan_bytes(
+                  b"davmail.ssl.keystorePass=\n", ".davmail.properties"))
+        conf.rename(home / ".davmail.properties.broken")
+        broken = run_cli(home, "--only", "davmail", "--json")
+        check("breaking the davmail settings path makes --only davmail empty",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        (home / ".davmail.properties").write_text(
+            "davmail.server=true\n"
+            "davmail.mode=EWS\n"
+            "davmail.url=https://exchange.example.com/EWS/Exchange.asmx\n"
+            "davmail.imapPort=1143\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "davmail", "--json")
+        check("davmail settings file without a password does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_calcurse() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -13898,6 +13955,7 @@ def main() -> int:
     test_sq()
     test_usql()
     test_meli()
+    test_davmail()
     test_calcurse()
     test_gandi()
     test_pimsync()
