@@ -9340,6 +9340,57 @@ def test_vastai() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_chainctl() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        audience = home / ".cache" / "chainguard" / "https:--console-api.enforce.dev"
+        audience.mkdir(parents=True)
+        oidc = audience / "oidc-token"
+        oidc.write_text(
+        DUMMIES["jwt_token"] + "\n",
+            encoding="utf-8")
+        (audience / "refresh-token").write_text(
+        DUMMIES["jwt_token"] + "\n",
+            encoding="utf-8")
+        families = home / ".cache" / "chainguard" / ".refresh-families"
+        families.mkdir(parents=True)
+        (families / "refresh-family-fixture").write_text(
+        DUMMIES["jwt_token"] + "\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "chainctl", "--json")
+        if result.returncode not in (0, 1):
+            check("--only chainctl accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "jwt"]
+        check("chainctl detects the cached access and refresh tokens",
+              result.returncode == 1 and len(matches) == 3
+              and all(f["count"] == 1 for f in matches)
+              and {Path(f["path"]).name for f in matches}
+              == {"oidc-token", "refresh-token", "refresh-family-fixture"})
+        check("chainctl tokens are masked",
+              DUMMIES["jwt_token"] not in result.stdout)
+        oidc.rename(audience / "oidc-token.broken")
+        broken = run_cli(home, "--only", "chainctl", "--json")
+        broken_matches = [f for f in json.loads(broken.stdout)["findings"]
+                          if f["pattern"] == "jwt"]
+        check("breaking the chainctl oidc-token path drops that finding",
+              broken.returncode == 1 and len(broken_matches) == 2
+              and {Path(f["path"]).name for f in broken_matches}
+              == {"refresh-token", "refresh-family-fixture"})
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        audience = home / ".cache" / "chainguard" / "https:--console-api.enforce.dev"
+        audience.mkdir(parents=True)
+        (audience / "oidc-token").write_text(
+            "not-a-token\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "chainctl", "--json")
+        check("chainctl oidc-token without a token value does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_apptainer() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -15314,6 +15365,7 @@ def main() -> int:
     test_vastai()
     test_perforce()
     test_apptainer()
+    test_chainctl()
     test_solana()
     test_onepassword_cli()
     test_zulip()

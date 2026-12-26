@@ -9048,6 +9048,37 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         DUMMIES["vastai_api_key"] + "\n",
         encoding="utf-8")
 
+    # --- Chainguard chainctl (chainctl):
+    # ~/.cache/chainguard/<audience>/oidc-token,
+    # ~/.cache/chainguard/<audience>/refresh-token and
+    # ~/.cache/chainguard/.refresh-families/<family>
+    # Per the official Chainguard documentation
+    # ("How to install chainctl", "Authentication
+    # tokens"), chainctl stores access tokens at
+    # chainguard/<AUDIENCE>/oidc-token and refresh
+    # tokens in chainguard/.refresh-families/ (earlier
+    # releases: a refresh-token file per audience
+    # directory) in the OS cache directory. Each file
+    # holds the raw token, so the planted dummy JWT
+    # (DUMMIES["jwt_token"]) fires the existing jwt
+    # pattern (probe-confirmed count=1 per file); the
+    # ("oidc-token", "jwt"), ("refresh-token", "jwt")
+    # and ("refresh-family-fixture", "jwt") EXPECTED
+    # pairs are added with this target.
+    audience_dir = root / ".cache" / "chainguard" / "https:--console-api.enforce.dev"
+    audience_dir.mkdir(parents=True, exist_ok=True)
+    (audience_dir / "oidc-token").write_text(
+        DUMMIES["jwt_token"] + "\n",
+        encoding="utf-8")
+    (audience_dir / "refresh-token").write_text(
+        DUMMIES["jwt_token"] + "\n",
+        encoding="utf-8")
+    families_dir = root / ".cache" / "chainguard" / ".refresh-families"
+    families_dir.mkdir(parents=True, exist_ok=True)
+    (families_dir / "refresh-family-fixture").write_text(
+        DUMMIES["jwt_token"] + "\n",
+        encoding="utf-8")
+
     # --- Apptainer (apptainer):
     # ~/.apptainer/remote.yaml
     # Per the official Apptainer User Guide
@@ -12941,6 +12972,9 @@ EXPECTED: set[tuple[str, str]] = {
     (".p4tickets", "perforce_ticket"),
     ("p4tickets.txt", "perforce_ticket"),
     ("remote.yaml", "generic_assignment"),
+    ("oidc-token", "jwt"),
+    ("refresh-token", "jwt"),
+    ("refresh-family-fixture", "jwt"),
     ("config", "sanity_auth_token"),
     ("config.yaml", "digitalocean_token"),
     (".tugboat", "generic_assignment"),
