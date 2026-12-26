@@ -878,6 +878,7 @@ DUMMIES: dict[str, str] = {
     "onepassword_secret_key": "A3-" + "A1B2C3" + "-" + "D4E5F6G7H8I" + "-" + "J9K0L" + "-" + "M1N2O" + "-" + "P3Q4R",
     "solana_keypair_secret": "[" + ",".join(str((i * 37 + 11) % 256) for i in range(64)) + "]",
     "vastai_api_key": "0123456789abcdef" * 4,
+    "perforce_ticket": "0123456789abcdef" * 2,
     "adafruit_api_key": "a1b2c3d4" * 4,
     "heroku_api_key": "1a2b3c4d" + "-" + "5e6f" + "-" + "4a5b" + "-" + "8c7d" + "-" + "9e0f1a2b3c4d",
     "linear_client_secret": "f0e1d2c3" * 4,
@@ -9047,6 +9048,27 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         DUMMIES["vastai_api_key"] + "\n",
         encoding="utf-8")
 
+    # --- Perforce Helix Core (perforce):
+    # ~/.p4tickets and ~/p4tickets.txt
+    # Per the official Helix Core documentation,
+    # `p4 login` tickets are stored in
+    # $HOME/.p4tickets on UNIX and in
+    # %USERPROFILE%\p4tickets.txt on Windows, and
+    # the official Perforce source (ticket.cc)
+    # writes each line as port=user:ticket. The
+    # dummy 32-char hex ticket (the DUMMIES entry
+    # above) fires the dedicated perforce_ticket
+    # pattern (count=1 per file); the
+    # (".p4tickets", "perforce_ticket") and
+    # ("p4tickets.txt", "perforce_ticket") EXPECTED
+    # pairs are added with this target.
+    (root / ".p4tickets").write_text(
+        "perforce.example.com:1666=testuser:" + DUMMIES["perforce_ticket"] + "\n",
+        encoding="utf-8")
+    (root / "p4tickets.txt").write_text(
+        "perforce.example.com:1666=testuser:" + DUMMIES["perforce_ticket"] + "\n",
+        encoding="utf-8")
+
     # --- Solana CLI (solana):
     # ~/.config/solana/id.json
     # Per the official Solana documentation, the
@@ -12894,6 +12916,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("id.json", "solana_keypair_secret"),
     ("vast_api_key", "vastai_api_key"),
     (".vast_api_key", "vastai_api_key"),
+    (".p4tickets", "perforce_ticket"),
+    ("p4tickets.txt", "perforce_ticket"),
     ("config", "sanity_auth_token"),
     ("config.yaml", "digitalocean_token"),
     (".tugboat", "generic_assignment"),

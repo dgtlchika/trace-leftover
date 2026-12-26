@@ -4327,6 +4327,33 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # A Perforce ticket file line is not a labelled
+        # assignment: the official Perforce source
+        # (guest/perforce_software/p4, support/ticket.cc)
+        # writes each line as port "=" user ":" ticket,
+        # i.e. `host:port=user:ticket`, with the raw
+        # login ticket as the final field. The official
+        # Helix Core documentation (help.perforce.com,
+        # "Ticket-based authentication" / `p4 login`,
+        # verified 2026-12-27) states tickets are stored
+        # in $HOME/.p4tickets on UNIX and in
+        # %USERPROFILE%\p4tickets.txt on Windows when
+        # P4TICKETS is not set, and the ticket is the
+        # session credential created by `p4 login`. A
+        # pre-implementation probe confirmed a dummy
+        # ticket line matched no existing pattern, so
+        # this pattern anchors on the documented line
+        # shape (a hex ticket of 32 or more characters
+        # at end of line after `=user:`; group 1 is the
+        # ticket) and the scan_bytes path guard
+        # restricts it to .p4tickets and p4tickets.txt
+        # only, since that line shape is too generic to
+        # run anywhere else.
+        "perforce_ticket",
+        re.compile(rb"(?m)^[^=\s]+=[^:\s]+:([0-9a-fA-F]{32,})\r?$"),
+        1,
+    ),
+    (
         # Zulip API keys have no format prefix of their
         # own: the Zulip Python API bindings documentation
         # (zulip package readme, verified 2026-12-26)
@@ -7907,6 +7934,8 @@ def scan_bytes(
             continue
         if name == "vastai_api_key" and path not in (".config/vastai/vast_api_key", ".vast_api_key"):
             continue
+        if name == "perforce_ticket" and path not in (".p4tickets", "p4tickets.txt"):
+            continue
         if name == "ecmwfapi_key" and path != ".ecmwfapirc":
             continue
         if name == "twurl_credential" and path != ".twurlrc":
@@ -8926,6 +8955,41 @@ def iter_vastai_targets(home: Path):
     for candidate in (
         home / ".config" / "vastai" / "vast_api_key",
         home / ".vast_api_key",
+    ):
+        if candidate.is_file() and not candidate.is_symlink():
+            yield candidate
+
+
+def iter_perforce_targets(home: Path):
+    """Yield the Perforce Helix Core ticket files.
+
+    Per the official Helix Core documentation
+    (help.perforce.com, "Ticket-based
+    authentication" / `p4 login` / `p4 tickets`,
+    verified 2026-12-27), applications store the
+    login tickets created by `p4 login` in the file
+    specified by P4TICKETS, defaulting to
+    $HOME/.p4tickets on UNIX and other operating
+    systems and to %USERPROFILE%\p4tickets.txt on
+    Windows. The official Perforce source
+    (support/ticket.cc) writes each line as
+    port "=" user ":" ticket, so the file holds the
+    raw session tickets in plaintext. No existing
+    target reached either file (verified by
+    grepping for "p4tickets" / "perforce": 0 hits).
+    A pre-implementation probe confirmed a dummy
+    ticket line fired no existing pattern, so the
+    dedicated perforce_ticket pattern (path-guarded
+    to these exact files) is added. Only the two
+    documented default locations are scanned; the
+    P4TICKETS override location and the P4PASSWD
+    environment variable are out of scope. No local
+    Perforce ticket file existed on kohaku-01, so
+    the fixture layout is documentation/source-based.
+    """
+    for candidate in (
+        home / ".p4tickets",
+        home / "p4tickets.txt",
     ):
         if candidate.is_file() and not candidate.is_symlink():
             yield candidate
@@ -26815,6 +26879,12 @@ def run(
             targets.extend(vastai_files)
         else:
             print("note: Vast.ai CLI API key files not found, skipped", file=sys.stderr)
+    if only in (None, "perforce"):
+        perforce_files = list(iter_perforce_targets(home))
+        if perforce_files:
+            targets.extend(perforce_files)
+        else:
+            print("note: Perforce ticket files not found, skipped", file=sys.stderr)
     if only in (None, "onepassword-cli"):
         onepassword_cli_files = list(iter_onepassword_cli_targets(home))
         if onepassword_cli_files:
@@ -30873,7 +30943,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     only_argument = parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "cloudmonkey", "doctl", "tugboat", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "ionosctl", "stackit", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pnpm", "yarn", "hexpm", "leiningen", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "ivy-credentials", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "spin", "regctl", "talos", "ansible", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "aerc", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "yafc", "weex", "w3m", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr", "readarr", "mylar3", "whisparr", "lazylibrarian", "headphones", "sickchill", "couchpotato", "medusa", "plex", "navidrome", "nzbhydra", "autobrr", "notifiarr", "glances", "komga", "listenarr", "jellyseerr", "kavita", "overseerr", "gallerydl", "authinfo", "newsboat", "himalaya", "signal", "borgmatic", "bitcoin", "akamai", "replicate", "teleport", "xurl", "coder", "terminus", "anyscale", "depot", "truss", "mmctl", "madonctl", "bugwarrior", "zulip", "onepassword-cli", "solana", "vastai"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "cloudmonkey", "doctl", "tugboat", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "ionosctl", "stackit", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pnpm", "yarn", "hexpm", "leiningen", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "ivy-credentials", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "spin", "regctl", "talos", "ansible", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "aerc", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "yafc", "weex", "w3m", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr", "readarr", "mylar3", "whisparr", "lazylibrarian", "headphones", "sickchill", "couchpotato", "medusa", "plex", "navidrome", "nzbhydra", "autobrr", "notifiarr", "glances", "komga", "listenarr", "jellyseerr", "kavita", "overseerr", "gallerydl", "authinfo", "newsboat", "himalaya", "signal", "borgmatic", "bitcoin", "akamai", "replicate", "teleport", "xurl", "coder", "terminus", "anyscale", "depot", "truss", "mmctl", "madonctl", "bugwarrior", "zulip", "onepassword-cli", "solana", "vastai", "perforce"],
         default=None,
         help="Scan only one agent's records.",
     )

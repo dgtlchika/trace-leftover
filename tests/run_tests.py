@@ -9340,6 +9340,46 @@ def test_vastai() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_perforce() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        unix_file = home / ".p4tickets"
+        unix_file.write_text(
+            "perforce.example.com:1666=testuser:" + DUMMIES["perforce_ticket"] + "\n",
+            encoding="utf-8")
+        windows_file = home / "p4tickets.txt"
+        windows_file.write_text(
+            "perforce.example.com:1666=testuser:" + DUMMIES["perforce_ticket"] + "\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "perforce", "--json")
+        if result.returncode not in (0, 1):
+            check("--only perforce accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "perforce_ticket"]
+        check("perforce detects the stored tickets in both documented files",
+              result.returncode == 1 and len(matches) == 2
+              and all(f["count"] == 1 for f in matches)
+              and {Path(f["path"]).name for f in matches} == {".p4tickets", "p4tickets.txt"})
+        check("perforce ticket is masked",
+              DUMMIES["perforce_ticket"] not in result.stdout)
+        unix_file.rename(home / ".p4tickets.broken")
+        windows_file.rename(home / "p4tickets.txt.broken")
+        broken = run_cli(home, "--only", "perforce", "--json")
+        check("breaking the perforce ticket file paths makes --only perforce empty",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        (home / ".p4tickets").write_text(
+            "perforce.example.com:1666=testuser:notaticket\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "perforce", "--json")
+        check(".p4tickets without a ticket value does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_solana() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -15230,6 +15270,7 @@ def main() -> int:
     test_madonctl()
     test_bugwarrior()
     test_vastai()
+    test_perforce()
     test_solana()
     test_onepassword_cli()
     test_zulip()
