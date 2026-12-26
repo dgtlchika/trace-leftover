@@ -1461,6 +1461,71 @@ def test_meli() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_twitch_cli() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        confdir = home / ".config" / "twitch-cli"
+        confdir.mkdir(parents=True)
+        conf = confdir / ".twitch-cli.env"
+        conf.write_text(
+            "CLIENTID=Twdummyclientid000000000000x\n"
+            "CLIENTSECRET=" + DUMMIES["twitch_cli_secret"] + "\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "twitch-cli", "--json")
+        if result.returncode not in (0, 1):
+            check("--only twitch-cli accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "twitch_cli_secret"]
+        check("twitch-cli detects the stored client secret",
+              result.returncode == 1 and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == ".twitch-cli.env" for f in matches))
+        check("twitch-cli values are masked",
+              DUMMIES["twitch_cli_secret"] not in result.stdout)
+        check("twitch-cli pattern does not affect other targets",
+              "twitch_cli_secret" not in trace_leftover.scan_bytes(
+                  b"CLIENTSECRET=" + DUMMIES["twitch_cli_secret"].encode() + b"\n", ".davmail.properties"))
+        check("twitch-cli access and refresh token lines also fire the dedicated pattern",
+              "twitch_cli_secret" in trace_leftover.scan_bytes(
+                  b"ACCESSTOKEN=" + DUMMIES["twitch_cli_secret"].encode() + b"\n", ".config/twitch-cli/.twitch-cli.env")
+              and "twitch_cli_secret" in trace_leftover.scan_bytes(
+                  b"REFRESHTOKEN=" + DUMMIES["twitch_cli_secret"].encode() + b"\n", ".twitch-cli/.twitch-cli.env"))
+        check("twitch-cli commented-out and empty secret lines do not fire the dedicated pattern",
+              "twitch_cli_secret" not in trace_leftover.scan_bytes(
+                  b"#CLIENTSECRET=" + DUMMIES["twitch_cli_secret"].encode() + b"\n", ".config/twitch-cli/.twitch-cli.env")
+              and "twitch_cli_secret" not in trace_leftover.scan_bytes(
+                  b"CLIENTSECRET=\n", ".config/twitch-cli/.twitch-cli.env"))
+        conf.rename(confdir / ".twitch-cli.env.broken")
+        broken = run_cli(home, "--only", "twitch-cli", "--json")
+        check("breaking the twitch-cli config path makes --only twitch-cli empty",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        legacy = home / ".twitch-cli"
+        legacy.mkdir()
+        (legacy / ".twitch-cli.env").write_text(
+            "CLIENTSECRET=" + DUMMIES["twitch_cli_secret"] + "\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "twitch-cli", "--json")
+        findings = json.loads(result.stdout)["findings"] if result.returncode in (0, 1) else []
+        check("twitch-cli legacy config location is also scanned",
+              result.returncode == 1
+              and any(f["pattern"] == "twitch_cli_secret" for f in findings))
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        confdir = home / ".config" / "twitch-cli"
+        confdir.mkdir(parents=True)
+        (confdir / ".twitch-cli.env").write_text(
+            "CLIENTID=Twdummyclientid000000000000x\n"
+            "DISABLE_UPDATE_CHECKS=true\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "twitch-cli", "--json")
+        check("twitch-cli config file without a secret does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_davmail() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -13955,6 +14020,7 @@ def main() -> int:
     test_sq()
     test_usql()
     test_meli()
+    test_twitch_cli()
     test_davmail()
     test_calcurse()
     test_gandi()

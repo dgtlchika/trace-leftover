@@ -80,6 +80,7 @@ DUMMIES: dict[str, str] = {
     "gandi_api_key": "GdDummyApiKeyZx9876543210Ab",
     "calcurse_caldav_password": "CcDummyPassZx9876543210",
     "davmail_password": "DmDummyStorePassZx9876",
+    "twitch_cli_secret": "TwDummyClientSecretZx98765",
     "catgirl_sasl_password": "CgDummySaslQw1234567890",
     "senpai_password": "Sp" * 20,
     "sylpheed_password": "Sy" * 20,
@@ -3896,6 +3897,28 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "server_password = \"" + DUMMIES["meli_server_password"] + "\"\n",
         encoding="utf-8",
     )
+    # --- twitch-cli (twitch-cli):
+    # ~/.config/twitch-cli/.twitch-cli.env
+    # Per the official twitchdev/twitch-cli source,
+    # the config file is .twitch-cli.env in the
+    # application dir (~/.config/twitch-cli on
+    # Linux), and `twitch configure` stores the
+    # client secret there as a plain key=value line
+    # (viper upper-cases the env keys). The dummy
+    # value fires the dedicated twitch_cli_secret
+    # pattern (count=1) and generic_assignment
+    # (count=1, probe-confirmed); the CLIENTID line
+    # alone fires nothing. New EXPECTED pairs are
+    # added with this target because the pairs are
+    # keyed by file name and no other target pairs
+    # the name ".twitch-cli.env" with these
+    # patterns.
+    (root / ".config" / "twitch-cli").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "twitch-cli" / ".twitch-cli.env").write_text(
+        "CLIENTID=Twdummyclientid000000000000x\n"
+        "CLIENTSECRET=" + DUMMIES["twitch_cli_secret"] + "\n",
+        encoding="utf-8")
+
     # --- davmail (davmail):
     # ~/.davmail.properties
     # Per the DavMail project's official FAQ page, the
@@ -12657,6 +12680,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.yaml", "gandi_api_key"),
     ("config", "calcurse_caldav_password"),
     (".davmail.properties", "davmail_password"),
+    (".twitch-cli.env", "twitch_cli_secret"),
+    (".twitch-cli.env", "generic_assignment"),
     ("pimsync.conf", "pimsync_password"),
     ("pimsync.conf", "msmtp_password"),
     ("pimsync.conf", "mpop_password"),

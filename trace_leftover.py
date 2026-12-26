@@ -4911,6 +4911,45 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Twitch CLI secret keys have no format
+        # prefix of their own: the official
+        # twitchdev/twitch-cli source (verified
+        # 2026-12-26) stores the Client Secret set
+        # by `twitch configure` (docs/configure.md:
+        # "just the Client ID and Secret") and the
+        # OAuth access / refresh tokens from
+        # `twitch token` in the .twitch-cli.env
+        # file via viper.Set("clientSecret" /
+        # "accessToken" / "refreshToken"), and the
+        # events configure code stores
+        # "eventSecret" the same way; viper writes
+        # the env-type config with upper-cased keys,
+        # so the secrets sit there as plain
+        # CLIENTSECRET= / ACCESSTOKEN= /
+        # REFRESHTOKEN= / EVENTSECRET= lines, with
+        # no hashing, encoding or keyring step. A
+        # pre-implementation probe confirmed a
+        # realistic file holding dummy values on
+        # those lines matched only
+        # generic_assignment (and convex_access_token
+        # on the ACCESSTOKEN line) and no pattern
+        # named the Twitch CLI file itself, so this
+        # dedicated pattern is anchored on the
+        # documented secret key lines
+        # (case-insensitive, because viper also
+        # accepts the camelCase spellings); the
+        # anchor requires the line to start with the
+        # key, so commented-out lines and empty
+        # values do not fire it, and the scan_bytes
+        # path guard restricts it to the two
+        # documented .twitch-cli.env locations only.
+        "twitch_cli_secret",
+        re.compile(
+            rb"(?im)^[ \t]*(?:CLIENTSECRET|ACCESSTOKEN|REFRESHTOKEN|EVENTSECRET)[ \t]*=[ \t]*[\"']?([A-Za-z0-9][A-Za-z0-9._\-!#%^*+~]{7,})[\"']?[ \t]*\r?$"
+        ),
+        1,
+    ),
+    (
         # bip IRC server passwords: the bip.conf(5)
         # man page (verified 2026-12-13) gives the
         # configuration file as ~/.bip/bip.conf
@@ -7676,6 +7715,8 @@ def scan_bytes(
         if name == "calcurse_caldav_password" and path not in (".config/calcurse/caldav/config", ".calcurse/caldav/config"):
             continue
         if name == "davmail_password" and path != ".davmail.properties":
+            continue
+        if name == "twitch_cli_secret" and path not in (".config/twitch-cli/.twitch-cli.env", ".twitch-cli/.twitch-cli.env"):
             continue
         if name == "sylpheed_password" and path not in (".sylpheed-2.0/accountrc", ".sylpheed/accountrc"):
             continue
@@ -11951,6 +11992,50 @@ def iter_meli_targets(home: Path):
     candidate = home / ".config" / "meli" / "config.toml"
     if candidate.is_file():
         yield candidate
+
+
+def iter_twitch_cli_targets(home: Path):
+    """Yield the Twitch CLI configuration files.
+
+    Per the official twitchdev/twitch-cli source
+    (internal/util/path.go; verified 2026-12-26),
+    GetConfigPath() returns
+    <application dir>/.twitch-cli.env, where the
+    application dir is the legacy ~/.twitch-cli
+    folder when it exists and otherwise the OS
+    user config dir joined with "twitch-cli" (on
+    Linux ~/.config/twitch-cli). The official
+    configure docs state `twitch configure` sets
+    the Client ID and Secret, cmd/configure.go and
+    internal/login/login.go store the clientSecret
+    and the OAuth accessToken / refreshToken in
+    that file via viper (the events configure code
+    likewise stores eventSecret), and viper writes
+    the env-type config with upper-cased keys, so
+    the secrets sit there as plain key=value lines
+    with no hashing, encoding or keyring step. No
+    existing target reached that file (verified by
+    grepping for "twitch": 0 hits), and a
+    pre-implementation probe confirmed a realistic
+    file holding dummy values on those lines
+    matched only generic_assignment (and
+    convex_access_token on the ACCESSTOKEN line),
+    so the dedicated twitch_cli_secret pattern
+    (guarded to the two documented locations)
+    catches the stored secrets. Only the two
+    locations GetApplicationDir() can return on
+    Linux are scanned; a custom --config path can
+    live anywhere and is out of scope. No local
+    Twitch CLI config file existed on kohaku-01,
+    so the fixture layout is
+    source/documentation-based.
+    """
+    for candidate in (
+        home / ".config" / "twitch-cli" / ".twitch-cli.env",
+        home / ".twitch-cli" / ".twitch-cli.env",
+    ):
+        if candidate.is_file() and not candidate.is_symlink():
+            yield candidate
 
 
 def iter_davmail_targets(home: Path):
@@ -26667,6 +26752,12 @@ def run(
             targets.extend(usql_files)
         else:
             print("note: usql config not found, skipped", file=sys.stderr)
+    if only in (None, "twitch-cli"):
+        twitch_cli_files = list(iter_twitch_cli_targets(home))
+        if twitch_cli_files:
+            targets.extend(twitch_cli_files)
+        else:
+            print("note: twitch-cli config file not found, skipped", file=sys.stderr)
     if only in (None, "davmail"):
         davmail_files = list(iter_davmail_targets(home))
         if davmail_files:
@@ -29725,6 +29816,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("ncspot")
     only_argument.choices.append("pimsync")
     only_argument.choices.append("gandi")
+    only_argument.choices.append("twitch-cli")
     only_argument.choices.append("davmail")
     only_argument.choices.append("calcurse")
     only_argument.choices.append("sylpheed")
