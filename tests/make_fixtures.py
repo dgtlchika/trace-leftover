@@ -2018,6 +2018,24 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Chunk CLI (chunk-cli): ~/.config/chunk/config.json
+    # The CLI's user config file; its `anthropicAPIKey`
+    # JSON field holds the Anthropic API key in
+    # plaintext (caught by the existing
+    # anthropic_api_key and generic_assignment
+    # patterns). The ("config.json",
+    # "anthropic_api_key") and ("config.json",
+    # "generic_assignment") EXPECTED pairs already
+    # exist from earlier targets, so none is added.
+    (root / ".config" / "chunk").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "chunk" / "config.json").write_text(
+        "{\n"
+        '  "anthropicAPIKey": "' + DUMMIES["anthropic_api_key"] + '",\n'
+        '  "model": "claude-sonnet-4-6"\n'
+        "}\n",
+        encoding="utf-8",
+    )
+
     # --- Codefresh CLI (codefresh): ~/.cfconfig
     # The CLI's authentication contexts file; each
     # context's `apiKey:` line holds the account API

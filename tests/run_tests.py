@@ -9520,6 +9520,51 @@ def test_ggshield() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_chunk_cli() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        config_dir = home / ".config" / "chunk"
+        config_dir.mkdir(parents=True)
+        config = config_dir / "config.json"
+        config.write_text(
+            "{\n"
+            '  "anthropicAPIKey": "' + DUMMIES["anthropic_api_key"] + '",\n'
+            '  "model": "claude-sonnet-4-6"\n'
+            "}\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "chunk-cli", "--json")
+        if result.returncode not in (0, 1):
+            check("--only chunk-cli accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "anthropic_api_key"]
+        check("chunk-cli detects the stored Anthropic API key",
+              result.returncode == 1 and len(matches) == 1
+              and matches[0]["count"] == 1
+              and Path(matches[0]["path"]).name == "config.json")
+        check("chunk-cli API key value is masked",
+              DUMMIES["anthropic_api_key"] not in result.stdout)
+        config.rename(config_dir / "config.json.broken")
+        broken = run_cli(home, "--only", "chunk-cli", "--json")
+        check("breaking the Chunk CLI config path drops the finding",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        config_dir = home / ".config" / "chunk"
+        config_dir.mkdir(parents=True)
+        (config_dir / "config.json").write_text(
+            "{\n"
+            '  "model": "claude-sonnet-4-6",\n'
+            '  "telemetry": true\n'
+            "}\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "chunk-cli", "--json")
+        check("Chunk CLI config without credentials does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_codefresh() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -15677,6 +15722,7 @@ def main() -> int:
     test_ossutil()
     test_cloudsmith()
     test_ggshield()
+    test_chunk_cli()
     test_codefresh()
     test_infisical()
     test_clerk_cli()
