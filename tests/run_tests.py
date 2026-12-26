@@ -9340,6 +9340,48 @@ def test_vastai() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_apptainer() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        confdir = home / ".apptainer"
+        confdir.mkdir(parents=True)
+        config = confdir / "remote.yaml"
+        config.write_text(
+        "Active: myremote\n"
+        "Remotes:\n"
+        "    myremote:\n"
+        "        url: enterprise.example.com\n"
+        "        token: " + DUMMIES["generic_assignment"] + "\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "apptainer", "--json")
+        if result.returncode not in (0, 1):
+            check("--only apptainer accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("apptainer detects the stored remote token",
+              result.returncode == 1 and len(matches) == 1 and matches[0]["count"] == 1
+              and Path(matches[0]["path"]).name == "remote.yaml")
+        check("apptainer token is masked",
+              DUMMIES["generic_assignment"] not in result.stdout)
+        config.rename(confdir / "remote.yaml.broken")
+        broken = run_cli(home, "--only", "apptainer", "--json")
+        check("breaking the apptainer remote.yaml path makes --only apptainer empty",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        confdir = home / ".apptainer"
+        confdir.mkdir(parents=True)
+        (confdir / "remote.yaml").write_text(
+            "Active: myremote\nRemotes:\n    myremote:\n        url: enterprise.example.com\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "apptainer", "--json")
+        check("apptainer remote.yaml without a token does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_perforce() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -15271,6 +15313,7 @@ def main() -> int:
     test_bugwarrior()
     test_vastai()
     test_perforce()
+    test_apptainer()
     test_solana()
     test_onepassword_cli()
     test_zulip()

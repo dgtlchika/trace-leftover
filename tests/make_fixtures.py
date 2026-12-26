@@ -9048,6 +9048,28 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         DUMMIES["vastai_api_key"] + "\n",
         encoding="utf-8")
 
+    # --- Apptainer (apptainer):
+    # ~/.apptainer/remote.yaml
+    # Per the official Apptainer User Guide
+    # ("Remote Endpoints"), remote endpoints are
+    # stored in ~/.apptainer/remote.yaml and
+    # `apptainer remote login` stores the supplied
+    # token there unencrypted ("Token stored in
+    # /home/<user>/.apptainer/remote.yaml"). The
+    # planted dummy token on the per-remote `token:`
+    # line fires generic_assignment (probe-confirmed
+    # count=1); the ("remote.yaml",
+    # "generic_assignment") EXPECTED pair is added
+    # with this target.
+    (root / ".apptainer").mkdir(parents=True, exist_ok=True)
+    (root / ".apptainer" / "remote.yaml").write_text(
+        "Active: myremote\n"
+        "Remotes:\n"
+        "    myremote:\n"
+        "        url: enterprise.example.com\n"
+        "        token: " + DUMMIES["generic_assignment"] + "\n",
+        encoding="utf-8")
+
     # --- Perforce Helix Core (perforce):
     # ~/.p4tickets and ~/p4tickets.txt
     # Per the official Helix Core documentation,
@@ -12918,6 +12940,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".vast_api_key", "vastai_api_key"),
     (".p4tickets", "perforce_ticket"),
     ("p4tickets.txt", "perforce_ticket"),
+    ("remote.yaml", "generic_assignment"),
     ("config", "sanity_auth_token"),
     ("config.yaml", "digitalocean_token"),
     (".tugboat", "generic_assignment"),
