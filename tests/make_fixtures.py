@@ -2000,6 +2000,21 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Akeyless CLI (akeyless): ~/.akeyless/profiles/default.toml
+    # `akeyless configure` stores the profile (including
+    # its access_key for access_key auth) in this
+    # plaintext TOML file (its ["default"] section
+    # carries access_key, caught by the dedicated
+    # akeyless_access_key pattern).
+    (root / ".akeyless" / "profiles").mkdir(parents=True, exist_ok=True)
+    (root / ".akeyless" / "profiles" / "default.toml").write_text(
+        "[\"default\"]\n"
+        "access_id = 'p-fixture'\n"
+        "access_type = 'access_key'\n"
+        "access_key = '" + DUMMIES["generic_assignment"] + "'\n",
+        encoding="utf-8",
+    )
+
     # --- UpCloud CLI (upctl): ~/.config/upctl.yaml
     # upctl reads subaccount username/password (or a token)
     # from this plaintext YAML config file.
@@ -13728,6 +13743,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("clouds.yaml", "generic_assignment"),
     ("credentials.ini", "generic_assignment"),
     (".ossutilconfig", "generic_assignment"),
+    ("default.toml", "akeyless_access_key"),
     ("upctl.yaml", "generic_assignment"),
     ("exoscale.toml", "generic_assignment"),
     ("n8n.log", "bearer_token"),

@@ -9474,6 +9474,49 @@ def test_cloudsmith() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_akeyless() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        profiles_dir = home / ".akeyless" / "profiles"
+        profiles_dir.mkdir(parents=True)
+        config = profiles_dir / "default.toml"
+        config.write_text(
+            '["default"]\n'
+            "access_id = 'p-fixture'\n"
+            "access_type = 'access_key'\n"
+            "access_key = '" + DUMMIES["generic_assignment"] + "'\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "akeyless", "--json")
+        if result.returncode not in (0, 1):
+            check("--only akeyless accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "akeyless_access_key"]
+        check("akeyless detects the stored access key",
+              result.returncode == 1 and len(matches) == 1
+              and matches[0]["count"] == 1
+              and Path(matches[0]["path"]).name == "default.toml")
+        check("akeyless access key is masked",
+              DUMMIES["generic_assignment"] not in result.stdout)
+        config.rename(profiles_dir / "default.toml.broken")
+        broken = run_cli(home, "--only", "akeyless", "--json")
+        check("breaking the akeyless profile path drops the finding",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        profiles_dir = home / ".akeyless" / "profiles"
+        profiles_dir.mkdir(parents=True)
+        (profiles_dir / "default.toml").write_text(
+            '["default"]\n'
+            "access_key = 'xxxx'\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "akeyless", "--json")
+        check("akeyless profile without a secret value does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_apptainer() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -15451,6 +15494,7 @@ def main() -> int:
     test_chainctl()
     test_ossutil()
     test_cloudsmith()
+    test_akeyless()
     test_solana()
     test_onepassword_cli()
     test_zulip()

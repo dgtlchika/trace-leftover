@@ -4379,6 +4379,32 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Akeyless CLI access keys have no format prefix
+        # of their own: the official Akeyless CLI Profiles
+        # documentation (docs.akeyless.io, "CLI Profiles",
+        # verified 2026-12-27) states that profile
+        # definitions are stored as individual toml files
+        # under .akeyless/profiles in the user's home
+        # directory, and that `akeyless configure` with
+        # --access-key / --access-type access_key writes
+        # that access key into the profile file. The
+        # bare name `access_key` is not a secret-bearing
+        # name for generic_assignment (verified by a
+        # pre-implementation probe in which a realistic
+        # profile TOML holding a dummy access_key value
+        # matched no pattern at all, while an
+        # admin_password line in the same shape matched
+        # generic_assignment), so this dedicated pattern
+        # is anchored on the TOML `access_key = '...'`
+        # line shape; the scan_bytes path guard restricts
+        # it to .akeyless/profiles/*.toml files only.
+        "akeyless_access_key",
+        re.compile(
+            rb"(?im)^[ \t]*access_key[ \t]*=[ \t]*['\"]?([A-Za-z0-9][A-Za-z0-9._\-/+]{19,})['\"]?[ \t]*\r?$"
+        ),
+        1,
+    ),
+    (
         # Copernicus CDS API keys have no format prefix of
         # their own: the CDS API setup documentation
         # (Copernicus Atmosphere / Climate Data Store
@@ -7930,6 +7956,10 @@ def scan_bytes(
             continue
         if name == "zuliprc_api_key" and path not in (".zuliprc", "zuliprc"):
             continue
+        if name == "akeyless_access_key":
+            parts = Path(path).parts
+            if not (len(parts) == 3 and parts[:2] == (".akeyless", "profiles") and parts[2].endswith(".toml")):
+                continue
         if name == "solana_keypair_secret" and path != ".config/solana/id.json":
             continue
         if name == "vastai_api_key" and path not in (".config/vastai/vast_api_key", ".vast_api_key"):
@@ -9892,6 +9922,46 @@ def iter_cloudsmith_targets(home: Path):
     ):
         if candidate.is_file():
             yield candidate
+
+def iter_akeyless_targets(home: Path):
+    """Yield the Akeyless CLI profile TOML files holding access keys.
+
+    The Akeyless CLI stores its profiles in plaintext
+    TOML files under ~/.akeyless/profiles (official
+    Akeyless documentation, docs.akeyless.io, "CLI
+    Profiles", verified 2026-12-27: "Profile
+    definitions are stored as individual `toml` files
+    under `.akeyless/profiles` in the user's home
+    directory", and `akeyless configure --access-key
+    <Access key> --access-type access_key` is the
+    documented way to put an access key into a
+    profile). No existing target reached those files
+    (verified by grepping for "akeyless": 0 hits).
+    The access key has no prefix of its own and the
+    bare name `access_key` is not caught by
+    generic_assignment, so the dedicated
+    akeyless_access_key pattern (path-guarded to
+    these files) catches it on the `access_key =`
+    line (a pre-implementation probe with scan_bytes
+    confirmed the dedicated pattern shape is needed:
+    the fixture dummy value on that line matched no
+    existing pattern, and a short placeholder value
+    or a profile holding only non-secret fields
+    matched nothing). Only regular files directly
+    under ~/.akeyless/profiles with a .toml suffix
+    are yielded; the .akeyless/settings file (default
+    profile name / gateway routing only), temporary
+    credential files, environment variables and any
+    external token store are out of scope. No local
+    Akeyless profile existed on kohaku-01 (no
+    ~/.akeyless), so the fixture layout is
+    documentation-based.
+    """
+    profiles_dir = home / ".akeyless" / "profiles"
+    if profiles_dir.is_dir():
+        for candidate in sorted(profiles_dir.glob("*.toml")):
+            if candidate.is_file() and not candidate.is_symlink():
+                yield candidate
 
 
 def iter_yc_targets(home: Path):
@@ -27224,6 +27294,12 @@ def run(
             targets.extend(cloudsmith_files)
         else:
             print("note: cloudsmith credentials not found, skipped", file=sys.stderr)
+    if only in (None, "akeyless"):
+        akeyless_files = list(iter_akeyless_targets(home))
+        if akeyless_files:
+            targets.extend(akeyless_files)
+        else:
+            print("note: akeyless profiles not found, skipped", file=sys.stderr)
     if only in (None, "yc"):
         yc_files = list(iter_yc_targets(home))
         if yc_files:
@@ -31140,7 +31216,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     only_argument = parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "cloudmonkey", "doctl", "tugboat", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "ionosctl", "stackit", "aliyun", "ossutil", "cloudsmith", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pnpm", "yarn", "hexpm", "leiningen", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "ivy-credentials", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "spin", "regctl", "talos", "ansible", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "aerc", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "yafc", "weex", "w3m", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr", "readarr", "mylar3", "whisparr", "lazylibrarian", "headphones", "sickchill", "couchpotato", "medusa", "plex", "navidrome", "nzbhydra", "autobrr", "notifiarr", "glances", "komga", "listenarr", "jellyseerr", "kavita", "overseerr", "gallerydl", "authinfo", "newsboat", "himalaya", "signal", "borgmatic", "bitcoin", "akamai", "replicate", "teleport", "xurl", "coder", "terminus", "anyscale", "depot", "truss", "mmctl", "madonctl", "bugwarrior", "zulip", "onepassword-cli", "solana", "vastai", "perforce", "apptainer", "chainctl"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "cloudmonkey", "doctl", "tugboat", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "ionosctl", "stackit", "aliyun", "ossutil", "cloudsmith", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pnpm", "yarn", "hexpm", "leiningen", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "ivy-credentials", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "spin", "regctl", "talos", "ansible", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "aerc", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "yafc", "weex", "w3m", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr", "readarr", "mylar3", "whisparr", "lazylibrarian", "headphones", "sickchill", "couchpotato", "medusa", "plex", "navidrome", "nzbhydra", "autobrr", "notifiarr", "glances", "komga", "listenarr", "jellyseerr", "kavita", "overseerr", "gallerydl", "authinfo", "newsboat", "himalaya", "signal", "borgmatic", "bitcoin", "akamai", "replicate", "teleport", "xurl", "coder", "terminus", "anyscale", "depot", "truss", "mmctl", "madonctl", "bugwarrior", "zulip", "onepassword-cli", "solana", "vastai", "perforce", "apptainer", "chainctl", "akeyless"],
         default=None,
         help="Scan only one agent's records.",
     )
