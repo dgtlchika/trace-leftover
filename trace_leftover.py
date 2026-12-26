@@ -12145,6 +12145,51 @@ def iter_prism_launcher_targets(home: Path):
             yield candidate
 
 
+def iter_shopify_cli_targets(home: Path):
+    """Yield the Shopify CLI session store files.
+
+    Shopify CLI (the Node.js @shopify/cli, via the
+    shopify-cli-kit `conf` file store) keeps its
+    signed-in session in a plain-JSON config.json:
+    on Linux at
+    ~/.config/shopify-cli-kit-nodejs/config.json
+    (the `conf` layout; the Windows equivalent
+    %APPDATA%\\shopify-cli-kit-nodejs\\Config\\
+    config.json is the file Shopify community reports
+    tell users to delete to reset a broken login),
+    and the newer store commands keep their
+    store-auth session in the sibling store
+    ~/.config/shopify-cli-store-nodejs/config.json
+    (the macOS equivalent under ~/Library/Preferences
+    is named "the store-auth local storage" in a
+    2026 Shopify developer-community report). Both
+    files hold the session's access / refresh tokens
+    in cleartext; the `conf` file store uses no OS
+    keychain. No existing target reached those files
+    (verified by grepping for "shopify-cli": only the
+    unrelated shopify_access_token token-format
+    pattern hits), and a pre-implementation probe
+    confirmed a realistic session config.json holding
+    dummy accessToken and refreshToken values matched
+    the existing generic_assignment pattern (count=2,
+    one per token) and a file holding only non-secret
+    account/profile fields matched nothing, so no
+    dedicated pattern is added. Only the two Linux
+    XDG locations are scanned; the macOS / Windows
+    store locations and a relocated XDG_CONFIG_HOME
+    are out of scope. No local Shopify CLI session
+    store existed on kohaku-01, so the fixture layout
+    is source/documentation-based.
+    """
+    candidates = (
+        home / ".config" / "shopify-cli-kit-nodejs" / "config.json",
+        home / ".config" / "shopify-cli-store-nodejs" / "config.json",
+    )
+    for candidate in candidates:
+        if candidate.is_file() and not candidate.is_symlink():
+            yield candidate
+
+
 def iter_exercism_targets(home: Path):
     """Yield the Exercism CLI configuration file.
 
@@ -27046,6 +27091,12 @@ def run(
             targets.extend(prism_launcher_files)
         else:
             print("note: prism-launcher accounts file not found, skipped", file=sys.stderr)
+    if only in (None, "shopify-cli"):
+        shopify_cli_files = list(iter_shopify_cli_targets(home))
+        if shopify_cli_files:
+            targets.extend(shopify_cli_files)
+        else:
+            print("note: shopify-cli session store file not found, skipped", file=sys.stderr)
     if only in (None, "exercism"):
         exercism_files = list(iter_exercism_targets(home))
         if exercism_files:
@@ -30136,6 +30187,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("gandi")
     only_argument.choices.append("homeassistant")
     only_argument.choices.append("prism-launcher")
+    only_argument.choices.append("shopify-cli")
     only_argument.choices.append("exercism")
     only_argument.choices.append("webex-cli")
     only_argument.choices.append("mqttx-cli")

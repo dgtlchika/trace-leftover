@@ -4000,6 +4000,48 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         }, indent=4),
         encoding="utf-8")
 
+    # --- shopify-cli (shopify-cli):
+    # ~/.config/shopify-cli-kit-nodejs/config.json and
+    # ~/.config/shopify-cli-store-nodejs/config.json
+    # Shopify CLI keeps its signed-in session (access /
+    # refresh tokens) in these plain-JSON `conf` stores.
+    # The dummy values fire the existing
+    # generic_assignment pattern (count=2, one per
+    # token, probe-confirmed; the accessToken line also
+    # fires the pre-existing convex_access_token
+    # pattern); a file holding only non-secret fields
+    # fires nothing. Both EXPECTED pairs for a file
+    # named config.json already exist from earlier
+    # targets, so none is added here.
+    (root / ".config" / "shopify-cli-kit-nodejs").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "shopify-cli-kit-nodejs" / "config.json").write_text(
+        json.dumps({
+            "currentSession": {
+                "accessToken": DUMMIES["generic_assignment"],
+                "refreshToken": DUMMIES["generic_assignment"],
+                "expiresAt": "2026-12-31T00:00:00.000Z",
+                "scopes": ["read_themes", "write_themes"],
+            },
+            "accounts": {
+                "shop": {"domain": "fixture-store.myshopify.com"},
+            },
+        }, indent=4),
+        encoding="utf-8")
+    (root / ".config" / "shopify-cli-store-nodejs").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "shopify-cli-store-nodejs" / "config.json").write_text(
+        json.dumps({
+            "currentSession": {
+                "accessToken": DUMMIES["generic_assignment"],
+                "refreshToken": DUMMIES["generic_assignment"],
+                "expiresAt": "2026-12-31T00:00:00.000Z",
+                "scopes": ["read_themes", "write_themes"],
+            },
+            "accounts": {
+                "shop": {"domain": "fixture-store.myshopify.com"},
+            },
+        }, indent=4),
+        encoding="utf-8")
+
     # --- exercism (exercism):
     # ~/.config/exercism/user.json
     # Per the official Exercism CLI documentation,

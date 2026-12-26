@@ -1626,6 +1626,80 @@ def test_prism_launcher() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_shopify_cli() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        storedir = home / ".config" / "shopify-cli-kit-nodejs"
+        storedir.mkdir(parents=True)
+        config = storedir / "config.json"
+        config.write_text(
+        json.dumps({
+            "currentSession": {
+                "accessToken": DUMMIES["generic_assignment"],
+                "refreshToken": DUMMIES["generic_assignment"],
+                "expiresAt": "2026-12-31T00:00:00.000Z",
+                "scopes": ["read_themes", "write_themes"],
+            },
+            "accounts": {
+                "shop": {"domain": "fixture-store.myshopify.com"},
+            },
+        }, indent=4),
+            encoding="utf-8")
+        result = run_cli(home, "--only", "shopify-cli", "--json")
+        if result.returncode not in (0, 1):
+            check("--only shopify-cli accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("shopify-cli detects the stored session tokens",
+              result.returncode == 1 and len(matches) == 1 and matches[0]["count"] == 2
+              and all(Path(f["path"]).name == "config.json" for f in matches))
+        check("shopify-cli values are masked",
+              DUMMIES["generic_assignment"] not in result.stdout)
+        config.rename(storedir / "config.json.broken")
+        broken = run_cli(home, "--only", "shopify-cli", "--json")
+        check("breaking the shopify-cli store path makes --only shopify-cli empty",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        storedir = home / ".config" / "shopify-cli-store-nodejs"
+        storedir.mkdir(parents=True)
+        (storedir / "config.json").write_text(
+        json.dumps({
+            "currentSession": {
+                "accessToken": DUMMIES["generic_assignment"],
+                "refreshToken": DUMMIES["generic_assignment"],
+                "expiresAt": "2026-12-31T00:00:00.000Z",
+                "scopes": ["read_themes", "write_themes"],
+            },
+            "accounts": {
+                "shop": {"domain": "fixture-store.myshopify.com"},
+            },
+        }, indent=4),
+            encoding="utf-8")
+        result = run_cli(home, "--only", "shopify-cli", "--json")
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("shopify-cli detects the stored session tokens at the store-nodejs path",
+              result.returncode == 1 and len(matches) == 1 and matches[0]["count"] == 2)
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        storedir = home / ".config" / "shopify-cli-kit-nodejs"
+        storedir.mkdir(parents=True)
+        (storedir / "config.json").write_text(
+            json.dumps({
+                "accounts": {
+                    "shop": {"domain": "fixture-store.myshopify.com"},
+                },
+            }, indent=4),
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "shopify-cli", "--json")
+        check("shopify-cli store file without tokens does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_exercism() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -14376,6 +14450,7 @@ def main() -> int:
     test_meli()
     test_homeassistant()
     test_prism_launcher()
+    test_shopify_cli()
     test_exercism()
     test_webex_cli()
     test_mqttx_cli()
