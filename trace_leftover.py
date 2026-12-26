@@ -12028,6 +12028,38 @@ def iter_exercism_targets(home: Path):
         yield candidate
 
 
+def iter_webex_cli_targets(home: Path):
+    """Yield the Webex CLI credentials file.
+
+    Per the Webex CLI (Cloverhound/webex-cli) README
+    (verified 2026-12-26), `webex login` stores its
+    OAuth tokens in the OS keyring when one is
+    available, with a plain-text file fallback when
+    no keyring is available (containers, SSH sessions,
+    CI): the tokens are then saved in plain text to
+    $XDG_CONFIG_HOME/webex-cli/credentials.json
+    (~/.config/webex-cli/credentials.json by default
+    on Linux), with mode 0600, and the file caches
+    the access token and any rotated refresh token.
+    No existing target reached that file (verified by
+    grepping for "webex": 0 hits), and a
+    pre-implementation probe confirmed a realistic
+    credentials.json holding dummy access_token and
+    refresh_token values matched only the existing
+    generic_assignment pattern (count=2), and a file
+    holding only a non-secret field matched nothing,
+    so no dedicated pattern is added. Only the
+    documented default Linux location is scanned; a
+    relocated XDG_CONFIG_HOME location and the OS
+    keyring store are out of scope. No local Webex
+    CLI credentials file existed on kohaku-01, so
+    the fixture layout is documentation-based.
+    """
+    candidate = home / ".config" / "webex-cli" / "credentials.json"
+    if candidate.is_file() and not candidate.is_symlink():
+        yield candidate
+
+
 def iter_twitch_cli_targets(home: Path):
     """Yield the Twitch CLI configuration files.
 
@@ -26792,6 +26824,12 @@ def run(
             targets.extend(exercism_files)
         else:
             print("note: exercism config file not found, skipped", file=sys.stderr)
+    if only in (None, "webex-cli"):
+        webex_cli_files = list(iter_webex_cli_targets(home))
+        if webex_cli_files:
+            targets.extend(webex_cli_files)
+        else:
+            print("note: webex-cli credentials file not found, skipped", file=sys.stderr)
     if only in (None, "twitch-cli"):
         twitch_cli_files = list(iter_twitch_cli_targets(home))
         if twitch_cli_files:
@@ -29857,6 +29895,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("pimsync")
     only_argument.choices.append("gandi")
     only_argument.choices.append("exercism")
+    only_argument.choices.append("webex-cli")
     only_argument.choices.append("twitch-cli")
     only_argument.choices.append("davmail")
     only_argument.choices.append("calcurse")

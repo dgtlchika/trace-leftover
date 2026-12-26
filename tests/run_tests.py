@@ -1502,6 +1502,48 @@ def test_exercism() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_webex_cli() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        confdir = home / ".config" / "webex-cli"
+        confdir.mkdir(parents=True)
+        conf = confdir / "credentials.json"
+        conf.write_text(
+            json.dumps({
+                "access_token": DUMMIES["generic_assignment"],
+                "refresh_token": DUMMIES["generic_assignment"],
+                "token_type": "Bearer",
+            }, indent=2),
+            encoding="utf-8")
+        result = run_cli(home, "--only", "webex-cli", "--json")
+        if result.returncode not in (0, 1):
+            check("--only webex-cli accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("webex-cli detects the stored OAuth tokens",
+              result.returncode == 1 and len(matches) == 1 and matches[0]["count"] == 2
+              and all(Path(f["path"]).name == "credentials.json" for f in matches))
+        check("webex-cli values are masked",
+              DUMMIES["generic_assignment"] not in result.stdout)
+        conf.rename(confdir / "credentials.json.broken")
+        broken = run_cli(home, "--only", "webex-cli", "--json")
+        check("breaking the webex-cli credentials path makes --only webex-cli empty",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        confdir = home / ".config" / "webex-cli"
+        confdir.mkdir(parents=True)
+        (confdir / "credentials.json").write_text(
+            json.dumps({"token_type": "Bearer"}, indent=2),
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "webex-cli", "--json")
+        check("webex-cli credentials file without tokens does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_twitch_cli() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -14062,6 +14104,7 @@ def main() -> int:
     test_usql()
     test_meli()
     test_exercism()
+    test_webex_cli()
     test_twitch_cli()
     test_davmail()
     test_calcurse()

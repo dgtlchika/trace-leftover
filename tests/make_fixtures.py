@@ -3919,6 +3919,28 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         }, indent=2),
         encoding="utf-8")
 
+    # --- webex-cli (webex-cli):
+    # ~/.config/webex-cli/credentials.json
+    # Per the Webex CLI README, when no OS keyring is
+    # available the OAuth tokens are saved in plain
+    # text to ~/.config/webex-cli/credentials.json
+    # (mode 0600); the file caches the access token
+    # and any rotated refresh token. The dummy values
+    # fire the existing generic_assignment pattern
+    # (count=2, probe-confirmed); a file holding only
+    # a non-secret field fires nothing. The
+    # ("credentials.json", "generic_assignment")
+    # EXPECTED pair already exists from other
+    # credentials.json fixtures, so none is added.
+    (root / ".config" / "webex-cli").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "webex-cli" / "credentials.json").write_text(
+        json.dumps({
+            "access_token": DUMMIES["generic_assignment"],
+            "refresh_token": DUMMIES["generic_assignment"],
+            "token_type": "Bearer",
+        }, indent=2),
+        encoding="utf-8")
+
     # --- twitch-cli (twitch-cli):
     # ~/.config/twitch-cli/.twitch-cli.env
     # Per the official twitchdev/twitch-cli source,
