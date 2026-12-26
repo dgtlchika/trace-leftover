@@ -4382,6 +4382,32 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Cachix binary-cache signing keys have no
+        # keyword the generic patterns anchor on in
+        # Dhall syntax: the Cachix CLI keeps its
+        # config at ~/.config/cachix/cachix.dhall
+        # (docs.cachix.org/cli: `cachix authtoken`
+        # stores the access token in that file), and
+        # binaryCaches entries in the same file hold
+        # a plaintext `secretKey = "..."` -- the
+        # secret used to sign narinfo files for the
+        # cache (official glossary). A
+        # pre-implementation probe confirmed the
+        # authToken line fires generic_assignment
+        # but a realistic secretKey value (with the
+        # documented "name-1:" prefix or as bare
+        # base64) matched nothing, so this dedicated
+        # pattern is anchored on the Dhall secretKey
+        # assignment and the scan_bytes path guard
+        # restricts it to
+        # .config/cachix/cachix.dhall only.
+        "cachix_signing_key",
+        re.compile(
+            rb"(?i)secretKey\s*=\s*\"([^\"\r\n]{20,})\""
+        ),
+        1,
+    ),
+    (
         # twurl (the Twitter/X API command-line client)
         # stores OAuth credentials in cleartext in
         # ~/.twurlrc: per the twurl README (verified
@@ -7797,6 +7823,8 @@ def scan_bytes(
         if name == "s3fs_secret_access_key" and path != ".passwd-s3fs":
             continue
         if name == "onedrive_refresh_token" and path != ".config/onedrive/refresh_token":
+            continue
+        if name == "cachix_signing_key" and path != ".config/cachix/cachix.dhall":
             continue
         if name == "zuliprc_api_key" and path not in (".zuliprc", "zuliprc"):
             continue
@@ -12373,6 +12401,36 @@ def iter_ocm_targets(home: Path):
     documentation/source-based.
     """
     candidate = home / ".config" / "ocm" / "ocm.json"
+    if candidate.is_file() and not candidate.is_symlink():
+        yield candidate
+
+
+def iter_cachix_targets(home: Path):
+    """Yield the Cachix CLI configuration file.
+
+    The Cachix CLI (cachix/cachix) keeps its
+    configuration at ~/.config/cachix/cachix.dhall:
+    its official documentation (docs.cachix.org/cli,
+    verified 2026-12-26) states that `cachix
+    authtoken` stores the access token in the Cachix
+    configuration file, normally that path, and the
+    official Hydra documentation shows the same file
+    holding plaintext `authToken = "..."` and, inside
+    binaryCaches entries, `secretKey = "..."` (the
+    signing key for narinfo files, per the official
+    glossary). No existing target reached that file
+    (verified by grepping for "cachix": 0 hits), and
+    a pre-implementation probe confirmed the
+    secretKey value matched no existing pattern, so
+    the dedicated cachix_signing_key pattern
+    (guarded to this path) catches the stored
+    signing key while generic_assignment catches
+    the authToken line. Only the per-user default
+    location is scanned. No local Cachix config
+    existed on kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    candidate = home / ".config" / "cachix" / "cachix.dhall"
     if candidate.is_file() and not candidate.is_symlink():
         yield candidate
 
@@ -27520,6 +27578,12 @@ def run(
             targets.extend(ocm_files)
         else:
             print("note: ocm config file not found, skipped", file=sys.stderr)
+    if only in (None, "cachix"):
+        cachix_files = list(iter_cachix_targets(home))
+        if cachix_files:
+            targets.extend(cachix_files)
+        else:
+            print("note: cachix config file not found, skipped", file=sys.stderr)
     if only in (None, "onedrive"):
         onedrive_files = list(iter_onedrive_targets(home))
         if onedrive_files:
@@ -30650,6 +30714,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("chainstack")
     only_argument.choices.append("datocms")
     only_argument.choices.append("ocm")
+    only_argument.choices.append("cachix")
     only_argument.choices.append("onedrive")
     only_argument.choices.append("qinglong")
     only_argument.choices.append("odbc")

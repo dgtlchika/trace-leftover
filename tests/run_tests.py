@@ -1827,6 +1827,51 @@ def test_ocm() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_cachix() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        confdir = home / ".config" / "cachix"
+        confdir.mkdir(parents=True)
+        dhall = confdir / "cachix.dhall"
+        dhall.write_text(
+            "{ authToken = \"" + DUMMIES["cachix_auth_token"] + "\"\n"
+            ", binaryCaches = [ { name = \"mycache\"\n"
+            "                   , secretKey = \"" + DUMMIES["cachix_signing_key"] + "\" } ]\n"
+            "}\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "cachix", "--json")
+        if result.returncode not in (0, 1):
+            check("--only cachix accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "cachix_signing_key"]
+        check("cachix detects the stored signing key",
+              result.returncode == 1 and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == "cachix.dhall" for f in matches))
+        check("cachix values are masked",
+              DUMMIES["cachix_signing_key"] not in result.stdout
+              and DUMMIES["cachix_auth_token"] not in result.stdout)
+        check("cachix pattern does not affect other targets",
+              "cachix_signing_key" not in trace_leftover.scan_bytes(
+                  dhall.read_bytes(), ".config/other/cachix.dhall"))
+        dhall.rename(confdir / "cachix.dhall.broken")
+        broken = run_cli(home, "--only", "cachix", "--json")
+        check("breaking the cachix config path makes --only cachix empty",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        confdir = home / ".config" / "cachix"
+        confdir.mkdir(parents=True)
+        (confdir / "cachix.dhall").write_text(
+            "{ binaryCaches = [] }\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "cachix", "--json")
+        check("cachix config file without secrets does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_onedrive() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -14849,6 +14894,7 @@ def main() -> int:
     test_chainstack()
     test_datocms()
     test_ocm()
+    test_cachix()
     test_onedrive()
     test_qinglong()
     test_odbc()

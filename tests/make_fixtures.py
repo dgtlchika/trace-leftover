@@ -50,6 +50,8 @@ DUMMIES: dict[str, str] = {
     "odbc_pwd": "Od" * 14,
     "s3fs_secret_access_key": "Sf" * 20,
     "onedrive_refresh_token": "0." + "On" * 60,
+    "cachix_auth_token": "Ca" * 30,
+    "cachix_signing_key": "mycache.cachix.org-1:" + "Ck" * 30,
     "openfaas_token": "YWRtaW46" + "Rm" * 28,
     "jenkins_cli_token": "11" + "a1b2c3d4" * 4,
     "semaphore_token": "Se" * 10,
@@ -4099,6 +4101,24 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "  \"client_secret\": \"" + DUMMIES["generic_assignment"] + "\",\n"
         "  \"url\": \"https://api.openshift.com\",\n"
         "  \"token_url\": \"https://sso.redhat.com/auth/realms/redhat-external/protocol/openid-connect/token\"\n"
+        "}\n",
+        encoding="utf-8")
+
+    # --- cachix (cachix):
+    # ~/.config/cachix/cachix.dhall
+    # Per the Cachix docs (docs.cachix.org/cli),
+    # `cachix authtoken` stores the access token in
+    # this file, and binaryCaches entries hold a
+    # plaintext secretKey (the narinfo signing key).
+    # The planted dummy authToken fires
+    # generic_assignment and the dummy secretKey
+    # fires the dedicated cachix_signing_key
+    # pattern (count=1 each).
+    (root / ".config" / "cachix").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "cachix" / "cachix.dhall").write_text(
+        "{ authToken = \"" + DUMMIES["cachix_auth_token"] + "\"\n"
+        ", binaryCaches = [ { name = \"mycache\"\n"
+        "                   , secretKey = \"" + DUMMIES["cachix_signing_key"] + "\" } ]\n"
         "}\n",
         encoding="utf-8")
 
@@ -13058,6 +13078,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".odbc.ini", "odbc_pwd"),
     (".passwd-s3fs", "s3fs_secret_access_key"),
     ("refresh_token", "onedrive_refresh_token"),
+    ("cachix.dhall", "generic_assignment"),
+    ("cachix.dhall", "cachix_signing_key"),
     ("pipecatcloud.toml", "generic_assignment"),
     (".dogrc", "datadog_api_key"),
     ("config.yml", "gitea_tea_token"),
