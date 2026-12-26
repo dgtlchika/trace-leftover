@@ -4301,6 +4301,32 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # A Vast.ai key file has no labelled field at
+        # all: the file contains nothing but the raw
+        # API key. The official Vast.ai CLI
+        # authentication documentation (docs.vast.ai,
+        # verified 2026-12-27) states `vastai set
+        # api-key` "writes the key to
+        # ~/.config/vastai/vast_api_key", with the
+        # legacy location ~/.vast_api_key, and the
+        # official vastai README describes the key as
+        # "a long hexadecimal number"; the official
+        # vast-cli source (vastai/_base.py) reads the
+        # whole file with read().strip(). A
+        # pre-implementation probe confirmed a dummy
+        # bare hex key matched no existing pattern, so
+        # this pattern anchors on the hex shape (32+
+        # hex chars; the documented length is only
+        # "long", so no exact length is pinned) and
+        # the scan_bytes path guard restricts it to
+        # .config/vastai/vast_api_key and
+        # .vast_api_key only, since a bare hex string
+        # is too generic to run anywhere else.
+        "vastai_api_key",
+        re.compile(rb"[0-9a-fA-F]{32,}"),
+        0,
+    ),
+    (
         # Zulip API keys have no format prefix of their
         # own: the Zulip Python API bindings documentation
         # (zulip package readme, verified 2026-12-26)
@@ -7879,6 +7905,8 @@ def scan_bytes(
             continue
         if name == "solana_keypair_secret" and path != ".config/solana/id.json":
             continue
+        if name == "vastai_api_key" and path not in (".config/vastai/vast_api_key", ".vast_api_key"):
+            continue
         if name == "ecmwfapi_key" and path != ".ecmwfapirc":
             continue
         if name == "twurl_credential" and path != ".twurlrc":
@@ -8867,6 +8895,40 @@ def iter_solana_targets(home: Path):
     candidate = home / ".config" / "solana" / "id.json"
     if candidate.is_file() and not candidate.is_symlink():
         yield candidate
+
+
+def iter_vastai_targets(home: Path):
+    """Yield the Vast.ai CLI API key files.
+
+    Per the official Vast.ai CLI authentication
+    documentation (docs.vast.ai, verified
+    2026-12-27), `vastai set api-key` writes the key
+    to ~/.config/vastai/vast_api_key (or
+    $XDG_CONFIG_HOME/vastai/vast_api_key), and older
+    CLI versions used the legacy ~/.vast_api_key.
+    The official vast-cli source (vastai/_base.py)
+    reads the whole file with read().strip(), so
+    the file contains nothing but the raw API key,
+    which the official vastai README describes as
+    "a long hexadecimal number". No existing target
+    reached either file (verified by grepping for
+    "vast": 0 hits). A pre-implementation probe
+    confirmed a dummy bare hex key fired no
+    existing pattern, so the dedicated
+    vastai_api_key pattern (path-guarded to these
+    exact files) is added. Only the two documented
+    locations are scanned; the VAST_API_KEY
+    environment variable and --api-key arguments
+    are out of scope. No local Vast.ai CLI config
+    existed on kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    for candidate in (
+        home / ".config" / "vastai" / "vast_api_key",
+        home / ".vast_api_key",
+    ):
+        if candidate.is_file() and not candidate.is_symlink():
+            yield candidate
 
 
 def iter_onepassword_cli_targets(home: Path):
@@ -26747,6 +26809,12 @@ def run(
             targets.extend(solana_files)
         else:
             print("note: Solana CLI default keypair file not found, skipped", file=sys.stderr)
+    if only in (None, "vastai"):
+        vastai_files = list(iter_vastai_targets(home))
+        if vastai_files:
+            targets.extend(vastai_files)
+        else:
+            print("note: Vast.ai CLI API key files not found, skipped", file=sys.stderr)
     if only in (None, "onepassword-cli"):
         onepassword_cli_files = list(iter_onepassword_cli_targets(home))
         if onepassword_cli_files:
@@ -30805,7 +30873,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     only_argument = parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "cloudmonkey", "doctl", "tugboat", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "ionosctl", "stackit", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pnpm", "yarn", "hexpm", "leiningen", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "ivy-credentials", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "spin", "regctl", "talos", "ansible", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "aerc", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "yafc", "weex", "w3m", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr", "readarr", "mylar3", "whisparr", "lazylibrarian", "headphones", "sickchill", "couchpotato", "medusa", "plex", "navidrome", "nzbhydra", "autobrr", "notifiarr", "glances", "komga", "listenarr", "jellyseerr", "kavita", "overseerr", "gallerydl", "authinfo", "newsboat", "himalaya", "signal", "borgmatic", "bitcoin", "akamai", "replicate", "teleport", "xurl", "coder", "terminus", "anyscale", "depot", "truss", "mmctl", "madonctl", "bugwarrior", "zulip", "onepassword-cli", "solana"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "cloudmonkey", "doctl", "tugboat", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "ionosctl", "stackit", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pnpm", "yarn", "hexpm", "leiningen", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "ivy-credentials", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "spin", "regctl", "talos", "ansible", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "aerc", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "yafc", "weex", "w3m", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr", "readarr", "mylar3", "whisparr", "lazylibrarian", "headphones", "sickchill", "couchpotato", "medusa", "plex", "navidrome", "nzbhydra", "autobrr", "notifiarr", "glances", "komga", "listenarr", "jellyseerr", "kavita", "overseerr", "gallerydl", "authinfo", "newsboat", "himalaya", "signal", "borgmatic", "bitcoin", "akamai", "replicate", "teleport", "xurl", "coder", "terminus", "anyscale", "depot", "truss", "mmctl", "madonctl", "bugwarrior", "zulip", "onepassword-cli", "solana", "vastai"],
         default=None,
         help="Scan only one agent's records.",
     )

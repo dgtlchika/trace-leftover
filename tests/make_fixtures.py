@@ -877,6 +877,7 @@ DUMMIES: dict[str, str] = {
     "new_relic_insert_key": "NRII-" + "a1b2c3d4" * 4,
     "onepassword_secret_key": "A3-" + "A1B2C3" + "-" + "D4E5F6G7H8I" + "-" + "J9K0L" + "-" + "M1N2O" + "-" + "P3Q4R",
     "solana_keypair_secret": "[" + ",".join(str((i * 37 + 11) % 256) for i in range(64)) + "]",
+    "vastai_api_key": "0123456789abcdef" * 4,
     "adafruit_api_key": "a1b2c3d4" * 4,
     "heroku_api_key": "1a2b3c4d" + "-" + "5e6f" + "-" + "4a5b" + "-" + "8c7d" + "-" + "9e0f1a2b3c4d",
     "linear_client_secret": "f0e1d2c3" * 4,
@@ -9024,6 +9025,28 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "  github.username = user\n",
         encoding="utf-8")
 
+    # --- Vast.ai CLI (vastai):
+    # ~/.config/vastai/vast_api_key and ~/.vast_api_key
+    # Per the official Vast.ai CLI authentication
+    # documentation, `vastai set api-key` writes the
+    # key to ~/.config/vastai/vast_api_key, and older
+    # versions used the legacy ~/.vast_api_key; the
+    # file contains nothing but the raw key, "a long
+    # hexadecimal number" per the official README.
+    # The dummy 64-char hex key (the DUMMIES entry
+    # above) fires the dedicated vastai_api_key
+    # pattern (count=1 per file); the
+    # ("vast_api_key", "vastai_api_key") and
+    # (".vast_api_key", "vastai_api_key") EXPECTED
+    # pairs are added with this target.
+    (root / ".config" / "vastai").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "vastai" / "vast_api_key").write_text(
+        DUMMIES["vastai_api_key"] + "\n",
+        encoding="utf-8")
+    (root / ".vast_api_key").write_text(
+        DUMMIES["vastai_api_key"] + "\n",
+        encoding="utf-8")
+
     # --- Solana CLI (solana):
     # ~/.config/solana/id.json
     # Per the official Solana documentation, the
@@ -12869,6 +12892,8 @@ EXPECTED: set[tuple[str, str]] = {
     (".zuliprc", "zuliprc_api_key"),
     ("config", "onepassword_secret_key"),
     ("id.json", "solana_keypair_secret"),
+    ("vast_api_key", "vastai_api_key"),
+    (".vast_api_key", "vastai_api_key"),
     ("config", "sanity_auth_token"),
     ("config.yaml", "digitalocean_token"),
     (".tugboat", "generic_assignment"),

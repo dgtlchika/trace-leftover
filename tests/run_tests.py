@@ -9296,6 +9296,50 @@ def test_madonctl() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_vastai() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        key_dir = home / ".config" / "vastai"
+        key_dir.mkdir(parents=True)
+        key_file = key_dir / "vast_api_key"
+        key_file.write_text(
+            DUMMIES["vastai_api_key"] + "\n",
+            encoding="utf-8")
+        legacy_file = home / ".vast_api_key"
+        legacy_file.write_text(
+            DUMMIES["vastai_api_key"] + "\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "vastai", "--json")
+        if result.returncode not in (0, 1):
+            check("--only vastai accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "vastai_api_key"]
+        check("vastai detects the stored API keys in both documented files",
+              result.returncode == 1 and len(matches) == 2
+              and all(f["count"] == 1 for f in matches)
+              and {Path(f["path"]).name for f in matches} == {"vast_api_key", ".vast_api_key"})
+        check("vastai API key is masked",
+              DUMMIES["vastai_api_key"] not in result.stdout)
+        key_file.rename(key_dir / "vast_api_key.broken")
+        legacy_file.rename(home / ".vast_api_key.broken")
+        broken = run_cli(home, "--only", "vastai", "--json")
+        check("breaking the vastai key file paths makes --only vastai empty",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        key_dir = home / ".config" / "vastai"
+        key_dir.mkdir(parents=True)
+        (key_dir / "vast_api_key").write_text(
+            "not-a-hex-key\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "vastai", "--json")
+        check("vast_api_key without a hex key does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_solana() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -15185,6 +15229,7 @@ def main() -> int:
     test_mmctl()
     test_madonctl()
     test_bugwarrior()
+    test_vastai()
     test_solana()
     test_onepassword_cli()
     test_zulip()
