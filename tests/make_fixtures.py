@@ -1976,6 +1976,19 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Alibaba Cloud ossutil (ossutil): ~/.ossutilconfig
+    # `ossutil config` saves the AccessKey pair into this
+    # plaintext INI-style config file (its [Credentials]
+    # section carries accessKeyID / accessKeySecret).
+    (root / ".ossutilconfig").write_text(
+        "[Credentials]\n"
+        "language=EN\n"
+        "endpoint=oss-cn-hangzhou.aliyuncs.com\n"
+        "accessKeyID=fixture-id\n"
+        "accessKeySecret=" +         DUMMIES["generic_assignment"] + "\n"        "stsToken=\n",
+        encoding="utf-8",
+    )
+
     # --- UpCloud CLI (upctl): ~/.config/upctl.yaml
     # upctl reads subaccount username/password (or a token)
     # from this plaintext YAML config file.
@@ -13702,6 +13715,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("settings.json", "jwt"),
     (".npmrc", "npm_token"),
     ("clouds.yaml", "generic_assignment"),
+    (".ossutilconfig", "generic_assignment"),
     ("upctl.yaml", "generic_assignment"),
     ("exoscale.toml", "generic_assignment"),
     ("n8n.log", "bearer_token"),

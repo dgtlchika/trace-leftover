@@ -9813,6 +9813,44 @@ def iter_aliyun_targets(home: Path):
         yield config_file
 
 
+def iter_ossutil_targets(home: Path):
+    """Yield the Alibaba Cloud ossutil config file holding AccessKey secrets.
+
+    The Alibaba Cloud OSS command-line tool ossutil
+    stores the credentials saved by `ossutil config`
+    in a plaintext INI-style config file whose
+    default path is ~/.ossutilconfig (official
+    Alibaba Cloud documentation, alibabacloud.com,
+    "Configure ossutil with the config command and
+    file options" / "Create and edit OSS
+    configuration files with ossutil config",
+    verified 2026-12-27; the documented file format
+    is a [Credentials] section carrying language,
+    endpoint, accessKeyID, accessKeySecret and
+    stsToken). ossutil is a separate tool from the
+    aliyun CLI covered by the aliyun target
+    (~/.aliyun/config.json). No existing target
+    reached ~/.ossutilconfig (verified by grepping
+    for "ossutil" / ".ossutilconfig": 0 hits). The
+    AccessKey secret has no prefix of its own, so
+    it is caught by the generic_assignment pattern
+    on the `accessKeySecret=` line (a
+    pre-implementation probe with scan_bytes
+    confirmed count=1 for the fixture dummy value
+    on that line, and no match for a short
+    placeholder value or an empty file), so no
+    dedicated pattern is added. Only the per-user
+    default location is yielded; custom locations
+    passed via -c/--config-file have arbitrary
+    paths and names and are out of scope. No local
+    ossutil config existed on kohaku-01, so the
+    fixture layout is documentation-based.
+    """
+    config_file = home / ".ossutilconfig"
+    if config_file.is_file():
+        yield config_file
+
+
 def iter_yc_targets(home: Path):
     """Yield the Yandex Cloud CLI config file holding profile tokens.
 
@@ -27131,6 +27169,12 @@ def run(
             targets.extend(aliyun_files)
         else:
             print("note: aliyun config not found, skipped", file=sys.stderr)
+    if only in (None, "ossutil"):
+        ossutil_files = list(iter_ossutil_targets(home))
+        if ossutil_files:
+            targets.extend(ossutil_files)
+        else:
+            print("note: ossutil config not found, skipped", file=sys.stderr)
     if only in (None, "yc"):
         yc_files = list(iter_yc_targets(home))
         if yc_files:
@@ -31047,7 +31091,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     only_argument = parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "cloudmonkey", "doctl", "tugboat", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "ionosctl", "stackit", "aliyun", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pnpm", "yarn", "hexpm", "leiningen", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "ivy-credentials", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "spin", "regctl", "talos", "ansible", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "aerc", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "yafc", "weex", "w3m", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr", "readarr", "mylar3", "whisparr", "lazylibrarian", "headphones", "sickchill", "couchpotato", "medusa", "plex", "navidrome", "nzbhydra", "autobrr", "notifiarr", "glances", "komga", "listenarr", "jellyseerr", "kavita", "overseerr", "gallerydl", "authinfo", "newsboat", "himalaya", "signal", "borgmatic", "bitcoin", "akamai", "replicate", "teleport", "xurl", "coder", "terminus", "anyscale", "depot", "truss", "mmctl", "madonctl", "bugwarrior", "zulip", "onepassword-cli", "solana", "vastai", "perforce", "apptainer", "chainctl"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "cloudmonkey", "doctl", "tugboat", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "ionosctl", "stackit", "aliyun", "ossutil", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pnpm", "yarn", "hexpm", "leiningen", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "ivy-credentials", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "spin", "regctl", "talos", "ansible", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "aerc", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "yafc", "weex", "w3m", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr", "readarr", "mylar3", "whisparr", "lazylibrarian", "headphones", "sickchill", "couchpotato", "medusa", "plex", "navidrome", "nzbhydra", "autobrr", "notifiarr", "glances", "komga", "listenarr", "jellyseerr", "kavita", "overseerr", "gallerydl", "authinfo", "newsboat", "himalaya", "signal", "borgmatic", "bitcoin", "akamai", "replicate", "teleport", "xurl", "coder", "terminus", "anyscale", "depot", "truss", "mmctl", "madonctl", "bugwarrior", "zulip", "onepassword-cli", "solana", "vastai", "perforce", "apptainer", "chainctl"],
         default=None,
         help="Scan only one agent's records.",
     )

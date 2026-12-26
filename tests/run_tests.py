@@ -9391,6 +9391,48 @@ def test_chainctl() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_ossutil() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        config = home / ".ossutilconfig"
+        config.write_text(
+            "[Credentials]\n"
+            "language=EN\n"
+            "endpoint=oss-cn-hangzhou.aliyuncs.com\n"
+            "accessKeyID=fixture-id\n"
+            "accessKeySecret=" +
+        DUMMIES["generic_assignment"] + "\n"            "stsToken=\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "ossutil", "--json")
+        if result.returncode not in (0, 1):
+            check("--only ossutil accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("ossutil detects the stored AccessKey secret",
+              result.returncode == 1 and len(matches) == 1
+              and matches[0]["count"] == 1
+              and Path(matches[0]["path"]).name == ".ossutilconfig")
+        check("ossutil AccessKey secret is masked",
+              DUMMIES["generic_assignment"] not in result.stdout)
+        config.rename(home / ".ossutilconfig.broken")
+        broken = run_cli(home, "--only", "ossutil", "--json")
+        check("breaking the ossutil config path drops the finding",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        (home / ".ossutilconfig").write_text(
+            "[Credentials]\n"
+            "accessKeyID=fixture-id\n"
+            "accessKeySecret=not-a-secret\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "ossutil", "--json")
+        check("ossutil config without a secret value does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_apptainer() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -15366,6 +15408,7 @@ def main() -> int:
     test_perforce()
     test_apptainer()
     test_chainctl()
+    test_ossutil()
     test_solana()
     test_onepassword_cli()
     test_zulip()
