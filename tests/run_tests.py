@@ -9296,6 +9296,44 @@ def test_madonctl() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_solana() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        keypair_dir = home / ".config" / "solana"
+        keypair_dir.mkdir(parents=True)
+        keypair_file = keypair_dir / "id.json"
+        keypair_file.write_text(
+            DUMMIES["solana_keypair_secret"] + "\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "solana", "--json")
+        if result.returncode not in (0, 1):
+            check("--only solana accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "solana_keypair_secret"]
+        check("solana detects the stored keypair secret",
+              result.returncode == 1 and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == "id.json" for f in matches))
+        check("solana keypair secret is masked",
+              DUMMIES["solana_keypair_secret"] not in result.stdout)
+        keypair_file.rename(keypair_dir / "id.json.broken")
+        broken = run_cli(home, "--only", "solana", "--json")
+        check("breaking the solana id.json path makes --only solana empty",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        keypair_dir = home / ".config" / "solana"
+        keypair_dir.mkdir(parents=True)
+        (keypair_dir / "id.json").write_text(
+            "[1, 2, 3]\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "solana", "--json")
+        check("id.json without a 64-byte keypair array does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_onepassword_cli() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -15147,6 +15185,7 @@ def main() -> int:
     test_mmctl()
     test_madonctl()
     test_bugwarrior()
+    test_solana()
     test_onepassword_cli()
     test_zulip()
     test_terminus()

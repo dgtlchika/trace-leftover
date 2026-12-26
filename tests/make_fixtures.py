@@ -876,6 +876,7 @@ DUMMIES: dict[str, str] = {
     "cloudflare_origin_ca_key": "v1.0-" + "a1b2c3d4" * 3 + "-" + "e5f6" * 36 + "e5",
     "new_relic_insert_key": "NRII-" + "a1b2c3d4" * 4,
     "onepassword_secret_key": "A3-" + "A1B2C3" + "-" + "D4E5F6G7H8I" + "-" + "J9K0L" + "-" + "M1N2O" + "-" + "P3Q4R",
+    "solana_keypair_secret": "[" + ",".join(str((i * 37 + 11) % 256) for i in range(64)) + "]",
     "adafruit_api_key": "a1b2c3d4" * 4,
     "heroku_api_key": "1a2b3c4d" + "-" + "5e6f" + "-" + "4a5b" + "-" + "8c7d" + "-" + "9e0f1a2b3c4d",
     "linear_client_secret": "f0e1d2c3" * 4,
@@ -9023,6 +9024,22 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "  github.username = user\n",
         encoding="utf-8")
 
+    # --- Solana CLI (solana):
+    # ~/.config/solana/id.json
+    # Per the official Solana documentation, the
+    # default keypair path is ~/.config/solana/
+    # id.json and the keypair file is stored as
+    # insecure plain text: a JSON array of the 64
+    # keypair bytes. The dummy byte array (the
+    # DUMMIES entry above) fires the dedicated
+    # solana_keypair_secret pattern (count=1); the
+    # ("id.json", "solana_keypair_secret") EXPECTED
+    # pair is added with this target.
+    (root / ".config" / "solana").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "solana" / "id.json").write_text(
+        DUMMIES["solana_keypair_secret"] + "\n",
+        encoding="utf-8")
+
     # --- 1Password CLI (onepassword-cli):
     # ~/.config/op/config
     # Per the official 1Password Developer
@@ -12851,6 +12868,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("bugwarriorrc", "generic_assignment"),
     (".zuliprc", "zuliprc_api_key"),
     ("config", "onepassword_secret_key"),
+    ("id.json", "solana_keypair_secret"),
     ("config", "sanity_auth_token"),
     ("config.yaml", "digitalocean_token"),
     (".tugboat", "generic_assignment"),
