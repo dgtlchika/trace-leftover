@@ -4077,6 +4077,34 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "}\n",
         encoding="utf-8")
 
+    # --- pipecatcloud (pipecatcloud):
+    # ~/.config/pipecatcloud/pipecatcloud.toml
+    # The Pipecat Cloud CLI source (pipecatcloud
+    # 1.8.0, src/pipecatcloud/cli/__init__.py)
+    # defines PIPECAT_CREDENTIALS_PATH at this path
+    # and its config module stores token /
+    # refresh_token / token_expires_at / org at the
+    # top level plus one section per organization
+    # holding default_public_key /
+    # default_public_key_name, as plaintext TOML.
+    # The dummy token and refresh_token each fire
+    # generic_assignment (probe-confirmed total
+    # count=2); the dummy default_public_key fires
+    # nothing (a public API key, public by design);
+    # a file holding only non-secret fields fires
+    # nothing.
+    (root / ".config" / "pipecatcloud").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "pipecatcloud" / "pipecatcloud.toml").write_text(
+        "token = \"" + DUMMIES["generic_assignment"] + "\"\n"
+        "refresh_token = \"" + DUMMIES["kubelogin_refresh_token"] + "\"\n"
+        "token_expires_at = 1799999999.0\n"
+        "org = \"example-org\"\n"
+        "\n"
+        "[example-org]\n"
+        "default_public_key = \"" + DUMMIES["generic_password"] + "\"\n"
+        "default_public_key_name = \"example-key\"\n",
+        encoding="utf-8")
+
     # --- e2b (e2b):
     # ~/.e2b/config.json
     # The E2B CLI source (e2b-dev/E2B,
@@ -12923,6 +12951,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("prefs.json", "appwrite_api_key"),
     ("config.json", "convex_access_token"),
     ("config.json", "e2b_api_key"),
+    ("pipecatcloud.toml", "generic_assignment"),
     (".dogrc", "datadog_api_key"),
     ("config.yml", "gitea_tea_token"),
     ("bk.yaml", "buildkite_api_token"),

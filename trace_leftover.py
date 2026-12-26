@@ -12250,6 +12250,51 @@ def iter_datocms_targets(home: Path):
         yield candidate
 
 
+def iter_pipecatcloud_targets(home: Path):
+    """Yield the Pipecat Cloud CLI credentials file.
+
+    The Pipecat Cloud CLI (the open-source
+    `pipecatcloud` package, PyPI pipecatcloud 1.8.0
+    sdist inspected directly) keeps the signed-in
+    user's credentials in
+    ~/.config/pipecatcloud/pipecatcloud.toml: its
+    source defines PIPECAT_CREDENTIALS_PATH as that
+    path (src/pipecatcloud/cli/__init__.py), its
+    config module calls the file the "Credentials
+    file", reads/writes it as plaintext TOML, and
+    fixes the top-level keys as {"token", "org",
+    "refresh_token", "token_expires_at"} with one
+    section per organization holding
+    default_public_key / default_public_key_name.
+    The official docs (docs.pipecat.ai, "pipecat
+    cloud auth", updated 2026-12-18) state that on
+    successful login the CLI stores the access token
+    in that file, that the configuration stores the
+    access token, active organization and default
+    API keys, and that a PAT stored via
+    `auth use-pat` is written to the same file. No
+    existing target reached that file (verified by
+    grepping for "pipecat": 0 hits), and a
+    pre-implementation probe confirmed a
+    source-shaped TOML holding a dummy token and a
+    dummy refresh_token matched generic_assignment
+    (count=2, one per value; a PAT-shaped token
+    value also matched count=1), the organization
+    section's default_public_key value matched
+    nothing (a public API key, public by design),
+    and a file holding only non-secret fields
+    matched nothing, so no dedicated pattern is
+    added. Only the documented default location is
+    scanned; the PIPECAT_CONFIG_PATH override is
+    out of scope. No local Pipecat Cloud config
+    existed on kohaku-01, so the fixture layout is
+    documentation/source-based.
+    """
+    candidate = home / ".config" / "pipecatcloud" / "pipecatcloud.toml"
+    if candidate.is_file() and not candidate.is_symlink():
+        yield candidate
+
+
 def iter_e2b_targets(home: Path):
     """Yield the E2B CLI user config file.
 
@@ -27201,6 +27246,12 @@ def run(
             targets.extend(datocms_files)
         else:
             print("note: datocms credentials file not found, skipped", file=sys.stderr)
+    if only in (None, "pipecatcloud"):
+        pipecatcloud_files = list(iter_pipecatcloud_targets(home))
+        if pipecatcloud_files:
+            targets.extend(pipecatcloud_files)
+        else:
+            print("note: pipecatcloud config file not found, skipped", file=sys.stderr)
     if only in (None, "e2b"):
         e2b_files = list(iter_e2b_targets(home))
         if e2b_files:
@@ -30300,6 +30351,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("shopify-cli")
     only_argument.choices.append("chainstack")
     only_argument.choices.append("datocms")
+    only_argument.choices.append("pipecatcloud")
     only_argument.choices.append("e2b")
     only_argument.choices.append("exercism")
     only_argument.choices.append("webex-cli")

@@ -1782,6 +1782,58 @@ def test_datocms() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_pipecatcloud() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        confdir = home / ".config" / "pipecatcloud"
+        confdir.mkdir(parents=True)
+        config = confdir / "pipecatcloud.toml"
+        config.write_text(
+        "token = \"" + DUMMIES["generic_assignment"] + "\"\n"
+        "refresh_token = \"" + DUMMIES["kubelogin_refresh_token"] + "\"\n"
+        "token_expires_at = 1799999999.0\n"
+        "org = \"example-org\"\n"
+        "\n"
+        "[example-org]\n"
+        "default_public_key = \"" + DUMMIES["generic_password"] + "\"\n"
+        "default_public_key_name = \"example-key\"\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "pipecatcloud", "--json")
+        if result.returncode not in (0, 1):
+            check("--only pipecatcloud accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        by_pattern = {f["pattern"]: f for f in findings}
+        generic = by_pattern.get("generic_assignment")
+        check("pipecatcloud detects the stored credentials",
+              result.returncode == 1
+              and generic is not None and generic["count"] == 2
+              and all(Path(f["path"]).name == "pipecatcloud.toml" for f in findings))
+        check("pipecatcloud values are masked",
+              DUMMIES["generic_assignment"] not in result.stdout
+              and DUMMIES["kubelogin_refresh_token"] not in result.stdout)
+        config.rename(confdir / "pipecatcloud.toml.broken")
+        broken = run_cli(home, "--only", "pipecatcloud", "--json")
+        check("breaking the pipecatcloud config path makes --only pipecatcloud empty",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        confdir = home / ".config" / "pipecatcloud"
+        confdir.mkdir(parents=True)
+        (confdir / "pipecatcloud.toml").write_text(
+            "token_expires_at = 1799999999.0\n"
+            "org = \"example-org\"\n"
+            "\n"
+            "[example-org]\n"
+            "default_public_key_name = \"example-key\"\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "pipecatcloud", "--json")
+        check("pipecatcloud config file without secrets does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_e2b() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -14584,6 +14636,7 @@ def main() -> int:
     test_shopify_cli()
     test_chainstack()
     test_datocms()
+    test_pipecatcloud()
     test_e2b()
     test_exercism()
     test_webex_cli()
