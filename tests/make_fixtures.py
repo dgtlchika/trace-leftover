@@ -88,6 +88,7 @@ DUMMIES: dict[str, str] = {
     "calcurse_caldav_password": "CcDummyPassZx9876543210",
     "davmail_password": "DmDummyStorePassZx9876",
     "infisical_vault_passphrase": "IfDummyVaultPassZx9876",
+    "codefresh_api_key": "CfDummyApiKeyZx9876543210Ab",
     "twitch_cli_secret": "TwDummyClientSecretZx98765",
     "electrum_xprv": "xprv9s21ZrQH143K" + "A" * 95,
     "electrum_seed": "abandon ability able about above absent absorb abstract absurd abuse access accident",
@@ -2014,6 +2015,24 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "  tokens:\n"
         "  - name: default\n"
         "    token: " + DUMMIES["generic_assignment"] + "\n",
+        encoding="utf-8",
+    )
+
+    # --- Codefresh CLI (codefresh): ~/.cfconfig
+    # The CLI's authentication contexts file; each
+    # context's `apiKey:` line holds the account API
+    # key in plaintext YAML (caught by the existing
+    # generic_assignment pattern; the nzbhydra_api_key
+    # pattern, which anchors on an apiKey assignment,
+    # also fires -- the Immich precedent).
+    (root / ".cfconfig").write_text(
+        "current-context: default\n"
+        "contexts:\n"
+        "  default:\n"
+        "    type: APIKeyContext\n"
+        "    name: default\n"
+        "    url: https://g.codefresh.io\n"
+        "    apiKey: " + DUMMIES["codefresh_api_key"] + "\n",
         encoding="utf-8",
     )
 
@@ -13379,6 +13398,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.yaml", "gandi_api_key"),
     ("config", "calcurse_caldav_password"),
     (".davmail.properties", "davmail_password"),
+    (".cfconfig", "generic_assignment"),
+    (".cfconfig", "nzbhydra_api_key"),
     ("infisical-config.json", "infisical_vault_passphrase"),
     ("accounts.json", "generic_assignment"),
     ("auth", "generic_assignment"),
