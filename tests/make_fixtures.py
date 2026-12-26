@@ -87,6 +87,7 @@ DUMMIES: dict[str, str] = {
     "gandi_api_key": "GdDummyApiKeyZx9876543210Ab",
     "calcurse_caldav_password": "CcDummyPassZx9876543210",
     "davmail_password": "DmDummyStorePassZx9876",
+    "infisical_vault_passphrase": "IfDummyVaultPassZx9876",
     "twitch_cli_secret": "TwDummyClientSecretZx98765",
     "electrum_xprv": "xprv9s21ZrQH143K" + "A" * 95,
     "electrum_seed": "abandon ability able about above absent absorb abstract absurd abuse access accident",
@@ -2013,6 +2014,22 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "  tokens:\n"
         "  - name: default\n"
         "    token: " + DUMMIES["generic_assignment"] + "\n",
+        encoding="utf-8",
+    )
+
+    # --- Infisical CLI (infisical): ~/.infisical/infisical-config.json
+    # The CLI's global config file; its
+    # `vaultBackendPassphrase` field holds the file
+    # vault backend passphrase in plaintext JSON
+    # (caught by the dedicated
+    # infisical_vault_passphrase pattern).
+    (root / ".infisical").mkdir(parents=True, exist_ok=True)
+    (root / ".infisical" / "infisical-config.json").write_text(
+        "{\n"
+        '  "loggedInUserEmail": "user@example.com",\n'
+        '  "vaultBackendType": "file",\n'
+        '  "vaultBackendPassphrase": "' + DUMMIES["infisical_vault_passphrase"] + '"\n'
+        "}\n",
         encoding="utf-8",
     )
 
@@ -13362,6 +13379,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.yaml", "gandi_api_key"),
     ("config", "calcurse_caldav_password"),
     (".davmail.properties", "davmail_password"),
+    ("infisical-config.json", "infisical_vault_passphrase"),
     ("accounts.json", "generic_assignment"),
     ("auth", "generic_assignment"),
     ("auth", "homeassistant_auth_token"),

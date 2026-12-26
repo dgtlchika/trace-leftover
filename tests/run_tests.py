@@ -9520,6 +9520,52 @@ def test_ggshield() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_infisical() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        config_dir = home / ".infisical"
+        config_dir.mkdir(parents=True)
+        config = config_dir / "infisical-config.json"
+        config.write_text(
+            "{\n"
+            '  "loggedInUserEmail": "user@example.com",\n'
+            '  "vaultBackendType": "file",\n'
+            '  "vaultBackendPassphrase": "' + DUMMIES["infisical_vault_passphrase"] + '"\n'
+            "}\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "infisical", "--json")
+        if result.returncode not in (0, 1):
+            check("--only infisical accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "infisical_vault_passphrase"]
+        check("infisical detects the stored vault passphrase",
+              result.returncode == 1 and len(matches) == 1
+              and matches[0]["count"] == 1
+              and Path(matches[0]["path"]).name == "infisical-config.json")
+        check("infisical vault passphrase value is masked",
+              DUMMIES["infisical_vault_passphrase"] not in result.stdout)
+        config.rename(config_dir / "infisical-config.json.broken")
+        broken = run_cli(home, "--only", "infisical", "--json")
+        check("breaking the Infisical config path drops the finding",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        config_dir = home / ".infisical"
+        config_dir.mkdir(parents=True)
+        (config_dir / "infisical-config.json").write_text(
+            "{\n"
+            '  "loggedInUserEmail": "user@example.com",\n'
+            '  "vaultBackendType": "file"\n'
+            "}\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "infisical", "--json")
+        check("Infisical config without a passphrase does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_clerk_cli() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -15585,6 +15631,7 @@ def main() -> int:
     test_ossutil()
     test_cloudsmith()
     test_ggshield()
+    test_infisical()
     test_clerk_cli()
     test_akeyless()
     test_solana()
