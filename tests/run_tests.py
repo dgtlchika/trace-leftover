@@ -1741,6 +1741,47 @@ def test_chainstack() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_datocms() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        confdir = home / ".config" / "datocms"
+        confdir.mkdir(parents=True)
+        config = confdir / "credentials.json"
+        config.write_text(
+        "{\n"
+        "  \"access_token\": \"" + DUMMIES["generic_assignment"] + "\",\n"
+        "  \"refresh_token\": \"" + DUMMIES["generic_assignment"] + "\"\n"
+        "}\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "datocms", "--json")
+        if result.returncode not in (0, 1):
+            check("--only datocms accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("datocms detects the stored credentials",
+              result.returncode == 1 and len(matches) == 1 and matches[0]["count"] == 2
+              and all(Path(f["path"]).name == "credentials.json" for f in matches))
+        check("datocms values are masked",
+              DUMMIES["generic_assignment"] not in result.stdout)
+        config.rename(confdir / "credentials.json.broken")
+        broken = run_cli(home, "--only", "datocms", "--json")
+        check("breaking the datocms credentials path makes --only datocms empty",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        confdir = home / ".config" / "datocms"
+        confdir.mkdir(parents=True)
+        (confdir / "credentials.json").write_text(
+            "{\"siteId\": \"12345\"}\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "datocms", "--json")
+        check("datocms credentials file without tokens does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_exercism() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -14493,6 +14534,7 @@ def main() -> int:
     test_prism_launcher()
     test_shopify_cli()
     test_chainstack()
+    test_datocms()
     test_exercism()
     test_webex_cli()
     test_mqttx_cli()

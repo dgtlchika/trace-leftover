@@ -12225,6 +12225,31 @@ def iter_chainstack_targets(home: Path):
         yield candidate
 
 
+def iter_datocms_targets(home: Path):
+    """Yield the DatoCMS CLI credentials file.
+
+    The DatoCMS CLI official documentation
+    (datocms.com/docs/cli, "CLI Overview") states the
+    recommended authentication is OAuth via
+    `datocms login`, and "Credentials are saved to
+    ~/.config/datocms/credentials.json". No existing
+    target reached that file (verified by grepping
+    for "datocms": 0 hits), and a pre-implementation
+    probe confirmed a realistic credentials.json
+    holding dummy access_token / refresh_token values
+    matched the existing generic_assignment pattern
+    (count=2) and a file holding only a non-secret
+    siteId matched nothing, so no dedicated pattern
+    is added. Only the documented location is
+    scanned. No local DatoCMS CLI credentials existed
+    on kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    candidate = home / ".config" / "datocms" / "credentials.json"
+    if candidate.is_file() and not candidate.is_symlink():
+        yield candidate
+
+
 def iter_exercism_targets(home: Path):
     """Yield the Exercism CLI configuration file.
 
@@ -27138,6 +27163,12 @@ def run(
             targets.extend(chainstack_files)
         else:
             print("note: chainstack config file not found, skipped", file=sys.stderr)
+    if only in (None, "datocms"):
+        datocms_files = list(iter_datocms_targets(home))
+        if datocms_files:
+            targets.extend(datocms_files)
+        else:
+            print("note: datocms credentials file not found, skipped", file=sys.stderr)
     if only in (None, "exercism"):
         exercism_files = list(iter_exercism_targets(home))
         if exercism_files:
@@ -30230,6 +30261,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("prism-launcher")
     only_argument.choices.append("shopify-cli")
     only_argument.choices.append("chainstack")
+    only_argument.choices.append("datocms")
     only_argument.choices.append("exercism")
     only_argument.choices.append("webex-cli")
     only_argument.choices.append("mqttx-cli")

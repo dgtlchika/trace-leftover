@@ -4061,6 +4061,22 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "    api_key: " + DUMMIES["generic_assignment"] + "\n",
         encoding="utf-8")
 
+    # --- datocms (datocms):
+    # ~/.config/datocms/credentials.json
+    # The DatoCMS CLI documentation states OAuth
+    # credentials are saved in plaintext in this file.
+    # The dummy tokens fire the existing
+    # generic_assignment pattern (count=2,
+    # probe-confirmed); a file holding only
+    # non-secret fields fires nothing.
+    (root / ".config" / "datocms").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "datocms" / "credentials.json").write_text(
+        "{\n"
+        "  \"access_token\": \"" + DUMMIES["generic_assignment"] + "\",\n"
+        "  \"refresh_token\": \"" + DUMMIES["generic_assignment"] + "\"\n"
+        "}\n",
+        encoding="utf-8")
+
     # --- exercism (exercism):
     # ~/.config/exercism/user.json
     # Per the official Exercism CLI documentation,
