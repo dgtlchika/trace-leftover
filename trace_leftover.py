@@ -331,6 +331,25 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # OpenBao (the open-source Vault fork) CLI `bao`
+        # uses the same default token helper file
+        # ~/.vault-token as Vault (official OpenBao
+        # token-helper documentation), but OpenBao tokens
+        # keep the legacy Vault format "s." + 24
+        # alphanumeric characters (official OpenBao login
+        # documentation examples), which the
+        # hashicorp_vault_token pattern above (hvs. /
+        # hvb. only) does not match: a pre-implementation
+        # probe confirmed a dummy OpenBao-shaped token in
+        # .vault-token fired no existing pattern at all.
+        # The "s." shape is far too generic to run
+        # globally, so the scan_bytes path guard restricts
+        # this pattern to .vault-token only.
+        "openbao_token",
+        re.compile(rb"s\.[A-Za-z0-9]{24,}"),
+        0,
+    ),
+    (
         # Sentry auth tokens carry a type prefix (Sentry docs,
         # "Token and Credential Formats"): "sntryu_" plus 64
         # lowercase hex chars for personal auth tokens, and
@@ -7825,6 +7844,8 @@ def scan_bytes(
         if name == "onedrive_refresh_token" and path != ".config/onedrive/refresh_token":
             continue
         if name == "cachix_signing_key" and path != ".config/cachix/cachix.dhall":
+            continue
+        if name == "openbao_token" and path != ".vault-token":
             continue
         if name == "zuliprc_api_key" and path not in (".zuliprc", "zuliprc"):
             continue

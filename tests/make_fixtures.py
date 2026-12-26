@@ -650,6 +650,7 @@ DUMMIES: dict[str, str] = {
     "infracost_api_key": "ico-" + "a1b2c3d4" * 4,
     "lacework_api_secret": "_" + "a1b2c3d4e5" * 4,
     "hashicorp_vault_token": "hvs." + "d4" * 16,
+    "openbao_token": "s." + "Ab1" * 8,
     "pgpass_password": "Qp" * 12,
     "pgservice_password": "Pg" * 20,
     "git_credentials_password": "Gc" * 12,
@@ -10677,7 +10678,8 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     # The default token helper writes the token returned by
     # `vault login` as raw plaintext into ~/.vault-token.
     (root / ".vault-token").write_text(
-        DUMMIES["hashicorp_vault_token"] + "\n",
+        DUMMIES["hashicorp_vault_token"] + "\n"
+        + DUMMIES["openbao_token"] + "\n",
         encoding="utf-8",
     )
 
@@ -13000,6 +13002,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("oci_api_key.pem", "private_key_block"),
     ("client.ovpn", "private_key_block"),
     (".vault-token", "hashicorp_vault_token"),
+    (".vault-token", "openbao_token"),
     (".pypirc", "pypi_token"),
     (".my.cnf", "generic_assignment"),
     ("credentials", "rubygems_api_token"),

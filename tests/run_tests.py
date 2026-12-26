@@ -1872,6 +1872,39 @@ def test_cachix() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_openbao() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        token_file = home / ".vault-token"
+        token_file.write_text(DUMMIES["openbao_token"] + "\n", encoding="utf-8")
+        result = run_cli(home, "--only", "vault", "--json")
+        if result.returncode not in (0, 1):
+            check("--only vault accepts the selector (openbao)", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "openbao_token"]
+        check("openbao detects the stored s.-prefixed token",
+              result.returncode == 1 and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == ".vault-token" for f in matches))
+        check("openbao values are masked",
+              DUMMIES["openbao_token"] not in result.stdout)
+        check("openbao pattern does not affect other targets",
+              "openbao_token" not in trace_leftover.scan_bytes(
+                  token_file.read_bytes(), ".config/other/.vault-token"))
+        token_file.rename(home / ".vault-token.broken")
+        broken = run_cli(home, "--only", "vault", "--json")
+        check("breaking the token path makes --only vault empty (openbao)",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        (home / ".vault-token").write_text("not-a-token\n", encoding="utf-8")
+        clean = run_cli(home, "--only", "vault", "--json")
+        check("token file without a token shape does not fire (openbao)",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_onedrive() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -14895,6 +14928,7 @@ def main() -> int:
     test_datocms()
     test_ocm()
     test_cachix()
+    test_openbao()
     test_onedrive()
     test_qinglong()
     test_odbc()
