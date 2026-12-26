@@ -77,6 +77,7 @@ DUMMIES: dict[str, str] = {
     "nicotine_password": "NcDummyPassZx9876543210",
     "ncspot_auth_data": "TmNTcG90RHVtbXlBdXRoRGF0YVpoOTg3NjU0MzIxMA==",
     "pimsync_password": "PmDummyPassZx9876543210",
+    "gandi_api_key": "GdDummyApiKeyZx9876543210Ab",
     "catgirl_sasl_password": "CgDummySaslQw1234567890",
     "senpai_password": "Sp" * 20,
     "sylpheed_password": "Sy" * 20,
@@ -3893,6 +3894,27 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "server_password = \"" + DUMMIES["meli_server_password"] + "\"\n",
         encoding="utf-8",
     )
+    # --- gandi (gandi):
+    # ~/.config/gandi/config.yaml
+    # Per the gandi.cli man page, the configuration
+    # file is $HOME/.config/gandi/config.yaml and
+    # `gandi setup` writes the account API key (the
+    # documented "api.key" variable) into it in
+    # plaintext. The dummy value fires the dedicated
+    # gandi_api_key pattern (count=1); a new EXPECTED
+    # pair is added with this target because no other
+    # target yields a file named "config.yaml" in the
+    # gandi directory (the pair is keyed by file name).
+    gandi_dir = root / ".config" / "gandi"
+    gandi_dir.mkdir(parents=True, exist_ok=True)
+    (gandi_dir / "config.yaml").write_text(
+        "api:\n"
+        "    host: https://api.gandi.net/xmlrpc/\n"
+        "    key: " + DUMMIES["gandi_api_key"] + "\n"
+        "defaults:\n"
+        "    domain: example.com\n",
+        encoding="utf-8")
+
     # --- pimsync (pimsync):
     # ~/.config/pimsync/pimsync.conf
     # Per the pimsync Usage documentation, the
@@ -12569,6 +12591,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.yaml", "database_connection_url"),
     ("config.toml", "meli_server_password"),
     ("config.toml", "generic_assignment"),
+    ("config.yaml", "gandi_api_key"),
     ("pimsync.conf", "pimsync_password"),
     ("pimsync.conf", "msmtp_password"),
     ("pimsync.conf", "mpop_password"),

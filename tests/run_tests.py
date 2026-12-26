@@ -1461,6 +1461,52 @@ def test_meli() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_gandi() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        conf_dir = home / ".config" / "gandi"
+        conf_dir.mkdir(parents=True)
+        conf = conf_dir / "config.yaml"
+        conf.write_text(
+            "api:\n"
+            "    host: https://api.gandi.net/xmlrpc/\n"
+            "    key: " + DUMMIES["gandi_api_key"] + "\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "gandi", "--json")
+        if result.returncode not in (0, 1):
+            check("--only gandi accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "gandi_api_key"]
+        check("gandi detects the stored API key",
+              result.returncode == 1 and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == "config.yaml" for f in matches))
+        check("gandi values are masked",
+              DUMMIES["gandi_api_key"] not in result.stdout)
+        check("gandi pattern does not affect other targets",
+              "gandi_api_key" not in trace_leftover.scan_bytes(
+                  b"api:\n    key: " + DUMMIES["gandi_api_key"].encode() + b"\n", ".config/pimsync/pimsync.conf"))
+        conf.rename(conf_dir / "config.yaml.broken")
+        broken = run_cli(home, "--only", "gandi", "--json")
+        check("breaking the gandi config path makes --only gandi empty",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        conf_dir = home / ".config" / "gandi"
+        conf_dir.mkdir(parents=True)
+        (conf_dir / "config.yaml").write_text(
+            "api:\n"
+            "    host: https://api.gandi.net/xmlrpc/\n"
+            "defaults:\n"
+            "    domain: example.com\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "gandi", "--json")
+        check("gandi config file without an API key does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_pimsync() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -13783,6 +13829,7 @@ def main() -> int:
     test_sq()
     test_usql()
     test_meli()
+    test_gandi()
     test_pimsync()
     test_ncspot()
     test_nicotine()

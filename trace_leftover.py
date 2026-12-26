@@ -4820,6 +4820,31 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Gandi CLI API keys have no format prefix of
+        # their own: the gandi.cli man page (verified
+        # 2026-12-26) gives the configuration file as
+        # $HOME/.config/gandi/config.yaml and documents
+        # the default variable "api.key" as the API key
+        # for the chosen endpoint, which `gandi setup`
+        # asks for and writes into that file in
+        # plaintext (the project README only adds
+        # "Security: restrict configuration file rights
+        # to owner only"). A pre-implementation probe
+        # confirmed a realistic config.yaml holding a
+        # dummy key matched nothing at all, so this
+        # dedicated pattern is anchored on the two
+        # documented line shapes -- the nested `api:`
+        # mapping's indented `key:` line and the
+        # dotted `api.key:` line; the scan_bytes path
+        # guard restricts it to
+        # .config/gandi/config.yaml only.
+        "gandi_api_key",
+        re.compile(
+            rb"(?im)(?:^[ \t]*api\.key[ \t]*[:=][ \t]*|^[ \t]+key[ \t]*:[ \t]*)[\"']?([A-Za-z0-9][A-Za-z0-9._\-]{15,})[\"']?[ \t]*\r?$"
+        ),
+        1,
+    ),
+    (
         # bip IRC server passwords: the bip.conf(5)
         # man page (verified 2026-12-13) gives the
         # configuration file as ~/.bip/bip.conf
@@ -7579,6 +7604,8 @@ def scan_bytes(
         if name == "ncspot_auth_data" and path != ".cache/ncspot/librespot/credentials.json":
             continue
         if name == "pimsync_password" and path != ".config/pimsync/pimsync.conf":
+            continue
+        if name == "gandi_api_key" and path != ".config/gandi/config.yaml":
             continue
         if name == "sylpheed_password" and path not in (".sylpheed-2.0/accountrc", ".sylpheed/accountrc"):
             continue
@@ -11853,6 +11880,38 @@ def iter_meli_targets(home: Path):
     """
     candidate = home / ".config" / "meli" / "config.toml"
     if candidate.is_file():
+        yield candidate
+
+
+def iter_gandi_targets(home: Path):
+    """Yield the Gandi CLI configuration file.
+
+    Per the gandi.cli man page (verified 2026-12-26),
+    the Gandi CLI configuration file is
+    $HOME/.config/gandi/config.yaml (overridable via
+    the GANDI_CONFIG environment variable), and its
+    documented default variables include "api.key",
+    the API key for the chosen endpoint, which
+    `gandi setup` asks for and writes into that file
+    in plaintext. No existing target reached this
+    file (verified by grepping for "gandi": 0 hits),
+    and a pre-implementation probe confirmed a
+    realistic config.yaml holding a dummy key matched
+    nothing, so the dedicated gandi_api_key pattern
+    (guarded to the exact path
+    .config/gandi/config.yaml) catches the stored
+    key in both the nested `api:` mapping form and
+    the dotted `api.key:` form. Only the documented
+    default config location is scanned; a
+    GANDI_CONFIG-relocated file and the API_KEY /
+    APIREST_KEY environment variable forms, which
+    hold no value in the file, are out of scope. No
+    local gandi config existed on kohaku-01 (no
+    ~/.config/gandi), so the fixture layout is
+    documentation-based.
+    """
+    candidate = home / ".config" / "gandi" / "config.yaml"
+    if candidate.is_file() and not candidate.is_symlink():
         yield candidate
 
 
@@ -26457,6 +26516,12 @@ def run(
             targets.extend(usql_files)
         else:
             print("note: usql config not found, skipped", file=sys.stderr)
+    if only in (None, "gandi"):
+        gandi_files = list(iter_gandi_targets(home))
+        if gandi_files:
+            targets.extend(gandi_files)
+        else:
+            print("note: gandi config file not found, skipped", file=sys.stderr)
     if only in (None, "pimsync"):
         pimsync_files = list(iter_pimsync_targets(home))
         if pimsync_files:
@@ -29496,6 +29561,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("nicotine")
     only_argument.choices.append("ncspot")
     only_argument.choices.append("pimsync")
+    only_argument.choices.append("gandi")
     only_argument.choices.append("sylpheed")
     only_argument.choices.append("slrn")
     only_argument.choices.append("tin")
