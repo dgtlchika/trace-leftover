@@ -4042,6 +4042,25 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         }, indent=4),
         encoding="utf-8")
 
+    # --- chainstack (chainstack):
+    # ~/.config/chainstack/config.yaml
+    # The Chainstack CLI documentation states the
+    # API key is stored in plaintext in this file.
+    # The dummy value (nested under a context
+    # mapping) fires the existing generic_assignment
+    # pattern (count=1, probe-confirmed); a file
+    # holding only non-secret fields fires nothing.
+    # The ("config.yaml", "generic_assignment")
+    # EXPECTED pair already exists from earlier
+    # targets, so none is added here.
+    (root / ".config" / "chainstack").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "chainstack" / "config.yaml").write_text(
+        "current_context: cloud\n"
+        "contexts:\n"
+        "  cloud:\n"
+        "    api_key: " + DUMMIES["generic_assignment"] + "\n",
+        encoding="utf-8")
+
     # --- exercism (exercism):
     # ~/.config/exercism/user.json
     # Per the official Exercism CLI documentation,

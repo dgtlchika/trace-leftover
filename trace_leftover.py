@@ -12190,6 +12190,41 @@ def iter_shopify_cli_targets(home: Path):
             yield candidate
 
 
+def iter_chainstack_targets(home: Path):
+    """Yield the Chainstack CLI config file.
+
+    The Chainstack CLI (chainstack, open source at
+    chainstack/cli) official documentation
+    ("Authenticate the CLI", updated 2026-12-11)
+    states verbatim that the API key "is stored in
+    plaintext at
+    $XDG_CONFIG_HOME/chainstack/config.yaml, or
+    ~/.config/chainstack/config.yaml when
+    XDG_CONFIG_HOME isn't set"; the companion
+    security page repeats that the CLI stores one
+    file, your API key, in config.yaml under that
+    directory. `chainstack auth login` writes the
+    key there (0600 in a 0700 directory); the
+    CHAINSTACK_API_KEY env var overrides it and is
+    not written to disk. No existing target reached
+    that file (verified by grepping for
+    "chainstack": 0 hits), and a pre-implementation
+    probe confirmed a realistic config.yaml holding
+    a dummy API key under a context mapping matched
+    the existing generic_assignment pattern
+    (count=1) and a file holding only non-secret
+    fields matched nothing, so no dedicated pattern
+    is added. Only the documented Linux location is
+    scanned; a relocated XDG_CONFIG_HOME is out of
+    scope. No local Chainstack CLI config existed
+    on kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    candidate = home / ".config" / "chainstack" / "config.yaml"
+    if candidate.is_file() and not candidate.is_symlink():
+        yield candidate
+
+
 def iter_exercism_targets(home: Path):
     """Yield the Exercism CLI configuration file.
 
@@ -27097,6 +27132,12 @@ def run(
             targets.extend(shopify_cli_files)
         else:
             print("note: shopify-cli session store file not found, skipped", file=sys.stderr)
+    if only in (None, "chainstack"):
+        chainstack_files = list(iter_chainstack_targets(home))
+        if chainstack_files:
+            targets.extend(chainstack_files)
+        else:
+            print("note: chainstack config file not found, skipped", file=sys.stderr)
     if only in (None, "exercism"):
         exercism_files = list(iter_exercism_targets(home))
         if exercism_files:
@@ -30188,6 +30229,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("homeassistant")
     only_argument.choices.append("prism-launcher")
     only_argument.choices.append("shopify-cli")
+    only_argument.choices.append("chainstack")
     only_argument.choices.append("exercism")
     only_argument.choices.append("webex-cli")
     only_argument.choices.append("mqttx-cli")

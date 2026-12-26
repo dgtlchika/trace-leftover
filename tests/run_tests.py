@@ -1700,6 +1700,47 @@ def test_shopify_cli() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_chainstack() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        confdir = home / ".config" / "chainstack"
+        confdir.mkdir(parents=True)
+        config = confdir / "config.yaml"
+        config.write_text(
+        "current_context: cloud\n"
+        "contexts:\n"
+        "  cloud:\n"
+        "    api_key: " + DUMMIES["generic_assignment"] + "\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "chainstack", "--json")
+        if result.returncode not in (0, 1):
+            check("--only chainstack accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("chainstack detects the stored API key",
+              result.returncode == 1 and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == "config.yaml" for f in matches))
+        check("chainstack values are masked",
+              DUMMIES["generic_assignment"] not in result.stdout)
+        config.rename(confdir / "config.yaml.broken")
+        broken = run_cli(home, "--only", "chainstack", "--json")
+        check("breaking the chainstack config path makes --only chainstack empty",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        confdir = home / ".config" / "chainstack"
+        confdir.mkdir(parents=True)
+        (confdir / "config.yaml").write_text(
+            "current_context: cloud\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "chainstack", "--json")
+        check("chainstack config file without an API key does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_exercism() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -14451,6 +14492,7 @@ def main() -> int:
     test_homeassistant()
     test_prism_launcher()
     test_shopify_cli()
+    test_chainstack()
     test_exercism()
     test_webex_cli()
     test_mqttx_cli()
