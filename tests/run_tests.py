@@ -9433,6 +9433,47 @@ def test_ossutil() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_cloudsmith() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        config_dir = home / ".config" / "cloudsmith"
+        config_dir.mkdir(parents=True)
+        config = config_dir / "credentials.ini"
+        config.write_text(
+            "[default]\n"
+            "api_key=" + DUMMIES["generic_assignment"] + "\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "cloudsmith", "--json")
+        if result.returncode not in (0, 1):
+            check("--only cloudsmith accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("cloudsmith detects the stored API key",
+              result.returncode == 1 and len(matches) == 1
+              and matches[0]["count"] == 1
+              and Path(matches[0]["path"]).name == "credentials.ini")
+        check("cloudsmith API key is masked",
+              DUMMIES["generic_assignment"] not in result.stdout)
+        config.rename(config_dir / "credentials.ini.broken")
+        broken = run_cli(home, "--only", "cloudsmith", "--json")
+        check("breaking the cloudsmith credentials path drops the finding",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        config_dir = home / ".config" / "cloudsmith"
+        config_dir.mkdir(parents=True)
+        (config_dir / "credentials.ini").write_text(
+            "[default]\n"
+            "api_key=not-a-secret\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "cloudsmith", "--json")
+        check("cloudsmith credentials without a secret value does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_apptainer() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -15409,6 +15450,7 @@ def main() -> int:
     test_apptainer()
     test_chainctl()
     test_ossutil()
+    test_cloudsmith()
     test_solana()
     test_onepassword_cli()
     test_zulip()

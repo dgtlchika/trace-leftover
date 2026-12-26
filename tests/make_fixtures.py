@@ -1989,6 +1989,17 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Cloudsmith CLI (cloudsmith): ~/.config/cloudsmith/credentials.ini
+    # The CLI holds its API key in this plaintext INI
+    # credentials file (its [default] section carries
+    # api_key).
+    (root / ".config" / "cloudsmith").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "cloudsmith" / "credentials.ini").write_text(
+        "[default]\n"
+        "api_key=" + DUMMIES["generic_assignment"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- UpCloud CLI (upctl): ~/.config/upctl.yaml
     # upctl reads subaccount username/password (or a token)
     # from this plaintext YAML config file.
@@ -13715,6 +13726,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("settings.json", "jwt"),
     (".npmrc", "npm_token"),
     ("clouds.yaml", "generic_assignment"),
+    ("credentials.ini", "generic_assignment"),
     (".ossutilconfig", "generic_assignment"),
     ("upctl.yaml", "generic_assignment"),
     ("exoscale.toml", "generic_assignment"),
