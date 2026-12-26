@@ -4766,6 +4766,32 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Home Assistant refresh-token secrets and
+        # per-token JWT signing keys have a fixed
+        # format of their own: the official source
+        # (home-assistant/core, homeassistant/auth/
+        # models.py and auth_store.py) generates both
+        # with secrets.token_hex(64) (128 lowercase
+        # hex characters) and serialises them in
+        # cleartext into the auth store file
+        # <config>/.storage/auth under the JSON keys
+        # "token" and "jwt_key" of each refresh_tokens
+        # entry. A pre-implementation probe confirmed
+        # a realistic auth store matched only the
+        # existing generic_assignment pattern
+        # (count=1, the token value only; the jwt_key
+        # value matched nothing), so this dedicated
+        # pattern is anchored on those two JSON
+        # assignments; the scan_bytes path guard
+        # restricts it to
+        # .homeassistant/.storage/auth only.
+        "homeassistant_auth_token",
+        re.compile(
+            rb'"(?:token|jwt_key)"[ \t]*:[ \t]*"([0-9a-f]{128})"'
+        ),
+        1,
+    ),
+    (
         # ncspot (librespot) stored Spotify credentials
         # have no format prefix of their own: the ncspot
         # documentation (verified 2026-12-26) states the
@@ -7752,6 +7778,8 @@ def scan_bytes(
         if name == "nicotine_password" and path != ".config/nicotine/config":
             continue
         if name == "ncspot_auth_data" and path != ".cache/ncspot/librespot/credentials.json":
+            continue
+        if name == "homeassistant_auth_token" and path != ".homeassistant/.storage/auth":
             continue
         if name == "pimsync_password" and path != ".config/pimsync/pimsync.conf":
             continue
@@ -12040,6 +12068,41 @@ def iter_meli_targets(home: Path):
     """
     candidate = home / ".config" / "meli" / "config.toml"
     if candidate.is_file():
+        yield candidate
+
+
+def iter_homeassistant_targets(home: Path):
+    """Yield the Home Assistant auth store file.
+
+    Home Assistant Core's default configuration
+    directory is ~/.homeassistant (official docs,
+    verified 2026-12-26), and the auth store file
+    .storage/auth inside it serialises every user's
+    refresh tokens as plain JSON: each refresh_tokens
+    entry holds its "token" and its per-token JWT
+    signing key "jwt_key" in cleartext (the official
+    source, homeassistant/auth/models.py and
+    auth_store.py, generates both with
+    secrets.token_hex(64), and validation is a direct
+    string comparison; the neighbouring password
+    records are bcrypt-hashed). No existing target
+    reached that file (verified by grepping for
+    "homeassistant": 0 hits), and a pre-implementation
+    probe confirmed a realistic auth store holding
+    dummy token and jwt_key values matched only the
+    existing generic_assignment pattern (count=1, the
+    token value only), so the dedicated
+    homeassistant_auth_token pattern covers both
+    values. Only the documented Core default location
+    is scanned; Home Assistant OS / Container installs
+    keep the config directory at a user-chosen /config
+    mount outside the home directory and are out of
+    scope. No local Home Assistant auth store existed
+    on kohaku-01, so the fixture layout is
+    source/documentation-based.
+    """
+    candidate = home / ".homeassistant" / ".storage" / "auth"
+    if candidate.is_file() and not candidate.is_symlink():
         yield candidate
 
 
@@ -26971,6 +27034,12 @@ def run(
             targets.extend(usql_files)
         else:
             print("note: usql config not found, skipped", file=sys.stderr)
+    if only in (None, "homeassistant"):
+        homeassistant_files = list(iter_homeassistant_targets(home))
+        if homeassistant_files:
+            targets.extend(homeassistant_files)
+        else:
+            print("note: homeassistant auth store file not found, skipped", file=sys.stderr)
     if only in (None, "prism-launcher"):
         prism_launcher_files = list(iter_prism_launcher_targets(home))
         if prism_launcher_files:
@@ -30065,6 +30134,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("ncspot")
     only_argument.choices.append("pimsync")
     only_argument.choices.append("gandi")
+    only_argument.choices.append("homeassistant")
     only_argument.choices.append("prism-launcher")
     only_argument.choices.append("exercism")
     only_argument.choices.append("webex-cli")

@@ -1461,6 +1461,85 @@ def test_meli() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_homeassistant() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        storage = home / ".homeassistant" / ".storage"
+        storage.mkdir(parents=True)
+        auth = storage / "auth"
+        auth.write_text(
+        json.dumps({
+            "version": 1,
+            "minor_version": 1,
+            "key": "auth",
+            "data": {
+                "users": [{
+                    "id": "fixture-user-id",
+                    "name": "Fixture User",
+                    "is_owner": True,
+                    "is_active": True,
+                }],
+                "credentials": [],
+                "refresh_tokens": [{
+                    "id": "fixture-refresh-token-id",
+                    "user_id": "fixture-user-id",
+                    "client_id": "https://example.invalid/",
+                    "client_name": "Fixture Browser",
+                    "client_icon": None,
+                    "token_type": "normal",
+                    "token": DUMMIES["homeassistant_refresh_token"],
+                    "jwt_key": DUMMIES["homeassistant_jwt_key"],
+                    "expire_at": None,
+                    "last_used_at": None,
+                    "access_token_expiration": 1800,
+                }],
+                "access_tokens": [],
+            },
+        }, indent=2),
+            encoding="utf-8")
+        result = run_cli(home, "--only", "homeassistant", "--json")
+        if result.returncode not in (0, 1):
+            check("--only homeassistant accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "homeassistant_auth_token"]
+        check("homeassistant detects the stored refresh token and jwt_key",
+              result.returncode == 1 and len(matches) == 1 and matches[0]["count"] == 2
+              and all(Path(f["path"]).name == "auth" for f in matches))
+        check("homeassistant values are masked",
+              DUMMIES["homeassistant_refresh_token"] not in result.stdout
+              and DUMMIES["homeassistant_jwt_key"] not in result.stdout)
+        check("homeassistant pattern does not affect other paths",
+              "homeassistant_auth_token" not in trace_leftover.scan_bytes(
+                  b'{"token": "' + DUMMIES["homeassistant_refresh_token"].encode() + b'"}',
+                  ".codex/records.jsonl"))
+        auth.rename(storage / "auth.broken")
+        broken = run_cli(home, "--only", "homeassistant", "--json")
+        check("breaking the homeassistant auth path makes --only homeassistant empty",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        storage = home / ".homeassistant" / ".storage"
+        storage.mkdir(parents=True)
+        (storage / "auth").write_text(
+            json.dumps({
+                "version": 1,
+                "key": "auth",
+                "data": {
+                    "users": [{"id": "fixture-user-id", "name": "Fixture User"}],
+                    "credentials": [],
+                    "refresh_tokens": [],
+                    "access_tokens": [],
+                },
+            }, indent=2),
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "homeassistant", "--json")
+        check("homeassistant auth store without tokens does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_prism_launcher() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -14295,6 +14374,7 @@ def main() -> int:
     test_sq()
     test_usql()
     test_meli()
+    test_homeassistant()
     test_prism_launcher()
     test_exercism()
     test_webex_cli()

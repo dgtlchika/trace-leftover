@@ -76,6 +76,8 @@ DUMMIES: dict[str, str] = {
     "catgirl_password": "CgDummyPassZx9876543210",
     "nicotine_password": "NcDummyPassZx9876543210",
     "ncspot_auth_data": "TmNTcG90RHVtbXlBdXRoRGF0YVpoOTg3NjU0MzIxMA==",
+    "homeassistant_refresh_token": "a1b2c3d4" * 16,
+    "homeassistant_jwt_key": "e5f6a7b8" * 16,
     "pimsync_password": "PmDummyPassZx9876543210",
     "gandi_api_key": "GdDummyApiKeyZx9876543210Ab",
     "calcurse_caldav_password": "CcDummyPassZx9876543210",
@@ -3899,6 +3901,54 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "server_password = \"" + DUMMIES["meli_server_password"] + "\"\n",
         encoding="utf-8",
     )
+    # --- homeassistant (homeassistant):
+    # ~/.homeassistant/.storage/auth
+    # Home Assistant's auth store serialises every
+    # user's refresh tokens in cleartext: each
+    # refresh_tokens entry holds "token" and
+    # "jwt_key", both secrets.token_hex(64) values
+    # (128 lowercase hex chars). The dummy values
+    # fire the dedicated homeassistant_auth_token
+    # pattern (count=2, token + jwt_key); the token
+    # value also fires the existing
+    # generic_assignment pattern (count=1,
+    # probe-confirmed), so both ("auth",
+    # "homeassistant_auth_token") and ("auth",
+    # "generic_assignment") EXPECTED pairs are added
+    # with this target (the deluge fixture already
+    # yields a file named "auth" for its own pair).
+    (root / ".homeassistant" / ".storage").mkdir(parents=True, exist_ok=True)
+    (root / ".homeassistant" / ".storage" / "auth").write_text(
+        json.dumps({
+            "version": 1,
+            "minor_version": 1,
+            "key": "auth",
+            "data": {
+                "users": [{
+                    "id": "fixture-user-id",
+                    "name": "Fixture User",
+                    "is_owner": True,
+                    "is_active": True,
+                }],
+                "credentials": [],
+                "refresh_tokens": [{
+                    "id": "fixture-refresh-token-id",
+                    "user_id": "fixture-user-id",
+                    "client_id": "https://example.invalid/",
+                    "client_name": "Fixture Browser",
+                    "client_icon": None,
+                    "token_type": "normal",
+                    "token": DUMMIES["homeassistant_refresh_token"],
+                    "jwt_key": DUMMIES["homeassistant_jwt_key"],
+                    "expire_at": None,
+                    "last_used_at": None,
+                    "access_token_expiration": 1800,
+                }],
+                "access_tokens": [],
+            },
+        }, indent=2),
+        encoding="utf-8")
+
     # --- prism-launcher (prism-launcher):
     # ~/.local/share/PrismLauncher/accounts.json and the
     # Flatpak ~/.var/app/org.prismlauncher.PrismLauncher/
@@ -12827,6 +12877,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("config", "calcurse_caldav_password"),
     (".davmail.properties", "davmail_password"),
     ("accounts.json", "generic_assignment"),
+    ("auth", "generic_assignment"),
+    ("auth", "homeassistant_auth_token"),
     ("user.json", "generic_assignment"),
     (".twitch-cli.env", "twitch_cli_secret"),
     ("default_wallet", "electrum_xprv"),
