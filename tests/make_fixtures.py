@@ -3897,6 +3897,28 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "server_password = \"" + DUMMIES["meli_server_password"] + "\"\n",
         encoding="utf-8",
     )
+    # --- exercism (exercism):
+    # ~/.config/exercism/user.json
+    # Per the official Exercism CLI documentation,
+    # the config file is user.json in the config
+    # directory (~/.config/exercism on Linux) and
+    # its "token" field holds the user's API token
+    # in plaintext. The dummy value fires the
+    # existing generic_assignment pattern (count=1,
+    # probe-confirmed); the "workspace" line alone
+    # fires nothing. The ("user.json",
+    # "generic_assignment") EXPECTED pair is added
+    # with this target (the basename "user.json" is
+    # already used by the legendary fixture, whose
+    # pair is ("user.json", "legendary_token")).
+    (root / ".config" / "exercism").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "exercism" / "user.json").write_text(
+        json.dumps({
+            "token": DUMMIES["generic_assignment"],
+            "workspace": "/home/fixture/exercism",
+        }, indent=2),
+        encoding="utf-8")
+
     # --- twitch-cli (twitch-cli):
     # ~/.config/twitch-cli/.twitch-cli.env
     # Per the official twitchdev/twitch-cli source,
@@ -12680,6 +12702,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.yaml", "gandi_api_key"),
     ("config", "calcurse_caldav_password"),
     (".davmail.properties", "davmail_password"),
+    ("user.json", "generic_assignment"),
     (".twitch-cli.env", "twitch_cli_secret"),
     (".twitch-cli.env", "generic_assignment"),
     ("pimsync.conf", "pimsync_password"),

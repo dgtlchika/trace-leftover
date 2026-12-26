@@ -11994,6 +11994,40 @@ def iter_meli_targets(home: Path):
         yield candidate
 
 
+def iter_exercism_targets(home: Path):
+    """Yield the Exercism CLI configuration file.
+
+    Per the official Exercism CLI documentation and
+    forum answers (verified 2026-12-26), the CLI
+    (exercism/cli, v3) keeps its user configuration
+    in the OS config directory under "exercism" (on
+    Linux ~/.config/exercism; the troubleshoot output
+    shows that directory as "Config:"), and the
+    configuration file is user.json in that
+    directory. The file is a plain JSON object whose
+    "token" field holds the user's Exercism API
+    token in plaintext (forum answers read it with
+    `jq -r .token` from ~/.config/exercism/user.json),
+    with no hashing, encoding or keyring step. No
+    existing target reached that file (verified by
+    grepping for "exercism": 0 hits), and a
+    pre-implementation probe confirmed a realistic
+    user.json holding a dummy value on the "token"
+    line matched only the existing
+    generic_assignment pattern (count=1) and a file
+    holding only the "workspace" line matched
+    nothing, so no dedicated pattern is added. Only
+    the documented default location is scanned; a
+    relocated XDG_CONFIG_HOME / --config location
+    is out of scope. No local Exercism CLI config
+    file existed on kohaku-01, so the fixture layout
+    is source/documentation-based.
+    """
+    candidate = home / ".config" / "exercism" / "user.json"
+    if candidate.is_file() and not candidate.is_symlink():
+        yield candidate
+
+
 def iter_twitch_cli_targets(home: Path):
     """Yield the Twitch CLI configuration files.
 
@@ -26752,6 +26786,12 @@ def run(
             targets.extend(usql_files)
         else:
             print("note: usql config not found, skipped", file=sys.stderr)
+    if only in (None, "exercism"):
+        exercism_files = list(iter_exercism_targets(home))
+        if exercism_files:
+            targets.extend(exercism_files)
+        else:
+            print("note: exercism config file not found, skipped", file=sys.stderr)
     if only in (None, "twitch-cli"):
         twitch_cli_files = list(iter_twitch_cli_targets(home))
         if twitch_cli_files:
@@ -29816,6 +29856,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("ncspot")
     only_argument.choices.append("pimsync")
     only_argument.choices.append("gandi")
+    only_argument.choices.append("exercism")
     only_argument.choices.append("twitch-cli")
     only_argument.choices.append("davmail")
     only_argument.choices.append("calcurse")

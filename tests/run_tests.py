@@ -1461,6 +1461,47 @@ def test_meli() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_exercism() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        confdir = home / ".config" / "exercism"
+        confdir.mkdir(parents=True)
+        conf = confdir / "user.json"
+        conf.write_text(
+            json.dumps({
+                "token": DUMMIES["generic_assignment"],
+                "workspace": "/home/fixture/exercism",
+            }, indent=2),
+            encoding="utf-8")
+        result = run_cli(home, "--only", "exercism", "--json")
+        if result.returncode not in (0, 1):
+            check("--only exercism accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("exercism detects the stored API token",
+              result.returncode == 1 and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == "user.json" for f in matches))
+        check("exercism values are masked",
+              DUMMIES["generic_assignment"] not in result.stdout)
+        conf.rename(confdir / "user.json.broken")
+        broken = run_cli(home, "--only", "exercism", "--json")
+        check("breaking the exercism config path makes --only exercism empty",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        confdir = home / ".config" / "exercism"
+        confdir.mkdir(parents=True)
+        (confdir / "user.json").write_text(
+            json.dumps({"workspace": "/home/fixture/exercism"}, indent=2),
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "exercism", "--json")
+        check("exercism config file without a token does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_twitch_cli() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -14020,6 +14061,7 @@ def main() -> int:
     test_sq()
     test_usql()
     test_meli()
+    test_exercism()
     test_twitch_cli()
     test_davmail()
     test_calcurse()
