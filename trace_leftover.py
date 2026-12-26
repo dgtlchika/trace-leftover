@@ -4742,6 +4742,30 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Nicotine+ Soulseek passwords have no format
+        # prefix of their own: the nicotine(1) man page
+        # (verified 2026-12-26) gives
+        # ~/.config/nicotine/config as the configuration
+        # file, and its INI-style [server] section holds
+        # the Soulseek credentials as `login` and
+        # `passw` (the py-soulseek-lib README, based on
+        # the Nicotine+ v3.2.5 code, tells users to fill
+        # "login" and "passw" in section "[server]").
+        # No hashing, encoding or keyring step is
+        # documented, so the value sits in plaintext.
+        # The key spelling `passw` is anchored on by no
+        # existing pattern (a pre-implementation probe
+        # confirmed a realistic config matched nothing),
+        # so this dedicated pattern is anchored on the
+        # `passw` line shape; the scan_bytes path guard
+        # restricts it to .config/nicotine/config only.
+        "nicotine_password",
+        re.compile(
+            rb"(?im)^[ \t]*passw[ \t]*=[ \t]*[\"']?([A-Za-z0-9][A-Za-z0-9._\-!#%^*+~]{7,})[\"']?[ \t]*\r?$"
+        ),
+        1,
+    ),
+    (
         # bip IRC server passwords: the bip.conf(5)
         # man page (verified 2026-12-13) gives the
         # configuration file as ~/.bip/bip.conf
@@ -7495,6 +7519,8 @@ def scan_bytes(
         if name == "senpai_password" and path != ".config/senpai/senpai.scfg":
             continue
         if name == "catgirl_password" and not path.startswith(".config/catgirl/"):
+            continue
+        if name == "nicotine_password" and path != ".config/nicotine/config":
             continue
         if name == "sylpheed_password" and path not in (".sylpheed-2.0/accountrc", ".sylpheed/accountrc"):
             continue
@@ -11726,6 +11752,35 @@ def iter_meli_targets(home: Path):
     """
     candidate = home / ".config" / "meli" / "config.toml"
     if candidate.is_file():
+        yield candidate
+
+
+def iter_nicotine_targets(home: Path):
+    """Yield the Nicotine+ configuration file.
+
+    Per the nicotine(1) man page (verified 2026-12-26),
+    the Nicotine+ Soulseek client's configuration file
+    is ~/.config/nicotine/config. Its INI-style
+    [server] section holds the Soulseek credentials
+    as `login` and `passw` (per the py-soulseek-lib
+    README, based on the Nicotine+ v3.2.5 code), in
+    plaintext: no hashing, encoding or keyring step
+    is documented. No existing target reached this
+    file (verified by grepping for "nicotine":
+    0 hits), and a pre-implementation probe confirmed
+    a realistic config matched no existing pattern
+    (the `passw` key spelling is anchored on by no
+    password pattern), so the dedicated
+    nicotine_password pattern (guarded to the exact
+    path .config/nicotine/config) catches the stored
+    password. Only the documented config file is
+    scanned; downloads / shares / logs under
+    ~/.local/share/nicotine/ are out of scope. No
+    local Nicotine+ config existed on kohaku-01, so
+    the fixture layout is documentation-based.
+    """
+    candidate = home / ".config" / "nicotine" / "config"
+    if candidate.is_file() and not candidate.is_symlink():
         yield candidate
 
 
@@ -26181,6 +26236,12 @@ def run(
             targets.extend(usql_files)
         else:
             print("note: usql config not found, skipped", file=sys.stderr)
+    if only in (None, "nicotine"):
+        nicotine_files = list(iter_nicotine_targets(home))
+        if nicotine_files:
+            targets.extend(nicotine_files)
+        else:
+            print("note: nicotine config file not found, skipped", file=sys.stderr)
     if only in (None, "catgirl"):
         catgirl_files = list(iter_catgirl_targets(home))
         if catgirl_files:
@@ -29191,6 +29252,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("meli")
     only_argument.choices.append("senpai")
     only_argument.choices.append("catgirl")
+    only_argument.choices.append("nicotine")
     only_argument.choices.append("sylpheed")
     only_argument.choices.append("slrn")
     only_argument.choices.append("tin")

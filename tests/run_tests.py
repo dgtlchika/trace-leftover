@@ -1416,6 +1416,50 @@ def test_meli() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_nicotine() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        conf_dir = home / ".config" / "nicotine"
+        conf_dir.mkdir(parents=True)
+        conf = conf_dir / "config"
+        conf.write_text(
+            "[server]\n"
+            "login = fixture\n"
+            "passw = " + DUMMIES["nicotine_password"] + "\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "nicotine", "--json")
+        if result.returncode not in (0, 1):
+            check("--only nicotine accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "nicotine_password"]
+        check("nicotine detects the stored Soulseek password",
+              result.returncode == 1 and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == "config" for f in matches))
+        check("nicotine values are masked",
+              DUMMIES["nicotine_password"] not in result.stdout)
+        check("nicotine pattern does not affect other targets",
+              "nicotine_password" not in trace_leftover.scan_bytes(
+                  b"passw = " + DUMMIES["nicotine_password"].encode() + b"\n", ".codex/records.jsonl"))
+        conf.rename(conf_dir / "config.broken")
+        broken = run_cli(home, "--only", "nicotine", "--json")
+        check("breaking the nicotine config path makes --only nicotine empty",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        conf_dir = home / ".config" / "nicotine"
+        conf_dir.mkdir(parents=True)
+        (conf_dir / "config").write_text(
+            "[server]\n"
+            "login = fixture\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "nicotine", "--json")
+        check("nicotine config without a password does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_catgirl() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -13537,6 +13581,7 @@ def main() -> int:
     test_sq()
     test_usql()
     test_meli()
+    test_nicotine()
     test_catgirl()
     test_senpai()
     test_sylpheed()

@@ -74,6 +74,7 @@ DUMMIES: dict[str, str] = {
     "usql_dsn_password": "Uq" * 20,
     "meli_server_password": "Ml" * 20,
     "catgirl_password": "CgDummyPassZx9876543210",
+    "nicotine_password": "NcDummyPassZx9876543210",
     "catgirl_sasl_password": "CgDummySaslQw1234567890",
     "senpai_password": "Sp" * 20,
     "sylpheed_password": "Sy" * 20,
@@ -3861,6 +3862,26 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "server_password = \"" + DUMMIES["meli_server_password"] + "\"\n",
         encoding="utf-8",
     )
+    # --- nicotine (nicotine):
+    # ~/.config/nicotine/config
+    # Per nicotine(1), the configuration file is
+    # ~/.config/nicotine/config; its [server] section
+    # holds the Soulseek credentials as login / passw
+    # in plaintext. The dummy value fires only the
+    # dedicated nicotine_password pattern (count=1);
+    # a new EXPECTED pair ("config",
+    # "nicotine_password") is added -- note the pair
+    # key is the file name "config", shared with other
+    # targets' files of the same name but distinguished
+    # by the pattern name.
+    nicotine_dir = root / ".config" / "nicotine"
+    nicotine_dir.mkdir(parents=True, exist_ok=True)
+    (nicotine_dir / "config").write_text(
+        "[server]\n"
+        "login = fixture\n"
+        "passw = " + DUMMIES["nicotine_password"] + "\n",
+        encoding="utf-8")
+
     # --- catgirl (catgirl):
     # ~/.config/catgirl/<name>
     # Per catgirl(1), config files live in
@@ -12432,6 +12453,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.yaml", "database_connection_url"),
     ("config.toml", "meli_server_password"),
     ("config.toml", "generic_assignment"),
+    ("config", "nicotine_password"),
     ("libera", "catgirl_password"),
     ("senpai.scfg", "senpai_password"),
     ("accountrc", "sylpheed_password"),
