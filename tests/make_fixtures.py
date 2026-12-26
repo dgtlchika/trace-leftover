@@ -47,6 +47,7 @@ DUMMIES: dict[str, str] = {
     "pip_index_password": "Pi" * 12,
     "pip_extra_index_password": "Px" * 12,
     "cdsapi_key": "123456:" + "Cd" * 20,
+    "s3fs_secret_access_key": "Sf" * 20,
     "openfaas_token": "YWRtaW46" + "Rm" * 28,
     "jenkins_cli_token": "11" + "a1b2c3d4" * 4,
     "semaphore_token": "Se" * 10,
@@ -4075,6 +4076,24 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "  \"access_token\": \"" + DUMMIES["generic_assignment"] + "\",\n"
         "  \"refresh_token\": \"" + DUMMIES["generic_assignment"] + "\"\n"
         "}\n",
+        encoding="utf-8")
+
+    # --- s3fs (s3fs):
+    # ~/.passwd-s3fs
+    # Per the s3fs(1) man page (AUTHENTICATION),
+    # the s3fs password file holds one credential
+    # set per line as accessKeyId:secretAccessKey,
+    # or bucketName:accessKeyId:secretAccessKey
+    # when several sets are stored, in plaintext.
+    # Both documented forms are planted: the dummy
+    # access key ID fires aws_access_key_id and
+    # the dummy secret access key fires the
+    # dedicated s3fs_secret_access_key pattern
+    # (count=2, one per line); a comment-only file
+    # fires nothing.
+    (root / ".passwd-s3fs").write_text(
+        DUMMIES["aws_access_key_id"] + ":" + DUMMIES["s3fs_secret_access_key"] + "\n"
+        "examplebucket:" + DUMMIES["aws_access_key_id"] + ":" + DUMMIES["s3fs_secret_access_key"] + "\n",
         encoding="utf-8")
 
     # --- pipecatcloud (pipecatcloud):
@@ -12951,6 +12970,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("prefs.json", "appwrite_api_key"),
     ("config.json", "convex_access_token"),
     ("config.json", "e2b_api_key"),
+    (".passwd-s3fs", "s3fs_secret_access_key"),
     ("pipecatcloud.toml", "generic_assignment"),
     (".dogrc", "datadog_api_key"),
     ("config.yml", "gitea_tea_token"),

@@ -1782,6 +1782,44 @@ def test_datocms() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_s3fs() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        passwd = home / ".passwd-s3fs"
+        passwd.write_text(
+            DUMMIES["aws_access_key_id"] + ":" + DUMMIES["s3fs_secret_access_key"] + "\n"
+            "examplebucket:" + DUMMIES["aws_access_key_id"] + ":" + DUMMIES["s3fs_secret_access_key"] + "\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "s3fs", "--json")
+        if result.returncode not in (0, 1):
+            check("--only s3fs accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "s3fs_secret_access_key"]
+        check("s3fs detects the stored secret access keys",
+              result.returncode == 1 and len(matches) == 1 and matches[0]["count"] == 2
+              and all(Path(f["path"]).name == ".passwd-s3fs" for f in matches))
+        check("s3fs values are masked",
+              DUMMIES["s3fs_secret_access_key"] not in result.stdout)
+        check("s3fs pattern does not affect other targets",
+              "s3fs_secret_access_key" not in trace_leftover.scan_bytes(
+                  DUMMIES["aws_access_key_id"].encode() + b":" + DUMMIES["s3fs_secret_access_key"].encode() + b"\n", ".aws/credentials"))
+        passwd.rename(home / ".passwd-s3fs.broken")
+        broken = run_cli(home, "--only", "s3fs", "--json")
+        check("breaking the s3fs password file path makes --only s3fs empty",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        (home / ".passwd-s3fs").write_text(
+            "# s3fs password file\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "s3fs", "--json")
+        check("s3fs password file without credentials does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_pipecatcloud() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -14636,6 +14674,7 @@ def main() -> int:
     test_shopify_cli()
     test_chainstack()
     test_datocms()
+    test_s3fs()
     test_pipecatcloud()
     test_e2b()
     test_exercism()

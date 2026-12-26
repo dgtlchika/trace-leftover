@@ -4299,6 +4299,32 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # s3fs secret access keys have no keyword
+        # of their own: the s3fs(1) man page (the
+        # s3fs-fuse project's official manual,
+        # AUTHENTICATION section, verified
+        # 2026-12-26) fixes the password file
+        # format as bare colon-separated fields --
+        # accessKeyId:secretAccessKey, or
+        # bucketName:accessKeyId:secretAccessKey --
+        # with no field names for
+        # generic_assignment to anchor on. A
+        # pre-implementation probe confirmed both
+        # forms matched only aws_access_key_id (on
+        # the access key ID) and the secret access
+        # key value matched nothing, so this
+        # dedicated pattern is anchored on that
+        # exact line shape and captures the final
+        # field (the secret access key); the
+        # scan_bytes path guard restricts it to
+        # .passwd-s3fs files only.
+        "s3fs_secret_access_key",
+        re.compile(
+            rb"(?im)^[ \t]*(?:[A-Za-z0-9][A-Za-z0-9._\-]*:){1,2}([A-Za-z0-9/+=]{20,})[ \t]*\r?$"
+        ),
+        1,
+    ),
+    (
         # twurl (the Twitter/X API command-line client)
         # stores OAuth credentials in cleartext in
         # ~/.twurlrc: per the twurl README (verified
@@ -7708,6 +7734,8 @@ def scan_bytes(
         if name == "pip_index_password" and path not in (".config/pip/pip.conf", ".pip/pip.conf"):
             continue
         if name == "cdsapi_key" and path != ".cdsapirc":
+            continue
+        if name == "s3fs_secret_access_key" and path != ".passwd-s3fs":
             continue
         if name == "zuliprc_api_key" and path not in (".zuliprc", "zuliprc"):
             continue
@@ -12246,6 +12274,39 @@ def iter_datocms_targets(home: Path):
     documentation-based.
     """
     candidate = home / ".config" / "datocms" / "credentials.json"
+    if candidate.is_file() and not candidate.is_symlink():
+        yield candidate
+
+
+def iter_s3fs_targets(home: Path):
+    """Yield the s3fs password file.
+
+    s3fs (the s3fs-fuse project's FUSE filesystem
+    for Amazon S3) reads per-user credentials from
+    ~/.passwd-s3fs: its official man page (s3fs(1),
+    AUTHENTICATION, verified 2026-12-26) fixes the
+    password file format as
+    accessKeyId:secretAccessKey, or
+    bucketName:accessKeyId:secretAccessKey when
+    more than one set of credentials is stored,
+    in plaintext at /etc/passwd-s3fs [0640] or
+    $HOME/.passwd-s3fs [0600]. No existing target
+    reached that file (verified by grepping for
+    "s3fs": 0 hits), and a pre-implementation
+    probe confirmed a man-page-shaped file matched
+    only aws_access_key_id (count=1 per line, on
+    the access key ID) while the secret access key
+    value matched nothing, so the dedicated
+    s3fs_secret_access_key pattern (guarded to
+    this path) catches the stored secret. Only
+    the per-user default location is scanned; the
+    system-wide /etc/passwd-s3fs and the
+    -o passwd_file override location are out of
+    scope. No local s3fs password file existed on
+    kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    candidate = home / ".passwd-s3fs"
     if candidate.is_file() and not candidate.is_symlink():
         yield candidate
 
@@ -27246,6 +27307,12 @@ def run(
             targets.extend(datocms_files)
         else:
             print("note: datocms credentials file not found, skipped", file=sys.stderr)
+    if only in (None, "s3fs"):
+        s3fs_files = list(iter_s3fs_targets(home))
+        if s3fs_files:
+            targets.extend(s3fs_files)
+        else:
+            print("note: s3fs password file not found, skipped", file=sys.stderr)
     if only in (None, "pipecatcloud"):
         pipecatcloud_files = list(iter_pipecatcloud_targets(home))
         if pipecatcloud_files:
@@ -30351,6 +30418,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("shopify-cli")
     only_argument.choices.append("chainstack")
     only_argument.choices.append("datocms")
+    only_argument.choices.append("s3fs")
     only_argument.choices.append("pipecatcloud")
     only_argument.choices.append("e2b")
     only_argument.choices.append("exercism")
