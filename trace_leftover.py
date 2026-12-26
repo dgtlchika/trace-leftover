@@ -12250,6 +12250,38 @@ def iter_datocms_targets(home: Path):
         yield candidate
 
 
+def iter_e2b_targets(home: Path):
+    """Yield the E2B CLI user config file.
+
+    The E2B CLI (e2b-dev/E2B) keeps the signed-in
+    user's credentials in ~/.e2b/config.json: its
+    CLI source (packages/cli/src/user.ts) defines
+    USER_CONFIG_PATH as that path and the UserConfig
+    shape {email, accessToken, teamName, teamId,
+    teamApiKey}, and PR #1320 in the same repository
+    states the CLI stores credentials (E2B access
+    token and team API key) in plaintext at
+    ~/.e2b/config.json. No existing target reached
+    that file (verified by grepping for the ".e2b"
+    home path: 0 hits; an e2b_api_key content pattern
+    already existed for other files' contents), and
+    a pre-implementation probe confirmed a realistic
+    config.json holding a dummy accessToken and a
+    dummy teamApiKey matched generic_assignment
+    (count=2), e2b_api_key (count=1) and the
+    pre-existing key-anchored convex_access_token
+    (count=1, on the accessToken value), while a file
+    holding only non-secret fields matched nothing,
+    so no dedicated pattern is added. Only the
+    documented location is scanned. No local E2B CLI
+    config existed on kohaku-01, so the fixture
+    layout is documentation/source-based.
+    """
+    candidate = home / ".e2b" / "config.json"
+    if candidate.is_file() and not candidate.is_symlink():
+        yield candidate
+
+
 def iter_exercism_targets(home: Path):
     """Yield the Exercism CLI configuration file.
 
@@ -27169,6 +27201,12 @@ def run(
             targets.extend(datocms_files)
         else:
             print("note: datocms credentials file not found, skipped", file=sys.stderr)
+    if only in (None, "e2b"):
+        e2b_files = list(iter_e2b_targets(home))
+        if e2b_files:
+            targets.extend(e2b_files)
+        else:
+            print("note: e2b config file not found, skipped", file=sys.stderr)
     if only in (None, "exercism"):
         exercism_files = list(iter_exercism_targets(home))
         if exercism_files:
@@ -30262,6 +30300,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("shopify-cli")
     only_argument.choices.append("chainstack")
     only_argument.choices.append("datocms")
+    only_argument.choices.append("e2b")
     only_argument.choices.append("exercism")
     only_argument.choices.append("webex-cli")
     only_argument.choices.append("mqttx-cli")

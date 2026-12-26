@@ -1782,6 +1782,55 @@ def test_datocms() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_e2b() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        confdir = home / ".e2b"
+        confdir.mkdir(parents=True)
+        config = confdir / "config.json"
+        config.write_text(
+        "{\n"
+        "  \"email\": \"user@example.com\",\n"
+        "  \"accessToken\": \"" + DUMMIES["generic_assignment"] + "\",\n"
+        "  \"teamName\": \"example-team\",\n"
+        "  \"teamId\": \"12345\",\n"
+        "  \"teamApiKey\": \"" + DUMMIES["e2b_api_key"] + "\"\n"
+        "}\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "e2b", "--json")
+        if result.returncode not in (0, 1):
+            check("--only e2b accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        by_pattern = {f["pattern"]: f for f in findings}
+        generic = by_pattern.get("generic_assignment")
+        teamkey = by_pattern.get("e2b_api_key")
+        check("e2b detects the stored credentials",
+              result.returncode == 1
+              and generic is not None and generic["count"] == 2
+              and teamkey is not None and teamkey["count"] == 1
+              and all(Path(f["path"]).name == "config.json" for f in findings))
+        check("e2b values are masked",
+              DUMMIES["generic_assignment"] not in result.stdout
+              and DUMMIES["e2b_api_key"] not in result.stdout)
+        config.rename(confdir / "config.json.broken")
+        broken = run_cli(home, "--only", "e2b", "--json")
+        check("breaking the e2b config path makes --only e2b empty",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        confdir = home / ".e2b"
+        confdir.mkdir(parents=True)
+        (confdir / "config.json").write_text(
+            "{\"email\": \"user@example.com\", \"teamId\": \"12345\"}\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "e2b", "--json")
+        check("e2b config file without secrets does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_exercism() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -14535,6 +14584,7 @@ def main() -> int:
     test_shopify_cli()
     test_chainstack()
     test_datocms()
+    test_e2b()
     test_exercism()
     test_webex_cli()
     test_mqttx_cli()

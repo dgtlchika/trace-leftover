@@ -4077,6 +4077,31 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "}\n",
         encoding="utf-8")
 
+    # --- e2b (e2b):
+    # ~/.e2b/config.json
+    # The E2B CLI source (e2b-dev/E2B,
+    # packages/cli/src/user.ts) defines the user
+    # config at this path with accessToken and
+    # teamApiKey fields, stored in plaintext.
+    # The dummy accessToken fires
+    # generic_assignment (count part) and the
+    # key-anchored convex_access_token; the dummy
+    # teamApiKey fires e2b_api_key and
+    # generic_assignment (probe-confirmed total:
+    # generic_assignment=2, e2b_api_key=1,
+    # convex_access_token=1); a file holding only
+    # non-secret fields fires nothing.
+    (root / ".e2b").mkdir(parents=True, exist_ok=True)
+    (root / ".e2b" / "config.json").write_text(
+        "{\n"
+        "  \"email\": \"user@example.com\",\n"
+        "  \"accessToken\": \"" + DUMMIES["generic_assignment"] + "\",\n"
+        "  \"teamName\": \"example-team\",\n"
+        "  \"teamId\": \"12345\",\n"
+        "  \"teamApiKey\": \"" + DUMMIES["e2b_api_key"] + "\"\n"
+        "}\n",
+        encoding="utf-8")
+
     # --- exercism (exercism):
     # ~/.config/exercism/user.json
     # Per the official Exercism CLI documentation,
@@ -12897,6 +12922,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("prefs.json", "appwrite_session_cookie"),
     ("prefs.json", "appwrite_api_key"),
     ("config.json", "convex_access_token"),
+    ("config.json", "e2b_api_key"),
     (".dogrc", "datadog_api_key"),
     ("config.yml", "gitea_tea_token"),
     ("bk.yaml", "buildkite_api_token"),
