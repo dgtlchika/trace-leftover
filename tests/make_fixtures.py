@@ -2016,6 +2016,19 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Clerk CLI (clerk-cli): ~/.config/clerk-cli/config.json
+    # `clerk auth login` persists credentials and
+    # config in this JSON file (its token values sit
+    # on `access_token:` / `refresh_token:` lines).
+    (root / ".config" / "clerk-cli").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "clerk-cli" / "config.json").write_text(
+        "{\n"
+        '  "access_token": "' + DUMMIES["generic_assignment"] + '",\n'
+        '  "refresh_token": "' + DUMMIES["generic_assignment"] + '"\n'
+        "}\n",
+        encoding="utf-8",
+    )
+
     # --- Akeyless CLI (akeyless): ~/.akeyless/profiles/default.toml
     # `akeyless configure` stores the profile (including
     # its access_key for access_key auth) in this

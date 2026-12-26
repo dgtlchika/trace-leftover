@@ -9520,6 +9520,50 @@ def test_ggshield() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_clerk_cli() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        config_dir = home / ".config" / "clerk-cli"
+        config_dir.mkdir(parents=True)
+        config = config_dir / "config.json"
+        config.write_text(
+            "{\n"
+            '  "access_token": "' + DUMMIES["generic_assignment"] + '"\n'
+            "}\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "clerk-cli", "--json")
+        if result.returncode not in (0, 1):
+            check("--only clerk-cli accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("clerk-cli detects the stored credential value",
+              result.returncode == 1 and len(matches) == 1
+              and matches[0]["count"] == 1
+              and Path(matches[0]["path"]).name == "config.json")
+        check("clerk-cli credential value is masked",
+              DUMMIES["generic_assignment"] not in result.stdout)
+        config.rename(config_dir / "config.json.broken")
+        broken = run_cli(home, "--only", "clerk-cli", "--json")
+        check("breaking the Clerk CLI config path drops the finding",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        config_dir = home / ".config" / "clerk-cli"
+        config_dir.mkdir(parents=True)
+        (config_dir / "config.json").write_text(
+            "{\n"
+            '  "active_app_id": "app_123",\n'
+            '  "subdomain": "example"\n'
+            "}\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "clerk-cli", "--json")
+        check("Clerk CLI config without a secret value does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_akeyless() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -15541,6 +15585,7 @@ def main() -> int:
     test_ossutil()
     test_cloudsmith()
     test_ggshield()
+    test_clerk_cli()
     test_akeyless()
     test_solana()
     test_onepassword_cli()
