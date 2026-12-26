@@ -9423,6 +9423,31 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- tut (tut): ~/.config/tut/accounts.toml
+    # tut stores each logged-in Mastodon account in
+    # accounts.toml in its config directory (official
+    # source: auth/load.go resolves "accounts.toml",
+    # auth/file.go TOML-marshals Account records with
+    # ClientSecret / AccessToken string fields). Both
+    # secret fields hold the generic_assignment dummy,
+    # caught by the existing generic_assignment pattern;
+    # the AccessToken line also fires the pre-existing
+    # key-anchored convex_access_token pattern. The
+    # ("accounts.toml", "generic_assignment") and
+    # ("accounts.toml", "convex_access_token") EXPECTED
+    # pairs are added with this target because no other
+    # target yields a file named "accounts.toml".
+    tut_dir = root / ".config" / "tut"
+    tut_dir.mkdir(parents=True, exist_ok=True)
+    (tut_dir / "accounts.toml").write_text(
+        "[[Accounts]]\n"
+        "Name = \"me@example.social\"\n"
+        "Server = \"https://example.social\"\n"
+        "ClientID = \"dummyclientid\"\n"
+        "ClientSecret = \"" + DUMMIES["generic_assignment"] + "\"\n"
+        "AccessToken = \"" + DUMMIES["generic_assignment"] + "\"\n",
+        encoding="utf-8")
+
     # --- toot: ~/.config/toot/config.json
     (root / ".config" / "toot").mkdir(parents=True, exist_ok=True)
     (root / ".config" / "toot" / "config.json").write_text(
@@ -12818,6 +12843,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("appsettings.json", "kavita_token_key"),
     (".edgerc", "akamai_edgerc_secret"),
     ("config.json", "toot_access_token"),
+    ("accounts.toml", "generic_assignment"),
+    ("accounts.toml", "convex_access_token"),
     ("user.json", "legendary_token"),
     ("bitcoin.conf", "bitcoin_rpcpassword"),
     ("config.yaml", "borgmatic_passphrase"),

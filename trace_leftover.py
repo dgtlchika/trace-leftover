@@ -20553,6 +20553,46 @@ def iter_akamai_targets(home: Path):
         yield candidate
 
 
+def iter_tut_targets(home: Path):
+    """Yield the tut Mastodon TUI accounts file, if present.
+
+    tut (RasmusLindroth/tut) keeps its configuration in
+    $XDG_CONFIG_HOME/tut (usually ~/.config/tut) per
+    its official documentation. Logged-in accounts are
+    not in config.toml: the official source (auth/load.go
+    / auth/file.go / auth/types.go) shows the accounts
+    being resolved as the file "accounts.toml" in the
+    same config directory, TOML-unmarshalled on load and
+    TOML-marshalled back on save (mode 0600). Each
+    account record holds Name / Server / ClientID /
+    ClientSecret / AccessToken as plain TOML strings;
+    a value stays out of the file only when it uses the
+    "!CMD!" prefix (a command run at load time), so an
+    ordinary login leaves the client secret and the
+    Mastodon access token in plaintext in
+    ~/.config/tut/accounts.toml. No existing target
+    reached that file (verified by grepping for a tut
+    target / "accounts.toml": no hits). A
+    pre-implementation probe confirmed a realistic
+    [[Accounts]] entry fires the existing
+    generic_assignment pattern with count=2 on the
+    ClientSecret and AccessToken lines (the AccessToken
+    line additionally fires the pre-existing,
+    key-anchored convex_access_token pattern with
+    count=1), and fires nothing when it holds only
+    Name / Server / ClientID, so no dedicated pattern
+    is added. Only the documented default location is
+    yielded; a relocated XDG_CONFIG_HOME / --config-dir
+    location and the preferences-only config.toml are
+    out of scope. No local tut accounts file existed on
+    kohaku-01 (no ~/.config/tut), so the fixture layout
+    is source-based.
+    """
+    candidate = home / ".config" / "tut" / "accounts.toml"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_toot_targets(home: Path):
     """Yield toot's per-user configuration file, if present."""
     candidate = home / ".config" / "toot" / "config.json"
@@ -27984,6 +28024,12 @@ def run(
             targets.extend(akamai_files)
         else:
             print("note: akamai config file not found, skipped", file=sys.stderr)
+    if only in (None, "tut"):
+        tut_files = list(iter_tut_targets(home))
+        if tut_files:
+            targets.extend(tut_files)
+        else:
+            print("note: tut accounts file not found, skipped", file=sys.stderr)
     if only in (None, "toot"):
         toot_files = list(iter_toot_targets(home))
         if toot_files:
@@ -29272,6 +29318,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("semgrep")
     only_argument.choices.append("coursier")
     only_argument.choices.append("toot")
+    only_argument.choices.append("tut")
     only_argument.choices.append("legendary")
     only_argument.choices.append("obsstudio")
     only_argument.choices.append("neomutt")

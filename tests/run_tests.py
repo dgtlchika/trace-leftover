@@ -1870,6 +1870,52 @@ def test_xh() -> None:
               broken.returncode == 0 and not json.loads(broken.stdout)["findings"])
 
 
+def test_tut() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        tut_dir = home / ".config" / "tut"
+        tut_dir.mkdir(parents=True)
+        accounts = tut_dir / "accounts.toml"
+        accounts.write_text(
+            "[[Accounts]]\n"
+            "Name = \"me@example.social\"\n"
+            "Server = \"https://example.social\"\n"
+            "ClientID = \"dummyclientid\"\n"
+            "ClientSecret = \"" + DUMMIES["generic_assignment"] + "\"\n"
+            "AccessToken = \"" + DUMMIES["generic_assignment"] + "\"\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "tut", "--json")
+        if result.returncode not in (0, 1):
+            check("--only tut accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("tut detects the stored client secret and access token",
+              result.returncode == 1 and len(ga) == 1
+              and ga[0]["count"] == 2)
+        check("tut values are masked",
+              DUMMIES["generic_assignment"] not in result.stdout)
+        accounts.rename(tut_dir / "accounts.toml.broken")
+        broken = run_cli(home, "--only", "tut", "--json")
+        check("breaking the tut accounts path drops the findings",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        tut_dir = home / ".config" / "tut"
+        tut_dir.mkdir(parents=True)
+        (tut_dir / "accounts.toml").write_text(
+            "[[Accounts]]\n"
+            "Name = \"me@example.social\"\n"
+            "Server = \"https://example.social\"\n"
+            "ClientID = \"dummyclientid\"\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "tut", "--json")
+        check("tut accounts file without secrets does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_toot() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -13640,6 +13686,7 @@ def main() -> int:
     test_dbeaver_data_sources()
     test_httpie()
     test_xh()
+    test_tut()
     test_toot()
     test_cloudflared()
     test_sentinelhub()
