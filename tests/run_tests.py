@@ -1461,6 +1461,74 @@ def test_meli() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_pimsync() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        conf_dir = home / ".config" / "pimsync"
+        conf_dir.mkdir(parents=True)
+        conf = conf_dir / "pimsync.conf"
+        conf.write_text(
+            "storage calendars_remote {\n"
+            "    type caldav\n"
+            "    url https://caldav.example.com/\n"
+            "    username hugo@example.com\n"
+            "    password " + DUMMIES["pimsync_password"] + "\n"
+            "}\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "pimsync", "--json")
+        if result.returncode not in (0, 1):
+            check("--only pimsync accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "pimsync_password"]
+        check("pimsync detects the stored CalDAV password",
+              result.returncode == 1 and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == "pimsync.conf" for f in matches))
+        check("pimsync values are masked",
+              DUMMIES["pimsync_password"] not in result.stdout)
+        check("pimsync pattern does not affect other targets",
+              "pimsync_password" not in trace_leftover.scan_bytes(
+                  b"password " + DUMMIES["pimsync_password"].encode() + b"\n", ".config/senpai/senpai.scfg"))
+        conf.rename(conf_dir / "pimsync.conf.broken")
+        broken = run_cli(home, "--only", "pimsync", "--json")
+        check("breaking the pimsync config path makes --only pimsync empty",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        conf_dir = home / ".config" / "pimsync"
+        conf_dir.mkdir(parents=True)
+        (conf_dir / "pimsync.conf").write_text(
+            "storage calendars_remote {\n"
+            "    type caldav\n"
+            "    url https://caldav.example.com/\n"
+            "    username hugo@example.com\n"
+            "}\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "pimsync", "--json")
+        check("pimsync config file without a password directive does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        conf_dir = home / ".config" / "pimsync"
+        conf_dir.mkdir(parents=True)
+        (conf_dir / "pimsync.conf").write_text(
+            "storage calendars_remote {\n"
+            "    type caldav\n"
+            "    url https://caldav.example.com/\n"
+            "    username hugo@example.com\n"
+            "    password {\n"
+            "        cmd hiq -dFpassword proto=caldavs username=hugo@example.com\n"
+            "    }\n"
+            "}\n",
+            encoding="utf-8")
+        fetched = run_cli(home, "--only", "pimsync", "--json")
+        check("pimsync password cmd block (secret-storage form) does not fire",
+              fetched.returncode == 0
+              and json.loads(fetched.stdout)["findings"] == [])
+
+
 def test_ncspot() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -13715,6 +13783,7 @@ def main() -> int:
     test_sq()
     test_usql()
     test_meli()
+    test_pimsync()
     test_ncspot()
     test_nicotine()
     test_catgirl()

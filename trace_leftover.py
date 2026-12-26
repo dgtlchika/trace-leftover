@@ -4788,6 +4788,38 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # pimsync CalDAV/CardDAV passwords have no
+        # format prefix of their own: the pimsync
+        # Usage documentation (verified 2026-12-26)
+        # gives ~/.config/pimsync/pimsync.conf as the
+        # default configuration file, and its Basic
+        # setup example shows a caldav storage block
+        # holding the server password in plaintext as
+        # a bare `password <value>` directive; the
+        # pimsync.conf(5) manual page documents that
+        # directive as the password for HTTP Basic
+        # Auth. No hashing, encoding or keyring step
+        # is applied to that form (the optional
+        # `password { cmd ... }` block form fetches
+        # the value from a secret storage service and
+        # holds no value in the file). A
+        # pre-implementation probe confirmed a
+        # realistic pimsync.conf matched only the
+        # four pre-existing mail-line patterns
+        # (msmtp/mpop/fetchmail/sitecopy, the same
+        # cross-fire the senpai target records) and
+        # no pattern named the pimsync file itself,
+        # so this dedicated pattern is anchored on
+        # the `password <value>` line shape; the
+        # scan_bytes path guard restricts it to
+        # .config/pimsync/pimsync.conf only.
+        "pimsync_password",
+        re.compile(
+            rb"(?im)^[ \t]*password[ \t]+[\"']?([A-Za-z0-9][A-Za-z0-9._\-!#%^*+~]{7,})[\"']?[ \t]*\r?$"
+        ),
+        1,
+    ),
+    (
         # bip IRC server passwords: the bip.conf(5)
         # man page (verified 2026-12-13) gives the
         # configuration file as ~/.bip/bip.conf
@@ -7545,6 +7577,8 @@ def scan_bytes(
         if name == "nicotine_password" and path != ".config/nicotine/config":
             continue
         if name == "ncspot_auth_data" and path != ".cache/ncspot/librespot/credentials.json":
+            continue
+        if name == "pimsync_password" and path != ".config/pimsync/pimsync.conf":
             continue
         if name == "sylpheed_password" and path not in (".sylpheed-2.0/accountrc", ".sylpheed/accountrc"):
             continue
@@ -11819,6 +11853,45 @@ def iter_meli_targets(home: Path):
     """
     candidate = home / ".config" / "meli" / "config.toml"
     if candidate.is_file():
+        yield candidate
+
+
+def iter_pimsync_targets(home: Path):
+    """Yield the pimsync configuration file.
+
+    Per the pimsync Usage documentation (verified
+    2026-12-26), pimsync (the pimutils CalDAV/CardDAV
+    synchroniser) is configured via a configuration
+    file whose default path is
+    ~/.config/pimsync/pimsync.conf, and its Basic
+    setup example shows a caldav storage block
+    holding the server password in plaintext as a
+    bare `password <value>` directive -- the
+    pimsync.conf(5) manual page documents that
+    directive, for caldav / carddav (and jmap)
+    storages, as the password to use for HTTP Basic
+    Auth. No existing target reached this file
+    (verified by grepping for "pimsync": 0 hits), and
+    a pre-implementation probe confirmed a realistic
+    pimsync.conf matched only the four pre-existing
+    mail-line patterns (msmtp/mpop/fetchmail/
+    sitecopy, the same cross-fire the senpai target
+    records) and no pattern named the pimsync file
+    itself, so the dedicated pimsync_password
+    pattern (guarded to the exact path
+    .config/pimsync/pimsync.conf) catches the stored
+    password. Only the documented default config
+    location is scanned; a `-c` / $XDG_CONFIG_HOME
+    relocated location and the
+    `password { cmd ... }` / `password { shell ... }`
+    secret-storage forms, which hold no password
+    value in the file, are out of scope. No local
+    pimsync config existed on kohaku-01 (no
+    ~/.config/pimsync), so the fixture layout is
+    documentation-based.
+    """
+    candidate = home / ".config" / "pimsync" / "pimsync.conf"
+    if candidate.is_file() and not candidate.is_symlink():
         yield candidate
 
 
@@ -26384,6 +26457,12 @@ def run(
             targets.extend(usql_files)
         else:
             print("note: usql config not found, skipped", file=sys.stderr)
+    if only in (None, "pimsync"):
+        pimsync_files = list(iter_pimsync_targets(home))
+        if pimsync_files:
+            targets.extend(pimsync_files)
+        else:
+            print("note: pimsync config file not found, skipped", file=sys.stderr)
     if only in (None, "ncspot"):
         ncspot_files = list(iter_ncspot_targets(home))
         if ncspot_files:
@@ -29416,6 +29495,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("catgirl")
     only_argument.choices.append("nicotine")
     only_argument.choices.append("ncspot")
+    only_argument.choices.append("pimsync")
     only_argument.choices.append("sylpheed")
     only_argument.choices.append("slrn")
     only_argument.choices.append("tin")

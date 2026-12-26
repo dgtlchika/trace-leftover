@@ -76,6 +76,7 @@ DUMMIES: dict[str, str] = {
     "catgirl_password": "CgDummyPassZx9876543210",
     "nicotine_password": "NcDummyPassZx9876543210",
     "ncspot_auth_data": "TmNTcG90RHVtbXlBdXRoRGF0YVpoOTg3NjU0MzIxMA==",
+    "pimsync_password": "PmDummyPassZx9876543210",
     "catgirl_sasl_password": "CgDummySaslQw1234567890",
     "senpai_password": "Sp" * 20,
     "sylpheed_password": "Sy" * 20,
@@ -3892,6 +3893,44 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "server_password = \"" + DUMMIES["meli_server_password"] + "\"\n",
         encoding="utf-8",
     )
+    # --- pimsync (pimsync):
+    # ~/.config/pimsync/pimsync.conf
+    # Per the pimsync Usage documentation, the
+    # default configuration file is
+    # ~/.config/pimsync/pimsync.conf, and a caldav
+    # storage block holds the server password in
+    # plaintext as a bare `password <value>`
+    # directive. The dummy value fires the dedicated
+    # pimsync_password pattern (count=1) plus the
+    # four pre-existing mail-line patterns
+    # (msmtp_password / mpop_password /
+    # fetchmail_password / sitecopy_password, the
+    # same cross-fire the senpai target records);
+    # new EXPECTED pairs for all five patterns are
+    # added with this target because no other target
+    # yields a file named "pimsync.conf".
+    pimsync_dir = root / ".config" / "pimsync"
+    pimsync_dir.mkdir(parents=True, exist_ok=True)
+    (pimsync_dir / "pimsync.conf").write_text(
+        "status_path ~/.local/state/pimsync/status/\n"
+        "\n"
+        "storage calendars_remote {\n"
+        "    type caldav\n"
+        "    url https://caldav.example.com/\n"
+        "    username hugo@example.com\n"
+        "    password " + DUMMIES["pimsync_password"] + "\n"
+        "}\n"
+        "storage calendars_local {\n"
+        "    type vdir/icalendar\n"
+        "    path ~/calendars/\n"
+        "}\n"
+        "pair calendars {\n"
+        "    storage_a calendars_local\n"
+        "    storage_b calendars_remote\n"
+        "    collections all\n"
+        "}\n",
+        encoding="utf-8")
+
     # --- ncspot (ncspot):
     # ~/.cache/ncspot/librespot/credentials.json
     # Per the ncspot documentation, the credentials
@@ -12530,6 +12569,11 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.yaml", "database_connection_url"),
     ("config.toml", "meli_server_password"),
     ("config.toml", "generic_assignment"),
+    ("pimsync.conf", "pimsync_password"),
+    ("pimsync.conf", "msmtp_password"),
+    ("pimsync.conf", "mpop_password"),
+    ("pimsync.conf", "fetchmail_password"),
+    ("pimsync.conf", "sitecopy_password"),
     ("credentials.json", "ncspot_auth_data"),
     ("config", "nicotine_password"),
     ("libera", "catgirl_password"),
