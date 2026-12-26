@@ -75,6 +75,7 @@ DUMMIES: dict[str, str] = {
     "meli_server_password": "Ml" * 20,
     "catgirl_password": "CgDummyPassZx9876543210",
     "nicotine_password": "NcDummyPassZx9876543210",
+    "ncspot_auth_data": "TmNTcG90RHVtbXlBdXRoRGF0YVpoOTg3NjU0MzIxMA==",
     "catgirl_sasl_password": "CgDummySaslQw1234567890",
     "senpai_password": "Sp" * 20,
     "sylpheed_password": "Sy" * 20,
@@ -3891,6 +3892,26 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "server_password = \"" + DUMMIES["meli_server_password"] + "\"\n",
         encoding="utf-8",
     )
+    # --- ncspot (ncspot):
+    # ~/.cache/ncspot/librespot/credentials.json
+    # Per the ncspot documentation, the credentials
+    # are stored in librespot/credentials.json in the
+    # user's cache directory; the librespot Credentials
+    # record holds the reusable login blob as base64
+    # under the JSON key "auth_data". The dummy value
+    # fires only the dedicated ncspot_auth_data pattern
+    # (count=1); a new EXPECTED pair
+    # ("credentials.json", "ncspot_auth_data") is
+    # added with this target because no other target
+    # yields a file named "credentials.json" with that
+    # pattern.
+    ncspot_dir = root / ".cache" / "ncspot" / "librespot"
+    ncspot_dir.mkdir(parents=True, exist_ok=True)
+    (ncspot_dir / "credentials.json").write_text(
+        "{\"username\": \"fixture\", \"auth_type\": 1, "
+        "\"auth_data\": \"" + DUMMIES["ncspot_auth_data"] + "\"}",
+        encoding="utf-8")
+
     # --- nicotine (nicotine):
     # ~/.config/nicotine/config
     # Per nicotine(1), the configuration file is
@@ -12509,6 +12530,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.yaml", "database_connection_url"),
     ("config.toml", "meli_server_password"),
     ("config.toml", "generic_assignment"),
+    ("credentials.json", "ncspot_auth_data"),
     ("config", "nicotine_password"),
     ("libera", "catgirl_password"),
     ("senpai.scfg", "senpai_password"),

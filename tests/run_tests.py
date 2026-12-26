@@ -1461,6 +1461,48 @@ def test_meli() -> None:
               broken.returncode == 0 and not after)
 
 
+def test_ncspot() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cred_dir = home / ".cache" / "ncspot" / "librespot"
+        cred_dir.mkdir(parents=True)
+        cred = cred_dir / "credentials.json"
+        cred.write_text(
+            "{\"username\": \"fixture\", \"auth_type\": 1, "
+            "\"auth_data\": \"" + DUMMIES["ncspot_auth_data"] + "\"}",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "ncspot", "--json")
+        if result.returncode not in (0, 1):
+            check("--only ncspot accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "ncspot_auth_data"]
+        check("ncspot detects the stored librespot credentials blob",
+              result.returncode == 1 and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == "credentials.json" for f in matches))
+        check("ncspot values are masked",
+              DUMMIES["ncspot_auth_data"] not in result.stdout)
+        check("ncspot pattern does not affect other targets",
+              "ncspot_auth_data" not in trace_leftover.scan_bytes(
+                  b'{"auth_data": "' + DUMMIES["ncspot_auth_data"].encode() + b'"}', ".codex/records.jsonl"))
+        cred.rename(cred_dir / "credentials.json.broken")
+        broken = run_cli(home, "--only", "ncspot", "--json")
+        check("breaking the ncspot credentials path makes --only ncspot empty",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cred_dir = home / ".cache" / "ncspot" / "librespot"
+        cred_dir.mkdir(parents=True)
+        (cred_dir / "credentials.json").write_text(
+            "{\"username\": \"fixture\", \"auth_type\": 1}",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "ncspot", "--json")
+        check("ncspot credentials file without auth_data does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_nicotine() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -13673,6 +13715,7 @@ def main() -> int:
     test_sq()
     test_usql()
     test_meli()
+    test_ncspot()
     test_nicotine()
     test_catgirl()
     test_senpai()

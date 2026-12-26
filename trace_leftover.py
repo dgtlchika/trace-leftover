@@ -4766,6 +4766,28 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # ncspot (librespot) stored Spotify credentials
+        # have no format prefix of their own: the ncspot
+        # documentation (verified 2026-12-26) states the
+        # credentials are stored in
+        # librespot/credentials.json in the user's cache
+        # directory, and the librespot Credentials record
+        # serialised there holds the reusable login blob
+        # as a base64 string under the JSON key
+        # "auth_data". No existing pattern anchors on
+        # that key (a pre-implementation probe confirmed
+        # a realistic credentials.json matched nothing),
+        # so this dedicated pattern is anchored on the
+        # "auth_data" JSON assignment; the scan_bytes
+        # path guard restricts it to
+        # .cache/ncspot/librespot/credentials.json only.
+        "ncspot_auth_data",
+        re.compile(
+            rb'"auth_data"[ \t]*:[ \t]*"([A-Za-z0-9+/]{20,}={0,2})"'
+        ),
+        1,
+    ),
+    (
         # bip IRC server passwords: the bip.conf(5)
         # man page (verified 2026-12-13) gives the
         # configuration file as ~/.bip/bip.conf
@@ -7521,6 +7543,8 @@ def scan_bytes(
         if name == "catgirl_password" and not path.startswith(".config/catgirl/"):
             continue
         if name == "nicotine_password" and path != ".config/nicotine/config":
+            continue
+        if name == "ncspot_auth_data" and path != ".cache/ncspot/librespot/credentials.json":
             continue
         if name == "sylpheed_password" and path not in (".sylpheed-2.0/accountrc", ".sylpheed/accountrc"):
             continue
@@ -11795,6 +11819,41 @@ def iter_meli_targets(home: Path):
     """
     candidate = home / ".config" / "meli" / "config.toml"
     if candidate.is_file():
+        yield candidate
+
+
+def iter_ncspot_targets(home: Path):
+    """Yield the ncspot librespot credentials file.
+
+    Per the ncspot documentation (verified 2026-12-26),
+    ncspot (a ncurses Spotify client built on
+    librespot) stores its credentials in
+    librespot/credentials.json in the user's cache
+    directory -- on Linux ~/.cache/ncspot/librespot/
+    credentials.json. The librespot Credentials record
+    serialised there holds username / auth_type /
+    auth_data, where auth_data is the base64-encoded
+    stored Spotify credentials blob: a reusable login
+    credential in plaintext JSON that stays on disk
+    until the user runs the ncspot `logout` command.
+    No existing target reached this file (verified by
+    grepping for "ncspot": 0 hits), and a
+    pre-implementation probe confirmed a realistic
+    credentials.json matched no existing pattern (no
+    pattern anchors on the `auth_data` key), so the
+    dedicated ncspot_auth_data pattern (guarded to
+    the exact path
+    .cache/ncspot/librespot/credentials.json) catches
+    the stored blob. Only the documented default
+    cache location is scanned; a relocated
+    XDG_CACHE_HOME / NCSPOT_CACHE_DIRECTORY location
+    and the preferences-only config.toml are out of
+    scope. No local ncspot credentials file existed
+    on kohaku-01 (no ~/.cache/ncspot), so the fixture
+    layout is documentation-based.
+    """
+    candidate = home / ".cache" / "ncspot" / "librespot" / "credentials.json"
+    if candidate.is_file() and not candidate.is_symlink():
         yield candidate
 
 
@@ -26325,6 +26384,12 @@ def run(
             targets.extend(usql_files)
         else:
             print("note: usql config not found, skipped", file=sys.stderr)
+    if only in (None, "ncspot"):
+        ncspot_files = list(iter_ncspot_targets(home))
+        if ncspot_files:
+            targets.extend(ncspot_files)
+        else:
+            print("note: ncspot credentials file not found, skipped", file=sys.stderr)
     if only in (None, "nicotine"):
         nicotine_files = list(iter_nicotine_targets(home))
         if nicotine_files:
@@ -29350,6 +29415,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("senpai")
     only_argument.choices.append("catgirl")
     only_argument.choices.append("nicotine")
+    only_argument.choices.append("ncspot")
     only_argument.choices.append("sylpheed")
     only_argument.choices.append("slrn")
     only_argument.choices.append("tin")
