@@ -9565,6 +9565,68 @@ def test_chunk_cli() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_upbound() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        config_dir = home / ".up"
+        config_dir.mkdir(parents=True)
+        config = config_dir / "config.json"
+        config.write_text(
+            "{\n"
+            '  "upbound": {\n'
+            '    "default": "default",\n'
+            '    "profiles": {\n'
+            '      "default": {\n'
+            '        "id": "user@example.com",\n'
+            '        "type": "user",\n'
+            '        "session": "' + DUMMIES["upbound_session_token"] + '",\n'
+            '        "account": "my-org"\n'
+            "      }\n"
+            "    }\n"
+            "  }\n"
+            "}\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "upbound", "--json")
+        if result.returncode not in (0, 1):
+            check("--only upbound accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "upbound_session_token"]
+        check("upbound detects the stored session token",
+              result.returncode == 1 and len(matches) == 1
+              and matches[0]["count"] == 1
+              and Path(matches[0]["path"]).name == "config.json")
+        check("upbound session token value is masked",
+              DUMMIES["upbound_session_token"] not in result.stdout)
+        config.rename(config_dir / "config.json.broken")
+        broken = run_cli(home, "--only", "upbound", "--json")
+        check("breaking the Upbound config path drops the finding",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        config_dir = home / ".up"
+        config_dir.mkdir(parents=True)
+        (config_dir / "config.json").write_text(
+            "{\n"
+            '  "upbound": {\n'
+            '    "default": "default",\n'
+            '    "profiles": {\n'
+            '      "default": {\n'
+            '        "id": "user@example.com",\n'
+            '        "type": "user",\n'
+            '        "account": "my-org"\n'
+            "      }\n"
+            "    }\n"
+            "  }\n"
+            "}\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "upbound", "--json")
+        check("Upbound config without a session token does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_codefresh() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -15723,6 +15785,7 @@ def main() -> int:
     test_cloudsmith()
     test_ggshield()
     test_chunk_cli()
+    test_upbound()
     test_codefresh()
     test_infisical()
     test_clerk_cli()

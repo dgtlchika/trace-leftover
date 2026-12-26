@@ -5163,6 +5163,35 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Upbound `up` CLI session tokens have no
+        # format prefix of their own: the official
+        # Up CLI release notes (docs.upbound.io,
+        # verified 2026-12-27) state the CLI writes
+        # ~/.up/config.json, and the config format's
+        # Profile struct (the config package
+        # originally from github.com/upbound/up,
+        # mirrored in crossplane/crossplane
+        # internal/xpkg/upbound/config) serialises
+        # a Session field as the JSON key `session`
+        # inside each profile: "Session is a session
+        # token used to authenticate to Upbound."
+        # A pre-implementation probe confirmed a
+        # realistic config holding a dummy value on
+        # that line matched nothing
+        # (generic_assignment does not cover the
+        # `session` key name), so this dedicated
+        # pattern is anchored on the documented JSON
+        # key; the scan_bytes path guard restricts
+        # it to the documented home path
+        # .up/config.json only, and empty values do
+        # not fire it.
+        "upbound_session_token",
+        re.compile(
+            rb'"session"[ \t]*:[ \t]*"([A-Za-z0-9][A-Za-z0-9._\-!#%^*+~]{7,})"'
+        ),
+        1,
+    ),
+    (
         # DavMail password keys have no format prefix
         # of their own: the official sample
         # davmail.properties on the DavMail server
@@ -8073,6 +8102,8 @@ def scan_bytes(
             continue
         if name == "infisical_vault_passphrase" and path != ".infisical/infisical-config.json":
             continue
+        if name == "upbound_session_token" and path != ".up/config.json":
+            continue
         if name == "twitch_cli_secret" and path not in (".config/twitch-cli/.twitch-cli.env", ".twitch-cli/.twitch-cli.env"):
             continue
         if name in ("electrum_xprv", "electrum_seed"):
@@ -10034,6 +10065,47 @@ def iter_chunk_cli_targets(home: Path):
     source-based.
     """
     candidate = home / ".config" / "chunk" / "config.json"
+    if candidate.is_file():
+        yield candidate
+
+
+def iter_upbound_targets(home: Path):
+    """Yield the Upbound `up` CLI config file.
+
+    The `up` CLI writes its profile config to
+    ~/.up/config.json (the official Up CLI release
+    notes, docs.upbound.io, verified 2026-12-27,
+    state the CLI writes that file as indented
+    JSON; the official "Manage your up CLI
+    profile" guide documents `up login` storing
+    session credentials in the profile and
+    `up logout` removing the session token from
+    the local profile configuration). The config
+    format's Profile struct (the config package
+    originally from github.com/upbound/up,
+    mirrored in crossplane/crossplane
+    internal/xpkg/upbound/config) serialises a
+    Session field as the JSON key `session` inside
+    each profile under the top-level `upbound`
+    object's `profiles` map: the session token
+    used to authenticate to Upbound, in plaintext
+    JSON. It is caught by the dedicated
+    upbound_session_token pattern (a
+    pre-implementation probe with scan_bytes
+    confirmed a dummy value on that line matched
+    no existing pattern, and a file holding only
+    non-secret fields matched nothing). No
+    existing target reached this file (verified
+    by grepping for "upbound" / ".up/config":
+    0 hits). Only the documented per-user
+    location is yielded; --token-file token
+    files, UP_TOKEN environment variables and
+    `up ctx` kubeconfig output are out of scope.
+    No local Upbound config existed on kohaku-01
+    (no ~/.up), so the fixture layout is
+    source-based.
+    """
+    candidate = home / ".up" / "config.json"
     if candidate.is_file():
         yield candidate
 
@@ -27535,6 +27607,12 @@ def run(
             targets.extend(chunk_cli_files)
         else:
             print("note: Chunk CLI config not found, skipped", file=sys.stderr)
+    if only in (None, "upbound"):
+        upbound_files = list(iter_upbound_targets(home))
+        if upbound_files:
+            targets.extend(upbound_files)
+        else:
+            print("note: Upbound up CLI config not found, skipped", file=sys.stderr)
     if only in (None, "codefresh"):
         codefresh_files = list(iter_codefresh_targets(home))
         if codefresh_files:
@@ -31475,7 +31553,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     only_argument = parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "cloudmonkey", "doctl", "tugboat", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "ionosctl", "stackit", "aliyun", "ossutil", "cloudsmith", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pnpm", "yarn", "hexpm", "leiningen", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "ivy-credentials", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "spin", "regctl", "talos", "ansible", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "aerc", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "yafc", "weex", "w3m", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr", "readarr", "mylar3", "whisparr", "lazylibrarian", "headphones", "sickchill", "couchpotato", "medusa", "plex", "navidrome", "nzbhydra", "autobrr", "notifiarr", "glances", "komga", "listenarr", "jellyseerr", "kavita", "overseerr", "gallerydl", "authinfo", "newsboat", "himalaya", "signal", "borgmatic", "bitcoin", "akamai", "replicate", "teleport", "xurl", "coder", "terminus", "anyscale", "depot", "truss", "mmctl", "madonctl", "bugwarrior", "zulip", "onepassword-cli", "solana", "vastai", "perforce", "apptainer", "chainctl", "akeyless", "ggshield", "clerk-cli", "infisical", "codefresh", "chunk-cli"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "cloudmonkey", "doctl", "tugboat", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "ionosctl", "stackit", "aliyun", "ossutil", "cloudsmith", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pnpm", "yarn", "hexpm", "leiningen", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "ivy-credentials", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "spin", "regctl", "talos", "ansible", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "aerc", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "yafc", "weex", "w3m", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr", "readarr", "mylar3", "whisparr", "lazylibrarian", "headphones", "sickchill", "couchpotato", "medusa", "plex", "navidrome", "nzbhydra", "autobrr", "notifiarr", "glances", "komga", "listenarr", "jellyseerr", "kavita", "overseerr", "gallerydl", "authinfo", "newsboat", "himalaya", "signal", "borgmatic", "bitcoin", "akamai", "replicate", "teleport", "xurl", "coder", "terminus", "anyscale", "depot", "truss", "mmctl", "madonctl", "bugwarrior", "zulip", "onepassword-cli", "solana", "vastai", "perforce", "apptainer", "chainctl", "akeyless", "ggshield", "clerk-cli", "infisical", "codefresh", "chunk-cli", "upbound"],
         default=None,
         help="Scan only one agent's records.",
     )

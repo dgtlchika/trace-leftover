@@ -88,6 +88,7 @@ DUMMIES: dict[str, str] = {
     "calcurse_caldav_password": "CcDummyPassZx9876543210",
     "davmail_password": "DmDummyStorePassZx9876",
     "infisical_vault_passphrase": "IfDummyVaultPassZx9876",
+    "upbound_session_token": "UpDummySessionTokenZx9876543210AbCdEfGh",
     "codefresh_api_key": "CfDummyApiKeyZx9876543210Ab",
     "twitch_cli_secret": "TwDummyClientSecretZx98765",
     "electrum_xprv": "xprv9s21ZrQH143K" + "A" * 95,
@@ -2032,6 +2033,29 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "{\n"
         '  "anthropicAPIKey": "' + DUMMIES["anthropic_api_key"] + '",\n'
         '  "model": "claude-sonnet-4-6"\n'
+        "}\n",
+        encoding="utf-8",
+    )
+
+    # --- Upbound up CLI (upbound): ~/.up/config.json
+    # The CLI's profile config file; each profile's
+    # `session` JSON field holds the Upbound session
+    # token in plaintext (caught by the dedicated
+    # upbound_session_token pattern).
+    (root / ".up").mkdir(parents=True, exist_ok=True)
+    (root / ".up" / "config.json").write_text(
+        "{\n"
+        '  "upbound": {\n'
+        '    "default": "default",\n'
+        '    "profiles": {\n'
+        '      "default": {\n'
+        '        "id": "user@example.com",\n'
+        '        "type": "user",\n'
+        '        "session": "' + DUMMIES["upbound_session_token"] + '",\n'
+        '        "account": "my-org"\n'
+        "      }\n"
+        "    }\n"
+        "  }\n"
         "}\n",
         encoding="utf-8",
     )
@@ -13419,6 +13443,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".cfconfig", "generic_assignment"),
     (".cfconfig", "nzbhydra_api_key"),
     ("infisical-config.json", "infisical_vault_passphrase"),
+    ("config.json", "upbound_session_token"),
     ("accounts.json", "generic_assignment"),
     ("auth", "generic_assignment"),
     ("auth", "homeassistant_auth_token"),
