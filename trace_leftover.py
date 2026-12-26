@@ -9923,6 +9923,55 @@ def iter_cloudsmith_targets(home: Path):
         if candidate.is_file():
             yield candidate
 
+def iter_ggshield_targets(home: Path):
+    """Yield the ggshield auth config files holding the personal access token.
+
+    ggshield (GitGuardian's CLI) stores the personal
+    access token provisioned by `ggshield auth login`
+    in a plaintext YAML file named auth_config.yaml
+    in the user's config directory (the official
+    GitGuardian documentation, docs.gitguardian.com,
+    "Getting started" / "ggshield auth login",
+    verified 2026-12-27, states that a successful
+    authentication results in a personal access
+    token and that "This token is stored in your
+    configuration and used to authenticate your
+    future requests"; the official GitGuardian
+    engineering blog, blog.gitguardian.com,
+    "Streamlining CLI Authentication", verified
+    2026-12-27, states the token "is saved to an
+    `auth_config.yaml` file in the user's config
+    directory" and gives the appdirs-resolved
+    locations: Unix ~/.config/ggshield, macOS
+    ~/Library/Application Support/ggshield, Windows
+    %LOCALAPPDATA%/GitGuardian/ggshield). No existing
+    target reached those files (verified by grepping
+    for "ggshield" / "gitguardian" / "auth_config":
+    0 hits). The token has no prefix of its own, so
+    it is caught by the generic_assignment pattern
+    on the `token:` line (a pre-implementation probe
+    with scan_bytes confirmed generic_assignment
+    only for the fixture dummy value on token lines,
+    and no match for a file holding only non-secret
+    instance fields or a short placeholder value),
+    so no dedicated pattern is added. Only the three
+    documented per-user locations are yielded; the
+    separate ~/.gitguardian.yaml settings file
+    (which holds no token), the GITGUARDIAN_API_KEY
+    environment variable and any OS keychain storage
+    are out of scope. No local ggshield config
+    existed on kohaku-01 (no ~/.config/ggshield), so
+    the fixture layout is documentation-based.
+    """
+    for candidate in (
+        home / ".config" / "ggshield" / "auth_config.yaml",
+        home / "Library" / "Application Support" / "ggshield" / "auth_config.yaml",
+        home / "AppData" / "Local" / "GitGuardian" / "ggshield" / "auth_config.yaml",
+    ):
+        if candidate.is_file():
+            yield candidate
+
+
 def iter_akeyless_targets(home: Path):
     """Yield the Akeyless CLI profile TOML files holding access keys.
 
@@ -27294,6 +27343,12 @@ def run(
             targets.extend(cloudsmith_files)
         else:
             print("note: cloudsmith credentials not found, skipped", file=sys.stderr)
+    if only in (None, "ggshield"):
+        ggshield_files = list(iter_ggshield_targets(home))
+        if ggshield_files:
+            targets.extend(ggshield_files)
+        else:
+            print("note: ggshield auth config not found, skipped", file=sys.stderr)
     if only in (None, "akeyless"):
         akeyless_files = list(iter_akeyless_targets(home))
         if akeyless_files:
@@ -31216,7 +31271,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     only_argument = parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "cloudmonkey", "doctl", "tugboat", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "ionosctl", "stackit", "aliyun", "ossutil", "cloudsmith", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pnpm", "yarn", "hexpm", "leiningen", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "ivy-credentials", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "spin", "regctl", "talos", "ansible", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "aerc", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "yafc", "weex", "w3m", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr", "readarr", "mylar3", "whisparr", "lazylibrarian", "headphones", "sickchill", "couchpotato", "medusa", "plex", "navidrome", "nzbhydra", "autobrr", "notifiarr", "glances", "komga", "listenarr", "jellyseerr", "kavita", "overseerr", "gallerydl", "authinfo", "newsboat", "himalaya", "signal", "borgmatic", "bitcoin", "akamai", "replicate", "teleport", "xurl", "coder", "terminus", "anyscale", "depot", "truss", "mmctl", "madonctl", "bugwarrior", "zulip", "onepassword-cli", "solana", "vastai", "perforce", "apptainer", "chainctl", "akeyless"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "cloudmonkey", "doctl", "tugboat", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "ionosctl", "stackit", "aliyun", "ossutil", "cloudsmith", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pnpm", "yarn", "hexpm", "leiningen", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "ivy-credentials", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "spin", "regctl", "talos", "ansible", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "aerc", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "yafc", "weex", "w3m", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr", "readarr", "mylar3", "whisparr", "lazylibrarian", "headphones", "sickchill", "couchpotato", "medusa", "plex", "navidrome", "nzbhydra", "autobrr", "notifiarr", "glances", "komga", "listenarr", "jellyseerr", "kavita", "overseerr", "gallerydl", "authinfo", "newsboat", "himalaya", "signal", "borgmatic", "bitcoin", "akamai", "replicate", "teleport", "xurl", "coder", "terminus", "anyscale", "depot", "truss", "mmctl", "madonctl", "bugwarrior", "zulip", "onepassword-cli", "solana", "vastai", "perforce", "apptainer", "chainctl", "akeyless", "ggshield"],
         default=None,
         help="Scan only one agent's records.",
     )

@@ -9474,6 +9474,52 @@ def test_cloudsmith() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_ggshield() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        config_dir = home / ".config" / "ggshield"
+        config_dir.mkdir(parents=True)
+        config = config_dir / "auth_config.yaml"
+        config.write_text(
+            "instances:\n"
+            "- name: https://dashboard.gitguardian.com\n"
+            "  slug: gitguardian\n"
+            "  tokens:\n"
+            "  - name: default\n"
+            "    token: " + DUMMIES["generic_assignment"] + "\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "ggshield", "--json")
+        if result.returncode not in (0, 1):
+            check("--only ggshield accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("ggshield detects the stored personal access token",
+              result.returncode == 1 and len(matches) == 1
+              and matches[0]["count"] == 1
+              and Path(matches[0]["path"]).name == "auth_config.yaml")
+        check("ggshield token is masked",
+              DUMMIES["generic_assignment"] not in result.stdout)
+        config.rename(config_dir / "auth_config.yaml.broken")
+        broken = run_cli(home, "--only", "ggshield", "--json")
+        check("breaking the ggshield auth config path drops the finding",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        config_dir = home / ".config" / "ggshield"
+        config_dir.mkdir(parents=True)
+        (config_dir / "auth_config.yaml").write_text(
+            "instances:\n"
+            "- name: https://dashboard.gitguardian.com\n"
+            "  slug: gitguardian\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "ggshield", "--json")
+        check("ggshield auth config without a secret value does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_akeyless() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -15494,6 +15540,7 @@ def main() -> int:
     test_chainctl()
     test_ossutil()
     test_cloudsmith()
+    test_ggshield()
     test_akeyless()
     test_solana()
     test_onepassword_cli()

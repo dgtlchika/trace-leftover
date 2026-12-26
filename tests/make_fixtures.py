@@ -2000,6 +2000,22 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- GitGuardian ggshield (ggshield): ~/.config/ggshield/auth_config.yaml
+    # `ggshield auth login` stores the provisioned
+    # personal access token in this plaintext YAML
+    # auth config (its instance entry carries the
+    # token on a `token:` line).
+    (root / ".config" / "ggshield").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "ggshield" / "auth_config.yaml").write_text(
+        "instances:\n"
+        "- name: https://dashboard.gitguardian.com\n"
+        "  slug: gitguardian\n"
+        "  tokens:\n"
+        "  - name: default\n"
+        "    token: " + DUMMIES["generic_assignment"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- Akeyless CLI (akeyless): ~/.akeyless/profiles/default.toml
     # `akeyless configure` stores the profile (including
     # its access_key for access_key auth) in this
@@ -13743,6 +13759,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("clouds.yaml", "generic_assignment"),
     ("credentials.ini", "generic_assignment"),
     (".ossutilconfig", "generic_assignment"),
+    ("auth_config.yaml", "generic_assignment"),
     ("default.toml", "akeyless_access_key"),
     ("upctl.yaml", "generic_assignment"),
     ("exoscale.toml", "generic_assignment"),
