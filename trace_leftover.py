@@ -12342,6 +12342,38 @@ def iter_ocm_targets(home: Path):
         yield candidate
 
 
+def iter_qinglong_targets(home: Path):
+    """Yield the QingLong CLI config file.
+
+    QingLong's companion CLI (qinglong/cli) keeps the
+    application-login credentials and token in
+    ~/.config/qinglong/cli.json: its README states
+    that `ql login` prompts for Client ID / Client
+    Secret, exchanges them at /open/auth/token, saves
+    credentials/token locally, and that
+    "Credentials/token are stored in
+    ~/.config/qinglong/cli.json as plaintext" (the CLI
+    requests mode 0600 and rejects symlinks when
+    reading it). No existing target reached that file
+    (verified by grepping for "qinglong": 0 hits), and
+    a pre-implementation probe confirmed a realistic
+    cli.json holding dummy client_secret / token /
+    refresh_token values matched generic_assignment
+    (count=3) while a file holding only non-secret
+    fields (url / client_id) matched nothing, so no
+    dedicated pattern is added. Only the per-user
+    default location is scanned; the QL_CLI_CONFIG
+    override and the QL_URL / QL_ACCESS_TOKEN
+    environment variables (not persisted) are out of
+    scope. No local QingLong CLI config existed on
+    kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    candidate = home / ".config" / "qinglong" / "cli.json"
+    if candidate.is_file() and not candidate.is_symlink():
+        yield candidate
+
+
 def iter_odbc_targets(home: Path):
     """Yield the unixODBC user DSN file.
 
@@ -27413,6 +27445,12 @@ def run(
             targets.extend(ocm_files)
         else:
             print("note: ocm config file not found, skipped", file=sys.stderr)
+    if only in (None, "qinglong"):
+        qinglong_files = list(iter_qinglong_targets(home))
+        if qinglong_files:
+            targets.extend(qinglong_files)
+        else:
+            print("note: qinglong cli config file not found, skipped", file=sys.stderr)
     if only in (None, "odbc"):
         odbc_files = list(iter_odbc_targets(home))
         if odbc_files:
@@ -30531,6 +30569,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("chainstack")
     only_argument.choices.append("datocms")
     only_argument.choices.append("ocm")
+    only_argument.choices.append("qinglong")
     only_argument.choices.append("odbc")
     only_argument.choices.append("s3fs")
     only_argument.choices.append("pipecatcloud")

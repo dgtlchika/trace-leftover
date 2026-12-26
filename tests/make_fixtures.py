@@ -4101,6 +4101,24 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "}\n",
         encoding="utf-8")
 
+    # --- qinglong (qinglong):
+    # ~/.config/qinglong/cli.json
+    # The QingLong CLI README states credentials/token
+    # are stored in this file as plaintext. All three
+    # planted secret fields fire generic_assignment
+    # (probe-confirmed count=3); a file holding only
+    # non-secret fields fires nothing.
+    (root / ".config" / "qinglong").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "qinglong" / "cli.json").write_text(
+        "{\n"
+        "  \"url\": \"https://ql.example.com\",\n"
+        "  \"client_id\": \"dummy-client-id\",\n"
+        "  \"client_secret\": \"" + DUMMIES["generic_assignment"] + "\",\n"
+        "  \"token\": \"" + DUMMIES["generic_assignment"] + "\",\n"
+        "  \"refresh_token\": \"" + DUMMIES["generic_assignment"] + "\"\n"
+        "}\n",
+        encoding="utf-8")
+
     # --- unixODBC user DSN file (odbc):
     # ~/.odbc.ini
     # Per odbc.ini(5), the user-specific DSN file
