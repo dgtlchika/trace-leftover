@@ -12060,6 +12060,42 @@ def iter_webex_cli_targets(home: Path):
         yield candidate
 
 
+def iter_mqttx_cli_targets(home: Path):
+    """Yield the MQTTX CLI configuration file.
+
+    Per the MQTTX CLI documentation (Get Started /
+    configuration, verified 2026-12-26), the
+    `mqttx init` command creates a configuration file
+    in the user's home directory at
+    $HOME/.mqttx-cli/config (an INI-like file with
+    [default] and [mqtt] sections). The [mqtt]
+    section holds the default broker connection
+    values, including a plain-text `username` and
+    `password` for MQTT connection authentication
+    (the documented example shows `password = public`
+    written into the file), which the CLI then uses
+    whenever the command line does not provide them.
+    No existing target reached that file (verified by
+    grepping for "mqttx": 0 hits), and a
+    pre-implementation probe confirmed a realistic
+    config holding a dummy password value matched
+    only the existing generic_assignment pattern
+    (count=1), and a file holding only non-secret
+    fields matched nothing, so no dedicated pattern
+    is added. Only the documented default home
+    location is scanned; the Windows
+    %LOCALAPPDATA% location and per-command
+    --save-options / --load-options files (arbitrary
+    user-chosen paths) are out of scope. No local
+    MQTTX CLI configuration file existed on
+    kohaku-01, so the fixture layout is
+    documentation-based.
+    """
+    candidate = home / ".mqttx-cli" / "config"
+    if candidate.is_file() and not candidate.is_symlink():
+        yield candidate
+
+
 def iter_twitch_cli_targets(home: Path):
     """Yield the Twitch CLI configuration files.
 
@@ -26830,6 +26866,12 @@ def run(
             targets.extend(webex_cli_files)
         else:
             print("note: webex-cli credentials file not found, skipped", file=sys.stderr)
+    if only in (None, "mqttx-cli"):
+        mqttx_cli_files = list(iter_mqttx_cli_targets(home))
+        if mqttx_cli_files:
+            targets.extend(mqttx_cli_files)
+        else:
+            print("note: mqttx-cli configuration file not found, skipped", file=sys.stderr)
     if only in (None, "twitch-cli"):
         twitch_cli_files = list(iter_twitch_cli_targets(home))
         if twitch_cli_files:
@@ -29896,6 +29938,7 @@ def main(argv: list[str] | None = None) -> int:
     only_argument.choices.append("gandi")
     only_argument.choices.append("exercism")
     only_argument.choices.append("webex-cli")
+    only_argument.choices.append("mqttx-cli")
     only_argument.choices.append("twitch-cli")
     only_argument.choices.append("davmail")
     only_argument.choices.append("calcurse")

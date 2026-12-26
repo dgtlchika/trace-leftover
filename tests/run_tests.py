@@ -1544,6 +1544,50 @@ def test_webex_cli() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_mqttx_cli() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        confdir = home / ".mqttx-cli"
+        confdir.mkdir(parents=True)
+        conf = confdir / "config"
+        conf.write_text(
+            "[default]\n"
+            "output = text\n"
+            "[mqtt]\n"
+            "host = broker.example.com\n"
+            "port = 1883\n"
+            "username = admin\n"
+            f"password = {DUMMIES['generic_assignment']}\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "mqttx-cli", "--json")
+        if result.returncode not in (0, 1):
+            check("--only mqttx-cli accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("mqttx-cli detects the stored broker password",
+              result.returncode == 1 and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == "config" for f in matches))
+        check("mqttx-cli values are masked",
+              DUMMIES["generic_assignment"] not in result.stdout)
+        conf.rename(confdir / "config.broken")
+        broken = run_cli(home, "--only", "mqttx-cli", "--json")
+        check("breaking the mqttx-cli config path makes --only mqttx-cli empty",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        confdir = home / ".mqttx-cli"
+        confdir.mkdir(parents=True)
+        (confdir / "config").write_text(
+            "[mqtt]\nhost = broker.example.com\nport = 1883\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "mqttx-cli", "--json")
+        check("mqttx-cli config file without a password does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_twitch_cli() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -14105,6 +14149,7 @@ def main() -> int:
     test_meli()
     test_exercism()
     test_webex_cli()
+    test_mqttx_cli()
     test_twitch_cli()
     test_davmail()
     test_calcurse()

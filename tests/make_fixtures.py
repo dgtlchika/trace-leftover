@@ -3941,6 +3941,30 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         }, indent=2),
         encoding="utf-8")
 
+    # --- mqttx-cli (mqttx-cli):
+    # ~/.mqttx-cli/config
+    # Per the MQTTX CLI documentation, `mqttx init`
+    # writes an INI-like configuration file to
+    # $HOME/.mqttx-cli/config whose [mqtt] section
+    # holds the default broker username and password
+    # in plain text. The dummy password fires the
+    # existing generic_assignment pattern (count=1,
+    # probe-confirmed); a file holding only
+    # non-secret fields fires nothing. The
+    # ("config", "generic_assignment") EXPECTED pair
+    # already exists from other config fixtures, so
+    # none is added.
+    (root / ".mqttx-cli").mkdir(parents=True, exist_ok=True)
+    (root / ".mqttx-cli" / "config").write_text(
+        "[default]\n"
+        "output = text\n"
+        "[mqtt]\n"
+        "host = broker.example.com\n"
+        "port = 1883\n"
+        "username = admin\n"
+        f"password = {DUMMIES['generic_assignment']}\n",
+        encoding="utf-8")
+
     # --- twitch-cli (twitch-cli):
     # ~/.config/twitch-cli/.twitch-cli.env
     # Per the official twitchdev/twitch-cli source,
