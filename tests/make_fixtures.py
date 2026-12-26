@@ -9065,7 +9065,7 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     # ("oidc-token", "jwt"), ("refresh-token", "jwt")
     # and ("refresh-family-fixture", "jwt") EXPECTED
     # pairs are added with this target.
-    audience_dir = root / ".cache" / "chainguard" / "https:--console-api.enforce.dev"
+    audience_dir = root / ".cache" / "chainguard" / "https---console-api.enforce.dev"
     audience_dir.mkdir(parents=True, exist_ok=True)
     (audience_dir / "oidc-token").write_text(
         DUMMIES["jwt_token"] + "\n",

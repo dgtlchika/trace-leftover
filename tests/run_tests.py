@@ -9343,7 +9343,7 @@ def test_vastai() -> None:
 def test_chainctl() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
-        audience = home / ".cache" / "chainguard" / "https:--console-api.enforce.dev"
+        audience = home / ".cache" / "chainguard" / "https---console-api.enforce.dev"
         audience.mkdir(parents=True)
         oidc = audience / "oidc-token"
         oidc.write_text(
@@ -9380,7 +9380,7 @@ def test_chainctl() -> None:
               == {"refresh-token", "refresh-family-fixture"})
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
-        audience = home / ".cache" / "chainguard" / "https:--console-api.enforce.dev"
+        audience = home / ".cache" / "chainguard" / "https---console-api.enforce.dev"
         audience.mkdir(parents=True)
         (audience / "oidc-token").write_text(
             "not-a-token\n",
