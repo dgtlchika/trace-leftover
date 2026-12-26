@@ -9023,6 +9023,35 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "  github.username = user\n",
         encoding="utf-8")
 
+    # --- 1Password CLI (onepassword-cli):
+    # ~/.config/op/config
+    # Per the official 1Password Developer
+    # documentation, the CLI configuration file is
+    # in one of ~/.op/config, ~/.config/op/config
+    # or ~/.config/.op/config, and holds a manually
+    # added account's Secret Key in plaintext under
+    # accounts[].accountKey. The dummy secret key
+    # (the existing DUMMIES entry, reused) fires the
+    # existing onepassword_secret_key pattern
+    # (count=1); the ("config",
+    # "onepassword_secret_key") EXPECTED pair is
+    # added with this target.
+    (root / ".config" / "op").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "op" / "config").write_text(
+        "{\n"
+        '  "latest_signin": "my",\n'
+        '  "accounts": [\n'
+        "    {\n"
+        '      "shorthand": "my",\n'
+        '      "domain": "my.1password.com",\n'
+        '      "url": "https://my.1password.com",\n'
+        '      "email": "user@example.com",\n'
+        '      "accountKey": "' + DUMMIES["onepassword_secret_key"] + '"\n'
+        "    }\n"
+        "  ]\n"
+        "}\n",
+        encoding="utf-8")
+
     # --- Zulip (zulip):
     # ~/.zuliprc
     # Per the official Zulip Python API bindings
@@ -12821,6 +12850,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("madonctl.yaml", "generic_assignment"),
     ("bugwarriorrc", "generic_assignment"),
     (".zuliprc", "zuliprc_api_key"),
+    ("config", "onepassword_secret_key"),
     ("config", "sanity_auth_token"),
     ("config.yaml", "digitalocean_token"),
     (".tugboat", "generic_assignment"),

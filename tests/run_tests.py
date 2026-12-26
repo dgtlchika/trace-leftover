@@ -9296,6 +9296,50 @@ def test_madonctl() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_onepassword_cli() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        config_dir = home / ".config" / "op"
+        config_dir.mkdir(parents=True)
+        config_file = config_dir / "config"
+        config_file.write_text(
+            "{\n"
+            '  "latest_signin": "my",\n'
+            '  "accounts": [{"shorthand": "my", "domain": "my.1password.com", '
+            '"email": "user@example.com", "accountKey": "'
+            + DUMMIES["onepassword_secret_key"] + '"}]\n'
+            "}\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "onepassword-cli", "--json")
+        if result.returncode not in (0, 1):
+            check("--only onepassword-cli accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "onepassword_secret_key"]
+        check("onepassword-cli detects the stored secret key",
+              result.returncode == 1 and len(matches) == 1 and matches[0]["count"] == 1
+              and all(Path(f["path"]).name == "config" for f in matches))
+        check("onepassword-cli secret key is masked",
+              DUMMIES["onepassword_secret_key"] not in result.stdout)
+        config_file.rename(config_dir / "config.broken")
+        broken = run_cli(home, "--only", "onepassword-cli", "--json")
+        check("breaking the op config path makes --only onepassword-cli empty",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        config_dir = home / ".config" / "op"
+        config_dir.mkdir(parents=True)
+        (config_dir / "config").write_text(
+            '{"accounts": [{"shorthand": "my", "domain": "my.1password.com", '
+            '"email": "user@example.com"}]}\n',
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "onepassword-cli", "--json")
+        check("op config file without a secret key does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_zulip() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -15103,6 +15147,7 @@ def main() -> int:
     test_mmctl()
     test_madonctl()
     test_bugwarrior()
+    test_onepassword_cli()
     test_zulip()
     test_terminus()
     test_storj()
