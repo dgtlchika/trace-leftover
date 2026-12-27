@@ -2081,6 +2081,25 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Bitwarden CLI (bitwarden-cli):
+    # ~/.config/Bitwarden CLI/data.json with a nested tokens
+    # object holding an access token (a JWT dummy) and a
+    # refresh token. The ("data.json", "jwt"),
+    # ("data.json", "generic_assignment") and
+    # ("data.json", "convex_access_token") EXPECTED pairs
+    # are added with this target.
+    (root / ".config" / "Bitwarden CLI").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "Bitwarden CLI" / "data.json").write_text(
+        '{\n  "global": {},\n'
+        '  "authenticatedAccounts": ["12345678-1234-1234-1234-123456789012"],\n'
+        '  "12345678-1234-1234-1234-123456789012": {\n'
+        '    "tokens": {\n'
+        '      "accessToken": "' + DUMMIES["jwt_token"] + '",\n'
+        '      "refreshToken": "bw-refresh-dummy-0123456789abcdef0123456789abcdef0123456789abcdef"\n'
+        '    }\n  }\n}\n',
+        encoding="utf-8",
+    )
+
     # --- Sourcegraph src CLI (src-cli):
     # ~/src-config.json with an accessToken (an sgp_ dummy).
     # The ("src-config.json", "sourcegraph_access_token"),
@@ -14335,6 +14354,9 @@ EXPECTED: set[tuple[str, str]] = {
     ("rollout-fixture.jsonl", "buildkite_api_token"),
     ("rollout-fixture.jsonl", "sourcegraph_access_token"),
     ("src-config.json", "sourcegraph_access_token"),
+    ("data.json", "jwt"),
+    ("data.json", "generic_assignment"),
+    ("data.json", "convex_access_token"),
     ("src-config.json", "generic_assignment"),
     ("src-config.json", "convex_access_token"),
     ("rollout-fixture.jsonl", "openrouter_api_key"),

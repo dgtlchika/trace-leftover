@@ -9720,6 +9720,45 @@ def test_auth0() -> None:
               clean.returncode == 0 and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_bitwarden_cli() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        d = home / ".config" / "Bitwarden CLI"
+        d.mkdir(parents=True)
+        cfg = d / "data.json"
+        cfg.write_text(
+            '{\n  "global": {},\n'
+            '  "12345678-1234-1234-1234-123456789012": {\n'
+            '    "tokens": {\n'
+            '      "accessToken": "' + DUMMIES["jwt_token"] + '",\n'
+            '      "refreshToken": "bw-refresh-dummy-0123456789abcdef0123456789abcdef0123456789abcdef"\n'
+            '    }\n  }\n}\n',
+            encoding="utf-8")
+        result = run_cli(home, "--only", "bitwarden-cli", "--json")
+        if result.returncode not in (0, 1):
+            check("--only bitwarden-cli accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        mk = [f for f in findings if f["pattern"] == "jwt"]
+        check("bitwarden-cli detects the saved access token",
+              result.returncode == 1 and len(mk) == 1 and mk[0]["count"] == 1)
+        check("bitwarden-cli credential values are masked",
+              DUMMIES["jwt_token"] not in result.stdout)
+        cfg.rename(d / "data.json.broken")
+        broken = run_cli(home, "--only", "bitwarden-cli", "--json")
+        check("breaking the bitwarden-cli file path drops the findings",
+              broken.returncode == 0 and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        d = home / ".config" / "Bitwarden CLI"
+        d.mkdir(parents=True)
+        (d / "data.json").write_text(
+            '{\n  "global": {},\n  "authenticatedAccounts": []\n}\n', encoding="utf-8")
+        clean = run_cli(home, "--only", "bitwarden-cli", "--json")
+        check("bitwarden-cli files without a token do not fire",
+              clean.returncode == 0 and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_src_cli() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -16586,6 +16625,7 @@ def main() -> int:
     test_convox()
     test_auth0()
     test_src_cli()
+    test_bitwarden_cli()
     test_metaflow()
     test_opentofu()
     test_windmill()
