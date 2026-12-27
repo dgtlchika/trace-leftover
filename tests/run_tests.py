@@ -9565,6 +9565,46 @@ def test_chunk_cli() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_zapier_cli() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        rc = home / ".zapierrc"
+        rc.write_text(
+            "{\n"
+            '  "deployKey": "'
+            + DUMMIES["zapier_deploy_key"] + '"\n'
+            "}\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "zapier-cli", "--json")
+        if result.returncode not in (0, 1):
+            check("--only zapier-cli accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        zp = [f for f in findings if f["pattern"] == "zapier_deploy_key"]
+        check("zapier-cli detects the saved deploy key",
+              result.returncode == 1 and len(zp) == 1
+              and zp[0]["count"] == 1
+              and Path(zp[0]["path"]).name == ".zapierrc")
+        check("zapier-cli credential values are masked",
+              DUMMIES["zapier_deploy_key"] not in result.stdout)
+        rc.rename(home / ".zapierrc.broken")
+        broken = run_cli(home, "--only", "zapier-cli", "--json")
+        check("breaking the zapier-cli rc path drops the finding",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        (home / ".zapierrc").write_text(
+            "{\n"
+            '  "deployKey": ""\n'
+            "}\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "zapier-cli", "--json")
+        check("zapier-cli rc file without a deploy key does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_argo_workflows() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -16081,6 +16121,7 @@ def main() -> int:
     test_cloudsmith()
     test_ggshield()
     test_chunk_cli()
+    test_zapier_cli()
     test_argo_workflows()
     test_vcluster()
     test_posthog_cli()

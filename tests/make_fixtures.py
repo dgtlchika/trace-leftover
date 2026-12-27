@@ -91,6 +91,7 @@ DUMMIES: dict[str, str] = {
     "momento_api_key_v2": "MmDummyV2KeyZx9876AbCdEf",
     "vcluster_access_key": "VcDummyAccessKeyZx9876543210Ab",
     "argo_workflows_token": "Bearer <redacted>",
+    "zapier_deploy_key": "ZpDummyDeployKeyAb9876543210XyZq",
     "upbound_session_token": "UpDummySessionTokenZx9876543210AbCdEfGh",
     "codefresh_api_key": "CfDummyApiKeyZx9876543210Ab",
     "twitch_cli_secret": "TwDummyClientSecretZx98765",
@@ -2036,6 +2037,19 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "{\n"
         '  "anthropicAPIKey": "' + DUMMIES["anthropic_api_key"] + '",\n'
         '  "model": "claude-sonnet-4-6"\n'
+        "}\n",
+        encoding="utf-8",
+    )
+
+    # --- Zapier Platform CLI (zapier-cli):
+    # ~/.zapierrc
+    # The CLI's saved deploy-key file; the key is
+    # the `deployKey` value in plaintext JSON
+    # (caught by the dedicated zapier_deploy_key
+    # pattern).
+    (root / ".zapierrc").write_text(
+        "{\n"
+        '  "deployKey": "' + DUMMIES["zapier_deploy_key"] + '"\n'
         "}\n",
         encoding="utf-8",
     )
@@ -13474,6 +13488,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.json", "generic_assignment"),
     ("config.json", "vcluster_access_key"),
     ("tokens.json", "argo_workflows_token"),
+    (".zapierrc", "zapier_deploy_key"),
     ("config.json", "twilio_api_key"),
     ("okta.yaml", "generic_assignment"),
     ("salesforce.json", "generic_assignment"),
