@@ -9830,6 +9830,50 @@ def test_aptos() -> None:
               clean.returncode == 0 and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_near_cli() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        d = home / ".near-credentials" / "testnet"
+        d.mkdir(parents=True)
+        cfg = d / "fixture.testnet.json"
+        cfg.write_text(
+            '{"master_seed_phrase": "alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima", '
+            '"public_key": "ed25519:4BJRYfnu29GPWdksz7EMUbiqx5CKSZgov3AHQXemt18F", '
+            '"private_key": "' + DUMMIES["near_private_key_secret"] + '"}\n',
+            encoding="utf-8")
+        per_key = d / "fixture.testnet"
+        per_key.mkdir(parents=True)
+        (per_key / "ed25519_4BJRYfnu29GPWdksz7EMUbiqx5CKSZgov3AHQXemt18F.json").write_text(
+            '{"public_key": "ed25519:4BJRYfnu29GPWdksz7EMUbiqx5CKSZgov3AHQXemt18F", '
+            '"private_key": "' + DUMMIES["near_private_key_secret"] + '"}\n',
+            encoding="utf-8")
+        result = run_cli(home, "--only", "near-cli", "--json")
+        if result.returncode not in (0, 1):
+            check("--only near-cli accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        mk = [f for f in findings if f["pattern"] == "near_private_key_secret"]
+        check("near-cli detects the stored private keys in both layouts",
+              result.returncode == 1 and len(mk) == 2 and all(f["count"] == 1 for f in mk))
+        check("near private key values are masked",
+              DUMMIES["near_private_key_secret"] not in result.stdout)
+        cfg.rename(d / "fixture.testnet.json.broken")
+        (per_key / "ed25519_4BJRYfnu29GPWdksz7EMUbiqx5CKSZgov3AHQXemt18F.json").rename(
+            per_key / "ed25519_4BJRYfnu29GPWdksz7EMUbiqx5CKSZgov3AHQXemt18F.json.broken")
+        broken = run_cli(home, "--only", "near-cli", "--json")
+        check("breaking the near credentials paths drops the findings",
+              broken.returncode == 0 and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        d = home / ".near-credentials" / "testnet"
+        d.mkdir(parents=True)
+        (d / "fixture.testnet.json").write_text(
+            '{"public_key": "ed25519:4BJRYfnu29GPWdksz7EMUbiqx5CKSZgov3AHQXemt18F"}\n', encoding="utf-8")
+        clean = run_cli(home, "--only", "near-cli", "--json")
+        check("near credentials files without private keys do not fire",
+              clean.returncode == 0 and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_bitwarden_cli() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -16739,6 +16783,7 @@ def main() -> int:
     test_goat()
     test_sui()
     test_aptos()
+    test_near_cli()
     test_metaflow()
     test_opentofu()
     test_windmill()

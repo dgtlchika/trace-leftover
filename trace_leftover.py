@@ -4365,6 +4365,36 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # NEAR private keys: the NEAR CLI legacy
+        # keychain (official near/near-cli-rs source,
+        # verified 2026-12-28 via gh api:
+        # src/common/mod.rs KeyPairProperties
+        # serializes the secret keypair under the
+        # "private_key" JSON key in the form
+        # ed25519:<base58>, and
+        # save_access_key_to_legacy_keychain()
+        # writes that JSON in plaintext under
+        # ~/.near-credentials). A pre-implementation
+        # probe confirmed a realistic full-layout
+        # file with such a dummy matched NO existing
+        # pattern at all, so this pattern is
+        # anchored on the "private_key" label plus
+        # the ed25519:<70-90 base58 chars> shape
+        # (the 64-byte keypair encodes to 87-88
+        # chars); the scan_bytes path guard
+        # restricts it to .json files under
+        # .near-credentials/<network>/ or
+        # .near-credentials/<network>/<account>/
+        # only. The matching public_key values are
+        # only 43-44 base58 chars and are not
+        # labelled private_key, so they do not fire.
+        "near_private_key_secret",
+        re.compile(
+            rb'"private_key"\s*:\s*"(ed25519:[1-9A-HJ-NP-Za-km-z]{70,90})"'
+        ),
+        1,
+    ),
+    (
         # Aptos private keys: the Aptos CLI profile
         # config (official aptos-labs/aptos-core
         # source, verified 2026-12-27 via gh api:
@@ -8293,6 +8323,10 @@ def scan_bytes(
             continue
         if name == "aptos_private_key_secret" and path != ".aptos/config.yaml":
             continue
+        if name == "near_private_key_secret":
+            parts = Path(path).parts
+            if not (len(parts) in (3, 4) and parts[0] == ".near-credentials" and parts[-1].endswith(".json")):
+                continue
         if name == "vastai_api_key" and path not in (".config/vastai/vast_api_key", ".vast_api_key"):
             continue
         if name == "perforce_ticket" and path not in (".p4tickets", "p4tickets.txt"):
@@ -10577,6 +10611,55 @@ def iter_aptos_targets(home: Path):
     cfg = home / ".aptos" / "config.yaml"
     if cfg.is_file():
         yield cfg
+
+
+def iter_near_cli_targets(home: Path):
+    """Yield the NEAR CLI legacy keychain files.
+
+    The NEAR CLI can save every access key in
+    plaintext legacy-keychain files (official
+    near/near-cli-rs source, verified 2026-12-28
+    via gh api: src/config/mod.rs Config::default()
+    sets credentials_home_dir to
+    home_dir().join(".near-credentials");
+    src/common/mod.rs KeyPairProperties has
+    #[serde(rename = "private_key")]
+    secret_keypair_str in the form
+    ed25519:<base58 of the 64-byte keypair> and
+    also carries master_seed_phrase in plaintext,
+    GeneratedKeyPair::keychain_json() serializes
+    the whole KeyPairProperties with
+    serde_json::to_string for Ed25519, and
+    save_access_key_to_legacy_keychain() writes
+    that JSON with File::create + write to
+    <credentials_home_dir>/<network>/<account_id>.json
+    and to <credentials_home_dir>/<network>/
+    <account_id>/<key_id>.json). The files
+    therefore hold every saved private key (and,
+    for the Ed25519 layout, the master seed
+    phrase) in plaintext, so anyone who can read
+    them can sign for the accounts. A
+    pre-implementation probe confirmed a realistic
+    full-layout file matched no existing pattern,
+    so the dedicated near_private_key_secret
+    pattern (path-guarded to .json files under
+    .near-credentials/<network>/ and
+    .near-credentials/<network>/<account>/ only)
+    is added; no existing target reached the files
+    (grep for "near-credentials": 0 hits). Only
+    those legacy files are yielded; the OS
+    keychain storage, ~/.near-credentials/
+    accounts.json (account list, no keys), a
+    relocated credentials home dir, ledger signing
+    and the ML-DSA-65 private-key string form are
+    out of scope.
+    """
+    base = home / ".near-credentials"
+    if base.is_dir():
+        for candidate in sorted(base.rglob("*.json")):
+            rel = candidate.relative_to(base)
+            if len(rel.parts) in (2, 3) and candidate.is_file():
+                yield candidate
 
 
 def iter_bitwarden_cli_targets(home: Path):
@@ -28707,6 +28790,12 @@ def run(
             targets.extend(aptos_files)
         else:
             print("note: Aptos config file not found, skipped", file=sys.stderr)
+    if only in (None, "near-cli"):
+        near_cli_files = list(iter_near_cli_targets(home))
+        if near_cli_files:
+            targets.extend(near_cli_files)
+        else:
+            print("note: NEAR credentials files not found, skipped", file=sys.stderr)
     if only in (None, "bitwarden-cli"):
         bitwarden_cli_files = list(iter_bitwarden_cli_targets(home))
         if bitwarden_cli_files:
@@ -32737,7 +32826,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     only_argument = parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "cloudmonkey", "doctl", "tugboat", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "ionosctl", "stackit", "aliyun", "ossutil", "cloudsmith", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pnpm", "yarn", "hexpm", "leiningen", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "ivy-credentials", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "spin", "regctl", "talos", "ansible", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "aerc", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "yafc", "weex", "w3m", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr", "readarr", "mylar3", "whisparr", "lazylibrarian", "headphones", "sickchill", "couchpotato", "medusa", "plex", "navidrome", "nzbhydra", "autobrr", "notifiarr", "glances", "komga", "listenarr", "jellyseerr", "kavita", "overseerr", "gallerydl", "authinfo", "newsboat", "himalaya", "signal", "borgmatic", "bitcoin", "akamai", "replicate", "teleport", "xurl", "coder", "terminus", "anyscale", "depot", "truss", "mmctl", "madonctl", "bugwarrior", "zulip", "onepassword-cli", "solana", "vastai", "perforce", "apptainer", "chainctl", "akeyless", "ggshield", "clerk-cli", "infisical", "codefresh", "chunk-cli", "upbound", "dstack", "dagster-cloud", "momento", "posthog-cli", "vcluster", "argo-workflows", "zapier-cli", "kcadm", "turborepo", "paperspace", "windmill", "opentofu", "metaflow", "airflow", "convox", "auth0", "src-cli", "bitwarden-cli", "goat", "sui", "aptos"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "cloudmonkey", "doctl", "tugboat", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "ionosctl", "stackit", "aliyun", "ossutil", "cloudsmith", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pnpm", "yarn", "hexpm", "leiningen", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "ivy-credentials", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "spin", "regctl", "talos", "ansible", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "aerc", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "yafc", "weex", "w3m", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr", "readarr", "mylar3", "whisparr", "lazylibrarian", "headphones", "sickchill", "couchpotato", "medusa", "plex", "navidrome", "nzbhydra", "autobrr", "notifiarr", "glances", "komga", "listenarr", "jellyseerr", "kavita", "overseerr", "gallerydl", "authinfo", "newsboat", "himalaya", "signal", "borgmatic", "bitcoin", "akamai", "replicate", "teleport", "xurl", "coder", "terminus", "anyscale", "depot", "truss", "mmctl", "madonctl", "bugwarrior", "zulip", "onepassword-cli", "solana", "vastai", "perforce", "apptainer", "chainctl", "akeyless", "ggshield", "clerk-cli", "infisical", "codefresh", "chunk-cli", "upbound", "dstack", "dagster-cloud", "momento", "posthog-cli", "vcluster", "argo-workflows", "zapier-cli", "kcadm", "turborepo", "paperspace", "windmill", "opentofu", "metaflow", "airflow", "convox", "auth0", "src-cli", "bitwarden-cli", "goat", "sui", "aptos", "near-cli"],
         default=None,
         help="Scan only one agent's records.",
     )
