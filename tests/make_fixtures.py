@@ -2100,6 +2100,24 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Bluesky goat CLI (goat):
+    # ~/.local/state/goat/auth-session.json with a password
+    # dummy plus access / refresh JWT dummies. The
+    # ("auth-session.json", "jwt"),
+    # ("auth-session.json", "generic_assignment"),
+    # ("auth-session.json", "pachyderm_session_token") and
+    # ("auth-session.json", "gallerydl_password") EXPECTED
+    # pairs are added with this target.
+    (root / ".local" / "state" / "goat").mkdir(parents=True, exist_ok=True)
+    (root / ".local" / "state" / "goat" / "auth-session.json").write_text(
+        '{\n  "did": "did:plc:abc123",\n'
+        '  "password": "goat-app-password-dummy-0123456789",\n'
+        '  "access_token": "' + DUMMIES["jwt_token"] + '",\n'
+        '  "session_token": "' + DUMMIES["jwt_token"] + '",\n'
+        '  "pds": "https://bsky.social"\n}\n',
+        encoding="utf-8",
+    )
+
     # --- Sourcegraph src CLI (src-cli):
     # ~/src-config.json with an accessToken (an sgp_ dummy).
     # The ("src-config.json", "sourcegraph_access_token"),
@@ -14357,6 +14375,10 @@ EXPECTED: set[tuple[str, str]] = {
     ("data.json", "jwt"),
     ("data.json", "generic_assignment"),
     ("data.json", "convex_access_token"),
+    ("auth-session.json", "jwt"),
+    ("auth-session.json", "generic_assignment"),
+    ("auth-session.json", "pachyderm_session_token"),
+    ("auth-session.json", "gallerydl_password"),
     ("src-config.json", "generic_assignment"),
     ("src-config.json", "convex_access_token"),
     ("rollout-fixture.jsonl", "openrouter_api_key"),

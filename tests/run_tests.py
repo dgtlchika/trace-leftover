@@ -9720,6 +9720,44 @@ def test_auth0() -> None:
               clean.returncode == 0 and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_goat() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        d = home / ".local" / "state" / "goat"
+        d.mkdir(parents=True)
+        cfg = d / "auth-session.json"
+        cfg.write_text(
+            '{\n  "did": "did:plc:abc123",\n'
+            '  "password": "goat-app-password-dummy-0123456789",\n'
+            '  "access_token": "' + DUMMIES["jwt_token"] + '",\n'
+            '  "session_token": "' + DUMMIES["jwt_token"] + '",\n'
+            '  "pds": "https://bsky.social"\n}\n',
+            encoding="utf-8")
+        result = run_cli(home, "--only", "goat", "--json")
+        if result.returncode not in (0, 1):
+            check("--only goat accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        mk = [f for f in findings if f["pattern"] == "jwt"]
+        check("goat detects the saved access and refresh tokens",
+              result.returncode == 1 and len(mk) == 1 and mk[0]["count"] == 2)
+        check("goat credential values are masked",
+              DUMMIES["jwt_token"] not in result.stdout)
+        cfg.rename(d / "auth-session.json.broken")
+        broken = run_cli(home, "--only", "goat", "--json")
+        check("breaking the goat file path drops the findings",
+              broken.returncode == 0 and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        d = home / ".local" / "state" / "goat"
+        d.mkdir(parents=True)
+        (d / "auth-session.json").write_text(
+            '{\n  "did": "did:plc:abc123",\n  "pds": "https://bsky.social"\n}\n', encoding="utf-8")
+        clean = run_cli(home, "--only", "goat", "--json")
+        check("goat files without a token do not fire",
+              clean.returncode == 0 and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_bitwarden_cli() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -16626,6 +16664,7 @@ def main() -> int:
     test_auth0()
     test_src_cli()
     test_bitwarden_cli()
+    test_goat()
     test_metaflow()
     test_opentofu()
     test_windmill()
