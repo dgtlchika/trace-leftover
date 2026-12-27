@@ -890,6 +890,7 @@ DUMMIES: dict[str, str] = {
     "onepassword_secret_key": "A3-" + "A1B2C3" + "-" + "D4E5F6G7H8I" + "-" + "J9K0L" + "-" + "M1N2O" + "-" + "P3Q4R",
     "solana_keypair_secret": "[" + ",".join(str((i * 37 + 11) % 256) for i in range(64)) + "]",
     "sui_keystore_secret": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8g",
+    "aptos_private_key_secret": "ed25519-priv-0x000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
     "vastai_api_key": "0123456789abcdef" * 4,
     "perforce_ticket": "0123456789abcdef" * 2,
     "adafruit_api_key": "a1b2c3d4" * 4,
@@ -2130,6 +2131,25 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (root / ".sui" / "sui_config" / "sui.keystore").write_text(
         '[\n  "' + DUMMIES["sui_keystore_secret"] + '",\n'
         '  "AGVmZ2hpamtsbW5vcHFyc3R1dnd4eXp7fH1+f4CBgoOE"\n]\n',
+        encoding="utf-8",
+    )
+
+    # --- Aptos CLI (aptos):
+    # ~/.aptos/config.yaml with two profile private_key
+    # dummies in AIP-80 form (ed25519-priv-0x plus 32
+    # dummy bytes as hex; the second entry uses dummy
+    # bytes 101-132). The public_key line uses -pub-
+    # and must not fire. The ("config.yaml",
+    # "aptos_private_key_secret") EXPECTED pair is
+    # added with this target.
+    (root / ".aptos").mkdir(parents=True, exist_ok=True)
+    (root / ".aptos" / "config.yaml").write_text(
+        '---\nprofiles:\n  default:\n    network: Testnet\n'
+        '    private_key: ' + DUMMIES["aptos_private_key_secret"] + '\n'
+        '    public_key: ed25519-pub-0x202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f\n'
+        '    account: 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\n'
+        '  second:\n    network: Mainnet\n'
+        '    private_key: ed25519-priv-0x' + "".join(f"{i:02x}" for i in range(101, 133)) + '\n',
         encoding="utf-8",
     )
 
@@ -14395,6 +14415,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("auth-session.json", "pachyderm_session_token"),
     ("auth-session.json", "gallerydl_password"),
     ("sui.keystore", "sui_keystore_secret"),
+    ("config.yaml", "aptos_private_key_secret"),
     ("src-config.json", "generic_assignment"),
     ("src-config.json", "convex_access_token"),
     ("rollout-fixture.jsonl", "openrouter_api_key"),

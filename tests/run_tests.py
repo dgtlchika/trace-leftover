@@ -9792,6 +9792,44 @@ def test_sui() -> None:
               clean.returncode == 0 and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_aptos() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        d = home / ".aptos"
+        d.mkdir(parents=True)
+        cfg = d / "config.yaml"
+        cfg.write_text(
+            '---\nprofiles:\n  default:\n    network: Testnet\n'
+            '    private_key: ' + DUMMIES["aptos_private_key_secret"] + '\n'
+            '    public_key: ed25519-pub-0x202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f\n'
+            '  second:\n    network: Mainnet\n'
+            '    private_key: ed25519-priv-0x' + "".join(f"{i:02x}" for i in range(101, 133)) + '\n',
+            encoding="utf-8")
+        result = run_cli(home, "--only", "aptos", "--json")
+        if result.returncode not in (0, 1):
+            check("--only aptos accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        mk = [f for f in findings if f["pattern"] == "aptos_private_key_secret"]
+        check("aptos detects the stored profile private keys",
+              result.returncode == 1 and len(mk) == 1 and mk[0]["count"] == 2)
+        check("aptos private key values are masked",
+              DUMMIES["aptos_private_key_secret"] not in result.stdout)
+        cfg.rename(d / "config.yaml.broken")
+        broken = run_cli(home, "--only", "aptos", "--json")
+        check("breaking the aptos config path drops the findings",
+              broken.returncode == 0 and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        d = home / ".aptos"
+        d.mkdir(parents=True)
+        (d / "config.yaml").write_text(
+            "---\nprofiles:\n  default:\n    network: Testnet\n", encoding="utf-8")
+        clean = run_cli(home, "--only", "aptos", "--json")
+        check("aptos config files without private keys do not fire",
+              clean.returncode == 0 and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_bitwarden_cli() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -16700,6 +16738,7 @@ def main() -> int:
     test_bitwarden_cli()
     test_goat()
     test_sui()
+    test_aptos()
     test_metaflow()
     test_opentofu()
     test_windmill()
