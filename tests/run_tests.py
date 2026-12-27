@@ -9565,6 +9565,63 @@ def test_chunk_cli() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_turborepo() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".config" / "turborepo"
+        cfgdir.mkdir(parents=True)
+        auth = cfgdir / "auth.json"
+        auth.write_text(
+            "{\n"
+            '  "token": "'
+            + DUMMIES["generic_assignment"] + '",\n'
+            '  "refreshToken": "'
+            + DUMMIES["generic_assignment"] + '",\n'
+            '  "expiresAt": 1799999999\n'
+            "}\n",
+            encoding="utf-8")
+        cfg = cfgdir / "config.json"
+        cfg.write_text(
+            "{\n"
+            '  "token": "'
+            + DUMMIES["generic_assignment"] + '"\n'
+            "}\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "turborepo", "--json")
+        if result.returncode not in (0, 1):
+            check("--only turborepo accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"]
+        by_name = {Path(f["path"]).name: f for f in ga}
+        check("turborepo detects the saved auth and config tokens",
+              result.returncode == 1 and len(ga) == 2
+              and by_name.get("auth.json", {}).get("count") == 2
+              and by_name.get("config.json", {}).get("count") == 1)
+        check("turborepo credential values are masked",
+              DUMMIES["generic_assignment"] not in result.stdout)
+        auth.rename(cfgdir / "auth.json.broken")
+        cfg.rename(cfgdir / "config.json.broken")
+        broken = run_cli(home, "--only", "turborepo", "--json")
+        check("breaking the turborepo file paths drops the findings",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".config" / "turborepo"
+        cfgdir.mkdir(parents=True)
+        (cfgdir / "auth.json").write_text(
+            "{\n"
+            '  "token": "",\n'
+            '  "refreshToken": ""\n'
+            "}\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "turborepo", "--json")
+        check("turborepo auth file without tokens does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_kcadm() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -16167,6 +16224,7 @@ def main() -> int:
     test_cloudsmith()
     test_ggshield()
     test_chunk_cli()
+    test_turborepo()
     test_kcadm()
     test_zapier_cli()
     test_argo_workflows()

@@ -2042,6 +2042,35 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Turborepo (turborepo):
+    # ~/.config/turborepo/auth.json and
+    # ~/.config/turborepo/config.json
+    # The CLI's global token stores; auth.json
+    # holds the OAuth session token / refreshToken
+    # and config.json holds the legacy `token`
+    # value, both in plaintext JSON (caught by the
+    # existing generic_assignment pattern). The
+    # ("auth.json", "generic_assignment") and
+    # ("config.json", "generic_assignment")
+    # EXPECTED pairs already exist from other
+    # targets, so no new pair is added with this
+    # target (daytona precedent).
+    (root / ".config" / "turborepo").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "turborepo" / "auth.json").write_text(
+        "{\n"
+        '  "token": "' + DUMMIES["generic_assignment"] + '",\n'
+        '  "refreshToken": "' + DUMMIES["generic_assignment"] + '",\n'
+        '  "expiresAt": 1799999999\n'
+        "}\n",
+        encoding="utf-8",
+    )
+    (root / ".config" / "turborepo" / "config.json").write_text(
+        "{\n"
+        '  "token": "' + DUMMIES["generic_assignment"] + '"\n'
+        "}\n",
+        encoding="utf-8",
+    )
+
     # --- Keycloak Admin CLI (kcadm):
     # ~/.keycloak/kcadm.config
     # The CLI's saved session config file; the
