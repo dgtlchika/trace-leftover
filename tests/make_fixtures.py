@@ -2038,6 +2038,24 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- PostHog CLI (posthog-cli):
+    # ~/.posthog/credentials.json
+    # The CLI's JSON credentials file; the stored
+    # personal API token (phx_ prefix) is caught by
+    # the existing posthog_api_key pattern and by
+    # generic_assignment on the api_key assignment.
+    (root / ".posthog").mkdir(parents=True, exist_ok=True)
+    (root / ".posthog" / "credentials.json").write_text(
+        "{\n"
+        '  "https://us.posthog.com": {\n'
+        '    "api_key": "' + DUMMIES["posthog_api_key"] + '",\n'
+        '    "project_id": "12345",\n'
+        '    "host": "https://us.posthog.com"\n'
+        "  }\n"
+        "}\n",
+        encoding="utf-8",
+    )
+
     # --- Momento CLI (momento):
     # ~/.momento/credentials
     # The CLI's INI credentials file; the `token` line
@@ -13106,6 +13124,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("auth.json", "openai_api_key"),
     ("credentials.json", "pulumi_access_token"),
     ("credentials.json", "neon_api_key"),
+    ("credentials.json", "posthog_api_key"),
     ("cli.toml", "generic_assignment"),
     ("linode-cli", "generic_assignment"),
     (".vultr-cli.yaml", "generic_assignment"),
