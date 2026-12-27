@@ -9613,6 +9613,37 @@ def test_metaflow() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_airflow() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        d = home / "airflow"
+        d.mkdir(parents=True)
+        cfg = d / "airflow.cfg"
+        cfg.write_text("[core]\nfernet_key = " + DUMMIES["airflow_fernet_key"] + "\n", encoding="utf-8")
+        result = run_cli(home, "--only", "airflow", "--json")
+        if result.returncode not in (0, 1):
+            check("--only airflow accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        mk = [f for f in findings if f["pattern"] == "airflow_fernet_key"]
+        check("airflow detects the saved fernet key",
+              result.returncode == 1 and len(mk) == 1 and mk[0]["count"] == 1)
+        check("airflow credential values are masked",
+              DUMMIES["airflow_fernet_key"] not in result.stdout)
+        cfg.rename(d / "airflow.cfg.broken")
+        broken = run_cli(home, "--only", "airflow", "--json")
+        check("breaking the airflow file path drops the findings",
+              broken.returncode == 0 and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        d = home / "airflow"
+        d.mkdir(parents=True)
+        (d / "airflow.cfg").write_text("[core]\nfernet_key = \n", encoding="utf-8")
+        clean = run_cli(home, "--only", "airflow", "--json")
+        check("airflow files without a fernet key do not fire",
+              clean.returncode == 0 and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_opentofu() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -16444,6 +16475,7 @@ def main() -> int:
     test_cloudsmith()
     test_ggshield()
     test_chunk_cli()
+    test_airflow()
     test_metaflow()
     test_opentofu()
     test_windmill()

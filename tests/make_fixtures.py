@@ -46,6 +46,7 @@ DUMMIES: dict[str, str] = {
     "nix_token": "Nx" * 20,
     "paperspace_api_key": "Ps" * 20,
     "metaflow_service_auth_key": "Mf" * 20,
+    "airflow_fernet_key": "Af" * 21 + "A=",
     "pip_index_password": "Pi" * 12,
     "pip_extra_index_password": "Px" * 12,
     "cdsapi_key": "123456:" + "Cd" * 20,
@@ -2058,6 +2059,15 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         '{\n  "METAFLOW_SERVICE_AUTH_KEY": "'
         + DUMMIES["metaflow_service_auth_key"] + '",\n'
         '  "METAFLOW_DEFAULT_METADATA": "service"\n}\n',
+        encoding="utf-8",
+    )
+
+    # --- Apache Airflow (airflow):
+    # ~/airflow/airflow.cfg with [core] fernet_key.
+    (root / "airflow").mkdir(parents=True, exist_ok=True)
+    (root / "airflow" / "airflow.cfg").write_text(
+        "[core]\nfernet_key = "
+        + DUMMIES["airflow_fernet_key"] + "\n",
         encoding="utf-8",
     )
 
@@ -13577,6 +13587,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("instances.ndjson", "generic_assignment"),
     (".tofurc", "hashicorp_tf_api_token"),
     ("config.json", "metaflow_service_auth_key"),
+    ("airflow.cfg", "airflow_fernet_key"),
     ("authentication.conf", "bazaar_password"),
     ("authentication.conf", "generic_assignment"),
     ("authentication.conf", "gftp_password"),
