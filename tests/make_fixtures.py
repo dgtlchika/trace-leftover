@@ -45,6 +45,7 @@ DUMMIES: dict[str, str] = {
     "conda_password": "Cp" * 12,
     "nix_token": "Nx" * 20,
     "paperspace_api_key": "Ps" * 20,
+    "metaflow_service_auth_key": "Mf" * 20,
     "pip_index_password": "Pi" * 12,
     "pip_extra_index_password": "Px" * 12,
     "cdsapi_key": "123456:" + "Cd" * 20,
@@ -2040,6 +2041,23 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         '  "anthropicAPIKey": "' + DUMMIES["anthropic_api_key"] + '",\n'
         '  "model": "claude-sonnet-4-6"\n'
         "}\n",
+        encoding="utf-8",
+    )
+
+    # --- Metaflow (metaflow):
+    # ~/.metaflowconfig/config.json
+    # The config file written by `metaflow configure`;
+    # its METAFLOW_SERVICE_AUTH_KEY value is the
+    # service API key in plaintext JSON (caught by
+    # the dedicated metaflow_service_auth_key
+    # pattern). The ("config.json",
+    # "metaflow_service_auth_key") EXPECTED pair is
+    # added with this target.
+    (root / ".metaflowconfig").mkdir(parents=True, exist_ok=True)
+    (root / ".metaflowconfig" / "config.json").write_text(
+        '{\n  "METAFLOW_SERVICE_AUTH_KEY": "'
+        + DUMMIES["metaflow_service_auth_key"] + '",\n'
+        '  "METAFLOW_DEFAULT_METADATA": "service"\n}\n',
         encoding="utf-8",
     )
 
@@ -13558,6 +13576,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("remotes.ndjson", "generic_assignment"),
     ("instances.ndjson", "generic_assignment"),
     (".tofurc", "hashicorp_tf_api_token"),
+    ("config.json", "metaflow_service_auth_key"),
     ("authentication.conf", "bazaar_password"),
     ("authentication.conf", "generic_assignment"),
     ("authentication.conf", "gftp_password"),

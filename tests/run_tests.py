@@ -9565,6 +9565,54 @@ def test_chunk_cli() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_metaflow() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".metaflowconfig"
+        cfgdir.mkdir(parents=True)
+        cfg = cfgdir / "config.json"
+        cfg.write_text(
+            '{\n  "METAFLOW_SERVICE_AUTH_KEY": "'
+            + DUMMIES["metaflow_service_auth_key"] + '",\n'
+            '  "METAFLOW_DEFAULT_METADATA": "service"\n}\n',
+            encoding="utf-8")
+        prof = cfgdir / "config_work.json"
+        prof.write_text(
+            '{\n  "METAFLOW_SERVICE_AUTH_KEY": "'
+            + DUMMIES["metaflow_service_auth_key"] + '"\n}\n',
+            encoding="utf-8")
+        result = run_cli(home, "--only", "metaflow", "--json")
+        if result.returncode not in (0, 1):
+            check("--only metaflow accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        mk = [f for f in findings if f["pattern"] == "metaflow_service_auth_key"]
+        by_name = {Path(f["path"]).name: f for f in mk}
+        check("metaflow detects the saved config and profile auth keys",
+              result.returncode == 1 and len(mk) == 2
+              and by_name.get("config.json", {}).get("count") == 1
+              and by_name.get("config_work.json", {}).get("count") == 1)
+        check("metaflow credential values are masked",
+              DUMMIES["metaflow_service_auth_key"] not in result.stdout)
+        cfg.rename(cfgdir / "config.json.broken")
+        prof.rename(cfgdir / "config_work.json.broken")
+        broken = run_cli(home, "--only", "metaflow", "--json")
+        check("breaking the metaflow file paths drops the findings",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".metaflowconfig"
+        cfgdir.mkdir(parents=True)
+        (cfgdir / "config.json").write_text(
+            '{\n  "METAFLOW_SERVICE_AUTH_KEY": ""\n}\n',
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "metaflow", "--json")
+        check("metaflow files without auth keys do not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_opentofu() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -16396,6 +16444,7 @@ def main() -> int:
     test_cloudsmith()
     test_ggshield()
     test_chunk_cli()
+    test_metaflow()
     test_opentofu()
     test_windmill()
     test_paperspace()
