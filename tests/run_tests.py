@@ -9874,6 +9874,41 @@ def test_near_cli() -> None:
               clean.returncode == 0 and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_flow_cli() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfg = home / "flow.json"
+        cfg.write_text(
+            '{"accounts": {"emulator-account": {"address": "f8d6e0586b0a20c7", '
+            '"key": "' + DUMMIES["flow_private_key_secret"] + '"}, '
+            '"service-account": {"address": "f8d6e0586b0a20c8", '
+            '"key": {"type": "hex", "index": 0, "sigAlgo": "ECDSA_P256", "hashAlgo": "SHA3_256", '
+            '"privateKey": "' + DUMMIES["flow_private_key_secret"] + '"}}}}\n',
+            encoding="utf-8")
+        result = run_cli(home, "--only", "flow-cli", "--json")
+        if result.returncode not in (0, 1):
+            check("--only flow-cli accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        mk = [f for f in findings if f["pattern"] == "flow_private_key_secret"]
+        check("flow-cli detects the stored private keys in both layouts",
+              result.returncode == 1 and len(mk) == 1 and mk[0]["count"] == 2)
+        check("flow private key values are masked",
+              DUMMIES["flow_private_key_secret"] not in result.stdout)
+        cfg.rename(home / "flow.json.broken")
+        broken = run_cli(home, "--only", "flow-cli", "--json")
+        check("breaking the flow config path drops the findings",
+              broken.returncode == 0 and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        (home / "flow.json").write_text(
+            '{"accounts": {"a": {"address": "f8d6e0586b0a20c7", "key": "$FLOW_ACCOUNT_KEY"}}}\n',
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "flow-cli", "--json")
+        check("flow config files without plaintext private keys do not fire",
+              clean.returncode == 0 and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_bitwarden_cli() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -16784,6 +16819,7 @@ def main() -> int:
     test_sui()
     test_aptos()
     test_near_cli()
+    test_flow_cli()
     test_metaflow()
     test_opentofu()
     test_windmill()

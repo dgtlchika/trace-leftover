@@ -4395,6 +4395,35 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Flow private keys: the Flow CLI global
+        # config (official onflow/flow-cli and
+        # onflow/flowkit source, verified 2026-12-28
+        # via gh api: flow-cli internal/config/
+        # init.go uses config.GlobalPath() for the
+        # global config; flowkit config/config.go
+        # GlobalPath() returns <home>/flow.json;
+        # flowkit config/json/account.go treats the
+        # simple account "key" string and the
+        # advanced key.privateKey as hex private
+        # keys via crypto.DecodePrivateKeyHex).
+        # A pre-implementation probe confirmed
+        # realistic simple and advanced layouts with
+        # a dummy matched NO existing pattern at
+        # all, so this pattern is anchored on the
+        # "key" / "privateKey" labels plus the exact
+        # 64-hex-char shape (optional 0x prefix);
+        # the scan_bytes path guard restricts it to
+        # the home-root flow.json only. Address
+        # values are only 16 hex chars and env-var
+        # references are not hex, so they do not
+        # fire.
+        "flow_private_key_secret",
+        re.compile(
+            rb'"(?:key|privateKey)"\s*:\s*"(?:0x)?([0-9a-fA-F]{64})"'
+        ),
+        1,
+    ),
+    (
         # Aptos private keys: the Aptos CLI profile
         # config (official aptos-labs/aptos-core
         # source, verified 2026-12-27 via gh api:
@@ -8323,6 +8352,8 @@ def scan_bytes(
             continue
         if name == "aptos_private_key_secret" and path != ".aptos/config.yaml":
             continue
+        if name == "flow_private_key_secret" and path != "flow.json":
+            continue
         if name == "near_private_key_secret":
             parts = Path(path).parts
             if not (len(parts) in (3, 4) and parts[0] == ".near-credentials" and parts[-1].endswith(".json")):
@@ -10660,6 +10691,43 @@ def iter_near_cli_targets(home: Path):
             rel = candidate.relative_to(base)
             if len(rel.parts) in (2, 3) and candidate.is_file():
                 yield candidate
+
+
+def iter_flow_cli_targets(home: Path):
+    """Yield the Flow CLI global config file.
+
+    The Flow CLI keeps a global configuration at
+    ~/flow.json (official onflow/flow-cli and
+    onflow/flowkit source, verified 2026-12-28 via
+    gh api: flow-cli internal/config/init.go
+    InitializeConfiguration uses config.GlobalPath()
+    when the global flag is set; flowkit
+    config/config.go GlobalPath() returns
+    fmt.Sprintf("%s/%s", home_dir, DefaultPath)
+    with DefaultPath = "flow.json", i.e.
+    <home>/flow.json; flowkit config/json/
+    account.go transformSimpleToConfig decodes the
+    simple account "key" string with
+    crypto.DecodePrivateKeyHex and
+    transformAdvancedToConfig does the same for
+    the advanced key.privateKey of KeyTypeHex).
+    The file therefore holds account private keys
+    in plaintext hex, so anyone who can read it
+    can sign for the accounts. A pre-implementation
+    probe confirmed realistic simple and advanced
+    layouts matched no existing pattern, so the
+    dedicated flow_private_key_secret pattern
+    (path-guarded to the home-root flow.json only)
+    is added; no existing target reached the file.
+    Only the global ~/flow.json is yielded; project
+    flow.json files in working directories, env-var
+    key references ($VAR form), file / Google KMS /
+    AWS KMS key types and the bip44 mnemonic form
+    are out of scope.
+    """
+    candidate = home / "flow.json"
+    if candidate.is_file():
+        yield candidate
 
 
 def iter_bitwarden_cli_targets(home: Path):
@@ -28796,6 +28864,12 @@ def run(
             targets.extend(near_cli_files)
         else:
             print("note: NEAR credentials files not found, skipped", file=sys.stderr)
+    if only in (None, "flow-cli"):
+        flow_cli_files = list(iter_flow_cli_targets(home))
+        if flow_cli_files:
+            targets.extend(flow_cli_files)
+        else:
+            print("note: Flow global config file not found, skipped", file=sys.stderr)
     if only in (None, "bitwarden-cli"):
         bitwarden_cli_files = list(iter_bitwarden_cli_targets(home))
         if bitwarden_cli_files:
@@ -32826,7 +32900,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     only_argument = parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "cloudmonkey", "doctl", "tugboat", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "ionosctl", "stackit", "aliyun", "ossutil", "cloudsmith", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pnpm", "yarn", "hexpm", "leiningen", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "ivy-credentials", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "spin", "regctl", "talos", "ansible", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "aerc", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "yafc", "weex", "w3m", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr", "readarr", "mylar3", "whisparr", "lazylibrarian", "headphones", "sickchill", "couchpotato", "medusa", "plex", "navidrome", "nzbhydra", "autobrr", "notifiarr", "glances", "komga", "listenarr", "jellyseerr", "kavita", "overseerr", "gallerydl", "authinfo", "newsboat", "himalaya", "signal", "borgmatic", "bitcoin", "akamai", "replicate", "teleport", "xurl", "coder", "terminus", "anyscale", "depot", "truss", "mmctl", "madonctl", "bugwarrior", "zulip", "onepassword-cli", "solana", "vastai", "perforce", "apptainer", "chainctl", "akeyless", "ggshield", "clerk-cli", "infisical", "codefresh", "chunk-cli", "upbound", "dstack", "dagster-cloud", "momento", "posthog-cli", "vcluster", "argo-workflows", "zapier-cli", "kcadm", "turborepo", "paperspace", "windmill", "opentofu", "metaflow", "airflow", "convox", "auth0", "src-cli", "bitwarden-cli", "goat", "sui", "aptos", "near-cli"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "cloudmonkey", "doctl", "tugboat", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "ionosctl", "stackit", "aliyun", "ossutil", "cloudsmith", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pnpm", "yarn", "hexpm", "leiningen", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "ivy-credentials", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "spin", "regctl", "talos", "ansible", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "aerc", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "yafc", "weex", "w3m", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr", "readarr", "mylar3", "whisparr", "lazylibrarian", "headphones", "sickchill", "couchpotato", "medusa", "plex", "navidrome", "nzbhydra", "autobrr", "notifiarr", "glances", "komga", "listenarr", "jellyseerr", "kavita", "overseerr", "gallerydl", "authinfo", "newsboat", "himalaya", "signal", "borgmatic", "bitcoin", "akamai", "replicate", "teleport", "xurl", "coder", "terminus", "anyscale", "depot", "truss", "mmctl", "madonctl", "bugwarrior", "zulip", "onepassword-cli", "solana", "vastai", "perforce", "apptainer", "chainctl", "akeyless", "ggshield", "clerk-cli", "infisical", "codefresh", "chunk-cli", "upbound", "dstack", "dagster-cloud", "momento", "posthog-cli", "vcluster", "argo-workflows", "zapier-cli", "kcadm", "turborepo", "paperspace", "windmill", "opentofu", "metaflow", "airflow", "convox", "auth0", "src-cli", "bitwarden-cli", "goat", "sui", "aptos", "near-cli", "flow-cli"],
         default=None,
         help="Scan only one agent's records.",
     )

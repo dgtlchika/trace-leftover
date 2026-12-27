@@ -892,6 +892,7 @@ DUMMIES: dict[str, str] = {
     "sui_keystore_secret": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8g",
     "aptos_private_key_secret": "ed25519-priv-0x000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
     "near_private_key_secret": "ed25519:6HUfr3ERcozBNZkw8KWht5GTeq2DQbnyAMYjv7JVgs4FSdp1CPamx9LXiu6HUfr3ERcozBNZkw8KWht5GTeq2DQb",
+    "flow_private_key_secret": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
     "vastai_api_key": "0123456789abcdef" * 4,
     "perforce_ticket": "0123456789abcdef" * 2,
     "adafruit_api_key": "a1b2c3d4" * 4,
@@ -2168,6 +2169,19 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         '{"master_seed_phrase": "alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima", '
         '"public_key": "ed25519:4BJRYfnu29GPWdksz7EMUbiqx5CKSZgov3AHQXemt18F", '
         '"private_key": "' + DUMMIES["near_private_key_secret"] + '"}\n',
+        encoding="utf-8",
+    )
+
+    # --- Flow CLI (flow-cli):
+    # ~/flow.json in the simple account layout
+    # ("key" holds the hex private key dummy; the
+    # address is only 16 hex chars and must not
+    # fire). The ("flow.json",
+    # "flow_private_key_secret") EXPECTED pair is
+    # added with this target.
+    (root / "flow.json").write_text(
+        '{"accounts": {"emulator-account": {"address": "f8d6e0586b0a20c7", '
+        '"key": "' + DUMMIES["flow_private_key_secret"] + '"}}}\n',
         encoding="utf-8",
     )
 
@@ -14435,6 +14449,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("sui.keystore", "sui_keystore_secret"),
     ("config.yaml", "aptos_private_key_secret"),
     ("fixture.testnet.json", "near_private_key_secret"),
+    ("flow.json", "flow_private_key_secret"),
     ("src-config.json", "generic_assignment"),
     ("src-config.json", "convex_access_token"),
     ("rollout-fixture.jsonl", "openrouter_api_key"),
