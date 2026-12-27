@@ -221,6 +221,17 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Convox CLI auth files are JSON objects mapping each
+        # Console host to its CLI token, stored in plaintext at
+        # ~/.config/convox/auth (v3) or ~/.convox/auth (v2).
+        # The JSON keys are hostnames, so no existing pattern
+        # covers the values (probe-confirmed); a dedicated
+        # pattern gated to those two exact paths is added.
+        "convox_auth_token",
+        re.compile(rb'"[^"\r\n]+"\s*:\s*"([^"\r\n]{16,})"'),
+        1,
+    ),
+    (
         # Linear API keys are "lin_api_" plus a long alphanumeric
         # body. Issue-tracking work runs inside agent sessions (often
         # via MCP), so a key pasted into a transcript only surfaced
@@ -8189,6 +8200,9 @@ def scan_bytes(
             parts = Path(path).parts
             if len(parts) != 2 or parts[0] != "airflow" or parts[1] != "airflow.cfg":
                 continue
+        if name == "convox_auth_token":
+            if path not in (".config/convox/auth", ".convox/auth"):
+                continue
         if name == "metaflow_service_auth_key":
             parts = Path(path).parts
             if len(parts) != 2 or parts[0] != ".metaflowconfig" or not (parts[1].startswith("config") and parts[1].endswith(".json")):
@@ -10340,6 +10354,36 @@ def iter_airflow_targets(home: Path):
     cfg = home / "airflow" / "airflow.cfg"
     if cfg.is_file():
         yield cfg
+
+
+def iter_convox_targets(home: Path):
+    """Yield the Convox CLI auth files ~/.config/convox/auth and
+    ~/.convox/auth.
+
+    The Convox CLI keeps its logins in its settings directory
+    and the file `auth` holds the CLI token for each Console
+    host in plaintext (official convox/convox source, verified
+    2026-12-27 via gh api: docs/reference/cli/login.md "Where
+    the Login Is Saved" -- settings directory ~/.config/convox
+    on Linux, file `auth` holds "The CLI token for each Console
+    host"; pkg/cli/login.go SettingWriteKey("auth", hostname,
+    password)). The official convox/convox-python SDK
+    (src/convox/auth.py) confirms the v3 CLI stores credentials
+    at ~/.config/convox/auth, the v2 CLI used ~/.convox/auth,
+    as a JSON object mapping host URLs to API keys. A
+    pre-implementation probe confirmed realistic dummy tokens
+    in that JSON matched no existing pattern (the keys are
+    hostnames, not credential-shaped names), so the dedicated
+    path-gated convox_auth_token pattern is added with this
+    target; no existing target reached either file (grep for
+    "convox": 0 hits). Only the two auth files are yielded;
+    the macOS/Windows settings directories, the session and
+    console files, and the CONVOX_* environment variables are
+    out of scope.
+    """
+    for cfg in (home / ".config" / "convox" / "auth", home / ".convox" / "auth"):
+        if cfg.is_file():
+            yield cfg
 
 
 def iter_opentofu_targets(home: Path):
@@ -28372,6 +28416,12 @@ def run(
             targets.extend(airflow_files)
         else:
             print("note: Airflow config file not found, skipped", file=sys.stderr)
+    if only in (None, "convox"):
+        convox_files = list(iter_convox_targets(home))
+        if convox_files:
+            targets.extend(convox_files)
+        else:
+            print("note: Convox auth files not found, skipped", file=sys.stderr)
     if only in (None, "opentofu"):
         opentofu_files = list(iter_opentofu_targets(home))
         if opentofu_files:
@@ -32390,7 +32440,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     only_argument = parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "cloudmonkey", "doctl", "tugboat", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "ionosctl", "stackit", "aliyun", "ossutil", "cloudsmith", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pnpm", "yarn", "hexpm", "leiningen", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "ivy-credentials", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "spin", "regctl", "talos", "ansible", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "aerc", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "yafc", "weex", "w3m", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr", "readarr", "mylar3", "whisparr", "lazylibrarian", "headphones", "sickchill", "couchpotato", "medusa", "plex", "navidrome", "nzbhydra", "autobrr", "notifiarr", "glances", "komga", "listenarr", "jellyseerr", "kavita", "overseerr", "gallerydl", "authinfo", "newsboat", "himalaya", "signal", "borgmatic", "bitcoin", "akamai", "replicate", "teleport", "xurl", "coder", "terminus", "anyscale", "depot", "truss", "mmctl", "madonctl", "bugwarrior", "zulip", "onepassword-cli", "solana", "vastai", "perforce", "apptainer", "chainctl", "akeyless", "ggshield", "clerk-cli", "infisical", "codefresh", "chunk-cli", "upbound", "dstack", "dagster-cloud", "momento", "posthog-cli", "vcluster", "argo-workflows", "zapier-cli", "kcadm", "turborepo", "paperspace", "windmill", "opentofu", "metaflow", "airflow"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "cloudmonkey", "doctl", "tugboat", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "ionosctl", "stackit", "aliyun", "ossutil", "cloudsmith", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pnpm", "yarn", "hexpm", "leiningen", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "ivy-credentials", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "spin", "regctl", "talos", "ansible", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "aerc", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "yafc", "weex", "w3m", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr", "readarr", "mylar3", "whisparr", "lazylibrarian", "headphones", "sickchill", "couchpotato", "medusa", "plex", "navidrome", "nzbhydra", "autobrr", "notifiarr", "glances", "komga", "listenarr", "jellyseerr", "kavita", "overseerr", "gallerydl", "authinfo", "newsboat", "himalaya", "signal", "borgmatic", "bitcoin", "akamai", "replicate", "teleport", "xurl", "coder", "terminus", "anyscale", "depot", "truss", "mmctl", "madonctl", "bugwarrior", "zulip", "onepassword-cli", "solana", "vastai", "perforce", "apptainer", "chainctl", "akeyless", "ggshield", "clerk-cli", "infisical", "codefresh", "chunk-cli", "upbound", "dstack", "dagster-cloud", "momento", "posthog-cli", "vcluster", "argo-workflows", "zapier-cli", "kcadm", "turborepo", "paperspace", "windmill", "opentofu", "metaflow", "airflow", "convox"],
         default=None,
         help="Scan only one agent's records.",
     )

@@ -9644,6 +9644,47 @@ def test_airflow() -> None:
               clean.returncode == 0 and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_convox() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        d = home / ".config" / "convox"
+        d.mkdir(parents=True)
+        auth = d / "auth"
+        auth.write_text('{\n  "console.convox.com": "' + DUMMIES["convox_auth_token"] + '"\n}\n', encoding="utf-8")
+        result = run_cli(home, "--only", "convox", "--json")
+        if result.returncode not in (0, 1):
+            check("--only convox accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        mk = [f for f in findings if f["pattern"] == "convox_auth_token"]
+        check("convox detects the saved CLI token",
+              result.returncode == 1 and len(mk) == 1 and mk[0]["count"] == 1)
+        check("convox credential values are masked",
+              DUMMIES["convox_auth_token"] not in result.stdout)
+        auth.rename(d / "auth.broken")
+        broken = run_cli(home, "--only", "convox", "--json")
+        check("breaking the convox file path drops the findings",
+              broken.returncode == 0 and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        d = home / ".convox"
+        d.mkdir(parents=True)
+        (d / "auth").write_text('{\n  "rack.example.com": "' + DUMMIES["convox_auth_token"] + '"\n}\n', encoding="utf-8")
+        legacy = run_cli(home, "--only", "convox", "--json")
+        findings = json.loads(legacy.stdout)["findings"]
+        mk = [f for f in findings if f["pattern"] == "convox_auth_token"]
+        check("convox detects the legacy v2 auth file token",
+              legacy.returncode == 1 and len(mk) == 1 and mk[0]["count"] == 1)
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        d = home / ".config" / "convox"
+        d.mkdir(parents=True)
+        (d / "auth").write_text('{\n  "console.convox.com": ""\n}\n', encoding="utf-8")
+        clean = run_cli(home, "--only", "convox", "--json")
+        check("convox files without a token do not fire",
+              clean.returncode == 0 and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_opentofu() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -16476,6 +16517,7 @@ def main() -> int:
     test_ggshield()
     test_chunk_cli()
     test_airflow()
+    test_convox()
     test_metaflow()
     test_opentofu()
     test_windmill()
