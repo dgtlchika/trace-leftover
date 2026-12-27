@@ -2081,6 +2081,18 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Sourcegraph src CLI (src-cli):
+    # ~/src-config.json with an accessToken (an sgp_ dummy).
+    # The ("src-config.json", "sourcegraph_access_token"),
+    # ("src-config.json", "generic_assignment") and
+    # ("src-config.json", "convex_access_token") EXPECTED
+    # pairs are added with this target.
+    (root / "src-config.json").write_text(
+        '{\n  "endpoint": "https://sourcegraph.example.com",\n'
+        '  "accessToken": "' + DUMMIES["sourcegraph_access_token"] + '"\n}\n',
+        encoding="utf-8",
+    )
+
     # --- Auth0 CLI (auth0):
     # ~/.config/auth0/config.json with a tenant holding a
     # legacy inline access_token (a JWT dummy). The
@@ -14322,6 +14334,9 @@ EXPECTED: set[tuple[str, str]] = {
     ("rollout-fixture.jsonl", "airtable_personal_access_token"),
     ("rollout-fixture.jsonl", "buildkite_api_token"),
     ("rollout-fixture.jsonl", "sourcegraph_access_token"),
+    ("src-config.json", "sourcegraph_access_token"),
+    ("src-config.json", "generic_assignment"),
+    ("src-config.json", "convex_access_token"),
     ("rollout-fixture.jsonl", "openrouter_api_key"),
     ("rollout-fixture.jsonl", "tavily_api_key"),
     ("rollout-fixture.jsonl", "firecrawl_api_key"),

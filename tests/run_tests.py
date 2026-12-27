@@ -9720,6 +9720,37 @@ def test_auth0() -> None:
               clean.returncode == 0 and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_src_cli() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfg = home / "src-config.json"
+        cfg.write_text(
+            '{\n  "endpoint": "https://sourcegraph.example.com",\n'
+            '  "accessToken": "' + DUMMIES["sourcegraph_access_token"] + '"\n}\n',
+            encoding="utf-8")
+        result = run_cli(home, "--only", "src-cli", "--json")
+        if result.returncode not in (0, 1):
+            check("--only src-cli accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        mk = [f for f in findings if f["pattern"] == "sourcegraph_access_token"]
+        check("src-cli detects the saved access token",
+              result.returncode == 1 and len(mk) == 1 and mk[0]["count"] == 1)
+        check("src-cli credential values are masked",
+              DUMMIES["sourcegraph_access_token"] not in result.stdout)
+        cfg.rename(home / "src-config.json.broken")
+        broken = run_cli(home, "--only", "src-cli", "--json")
+        check("breaking the src-cli file path drops the findings",
+              broken.returncode == 0 and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        (home / "src-config.json").write_text(
+            '{\n  "endpoint": "https://sourcegraph.example.com"\n}\n', encoding="utf-8")
+        clean = run_cli(home, "--only", "src-cli", "--json")
+        check("src-cli files without a token do not fire",
+              clean.returncode == 0 and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_opentofu() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -16554,6 +16585,7 @@ def main() -> int:
     test_airflow()
     test_convox()
     test_auth0()
+    test_src_cli()
     test_metaflow()
     test_opentofu()
     test_windmill()
