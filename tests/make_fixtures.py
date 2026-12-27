@@ -10891,6 +10891,18 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- peercoin: ~/.peercoin/peercoin.conf
+    # (Bitcoin Core fork; same rpcpassword line, caught
+    # by the existing bitcoin_rpcpassword pattern. The
+    # ("peercoin.conf", "bitcoin_rpcpassword") EXPECTED
+    # pair is added with this target.)
+    (root / ".peercoin").mkdir(parents=True, exist_ok=True)
+    (root / ".peercoin" / "peercoin.conf").write_text(
+        "rpcuser=example\nrpcpassword=" + DUMMIES["bitcoin_rpcpassword"] + "\n"
+        "rpcauth=example:salt$hash\n",
+        encoding="utf-8",
+    )
+
     # --- bitcoin: ~/.bitcoin/bitcoin.conf
     (root / ".bitcoin").mkdir(parents=True, exist_ok=True)
     (root / ".bitcoin" / "bitcoin.conf").write_text(
@@ -14328,6 +14340,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("zcash.conf", "bitcoin_rpcpassword"),
     ("namecoin.conf", "bitcoin_rpcpassword"),
     ("dash.conf", "bitcoin_rpcpassword"),
+    ("peercoin.conf", "bitcoin_rpcpassword"),
     ("config.yaml", "borgmatic_passphrase"),
     ("service.json", "obs_stream_key"),
     ("config.json", "signal_db_key"),
