@@ -16155,6 +16155,30 @@ def test_zcash() -> None:
               proc.returncode == 0 and json.loads(proc.stdout)["findings"] == [])
 
 
+def test_dash() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        secret = "dash" + "-rpcpassword-fixture"
+        config = home / ".dashcore" / "dash.conf"
+        config.parent.mkdir(parents=True, exist_ok=True)
+        config.write_text(
+            "rpcuser=example\nrpcpassword=" + secret + "\n"
+            "rpcauth=example:salt$hash\n",
+            encoding="utf-8")
+        for options in (("--json",), ("--json", "--only", "dash")):
+            proc = run_cli(home, *options)
+            findings = json.loads(proc.stdout)["findings"]
+            hits = [f for f in findings if f["pattern"] == "bitcoin_rpcpassword"]
+            check("dash scan finds and masks the RPC password " + str(options),
+                  proc.returncode == 1 and len(hits) == 1
+                  and hits[0]["samples"] == [trace_leftover.mask(secret.encode())]
+                  and secret not in proc.stdout)
+        config.rename(config.with_name("dash.conf.bak"))
+        proc = run_cli(home, "--json", "--only", "dash")
+        check("dash scan ignores a mutated candidate path",
+              proc.returncode == 0 and json.loads(proc.stdout)["findings"] == [])
+
+
 def test_namecoin() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -17172,6 +17196,7 @@ def main() -> int:
     test_bitcoin()
     test_litecoin_dogecoin()
     test_namecoin()
+    test_dash()
     test_zcash()
     test_borgmatic()
     test_obsstudio()
