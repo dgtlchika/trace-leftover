@@ -2081,6 +2081,21 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Auth0 CLI (auth0):
+    # ~/.config/auth0/config.json with a tenant holding a
+    # legacy inline access_token (a JWT dummy). The
+    # ("config.json", "jwt") EXPECTED pair already exists,
+    # so no new pair is added with this target.
+    (root / ".config" / "auth0").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "auth0" / "config.json").write_text(
+        '{\n  "tenants": {\n    "example.auth0.com": {\n'
+        '      "name": "example",\n'
+        '      "domain": "example.auth0.com",\n'
+        '      "access_token": "' + DUMMIES["jwt_token"] + '",\n'
+        '      "client_id": ""\n    }\n  }\n}\n',
+        encoding="utf-8",
+    )
+
     # --- OpenTofu CLI (opentofu):
     # ~/.tofurc and ~/.config/opentofu/credentials.tfrc.json
     # The CLI config file's credentials blocks and the
