@@ -9940,6 +9940,42 @@ def test_avalanche_cli() -> None:
               clean.returncode == 0 and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_tezos_client() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfg_dir = home / ".tezos-client"
+        cfg_dir.mkdir(parents=True)
+        cfg = cfg_dir / "secret_keys"
+        cfg.write_text(
+            '[ { "name": "fixture", "value": "unencrypted:'
+            + DUMMIES["tezos_secret_key_secret"] + '" } ]',
+            encoding="utf-8")
+        result = run_cli(home, "--only", "tezos-client", "--json")
+        if result.returncode not in (0, 1):
+            check("--only tezos-client accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        mk = [f for f in findings if f["pattern"] == "tezos_secret_key_secret"]
+        check("tezos-client detects the stored unencrypted secret key",
+              result.returncode == 1 and len(mk) == 1 and mk[0]["count"] == 1)
+        check("tezos secret key values are masked",
+              DUMMIES["tezos_secret_key_secret"] not in result.stdout)
+        cfg.rename(cfg_dir / "secret_keys.broken")
+        broken = run_cli(home, "--only", "tezos-client", "--json")
+        check("breaking the tezos secret_keys path drops the findings",
+              broken.returncode == 0 and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfg_dir = home / ".tezos-client"
+        cfg_dir.mkdir(parents=True)
+        (cfg_dir / "secret_keys").write_text(
+            '[ { "name": "fixture", "value": "unencrypted:edpkuBknW28nW72KG6RoHtYW7p12T6GKc7nAbwYX5m8Wd9sDVC9yav" } ]',
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "tezos-client", "--json")
+        check("tezos public keys alone do not fire",
+              clean.returncode == 0 and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_bitwarden_cli() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -16852,6 +16888,7 @@ def main() -> int:
     test_near_cli()
     test_flow_cli()
     test_avalanche_cli()
+    test_tezos_client()
     test_metaflow()
     test_opentofu()
     test_windmill()

@@ -4429,6 +4429,38 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Tezos secret keys: the Octez client
+        # secret_keys file (official Tezos docs,
+        # tezos/tezos-mirror
+        # docs/user/key-management.rst, verified
+        # 2026-12-28 via gh code search: "Private
+        # keys are stored in
+        # $OCTEZ_CLIENT_DIR/secret_keys", stored
+        # encrypted by default on mainnet and
+        # unencrypted by default on test networks;
+        # OCTEZ_CLIENT_DIR defaults to
+        # ~/.tezos-client). Entries are
+        # {"name": ..., "value": ...} with value
+        # "unencrypted:edsk<base58>" (plaintext
+        # Ed25519 secret key) or
+        # "encrypted:<base58>" (password-encrypted
+        # secret key). A pre-implementation probe
+        # confirmed the unencrypted, encrypted,
+        # public-only, remote-signer and empty
+        # cases matched NO existing pattern at
+        # all, so this dedicated pattern matches
+        # only those two value forms; the
+        # scan_bytes path guard restricts it to
+        # .tezos-client/secret_keys only, and a
+        # bare "unencrypted:edpk..." public key
+        # does not fire.
+        "tezos_secret_key_secret",
+        re.compile(
+            rb'"value"\s*:\s*"(?:unencrypted:edsk[1-9A-HJ-NP-Za-km-z]{30,70}|encrypted:[1-9A-HJ-NP-Za-km-z]{40,120})"'
+        ),
+        0,
+    ),
+    (
         # Flow private keys: the Flow CLI global
         # config (official onflow/flow-cli and
         # onflow/flowkit source, verified 2026-12-28
@@ -8388,6 +8420,10 @@ def scan_bytes(
             continue
         if name == "flow_private_key_secret" and path != "flow.json":
             continue
+        if name == "tezos_secret_key_secret":
+            parts = Path(path).parts
+            if not (len(parts) == 2 and parts == (".tezos-client", "secret_keys")):
+                continue
         if name == "avalanche_private_key_secret":
             parts = Path(path).parts
             if not (len(parts) == 3 and parts[:2] == (".avalanche-cli", "key") and parts[2].endswith(".pk")):
@@ -10771,6 +10807,39 @@ def iter_avalanche_cli_targets(home: Path):
         for candidate in sorted(key_dir.glob("*.pk")):
             if candidate.is_file():
                 yield candidate
+
+
+def iter_tezos_client_targets(home: Path):
+    """Yield the Octez client secret_keys file.
+
+    The Octez client keeps its signing secret keys in
+    $OCTEZ_CLIENT_DIR/secret_keys (official Tezos
+    docs, tezos/tezos-mirror
+    docs/user/key-management.rst, verified
+    2026-12-28 via gh code search: "Private keys are
+    stored in $OCTEZ_CLIENT_DIR/secret_keys. Keys
+    generated with octez-client are stored encrypted
+    by default for Tezos mainnet, whereas they are
+    unencrypted by default for test networks.";
+    OCTEZ_CLIENT_DIR defaults to ~/.tezos-client).
+    The file is a JSON array of {"name", "value"}
+    entries; the value is "unencrypted:edsk<base58>"
+    for a plaintext Ed25519 secret key or
+    "encrypted:<base58>" for a password-encrypted
+    one. Anyone who can read an unencrypted entry can
+    sign for the account. A pre-implementation probe
+    confirmed realistic unencrypted / encrypted /
+    public-only / remote / empty layouts matched no
+    existing pattern, so the dedicated
+    tezos_secret_key_secret pattern (path-guarded to
+    .tezos-client/secret_keys only) is added; no
+    existing target reached the file. Only the
+    secret_keys file is yielded; public_keys holds
+    public keys only and is out of scope.
+    """
+    candidate = home / ".tezos-client" / "secret_keys"
+    if candidate.is_file():
+        yield candidate
 
 
 def iter_flow_cli_targets(home: Path):
@@ -28950,6 +29019,12 @@ def run(
             targets.extend(avalanche_cli_files)
         else:
             print("note: Avalanche CLI key files not found, skipped", file=sys.stderr)
+    if only in (None, "tezos-client"):
+        tezos_client_files = list(iter_tezos_client_targets(home))
+        if tezos_client_files:
+            targets.extend(tezos_client_files)
+        else:
+            print("note: Tezos client secret_keys not found, skipped", file=sys.stderr)
     if only in (None, "flow-cli"):
         flow_cli_files = list(iter_flow_cli_targets(home))
         if flow_cli_files:
@@ -32986,7 +33061,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     only_argument = parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "cloudmonkey", "doctl", "tugboat", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "ionosctl", "stackit", "aliyun", "ossutil", "cloudsmith", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pnpm", "yarn", "hexpm", "leiningen", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "ivy-credentials", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "spin", "regctl", "talos", "ansible", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "aerc", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "yafc", "weex", "w3m", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr", "readarr", "mylar3", "whisparr", "lazylibrarian", "headphones", "sickchill", "couchpotato", "medusa", "plex", "navidrome", "nzbhydra", "autobrr", "notifiarr", "glances", "komga", "listenarr", "jellyseerr", "kavita", "overseerr", "gallerydl", "authinfo", "newsboat", "himalaya", "signal", "borgmatic", "bitcoin", "akamai", "replicate", "teleport", "xurl", "coder", "terminus", "anyscale", "depot", "truss", "mmctl", "madonctl", "bugwarrior", "zulip", "onepassword-cli", "solana", "vastai", "perforce", "apptainer", "chainctl", "akeyless", "ggshield", "clerk-cli", "infisical", "codefresh", "chunk-cli", "upbound", "dstack", "dagster-cloud", "momento", "posthog-cli", "vcluster", "argo-workflows", "zapier-cli", "kcadm", "turborepo", "paperspace", "windmill", "opentofu", "metaflow", "airflow", "convox", "auth0", "src-cli", "bitwarden-cli", "goat", "sui", "aptos", "near-cli", "flow-cli", "avalanche-cli"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "cloudmonkey", "doctl", "tugboat", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "ionosctl", "stackit", "aliyun", "ossutil", "cloudsmith", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pnpm", "yarn", "hexpm", "leiningen", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "ivy-credentials", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "spin", "regctl", "talos", "ansible", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "aerc", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "yafc", "weex", "w3m", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr", "readarr", "mylar3", "whisparr", "lazylibrarian", "headphones", "sickchill", "couchpotato", "medusa", "plex", "navidrome", "nzbhydra", "autobrr", "notifiarr", "glances", "komga", "listenarr", "jellyseerr", "kavita", "overseerr", "gallerydl", "authinfo", "newsboat", "himalaya", "signal", "borgmatic", "bitcoin", "akamai", "replicate", "teleport", "xurl", "coder", "terminus", "anyscale", "depot", "truss", "mmctl", "madonctl", "bugwarrior", "zulip", "onepassword-cli", "solana", "vastai", "perforce", "apptainer", "chainctl", "akeyless", "ggshield", "clerk-cli", "infisical", "codefresh", "chunk-cli", "upbound", "dstack", "dagster-cloud", "momento", "posthog-cli", "vcluster", "argo-workflows", "zapier-cli", "kcadm", "turborepo", "paperspace", "windmill", "opentofu", "metaflow", "airflow", "convox", "auth0", "src-cli", "bitwarden-cli", "goat", "sui", "aptos", "near-cli", "flow-cli", "avalanche-cli", "tezos-client"],
         default=None,
         help="Scan only one agent's records.",
     )

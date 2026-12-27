@@ -894,6 +894,7 @@ DUMMIES: dict[str, str] = {
     "near_private_key_secret": "ed25519:6HUfr3ERcozBNZkw8KWht5GTeq2DQbnyAMYjv7JVgs4FSdp1CPamx9LXiu6HUfr3ERcozBNZkw8KWht5GTeq2DQb",
     "flow_private_key_secret": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
     "avalanche_private_key_secret": "a1b2c3d4" * 8,
+    "tezos_secret_key_secret": "edsk3gUfUPyBSfrS9CCgmCiQsTCHGkviBDusMxDJstFtojtc1zcpsh",
     "vastai_api_key": "0123456789abcdef" * 4,
     "perforce_ticket": "0123456789abcdef" * 2,
     "adafruit_api_key": "a1b2c3d4" * 4,
@@ -2196,6 +2197,20 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (root / ".avalanche-cli" / "key").mkdir(parents=True, exist_ok=True)
     (root / ".avalanche-cli" / "key" / "fixture.pk").write_text(
         DUMMIES["avalanche_private_key_secret"],
+        encoding="utf-8",
+    )
+
+    # --- Tezos / Octez client (tezos-client):
+    # ~/.tezos-client/secret_keys holding one
+    # unencrypted Ed25519 secret key entry exactly in
+    # the octez-client layout
+    # ([ { "name": ..., "value": "unencrypted:edsk..." } ]).
+    # The ("secret_keys", "tezos_secret_key_secret")
+    # EXPECTED pair is added with this target.
+    (root / ".tezos-client").mkdir(parents=True, exist_ok=True)
+    (root / ".tezos-client" / "secret_keys").write_text(
+        '[ { "name": "fixture", "value": "unencrypted:'
+        + DUMMIES["tezos_secret_key_secret"] + '" } ]',
         encoding="utf-8",
     )
 
@@ -14465,6 +14480,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("fixture.testnet.json", "near_private_key_secret"),
     ("flow.json", "flow_private_key_secret"),
     ("fixture.pk", "avalanche_private_key_secret"),
+    ("secret_keys", "tezos_secret_key_secret"),
     ("src-config.json", "generic_assignment"),
     ("src-config.json", "convex_access_token"),
     ("rollout-fixture.jsonl", "openrouter_api_key"),
