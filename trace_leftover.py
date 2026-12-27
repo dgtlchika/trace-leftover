@@ -5192,6 +5192,36 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Momento v2 API keys have no format prefix of
+        # their own: the official Momento CLI source
+        # (github.com/momentohq/momento-cli,
+        # momento/src/utils/ini_config.rs, verified
+        # 2026-12-27) writes the key set by
+        # `momento configure` as an `api_key_v2=` line
+        # in the INI credentials file
+        # ~/.momento/credentials
+        # (momento/src/utils/file.rs:
+        # get_credentials_file_path()). A
+        # pre-implementation probe confirmed a realistic
+        # credentials file whose api_key_v2 line held a
+        # dummy value matched nothing
+        # (generic_assignment excludes underscores from
+        # the key name, so the `api_key_v2` key is
+        # invisible to it), so this dedicated pattern is
+        # anchored on the documented INI key; the
+        # scan_bytes path guard restricts it to the
+        # documented home path .momento/credentials
+        # only, and empty values do not fire it. The
+        # v1 / disposable `token=` line in the same file
+        # is caught by the existing generic_assignment
+        # pattern (probe-confirmed, count 1).
+        "momento_api_key_v2",
+        re.compile(
+            rb"(?im)^[ \t]*api_key_v2[ \t]*=[ \t]*([A-Za-z0-9][A-Za-z0-9_\-=]{15,})[ \t]*\r?$"
+        ),
+        1,
+    ),
+    (
         # DavMail password keys have no format prefix
         # of their own: the official sample
         # davmail.properties on the DavMail server
@@ -8102,6 +8132,8 @@ def scan_bytes(
             continue
         if name == "infisical_vault_passphrase" and path != ".infisical/infisical-config.json":
             continue
+        if name == "momento_api_key_v2" and path != ".momento/credentials":
+            continue
         if name == "upbound_session_token" and path != ".up/config.json":
             continue
         if name == "twitch_cli_secret" and path not in (".config/twitch-cli/.twitch-cli.env", ".twitch-cli/.twitch-cli.env"):
@@ -10065,6 +10097,49 @@ def iter_chunk_cli_targets(home: Path):
     source-based.
     """
     candidate = home / ".config" / "chunk" / "config.json"
+    if candidate.is_file():
+        yield candidate
+
+
+def iter_momento_targets(home: Path):
+    """Yield the Momento CLI credentials file.
+
+    The Momento CLI keeps its credentials in
+    ~/.momento/credentials (source:
+    momento/src/utils/file.rs in momentohq/momento-cli --
+    get_credentials_file_path() returns
+    "<momento_home>/credentials" and
+    get_momento_config_dir() defaults to ~/.momento,
+    overridable via the MOMENTO_CONFIG_DIR environment
+    variable). The INI file's profiles hold the Momento
+    API key in plaintext: `momento configure` writes
+    either a v1 / disposable `token=` line or the
+    current `api_key_v2=` line plus `endpoint=`
+    (momento/src/utils/ini_config.rs:
+    create_new_credentials_profile()), and
+    momento/src/utils/user.rs reads the `token` /
+    `api_key_v2` keys back for authentication. The
+    `token=` line is caught by the existing
+    generic_assignment pattern, and the `api_key_v2=`
+    line by the dedicated momento_api_key_v2 pattern
+    (a pre-implementation probe with scan_bytes
+    confirmed a dummy value on the token line fired
+    generic_assignment with count 1, that a dummy
+    value on the api_key_v2 line matched no existing
+    pattern, and that a file holding only the
+    non-secret endpoint line matched nothing). No
+    existing target reached this file (verified by
+    grepping for "momento": 0 hits). Only the
+    documented default per-user location is yielded;
+    the MOMENTO_CONFIG_DIR override location, the
+    MOMENTO_AUTH_TOKEN / MOMENTO_API_KEY environment
+    variables and the non-secret ~/.momento/config
+    file (default cache name and TTL only) are out of
+    scope. No local momento config existed on
+    kohaku-01 (no ~/.momento), so the fixture layout
+    is source-based.
+    """
+    candidate = home / ".momento" / "credentials"
     if candidate.is_file():
         yield candidate
 
@@ -27678,6 +27753,12 @@ def run(
             targets.extend(chunk_cli_files)
         else:
             print("note: Chunk CLI config not found, skipped", file=sys.stderr)
+    if only in (None, "momento"):
+        momento_files = list(iter_momento_targets(home))
+        if momento_files:
+            targets.extend(momento_files)
+        else:
+            print("note: Momento CLI credentials not found, skipped", file=sys.stderr)
     if only in (None, "dagster-cloud"):
         dagster_files = list(iter_dagster_cloud_targets(home))
         if dagster_files:
@@ -31636,7 +31717,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     only_argument = parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "cloudmonkey", "doctl", "tugboat", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "ionosctl", "stackit", "aliyun", "ossutil", "cloudsmith", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pnpm", "yarn", "hexpm", "leiningen", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "ivy-credentials", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "spin", "regctl", "talos", "ansible", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "aerc", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "yafc", "weex", "w3m", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr", "readarr", "mylar3", "whisparr", "lazylibrarian", "headphones", "sickchill", "couchpotato", "medusa", "plex", "navidrome", "nzbhydra", "autobrr", "notifiarr", "glances", "komga", "listenarr", "jellyseerr", "kavita", "overseerr", "gallerydl", "authinfo", "newsboat", "himalaya", "signal", "borgmatic", "bitcoin", "akamai", "replicate", "teleport", "xurl", "coder", "terminus", "anyscale", "depot", "truss", "mmctl", "madonctl", "bugwarrior", "zulip", "onepassword-cli", "solana", "vastai", "perforce", "apptainer", "chainctl", "akeyless", "ggshield", "clerk-cli", "infisical", "codefresh", "chunk-cli", "upbound", "dstack", "dagster-cloud"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "cloudmonkey", "doctl", "tugboat", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "ionosctl", "stackit", "aliyun", "ossutil", "cloudsmith", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pnpm", "yarn", "hexpm", "leiningen", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "ivy-credentials", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "spin", "regctl", "talos", "ansible", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "aerc", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "yafc", "weex", "w3m", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr", "readarr", "mylar3", "whisparr", "lazylibrarian", "headphones", "sickchill", "couchpotato", "medusa", "plex", "navidrome", "nzbhydra", "autobrr", "notifiarr", "glances", "komga", "listenarr", "jellyseerr", "kavita", "overseerr", "gallerydl", "authinfo", "newsboat", "himalaya", "signal", "borgmatic", "bitcoin", "akamai", "replicate", "teleport", "xurl", "coder", "terminus", "anyscale", "depot", "truss", "mmctl", "madonctl", "bugwarrior", "zulip", "onepassword-cli", "solana", "vastai", "perforce", "apptainer", "chainctl", "akeyless", "ggshield", "clerk-cli", "infisical", "codefresh", "chunk-cli", "upbound", "dstack", "dagster-cloud", "momento"],
         default=None,
         help="Scan only one agent's records.",
     )

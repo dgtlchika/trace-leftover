@@ -88,6 +88,7 @@ DUMMIES: dict[str, str] = {
     "calcurse_caldav_password": "CcDummyPassZx9876543210",
     "davmail_password": "DmDummyStorePassZx9876",
     "infisical_vault_passphrase": "IfDummyVaultPassZx9876",
+    "momento_api_key_v2": "MmDummyV2KeyZx9876AbCdEf",
     "upbound_session_token": "UpDummySessionTokenZx9876543210AbCdEfGh",
     "codefresh_api_key": "CfDummyApiKeyZx9876543210Ab",
     "twitch_cli_secret": "TwDummyClientSecretZx98765",
@@ -2034,6 +2035,23 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         '  "anthropicAPIKey": "' + DUMMIES["anthropic_api_key"] + '",\n'
         '  "model": "claude-sonnet-4-6"\n'
         "}\n",
+        encoding="utf-8",
+    )
+
+    # --- Momento CLI (momento):
+    # ~/.momento/credentials
+    # The CLI's INI credentials file; the `token` line
+    # holds a v1 / disposable token in plaintext
+    # (caught by the existing generic_assignment
+    # pattern) and the `api_key_v2` line holds the
+    # current v2 API key in plaintext (caught by the
+    # dedicated momento_api_key_v2 pattern).
+    (root / ".momento").mkdir(parents=True, exist_ok=True)
+    (root / ".momento" / "credentials").write_text(
+        "[default]\n"
+        "token=" + DUMMIES["generic_assignment"] + "\n"
+        "api_key_v2=" + DUMMIES["momento_api_key_v2"] + "\n"
+        "endpoint=api.example.com\n",
         encoding="utf-8",
     )
 
@@ -13162,6 +13180,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("credentials", "openai_api_key"),
     ("credentials", "aws_access_key_id"),
     ("credentials", "generic_assignment"),
+    ("credentials", "momento_api_key_v2"),
     (".comet.config", "openai_api_key"),
     ("clearml.conf", "openai_api_key"),
     ("clearml.conf", "groq_api_key"),

@@ -9565,6 +9565,53 @@ def test_chunk_cli() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_momento() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        config_dir = home / ".momento"
+        config_dir.mkdir(parents=True)
+        config = config_dir / "credentials"
+        config.write_text(
+            "[default]\n"
+            "token=" + DUMMIES["generic_assignment"] + "\n"
+            "api_key_v2=" + DUMMIES["momento_api_key_v2"] + "\n"
+            "endpoint=api.example.com\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "momento", "--json")
+        if result.returncode not in (0, 1):
+            check("--only momento accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        v2 = [f for f in findings if f["pattern"] == "momento_api_key_v2"]
+        check("momento detects the stored v2 API key",
+              result.returncode == 1 and len(v2) == 1
+              and v2[0]["count"] == 1
+              and Path(v2[0]["path"]).name == "credentials")
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("momento detects the stored v1 token via generic_assignment",
+              len(ga) == 1 and ga[0]["count"] == 1)
+        check("momento credential values are masked",
+              DUMMIES["momento_api_key_v2"] not in result.stdout
+              and DUMMIES["generic_assignment"] not in result.stdout)
+        config.rename(config_dir / "credentials.broken")
+        broken = run_cli(home, "--only", "momento", "--json")
+        check("breaking the momento credentials path drops the finding",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        config_dir = home / ".momento"
+        config_dir.mkdir(parents=True)
+        (config_dir / "credentials").write_text(
+            "[default]\n"
+            "endpoint=api.example.com\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "momento", "--json")
+        check("momento credentials without a key do not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_dagster_cloud() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -15873,6 +15920,7 @@ def main() -> int:
     test_cloudsmith()
     test_ggshield()
     test_chunk_cli()
+    test_momento()
     test_dagster_cloud()
     test_dstack()
     test_upbound()
