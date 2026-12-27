@@ -89,6 +89,7 @@ DUMMIES: dict[str, str] = {
     "davmail_password": "DmDummyStorePassZx9876",
     "infisical_vault_passphrase": "IfDummyVaultPassZx9876",
     "momento_api_key_v2": "MmDummyV2KeyZx9876AbCdEf",
+    "vcluster_access_key": "VcDummyAccessKeyZx9876543210Ab",
     "upbound_session_token": "UpDummySessionTokenZx9876543210AbCdEfGh",
     "codefresh_api_key": "CfDummyApiKeyZx9876543210Ab",
     "twitch_cli_secret": "TwDummyClientSecretZx98765",
@@ -2034,6 +2035,23 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "{\n"
         '  "anthropicAPIKey": "' + DUMMIES["anthropic_api_key"] + '",\n'
         '  "model": "claude-sonnet-4-6"\n'
+        "}\n",
+        encoding="utf-8",
+    )
+
+    # --- vCluster CLI (vcluster):
+    # ~/.vcluster/config.json
+    # The CLI's JSON config file; the platform
+    # section's `accesskey` field holds the platform
+    # access key in plaintext (caught by the
+    # dedicated vcluster_access_key pattern).
+    (root / ".vcluster").mkdir(parents=True, exist_ok=True)
+    (root / ".vcluster" / "config.json").write_text(
+        "{\n"
+        '  "platform": {\n'
+        '    "host": "https://platform.example.com",\n'
+        '    "accesskey": "' + DUMMIES["vcluster_access_key"] + '"\n'
+        "  }\n"
         "}\n",
         encoding="utf-8",
     )
@@ -13439,6 +13457,7 @@ EXPECTED: set[tuple[str, str]] = {
     (".bunfig.toml", "generic_assignment"),
     ("auth.json", "docker_registry_auth"),
     ("config.json", "generic_assignment"),
+    ("config.json", "vcluster_access_key"),
     ("config.json", "twilio_api_key"),
     ("okta.yaml", "generic_assignment"),
     ("salesforce.json", "generic_assignment"),

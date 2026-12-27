@@ -9565,6 +9565,73 @@ def test_chunk_cli() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_vcluster() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        config_dir = home / ".vcluster"
+        config_dir.mkdir(parents=True)
+        config = config_dir / "config.json"
+        config.write_text(
+            "{\n"
+            '  "platform": {\n'
+            '    "host": "https://platform.example.com",\n'
+            '    "accesskey": "' + DUMMIES["vcluster_access_key"] + '"\n'
+            "  }\n"
+            "}\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "vcluster", "--json")
+        if result.returncode not in (0, 1):
+            check("--only vcluster accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        vc = [f for f in findings if f["pattern"] == "vcluster_access_key"]
+        check("vcluster detects the stored platform access key",
+              result.returncode == 1 and len(vc) == 1
+              and vc[0]["count"] == 1
+              and Path(vc[0]["path"]).name == "config.json")
+        check("vcluster credential values are masked",
+              DUMMIES["vcluster_access_key"] not in result.stdout)
+        config.rename(config_dir / "config.json.broken")
+        broken = run_cli(home, "--only", "vcluster", "--json")
+        check("breaking the vcluster config path drops the finding",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        config_dir = home / ".vcluster"
+        config_dir.mkdir(parents=True)
+        (config_dir / "config.json").write_text(
+            "{\n"
+            '  "platform": {\n'
+            '    "host": "https://platform.example.com",\n'
+            '    "virtualClusterAccessKey": "'
+            + DUMMIES["vcluster_access_key"] + '"\n'
+            "  }\n"
+            "}\n",
+            encoding="utf-8")
+        alt = run_cli(home, "--only", "vcluster", "--json")
+        alt_findings = json.loads(alt.stdout)["findings"]
+        vc = [f for f in alt_findings if f["pattern"] == "vcluster_access_key"]
+        check("vcluster detects the deprecated virtualClusterAccessKey",
+              alt.returncode == 1 and len(vc) == 1 and vc[0]["count"] == 1)
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        config_dir = home / ".vcluster"
+        config_dir.mkdir(parents=True)
+        (config_dir / "config.json").write_text(
+            "{\n"
+            '  "platform": {\n'
+            '    "host": "https://platform.example.com",\n'
+            '    "insecure": false\n'
+            "  }\n"
+            "}\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "vcluster", "--json")
+        check("vcluster config without a key does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_posthog_cli() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -15970,6 +16037,7 @@ def main() -> int:
     test_cloudsmith()
     test_ggshield()
     test_chunk_cli()
+    test_vcluster()
     test_posthog_cli()
     test_momento()
     test_dagster_cloud()
