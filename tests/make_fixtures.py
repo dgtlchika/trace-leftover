@@ -10835,6 +10835,26 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- litecoin: ~/.litecoin/litecoin.conf and
+    # --- dogecoin: ~/.dogecoin/dogecoin.conf
+    # (Bitcoin Core forks; same rpcpassword line, caught
+    # by the existing bitcoin_rpcpassword pattern. The
+    # ("litecoin.conf", "bitcoin_rpcpassword") and
+    # ("dogecoin.conf", "bitcoin_rpcpassword") EXPECTED
+    # pairs are added with these targets.)
+    (root / ".litecoin").mkdir(parents=True, exist_ok=True)
+    (root / ".litecoin" / "litecoin.conf").write_text(
+        "rpcuser=example\nrpcpassword=" + DUMMIES["bitcoin_rpcpassword"] + "\n"
+        "rpcauth=example:salt$hash\n",
+        encoding="utf-8",
+    )
+    (root / ".dogecoin").mkdir(parents=True, exist_ok=True)
+    (root / ".dogecoin" / "dogecoin.conf").write_text(
+        "rpcuser=example\nrpcpassword=" + DUMMIES["bitcoin_rpcpassword"] + "\n"
+        "rpcauth=example:salt$hash\n",
+        encoding="utf-8",
+    )
+
     # --- bitcoin: ~/.bitcoin/bitcoin.conf
     (root / ".bitcoin").mkdir(parents=True, exist_ok=True)
     (root / ".bitcoin" / "bitcoin.conf").write_text(
@@ -14267,6 +14287,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("accounts.toml", "convex_access_token"),
     ("user.json", "legendary_token"),
     ("bitcoin.conf", "bitcoin_rpcpassword"),
+    ("litecoin.conf", "bitcoin_rpcpassword"),
+    ("dogecoin.conf", "bitcoin_rpcpassword"),
     ("config.yaml", "borgmatic_passphrase"),
     ("service.json", "obs_stream_key"),
     ("config.json", "signal_db_key"),

@@ -16131,6 +16131,36 @@ def test_bitcoin() -> None:
                   proc.returncode == 0 and json.loads(proc.stdout)["findings"] == [])
 
 
+def test_litecoin_dogecoin() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        secret = DUMMIES["bitcoin_rpcpassword"]
+        for coin, dirname, confname in (
+            ("litecoin", ".litecoin", "litecoin.conf"),
+            ("dogecoin", ".dogecoin", "dogecoin.conf"),
+        ):
+            config = home / dirname / confname
+            config.parent.mkdir(parents=True, exist_ok=True)
+            config.write_text(
+                "rpcuser=example\nrpcpassword=" + secret + "\n"
+                "rpcauth=example:salt$hash\n",
+                encoding="utf-8")
+            for options in (("--json",), ("--json", "--only", coin)):
+                proc = run_cli(home, *options)
+                findings = json.loads(proc.stdout)["findings"]
+                hits = [f for f in findings if f["pattern"] == "bitcoin_rpcpassword"]
+                check(coin + " scan finds and masks the RPC password " + str(options),
+                      proc.returncode == 1 and len(hits) == 1
+                      and all(Path(f["path"]).parts[-2:] == (dirname, confname)
+                              for f in findings)
+                      and hits[0]["samples"] == [trace_leftover.mask(secret.encode())]
+                      and secret not in proc.stdout)
+            config.rename(config.with_name(confname + ".bak"))
+            proc = run_cli(home, "--json", "--only", coin)
+            check(coin + " scan ignores a mutated candidate path",
+                  proc.returncode == 0 and json.loads(proc.stdout)["findings"] == [])
+
+
 def test_borgmatic() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp) / "home"
@@ -17092,6 +17122,7 @@ def main() -> int:
     test_spotifyd()
     test_legendary()
     test_bitcoin()
+    test_litecoin_dogecoin()
     test_borgmatic()
     test_obsstudio()
     test_authinfo_pattern()
