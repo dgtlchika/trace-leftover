@@ -92,6 +92,7 @@ DUMMIES: dict[str, str] = {
     "vcluster_access_key": "VcDummyAccessKeyZx9876543210Ab",
     "argo_workflows_token": "Bearer <redacted>",
     "zapier_deploy_key": "ZpDummyDeployKeyAb9876543210XyZq",
+    "kcadm_trustpass": "KcDummyTrustpass0123456789AbCd",
     "upbound_session_token": "UpDummySessionTokenZx9876543210AbCdEfGh",
     "codefresh_api_key": "CfDummyApiKeyZx9876543210Ab",
     "twitch_cli_secret": "TwDummyClientSecretZx98765",
@@ -2037,6 +2038,23 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         "{\n"
         '  "anthropicAPIKey": "' + DUMMIES["anthropic_api_key"] + '",\n'
         '  "model": "claude-sonnet-4-6"\n'
+        "}\n",
+        encoding="utf-8",
+    )
+
+    # --- Keycloak Admin CLI (kcadm):
+    # ~/.keycloak/kcadm.config
+    # The CLI's saved session config file; the
+    # truststore password is the top-level
+    # `trustpass` value in plaintext JSON
+    # (caught by the dedicated kcadm_trustpass
+    # pattern).
+    (root / ".keycloak").mkdir(parents=True, exist_ok=True)
+    (root / ".keycloak" / "kcadm.config").write_text(
+        "{\n"
+        '  "serverUrl": "http://localhost:8080",\n'
+        '  "realm": "master",\n'
+        '  "trustpass": "' + DUMMIES["kcadm_trustpass"] + '"\n'
         "}\n",
         encoding="utf-8",
     )
@@ -13489,6 +13507,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("config.json", "vcluster_access_key"),
     ("tokens.json", "argo_workflows_token"),
     (".zapierrc", "zapier_deploy_key"),
+    ("kcadm.config", "kcadm_trustpass"),
     ("config.json", "twilio_api_key"),
     ("okta.yaml", "generic_assignment"),
     ("salesforce.json", "generic_assignment"),

@@ -9565,6 +9565,52 @@ def test_chunk_cli() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_kcadm() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".keycloak"
+        cfgdir.mkdir(parents=True)
+        cfg = cfgdir / "kcadm.config"
+        cfg.write_text(
+            "{\n"
+            '  "serverUrl": "http://localhost:8080",\n'
+            '  "realm": "master",\n'
+            '  "trustpass": "'
+            + DUMMIES["kcadm_trustpass"] + '"\n'
+            "}\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "kcadm", "--json")
+        if result.returncode not in (0, 1):
+            check("--only kcadm accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        kc = [f for f in findings if f["pattern"] == "kcadm_trustpass"]
+        check("kcadm detects the saved truststore password",
+              result.returncode == 1 and len(kc) == 1
+              and kc[0]["count"] == 1
+              and Path(kc[0]["path"]).name == "kcadm.config")
+        check("kcadm credential values are masked",
+              DUMMIES["kcadm_trustpass"] not in result.stdout)
+        cfg.rename(cfgdir / "kcadm.config.broken")
+        broken = run_cli(home, "--only", "kcadm", "--json")
+        check("breaking the kcadm config path drops the finding",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".keycloak"
+        cfgdir.mkdir(parents=True)
+        (cfgdir / "kcadm.config").write_text(
+            "{\n"
+            '  "trustpass": ""\n'
+            "}\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "kcadm", "--json")
+        check("kcadm config file without a trustpass does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_zapier_cli() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -16121,6 +16167,7 @@ def main() -> int:
     test_cloudsmith()
     test_ggshield()
     test_chunk_cli()
+    test_kcadm()
     test_zapier_cli()
     test_argo_workflows()
     test_vcluster()
