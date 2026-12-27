@@ -2043,6 +2043,28 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- OpenTofu CLI (opentofu):
+    # ~/.tofurc and ~/.config/opentofu/credentials.tfrc.json
+    # The CLI config file's credentials blocks and the
+    # `tofu login` credentials file; both hold API tokens
+    # in plaintext (caught by the existing
+    # hashicorp_tf_api_token pattern). The
+    # (".tofurc", "hashicorp_tf_api_token") EXPECTED pair
+    # is added with this target.
+    (root / ".tofurc").write_text(
+        'credentials "app.terraform.io" {\n'
+        '  token = "' + DUMMIES["hashicorp_tf_api_token"] + '"\n'
+        '}\n',
+        encoding="utf-8",
+    )
+    (root / ".config" / "opentofu").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "opentofu" / "credentials.tfrc.json").write_text(
+        '{\n  "credentials": {\n    "app.terraform.io": {\n'
+        '      "token": "' + DUMMIES["hashicorp_tf_api_token"] + '"\n'
+        '    }\n  }\n}\n',
+        encoding="utf-8",
+    )
+
     # --- Windmill CLI (windmill):
     # ~/.config/windmill/remotes.ndjson and
     # ~/.config/windmill/instances.ndjson
@@ -13535,6 +13557,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("credentials.toml", "paperspace_api_key"),
     ("remotes.ndjson", "generic_assignment"),
     ("instances.ndjson", "generic_assignment"),
+    (".tofurc", "hashicorp_tf_api_token"),
     ("authentication.conf", "bazaar_password"),
     ("authentication.conf", "generic_assignment"),
     ("authentication.conf", "gftp_password"),

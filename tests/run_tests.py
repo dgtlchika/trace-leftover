@@ -9565,6 +9565,53 @@ def test_chunk_cli() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_opentofu() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        rc = home / ".tofurc"
+        rc.write_text(
+            'credentials "app.terraform.io" {\n'
+            '  token = "' + DUMMIES["hashicorp_tf_api_token"] + '"\n'
+            '}\n',
+            encoding="utf-8")
+        cfgdir = home / ".config" / "opentofu"
+        cfgdir.mkdir(parents=True)
+        cred = cfgdir / "credentials.tfrc.json"
+        cred.write_text(
+            '{\n  "credentials": {\n    "app.terraform.io": {\n'
+            '      "token": "' + DUMMIES["hashicorp_tf_api_token"] + '"\n'
+            '    }\n  }\n}\n',
+            encoding="utf-8")
+        result = run_cli(home, "--only", "opentofu", "--json")
+        if result.returncode not in (0, 1):
+            check("--only opentofu accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        tf = [f for f in findings if f["pattern"] == "hashicorp_tf_api_token"]
+        by_name = {Path(f["path"]).name: f for f in tf}
+        check("opentofu detects the saved config and credentials tokens",
+              result.returncode == 1 and len(tf) == 2
+              and by_name.get(".tofurc", {}).get("count") == 1
+              and by_name.get("credentials.tfrc.json", {}).get("count") == 1)
+        check("opentofu credential values are masked",
+              DUMMIES["hashicorp_tf_api_token"] not in result.stdout)
+        rc.rename(home / ".tofurc.broken")
+        cred.rename(cfgdir / "credentials.tfrc.json.broken")
+        broken = run_cli(home, "--only", "opentofu", "--json")
+        check("breaking the opentofu file paths drops the findings",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        (home / ".tofurc").write_text(
+            'credentials "app.terraform.io" {\n  token = ""\n}\n',
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "opentofu", "--json")
+        check("opentofu files without tokens do not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_windmill() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -16349,6 +16396,7 @@ def main() -> int:
     test_cloudsmith()
     test_ggshield()
     test_chunk_cli()
+    test_opentofu()
     test_windmill()
     test_paperspace()
     test_turborepo()
