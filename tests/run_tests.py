@@ -9565,6 +9565,65 @@ def test_chunk_cli() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_windmill() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".config" / "windmill"
+        cfgdir.mkdir(parents=True)
+        remotes = cfgdir / "remotes.ndjson"
+        remotes.write_text(
+            "{\"remote\": \"https://app.windmill.dev/\", "
+            "\"workspaceId\": \"fixture\", \"name\": \"fixture\", "
+            "\"token\": \""
+            + DUMMIES["generic_assignment"] + "\"}\n",
+            encoding="utf-8")
+        instances = cfgdir / "instances.ndjson"
+        instances.write_text(
+            "{\"remote\": \"https://app.windmill.dev/\", "
+            "\"name\": \"fixture\", "
+            "\"token\": \""
+            + DUMMIES["generic_assignment"] + "\", "
+            "\"prefix\": \"\"}\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "windmill", "--json")
+        if result.returncode not in (0, 1):
+            check("--only windmill accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"]
+        by_name = {Path(f["path"]).name: f for f in ga}
+        check("windmill detects the saved remotes and instances tokens",
+              result.returncode == 1 and len(ga) == 2
+              and by_name.get("remotes.ndjson", {}).get("count") == 1
+              and by_name.get("instances.ndjson", {}).get("count") == 1)
+        check("windmill credential values are masked",
+              DUMMIES["generic_assignment"] not in result.stdout)
+        remotes.rename(cfgdir / "remotes.ndjson.broken")
+        instances.rename(cfgdir / "instances.ndjson.broken")
+        broken = run_cli(home, "--only", "windmill", "--json")
+        check("breaking the windmill file paths drops the findings",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        cfgdir = home / ".config" / "windmill"
+        cfgdir.mkdir(parents=True)
+        (cfgdir / "remotes.ndjson").write_text(
+            "{\"remote\": \"https://app.windmill.dev/\", "
+            "\"workspaceId\": \"fixture\", \"name\": \"fixture\", "
+            "\"token\": \"\"}\n",
+            encoding="utf-8")
+        (cfgdir / "instances.ndjson").write_text(
+            "{\"remote\": \"https://app.windmill.dev/\", "
+            "\"name\": \"fixture\", "
+            "\"token\": \"\", \"prefix\": \"\"}\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "windmill", "--json")
+        check("windmill files without tokens do not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_paperspace() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -16290,6 +16349,7 @@ def main() -> int:
     test_cloudsmith()
     test_ggshield()
     test_chunk_cli()
+    test_windmill()
     test_paperspace()
     test_turborepo()
     test_kcadm()

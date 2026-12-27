@@ -2043,6 +2043,33 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Windmill CLI (windmill):
+    # ~/.config/windmill/remotes.ndjson and
+    # ~/.config/windmill/instances.ndjson
+    # The CLI's workspace / instance profile
+    # stores; each line is one JSON object whose
+    # `token` field holds the API token in
+    # plaintext (caught by the existing
+    # generic_assignment pattern). The
+    # ("remotes.ndjson", "generic_assignment")
+    # and ("instances.ndjson",
+    # "generic_assignment") EXPECTED pairs are
+    # added with this target.
+    (root / ".config" / "windmill").mkdir(parents=True, exist_ok=True)
+    (root / ".config" / "windmill" / "remotes.ndjson").write_text(
+        "{\"remote\": \"https://app.windmill.dev/\", "
+        "\"workspaceId\": \"fixture\", \"name\": \"fixture\", "
+        "\"token\": \"" + DUMMIES["generic_assignment"] + "\"}\n",
+        encoding="utf-8",
+    )
+    (root / ".config" / "windmill" / "instances.ndjson").write_text(
+        "{\"remote\": \"https://app.windmill.dev/\", "
+        "\"name\": \"fixture\", "
+        "\"token\": \"" + DUMMIES["generic_assignment"] + "\", "
+        "\"prefix\": \"\"}\n",
+        encoding="utf-8",
+    )
+
     # --- Paperspace (paperspace):
     # ~/.paperspace/config.json and
     # ~/.paperspace/credentials.toml
@@ -13506,6 +13533,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("NuGet.Config", "nuget_api_key"),
     ("credentials.toml", "generic_assignment"),
     ("credentials.toml", "paperspace_api_key"),
+    ("remotes.ndjson", "generic_assignment"),
+    ("instances.ndjson", "generic_assignment"),
     ("authentication.conf", "bazaar_password"),
     ("authentication.conf", "generic_assignment"),
     ("authentication.conf", "gftp_password"),
