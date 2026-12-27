@@ -9565,6 +9565,72 @@ def test_chunk_cli() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_paperspace() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        psdir = home / ".paperspace"
+        psdir.mkdir(parents=True)
+        cfg = psdir / "config.json"
+        cfg.write_text(
+            "{\n"
+            '  "apiKey": "'
+            + DUMMIES["generic_assignment"] + '",\n'
+            '  "name": "fixture-token"\n'
+            "}\n",
+            encoding="utf-8")
+        creds = psdir / "credentials.toml"
+        creds.write_text(
+            "version = 1\n"
+            "\n"
+            "[keys]\n"
+            'team-a = "'
+            + DUMMIES["paperspace_api_key"] + '"\n'
+            'team-b = "'
+            + DUMMIES["paperspace_api_key"] + '"\n',
+            encoding="utf-8")
+        result = run_cli(home, "--only", "paperspace", "--json")
+        if result.returncode not in (0, 1):
+            check("--only paperspace accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        ga = [f for f in findings if f["pattern"] == "generic_assignment"
+              and Path(f["path"]).name == "config.json"]
+        pk = [f for f in findings if f["pattern"] == "paperspace_api_key"]
+        check("paperspace detects the cached config.json apiKey",
+              result.returncode == 1 and len(ga) == 1 and ga[0]["count"] == 1)
+        check("paperspace detects both per-team credentials.toml API keys",
+              len(pk) == 1 and pk[0]["count"] == 2)
+        check("paperspace credential values are masked",
+              DUMMIES["generic_assignment"] not in result.stdout
+              and DUMMIES["paperspace_api_key"] not in result.stdout)
+        cfg.rename(psdir / "config.json.broken")
+        creds.rename(psdir / "credentials.toml.broken")
+        broken = run_cli(home, "--only", "paperspace", "--json")
+        check("breaking the paperspace file paths drops the findings",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        psdir = home / ".paperspace"
+        psdir.mkdir(parents=True)
+        (psdir / "config.json").write_text(
+            "{\n"
+            '  "apiKey": "",\n'
+            '  "name": ""\n'
+            "}\n",
+            encoding="utf-8")
+        (psdir / "credentials.toml").write_text(
+            "version = 1\n"
+            "\n"
+            "[keys]\n"
+            'team-a = ""\n',
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "paperspace", "--json")
+        check("paperspace files without API keys do not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_turborepo() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -16224,6 +16290,7 @@ def main() -> int:
     test_cloudsmith()
     test_ggshield()
     test_chunk_cli()
+    test_paperspace()
     test_turborepo()
     test_kcadm()
     test_zapier_cli()

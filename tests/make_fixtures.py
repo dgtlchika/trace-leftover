@@ -44,6 +44,7 @@ DUMMIES: dict[str, str] = {
     "conda_token": "Ct" * 12,
     "conda_password": "Cp" * 12,
     "nix_token": "Nx" * 20,
+    "paperspace_api_key": "Ps" * 20,
     "pip_index_password": "Pi" * 12,
     "pip_extra_index_password": "Px" * 12,
     "cdsapi_key": "123456:" + "Cd" * 20,
@@ -2039,6 +2040,37 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         '  "anthropicAPIKey": "' + DUMMIES["anthropic_api_key"] + '",\n'
         '  "model": "claude-sonnet-4-6"\n'
         "}\n",
+        encoding="utf-8",
+    )
+
+    # --- Paperspace (paperspace):
+    # ~/.paperspace/config.json and
+    # ~/.paperspace/credentials.toml
+    # The legacy Paperspace / Gradient CLIs cache
+    # the API key as the `apiKey` field of
+    # config.json (caught by the existing
+    # generic_assignment pattern), and the current
+    # pspace CLI stores per-team API keys in the
+    # [keys] table of credentials.toml (caught by
+    # the dedicated paperspace_api_key pattern).
+    # The ("config.json", "generic_assignment")
+    # EXPECTED pair already exists from other
+    # targets, so only the
+    # ("credentials.toml", "paperspace_api_key")
+    # pair is added with this target.
+    (root / ".paperspace").mkdir(parents=True, exist_ok=True)
+    (root / ".paperspace" / "config.json").write_text(
+        "{\n"
+        '  "apiKey": "' + DUMMIES["generic_assignment"] + '",\n'
+        '  "name": "fixture-token"\n'
+        "}\n",
+        encoding="utf-8",
+    )
+    (root / ".paperspace" / "credentials.toml").write_text(
+        "version = 1\n"
+        "\n"
+        "[keys]\n"
+        'fixture-team = "' + DUMMIES["paperspace_api_key"] + '"\n',
         encoding="utf-8",
     )
 
@@ -13473,6 +13505,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("credentials", "rubygems_api_token"),
     ("NuGet.Config", "nuget_api_key"),
     ("credentials.toml", "generic_assignment"),
+    ("credentials.toml", "paperspace_api_key"),
     ("authentication.conf", "bazaar_password"),
     ("authentication.conf", "generic_assignment"),
     ("authentication.conf", "gftp_password"),

@@ -7808,6 +7808,31 @@ NIX_ACCESS_TOKENS_LINE = re.compile(rb"^[ \t]*access-tokens[ \t]*=[ \t]*([^#\r\n
 NIX_ACCESS_TOKEN = re.compile(rb"(?:^|[ \t])([^ \t=#]+)=([^ \t#]+)(?=[ \t]|$)")
 
 
+PAPERSPACE_KEYS_HEADER = re.compile(rb"^[ \t]*\[[ \t]*keys[ \t]*\][ \t]*(?:#.*)?$")
+PAPERSPACE_SECTION_HEADER = re.compile(rb"^[ \t]*\[")
+PAPERSPACE_KEY_ASSIGNMENT = re.compile(
+    rb"""^[ \t]*(?:"[^"\r\n]+"|'[^'\r\n]+'|[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*)[ \t]*=[ \t]*["']([^"'\r\n]{16,})["']""")
+
+
+def iter_paperspace_api_keys(data: bytes):
+    """Yield Paperspace per-team API keys from a credentials.toml body.
+
+    Only assignments inside the [keys] section count:
+    the pspace CLI stores team name -> API key pairs
+    there and nothing else secret-shaped in the file
+    (the only other key is the top-level `version`).
+    """
+    in_keys = False
+    for line in data.splitlines():
+        if PAPERSPACE_SECTION_HEADER.match(line):
+            in_keys = bool(PAPERSPACE_KEYS_HEADER.match(line))
+            continue
+        if in_keys:
+            match = PAPERSPACE_KEY_ASSIGNMENT.match(line)
+            if match:
+                yield match, 1
+
+
 def iter_nix_access_tokens(data: bytes):
     for line in NIX_ACCESS_TOKENS_LINE.finditer(data):
         for match in NIX_ACCESS_TOKEN.finditer(line.group(1)):
@@ -8107,6 +8132,8 @@ def scan_bytes(
             ))
     if path == ".config/nix/nix.conf":
         patterns.append(("nix_access_token", iter_nix_access_tokens(data), None))
+    if path == ".paperspace/credentials.toml":
+        patterns.append(("paperspace_api_key", iter_paperspace_api_keys(data), None))
     for name, matches, group in patterns:
         if name in ("cloudmonkey_apikey", "cloudmonkey_secretkey", "cloudmonkey_password") and path not in (".cloudmonkey/config", ".cloudmonkey_config"):
             continue
@@ -10222,6 +10249,45 @@ def iter_chunk_cli_targets(home: Path):
     candidate = home / ".config" / "chunk" / "config.json"
     if candidate.is_file():
         yield candidate
+
+
+def iter_paperspace_targets(home: Path):
+    """Yield the Paperspace config/credentials files.
+
+    Paperspace CLIs cache API keys in plaintext
+    under ~/.paperspace/ (official Paperspace
+    sources, verified 2026-12-27 via gh api:
+    Paperspace/paperspace-node lib/userConfig.js
+    writes ~/.paperspace/config.json as JSON with
+    `apiKey` / `name` fields via `paperspace
+    login`, and the Gradient CLI and
+    paperspace-python cache the key in the same
+    file; Paperspace/cli credentials.ts sets
+    CREDENTIALS_PATH to $HOME/.paperspace/
+    credentials.toml, a TOML file whose [keys]
+    table maps team names to their API keys in
+    plaintext). A pre-implementation probe with
+    scan_bytes confirmed the config.json apiKey
+    already matches generic_assignment, while a
+    [keys] entry in credentials.toml matched
+    nothing, so credentials.toml gets the
+    dedicated path-gated paperspace_api_key
+    pattern and config.json gets none. No
+    existing target reached these files (grep
+    for "paperspace": 0 hits). Only the two
+    secret-bearing files are yielded; the
+    secret-free ~/.paperspace/config.toml (team /
+    projects / locale only, Paperspace/cli
+    config.ts), the PAPERSPACE_API_KEY
+    environment variable and per-project files
+    are out of scope.
+    """
+    for candidate in (
+        home / ".paperspace" / "config.json",
+        home / ".paperspace" / "credentials.toml",
+    ):
+        if candidate.is_file():
+            yield candidate
 
 
 def iter_turborepo_targets(home: Path):
@@ -28111,6 +28177,12 @@ def run(
             targets.extend(chunk_cli_files)
         else:
             print("note: Chunk CLI config not found, skipped", file=sys.stderr)
+    if only in (None, "paperspace"):
+        paperspace_files = list(iter_paperspace_targets(home))
+        if paperspace_files:
+            targets.extend(paperspace_files)
+        else:
+            print("note: Paperspace config/credentials files not found, skipped", file=sys.stderr)
     if only in (None, "turborepo"):
         turborepo_files = list(iter_turborepo_targets(home))
         if turborepo_files:
@@ -32111,7 +32183,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     only_argument = parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "cloudmonkey", "doctl", "tugboat", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "ionosctl", "stackit", "aliyun", "ossutil", "cloudsmith", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pnpm", "yarn", "hexpm", "leiningen", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "ivy-credentials", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "spin", "regctl", "talos", "ansible", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "aerc", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "yafc", "weex", "w3m", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr", "readarr", "mylar3", "whisparr", "lazylibrarian", "headphones", "sickchill", "couchpotato", "medusa", "plex", "navidrome", "nzbhydra", "autobrr", "notifiarr", "glances", "komga", "listenarr", "jellyseerr", "kavita", "overseerr", "gallerydl", "authinfo", "newsboat", "himalaya", "signal", "borgmatic", "bitcoin", "akamai", "replicate", "teleport", "xurl", "coder", "terminus", "anyscale", "depot", "truss", "mmctl", "madonctl", "bugwarrior", "zulip", "onepassword-cli", "solana", "vastai", "perforce", "apptainer", "chainctl", "akeyless", "ggshield", "clerk-cli", "infisical", "codefresh", "chunk-cli", "upbound", "dstack", "dagster-cloud", "momento", "posthog-cli", "vcluster", "argo-workflows", "zapier-cli", "kcadm", "turborepo"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "cloudmonkey", "doctl", "tugboat", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "ionosctl", "stackit", "aliyun", "ossutil", "cloudsmith", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pnpm", "yarn", "hexpm", "leiningen", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "ivy-credentials", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "spin", "regctl", "talos", "ansible", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "aerc", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "yafc", "weex", "w3m", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr", "readarr", "mylar3", "whisparr", "lazylibrarian", "headphones", "sickchill", "couchpotato", "medusa", "plex", "navidrome", "nzbhydra", "autobrr", "notifiarr", "glances", "komga", "listenarr", "jellyseerr", "kavita", "overseerr", "gallerydl", "authinfo", "newsboat", "himalaya", "signal", "borgmatic", "bitcoin", "akamai", "replicate", "teleport", "xurl", "coder", "terminus", "anyscale", "depot", "truss", "mmctl", "madonctl", "bugwarrior", "zulip", "onepassword-cli", "solana", "vastai", "perforce", "apptainer", "chainctl", "akeyless", "ggshield", "clerk-cli", "infisical", "codefresh", "chunk-cli", "upbound", "dstack", "dagster-cloud", "momento", "posthog-cli", "vcluster", "argo-workflows", "zapier-cli", "kcadm", "turborepo", "paperspace"],
         default=None,
         help="Scan only one agent's records.",
     )
