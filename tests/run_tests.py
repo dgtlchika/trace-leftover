@@ -9565,6 +9565,52 @@ def test_chunk_cli() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_dstack() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        config_dir = home / ".dstack"
+        config_dir.mkdir(parents=True)
+        config = config_dir / "config.yml"
+        config.write_text(
+            "projects:\n"
+            "  - name: main\n"
+            "    url: http://127.0.0.1:3000\n"
+            "    token: " + DUMMIES["generic_assignment"] + "\n"
+            "    default: true\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "dstack", "--json")
+        if result.returncode not in (0, 1):
+            check("--only dstack accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("dstack detects the stored user token",
+              result.returncode == 1 and len(matches) == 1
+              and matches[0]["count"] == 1
+              and Path(matches[0]["path"]).name == "config.yml")
+        check("dstack user token value is masked",
+              DUMMIES["generic_assignment"] not in result.stdout)
+        config.rename(config_dir / "config.yml.broken")
+        broken = run_cli(home, "--only", "dstack", "--json")
+        check("breaking the dstack config path drops the finding",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        config_dir = home / ".dstack"
+        config_dir.mkdir(parents=True)
+        (config_dir / "config.yml").write_text(
+            "projects:\n"
+            "  - name: main\n"
+            "    url: http://127.0.0.1:3000\n"
+            "    default: true\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "dstack", "--json")
+        check("dstack config without a user token does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_upbound() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -15785,6 +15831,7 @@ def main() -> int:
     test_cloudsmith()
     test_ggshield()
     test_chunk_cli()
+    test_dstack()
     test_upbound()
     test_codefresh()
     test_infisical()

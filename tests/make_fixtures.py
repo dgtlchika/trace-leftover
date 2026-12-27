@@ -2037,6 +2037,23 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- dstack CLI (dstack): ~/.dstack/config.yml
+    # The CLI's project config file; each project's
+    # `token` YAML field holds the dstack user token
+    # in plaintext (caught by the existing
+    # generic_assignment pattern). The ("config.yml",
+    # "generic_assignment") EXPECTED pair already
+    # exists from earlier targets, so none is added.
+    (root / ".dstack").mkdir(parents=True, exist_ok=True)
+    (root / ".dstack" / "config.yml").write_text(
+        "projects:\n"
+        "  - name: main\n"
+        "    url: http://127.0.0.1:3000\n"
+        "    token: " + DUMMIES["generic_assignment"] + "\n"
+        "    default: true\n",
+        encoding="utf-8",
+    )
+
     # --- Upbound up CLI (upbound): ~/.up/config.json
     # The CLI's profile config file; each profile's
     # `session` JSON field holds the Upbound session
