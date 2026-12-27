@@ -9565,6 +9565,50 @@ def test_chunk_cli() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_argo_workflows() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        config_dir = home / ".config" / "argo"
+        config_dir.mkdir(parents=True)
+        tokens = config_dir / "tokens.json"
+        tokens.write_text(
+            "{\n"
+            '  "https://argo.example.com:443": "'
+            + DUMMIES["argo_workflows_token"] + '"\n'
+            "}\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "argo-workflows", "--json")
+        if result.returncode not in (0, 1):
+            check("--only argo-workflows accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        aw = [f for f in findings if f["pattern"] == "argo_workflows_token"]
+        check("argo-workflows detects the saved SSO token",
+              result.returncode == 1 and len(aw) == 1
+              and aw[0]["count"] == 1
+              and Path(aw[0]["path"]).name == "tokens.json")
+        check("argo-workflows credential values are masked",
+              DUMMIES["argo_workflows_token"] not in result.stdout)
+        tokens.rename(config_dir / "tokens.json.broken")
+        broken = run_cli(home, "--only", "argo-workflows", "--json")
+        check("breaking the argo-workflows tokens path drops the finding",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        config_dir = home / ".config" / "argo"
+        config_dir.mkdir(parents=True)
+        (config_dir / "tokens.json").write_text(
+            "{\n"
+            '  "https://argo.example.com:443": ""\n'
+            "}\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "argo-workflows", "--json")
+        check("argo-workflows tokens file without a token does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_vcluster() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -16037,6 +16081,7 @@ def main() -> int:
     test_cloudsmith()
     test_ggshield()
     test_chunk_cli()
+    test_argo_workflows()
     test_vcluster()
     test_posthog_cli()
     test_momento()
