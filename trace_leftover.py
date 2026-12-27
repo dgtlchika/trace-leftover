@@ -4395,6 +4395,40 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         1,
     ),
     (
+        # Avalanche private keys: the Avalanche
+        # CLI key files (official
+        # ava-labs/avalanche-cli source, verified
+        # 2026-12-28 via gh api: cmd/root.go
+        # setupEnv() sets the base dir to
+        # <home>/.avalanche-cli (constants
+        # BaseDirName); pkg/application/app.go
+        # GetKeyPath() returns
+        # <baseDir>/key/<keyName>.pk (constants
+        # KeyDir = "key", KeySuffix = ".pk");
+        # pkg/key/soft_key.go SoftKey.Save()
+        # writes the secp256k1 private key as
+        # bare plaintext hex (PrivKeyHex(), 64
+        # hex chars, mode 0600), and LoadSoft()
+        # also accepts the CB58 form
+        # "PrivateKey-<base58>"). A
+        # pre-implementation probe confirmed the
+        # bare-hex Save form, the CB58 form and
+        # short / long / empty cases matched NO
+        # existing pattern at all, so this
+        # pattern is anchored on the whole file
+        # content (exactly one key, optional
+        # trailing newline); the scan_bytes path
+        # guard restricts it to
+        # .avalanche-cli/key/*.pk only, since a
+        # bare hex string is too generic to run
+        # anywhere else.
+        "avalanche_private_key_secret",
+        re.compile(
+            rb"\A(?:[0-9a-fA-F]{64}|PrivateKey-[1-9A-HJ-NP-Za-km-z]{40,55})\r?\n?\Z"
+        ),
+        0,
+    ),
+    (
         # Flow private keys: the Flow CLI global
         # config (official onflow/flow-cli and
         # onflow/flowkit source, verified 2026-12-28
@@ -8354,6 +8388,10 @@ def scan_bytes(
             continue
         if name == "flow_private_key_secret" and path != "flow.json":
             continue
+        if name == "avalanche_private_key_secret":
+            parts = Path(path).parts
+            if not (len(parts) == 3 and parts[:2] == (".avalanche-cli", "key") and parts[2].endswith(".pk")):
+                continue
         if name == "near_private_key_secret":
             parts = Path(path).parts
             if not (len(parts) in (3, 4) and parts[0] == ".near-credentials" and parts[-1].endswith(".json")):
@@ -10690,6 +10728,48 @@ def iter_near_cli_targets(home: Path):
         for candidate in sorted(base.rglob("*.json")):
             rel = candidate.relative_to(base)
             if len(rel.parts) in (2, 3) and candidate.is_file():
+                yield candidate
+
+
+def iter_avalanche_cli_targets(home: Path):
+    """Yield the Avalanche CLI key files.
+
+    The Avalanche CLI keeps its signing keys under
+    ~/.avalanche-cli/key/<keyName>.pk (official
+    ava-labs/avalanche-cli source, verified
+    2026-12-28 via gh api: cmd/root.go setupEnv()
+    sets the base dir to
+    filepath.Join(usr.HomeDir, constants.BaseDirName)
+    with BaseDirName = ".avalanche-cli" in
+    pkg/constants/constants.go; pkg/application/
+    app.go GetKeyPath() returns
+    filepath.Join(app.baseDir, constants.KeyDir,
+    keyName + constants.KeySuffix) with
+    KeyDir = "key" and KeySuffix = ".pk";
+    pkg/key/soft_key.go SoftKey.Save() writes
+    os.WriteFile(p, []byte(m.PrivKeyHex()),
+    constants.WriteReadUserOnlyPerms) with
+    WriteReadUserOnlyPerms = 0600, i.e. the
+    secp256k1 private key as bare plaintext hex,
+    and LoadSoftFromBytes() also accepts the CB58
+    "PrivateKey-..." form that `key create --file`
+    imports by copying the file verbatim). Anyone
+    who can read a .pk file can therefore sign for
+    the key. A pre-implementation probe confirmed
+    realistic bare-hex and CB58 layouts matched no
+    existing pattern, so the dedicated
+    avalanche_private_key_secret pattern
+    (path-guarded to .avalanche-cli/key/*.pk only)
+    is added; no existing target reached the files.
+    Only the *.pk files directly under
+    ~/.avalanche-cli/key are yielded; the e2e base
+    dir (~/.avalanche-cli/e2e), ledger keys and
+    node BLS keys are out of scope.
+    """
+    key_dir = home / ".avalanche-cli" / "key"
+    if key_dir.is_dir():
+        for candidate in sorted(key_dir.glob("*.pk")):
+            if candidate.is_file():
                 yield candidate
 
 
@@ -28864,6 +28944,12 @@ def run(
             targets.extend(near_cli_files)
         else:
             print("note: NEAR credentials files not found, skipped", file=sys.stderr)
+    if only in (None, "avalanche-cli"):
+        avalanche_cli_files = list(iter_avalanche_cli_targets(home))
+        if avalanche_cli_files:
+            targets.extend(avalanche_cli_files)
+        else:
+            print("note: Avalanche CLI key files not found, skipped", file=sys.stderr)
     if only in (None, "flow-cli"):
         flow_cli_files = list(iter_flow_cli_targets(home))
         if flow_cli_files:
@@ -32900,7 +32986,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     only_argument = parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "cloudmonkey", "doctl", "tugboat", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "ionosctl", "stackit", "aliyun", "ossutil", "cloudsmith", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pnpm", "yarn", "hexpm", "leiningen", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "ivy-credentials", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "spin", "regctl", "talos", "ansible", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "aerc", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "yafc", "weex", "w3m", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr", "readarr", "mylar3", "whisparr", "lazylibrarian", "headphones", "sickchill", "couchpotato", "medusa", "plex", "navidrome", "nzbhydra", "autobrr", "notifiarr", "glances", "komga", "listenarr", "jellyseerr", "kavita", "overseerr", "gallerydl", "authinfo", "newsboat", "himalaya", "signal", "borgmatic", "bitcoin", "akamai", "replicate", "teleport", "xurl", "coder", "terminus", "anyscale", "depot", "truss", "mmctl", "madonctl", "bugwarrior", "zulip", "onepassword-cli", "solana", "vastai", "perforce", "apptainer", "chainctl", "akeyless", "ggshield", "clerk-cli", "infisical", "codefresh", "chunk-cli", "upbound", "dstack", "dagster-cloud", "momento", "posthog-cli", "vcluster", "argo-workflows", "zapier-cli", "kcadm", "turborepo", "paperspace", "windmill", "opentofu", "metaflow", "airflow", "convox", "auth0", "src-cli", "bitwarden-cli", "goat", "sui", "aptos", "near-cli", "flow-cli"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "cloudmonkey", "doctl", "tugboat", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "ionosctl", "stackit", "aliyun", "ossutil", "cloudsmith", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pnpm", "yarn", "hexpm", "leiningen", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "ivy-credentials", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "spin", "regctl", "talos", "ansible", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "aerc", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "yafc", "weex", "w3m", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr", "readarr", "mylar3", "whisparr", "lazylibrarian", "headphones", "sickchill", "couchpotato", "medusa", "plex", "navidrome", "nzbhydra", "autobrr", "notifiarr", "glances", "komga", "listenarr", "jellyseerr", "kavita", "overseerr", "gallerydl", "authinfo", "newsboat", "himalaya", "signal", "borgmatic", "bitcoin", "akamai", "replicate", "teleport", "xurl", "coder", "terminus", "anyscale", "depot", "truss", "mmctl", "madonctl", "bugwarrior", "zulip", "onepassword-cli", "solana", "vastai", "perforce", "apptainer", "chainctl", "akeyless", "ggshield", "clerk-cli", "infisical", "codefresh", "chunk-cli", "upbound", "dstack", "dagster-cloud", "momento", "posthog-cli", "vcluster", "argo-workflows", "zapier-cli", "kcadm", "turborepo", "paperspace", "windmill", "opentofu", "metaflow", "airflow", "convox", "auth0", "src-cli", "bitwarden-cli", "goat", "sui", "aptos", "near-cli", "flow-cli", "avalanche-cli"],
         default=None,
         help="Scan only one agent's records.",
     )

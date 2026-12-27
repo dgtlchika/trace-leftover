@@ -9909,6 +9909,37 @@ def test_flow_cli() -> None:
               clean.returncode == 0 and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_avalanche_cli() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        key_dir = home / ".avalanche-cli" / "key"
+        key_dir.mkdir(parents=True)
+        cfg = key_dir / "fixture.pk"
+        cfg.write_text(DUMMIES["avalanche_private_key_secret"], encoding="utf-8")
+        result = run_cli(home, "--only", "avalanche-cli", "--json")
+        if result.returncode not in (0, 1):
+            check("--only avalanche-cli accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        mk = [f for f in findings if f["pattern"] == "avalanche_private_key_secret"]
+        check("avalanche-cli detects the stored bare-hex private key",
+              result.returncode == 1 and len(mk) == 1 and mk[0]["count"] == 1)
+        check("avalanche private key values are masked",
+              DUMMIES["avalanche_private_key_secret"] not in result.stdout)
+        cfg.rename(key_dir / "fixture.pk.broken")
+        broken = run_cli(home, "--only", "avalanche-cli", "--json")
+        check("breaking the avalanche key file path drops the findings",
+              broken.returncode == 0 and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        key_dir = home / ".avalanche-cli" / "key"
+        key_dir.mkdir(parents=True)
+        (key_dir / "fixture.pk").write_text("a1b2c3d4" * 4, encoding="utf-8")
+        clean = run_cli(home, "--only", "avalanche-cli", "--json")
+        check("avalanche key files without a full private key do not fire",
+              clean.returncode == 0 and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_bitwarden_cli() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -16820,6 +16851,7 @@ def main() -> int:
     test_aptos()
     test_near_cli()
     test_flow_cli()
+    test_avalanche_cli()
     test_metaflow()
     test_opentofu()
     test_windmill()
