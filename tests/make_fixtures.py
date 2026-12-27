@@ -2037,6 +2037,22 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- Dagster Cloud CLI (dagster-cloud):
+    # ~/.dagster_cloud_cli/config
+    # The CLI's YAML config file; the `user_token` field
+    # holds the Dagster+ user token in plaintext (caught
+    # by the existing generic_assignment pattern). The
+    # ("config", "generic_assignment") EXPECTED pair
+    # already exists from earlier targets, so none is
+    # added.
+    (root / ".dagster_cloud_cli").mkdir(parents=True, exist_ok=True)
+    (root / ".dagster_cloud_cli" / "config").write_text(
+        "organization: myorg\n"
+        "user_token: " + DUMMIES["generic_assignment"] + "\n"
+        "default_deployment: prod\n",
+        encoding="utf-8",
+    )
+
     # --- dstack CLI (dstack): ~/.dstack/config.yml
     # The CLI's project config file; each project's
     # `token` YAML field holds the dstack user token

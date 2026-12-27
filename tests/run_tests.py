@@ -9565,6 +9565,48 @@ def test_chunk_cli() -> None:
               and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_dagster_cloud() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        config_dir = home / ".dagster_cloud_cli"
+        config_dir.mkdir(parents=True)
+        config = config_dir / "config"
+        config.write_text(
+            "organization: myorg\n"
+            "user_token: " + DUMMIES["generic_assignment"] + "\n"
+            "default_deployment: prod\n",
+            encoding="utf-8")
+        result = run_cli(home, "--only", "dagster-cloud", "--json")
+        if result.returncode not in (0, 1):
+            check("--only dagster-cloud accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        matches = [f for f in findings if f["pattern"] == "generic_assignment"]
+        check("dagster-cloud detects the stored user token",
+              result.returncode == 1 and len(matches) == 1
+              and matches[0]["count"] == 1
+              and Path(matches[0]["path"]).name == "config")
+        check("dagster-cloud user token value is masked",
+              DUMMIES["generic_assignment"] not in result.stdout)
+        config.rename(config_dir / "config.broken")
+        broken = run_cli(home, "--only", "dagster-cloud", "--json")
+        check("breaking the dagster-cloud config path drops the finding",
+              broken.returncode == 0
+              and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        config_dir = home / ".dagster_cloud_cli"
+        config_dir.mkdir(parents=True)
+        (config_dir / "config").write_text(
+            "organization: myorg\n"
+            "default_deployment: prod\n",
+            encoding="utf-8")
+        clean = run_cli(home, "--only", "dagster-cloud", "--json")
+        check("dagster-cloud config without a user token does not fire",
+              clean.returncode == 0
+              and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_dstack() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -15831,6 +15873,7 @@ def main() -> int:
     test_cloudsmith()
     test_ggshield()
     test_chunk_cli()
+    test_dagster_cloud()
     test_dstack()
     test_upbound()
     test_codefresh()
