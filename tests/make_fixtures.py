@@ -889,6 +889,7 @@ DUMMIES: dict[str, str] = {
     "new_relic_insert_key": "NRII-" + "a1b2c3d4" * 4,
     "onepassword_secret_key": "A3-" + "A1B2C3" + "-" + "D4E5F6G7H8I" + "-" + "J9K0L" + "-" + "M1N2O" + "-" + "P3Q4R",
     "solana_keypair_secret": "[" + ",".join(str((i * 37 + 11) % 256) for i in range(64)) + "]",
+    "sui_keystore_secret": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8g",
     "vastai_api_key": "0123456789abcdef" * 4,
     "perforce_ticket": "0123456789abcdef" * 2,
     "adafruit_api_key": "a1b2c3d4" * 4,
@@ -2115,6 +2116,20 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         '  "access_token": "' + DUMMIES["jwt_token"] + '",\n'
         '  "session_token": "' + DUMMIES["jwt_token"] + '",\n'
         '  "pds": "https://bsky.social"\n}\n',
+        encoding="utf-8",
+    )
+
+    # --- Sui CLI (sui):
+    # ~/.sui/sui_config/sui.keystore with two dummy
+    # keypair entries (Base64 of flag byte 0x00 plus a
+    # 32-byte dummy private key; the second entry is the
+    # Base64 of flag 0x00 plus dummy bytes 101-132).
+    # The ("sui.keystore", "sui_keystore_secret")
+    # EXPECTED pair is added with this target.
+    (root / ".sui" / "sui_config").mkdir(parents=True, exist_ok=True)
+    (root / ".sui" / "sui_config" / "sui.keystore").write_text(
+        '[\n  "' + DUMMIES["sui_keystore_secret"] + '",\n'
+        '  "AGVmZ2hpamtsbW5vcHFyc3R1dnd4eXp7fH1+f4CBgoOE"\n]\n',
         encoding="utf-8",
     )
 
@@ -14379,6 +14394,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("auth-session.json", "generic_assignment"),
     ("auth-session.json", "pachyderm_session_token"),
     ("auth-session.json", "gallerydl_password"),
+    ("sui.keystore", "sui_keystore_secret"),
     ("src-config.json", "generic_assignment"),
     ("src-config.json", "convex_access_token"),
     ("rollout-fixture.jsonl", "openrouter_api_key"),

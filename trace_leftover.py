@@ -4337,6 +4337,34 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Sui keystore entries: the Sui CLI's file
+        # keystore (official MystenLabs/sui source,
+        # verified 2026-12-27 via gh api:
+        # crates/sui-keys/src/keystore.rs
+        # FileBasedKeystore.save_keystore()) saves
+        # every account key as a Base64 string of
+        # 33 bytes flag||privkey in a pretty JSON
+        # array, with no labelled field at all.
+        # 33 bytes encode to exactly 44 Base64
+        # characters with no padding, and the flag
+        # byte is a small signature-scheme id (< 64),
+        # so the first character is always "A" and
+        # the second is in A-P. A pre-implementation
+        # probe confirmed a realistic keystore with
+        # two dummy entries matched NO existing
+        # pattern at all, so this pattern is anchored
+        # on that exact entry shape; the scan_bytes
+        # path guard restricts it to
+        # .sui/sui_config/sui.keystore only, since a
+        # bare Base64 string is too generic to run
+        # anywhere else.
+        "sui_keystore_secret",
+        re.compile(
+            rb'"(A[A-P][A-Za-z0-9+/]{42})"'
+        ),
+        1,
+    ),
+    (
         # A Vast.ai key file has no labelled field at
         # all: the file contains nothing but the raw
         # API key. The official Vast.ai CLI
@@ -8237,6 +8265,8 @@ def scan_bytes(
                 continue
         if name == "solana_keypair_secret" and path != ".config/solana/id.json":
             continue
+        if name == "sui_keystore_secret" and path != ".sui/sui_config/sui.keystore":
+            continue
         if name == "vastai_api_key" and path not in (".config/vastai/vast_api_key", ".vast_api_key"):
             continue
         if name == "perforce_ticket" and path not in (".p4tickets", "p4tickets.txt"):
@@ -10447,6 +10477,42 @@ def iter_goat_targets(home: Path):
         cfg = base / "auth-session.json"
         if cfg.is_file():
             yield cfg
+
+
+def iter_sui_targets(home: Path):
+    """Yield the Sui CLI file keystore (sui.keystore).
+
+    The Sui CLI keeps every account private key in a
+    single file keystore (official MystenLabs/sui
+    source, verified 2026-12-27 via gh api:
+    crates/sui-config/src/lib.rs sets SUI_DIR=".sui",
+    SUI_CONFIG_DIR="sui_config" and
+    SUI_KEYSTORE_FILENAME="sui.keystore", and
+    sui_config_dir() defaults to
+    ~/.sui/sui_config (the SUI_CONFIG_DIR env var
+    overrides it); crates/sui-keys/src/keystore.rs
+    FileBasedKeystore.save_keystore() serializes the
+    keys as a pretty JSON array of Base64 strings,
+    each the encoding of 33 bytes flag||privkey, and
+    load_or_create() reads exactly that Vec<String>
+    shape back). The file therefore holds every
+    account private key in plaintext (Base64 is an
+    encoding, not encryption), so anyone who can read
+    it can sign for the accounts. A pre-implementation
+    probe confirmed a realistic keystore matched no
+    existing pattern, so the dedicated
+    sui_keystore_secret pattern (path-guarded to this
+    exact file) is added; no existing target reached
+    the file (grep for "sui_config": 0 hits). Only the
+    documented default path is yielded; a relocated
+    SUI_CONFIG_DIR, the sui.aliases file (public keys
+    only), external / hardware keystores and
+    variable-length multisig combined entries are out
+    of scope.
+    """
+    cfg = home / ".sui" / "sui_config" / "sui.keystore"
+    if cfg.is_file():
+        yield cfg
 
 
 def iter_bitwarden_cli_targets(home: Path):
@@ -28565,6 +28631,12 @@ def run(
             targets.extend(goat_files)
         else:
             print("note: goat auth session file not found, skipped", file=sys.stderr)
+    if only in (None, "sui"):
+        sui_files = list(iter_sui_targets(home))
+        if sui_files:
+            targets.extend(sui_files)
+        else:
+            print("note: Sui keystore file not found, skipped", file=sys.stderr)
     if only in (None, "bitwarden-cli"):
         bitwarden_cli_files = list(iter_bitwarden_cli_targets(home))
         if bitwarden_cli_files:
@@ -32595,7 +32667,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     only_argument = parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "cloudmonkey", "doctl", "tugboat", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "ionosctl", "stackit", "aliyun", "ossutil", "cloudsmith", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pnpm", "yarn", "hexpm", "leiningen", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "ivy-credentials", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "spin", "regctl", "talos", "ansible", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "aerc", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "yafc", "weex", "w3m", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr", "readarr", "mylar3", "whisparr", "lazylibrarian", "headphones", "sickchill", "couchpotato", "medusa", "plex", "navidrome", "nzbhydra", "autobrr", "notifiarr", "glances", "komga", "listenarr", "jellyseerr", "kavita", "overseerr", "gallerydl", "authinfo", "newsboat", "himalaya", "signal", "borgmatic", "bitcoin", "akamai", "replicate", "teleport", "xurl", "coder", "terminus", "anyscale", "depot", "truss", "mmctl", "madonctl", "bugwarrior", "zulip", "onepassword-cli", "solana", "vastai", "perforce", "apptainer", "chainctl", "akeyless", "ggshield", "clerk-cli", "infisical", "codefresh", "chunk-cli", "upbound", "dstack", "dagster-cloud", "momento", "posthog-cli", "vcluster", "argo-workflows", "zapier-cli", "kcadm", "turborepo", "paperspace", "windmill", "opentofu", "metaflow", "airflow", "convox", "auth0", "src-cli", "bitwarden-cli", "goat"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "cloudmonkey", "doctl", "tugboat", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "ionosctl", "stackit", "aliyun", "ossutil", "cloudsmith", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pnpm", "yarn", "hexpm", "leiningen", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "ivy-credentials", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "spin", "regctl", "talos", "ansible", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "aerc", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "yafc", "weex", "w3m", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr", "readarr", "mylar3", "whisparr", "lazylibrarian", "headphones", "sickchill", "couchpotato", "medusa", "plex", "navidrome", "nzbhydra", "autobrr", "notifiarr", "glances", "komga", "listenarr", "jellyseerr", "kavita", "overseerr", "gallerydl", "authinfo", "newsboat", "himalaya", "signal", "borgmatic", "bitcoin", "akamai", "replicate", "teleport", "xurl", "coder", "terminus", "anyscale", "depot", "truss", "mmctl", "madonctl", "bugwarrior", "zulip", "onepassword-cli", "solana", "vastai", "perforce", "apptainer", "chainctl", "akeyless", "ggshield", "clerk-cli", "infisical", "codefresh", "chunk-cli", "upbound", "dstack", "dagster-cloud", "momento", "posthog-cli", "vcluster", "argo-workflows", "zapier-cli", "kcadm", "turborepo", "paperspace", "windmill", "opentofu", "metaflow", "airflow", "convox", "auth0", "src-cli", "bitwarden-cli", "goat", "sui"],
         default=None,
         help="Scan only one agent's records.",
     )

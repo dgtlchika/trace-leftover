@@ -9758,6 +9758,40 @@ def test_goat() -> None:
               clean.returncode == 0 and json.loads(clean.stdout)["findings"] == [])
 
 
+def test_sui() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        d = home / ".sui" / "sui_config"
+        d.mkdir(parents=True)
+        cfg = d / "sui.keystore"
+        cfg.write_text(
+            '[\n  "' + DUMMIES["sui_keystore_secret"] + '",\n'
+            '  "AGVmZ2hpamtsbW5vcHFyc3R1dnd4eXp7fH1+f4CBgoOE"\n]\n',
+            encoding="utf-8")
+        result = run_cli(home, "--only", "sui", "--json")
+        if result.returncode not in (0, 1):
+            check("--only sui accepts the selector", False, result.stderr)
+            return
+        findings = json.loads(result.stdout)["findings"]
+        mk = [f for f in findings if f["pattern"] == "sui_keystore_secret"]
+        check("sui detects the stored keypair entries",
+              result.returncode == 1 and len(mk) == 1 and mk[0]["count"] == 2)
+        check("sui keypair values are masked",
+              DUMMIES["sui_keystore_secret"] not in result.stdout)
+        cfg.rename(d / "sui.keystore.broken")
+        broken = run_cli(home, "--only", "sui", "--json")
+        check("breaking the sui keystore path drops the findings",
+              broken.returncode == 0 and json.loads(broken.stdout)["findings"] == [])
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        d = home / ".sui" / "sui_config"
+        d.mkdir(parents=True)
+        (d / "sui.keystore").write_text("[]\n", encoding="utf-8")
+        clean = run_cli(home, "--only", "sui", "--json")
+        check("sui keystore files without keys do not fire",
+              clean.returncode == 0 and json.loads(clean.stdout)["findings"] == [])
+
+
 def test_bitwarden_cli() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -16665,6 +16699,7 @@ def main() -> int:
     test_src_cli()
     test_bitwarden_cli()
     test_goat()
+    test_sui()
     test_metaflow()
     test_opentofu()
     test_windmill()
