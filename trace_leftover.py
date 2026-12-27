@@ -4461,6 +4461,41 @@ PATTERNS: list[tuple[str, re.Pattern[bytes], int]] = [
         0,
     ),
     (
+        # Lotus private keys: the Filecoin Lotus
+        # keystore files (official
+        # filecoin-project/lotus source, verified
+        # 2026-12-28 via gh api:
+        # chain/types/keystore.go defines KeyInfo
+        # as {Type, PrivateKey []byte};
+        # node/repo/fsrepo.go FsRepo.Put() writes
+        # json.Marshal(info) directly with
+        # os.WriteFile(keyPath, keyData, 0600) and
+        # no encryption, and Get() json.Unmarshal's
+        # it back; the repo path defaults to
+        # ~/.lotus, so keys live in
+        # ~/.lotus/keystore/ under base32-encoded
+        # filenames, and the lotus-miner repo uses
+        # the same code for
+        # ~/.lotusminer/keystore/). Go encodes a
+        # []byte as Base64, so a 32-byte private
+        # key is exactly 44 Base64 characters
+        # (one "=" padding). A pre-implementation
+        # probe confirmed the secp256k1, bls,
+        # no-key, short-value and empty cases
+        # matched NO existing pattern at all, so
+        # this pattern is anchored on the
+        # "PrivateKey" label plus that Base64
+        # shape; the scan_bytes path guard
+        # restricts it to files directly under
+        # .lotus/keystore/ or
+        # .lotusminer/keystore/ only.
+        "lotus_private_key_secret",
+        re.compile(
+            rb'"PrivateKey"\s*:\s*"([A-Za-z0-9+/]{40,47}={0,2})"'
+        ),
+        1,
+    ),
+    (
         # Flow private keys: the Flow CLI global
         # config (official onflow/flow-cli and
         # onflow/flowkit source, verified 2026-12-28
@@ -8420,6 +8455,10 @@ def scan_bytes(
             continue
         if name == "flow_private_key_secret" and path != "flow.json":
             continue
+        if name == "lotus_private_key_secret":
+            parts = Path(path).parts
+            if not (len(parts) == 3 and parts[:2] in ((".lotus", "keystore"), (".lotusminer", "keystore"))):
+                continue
         if name == "tezos_secret_key_secret":
             parts = Path(path).parts
             if not (len(parts) == 2 and parts == (".tezos-client", "secret_keys")):
@@ -10840,6 +10879,64 @@ def iter_tezos_client_targets(home: Path):
     candidate = home / ".tezos-client" / "secret_keys"
     if candidate.is_file():
         yield candidate
+
+
+def iter_lotus_targets(home: Path):
+    """Yield the Filecoin Lotus keystore files.
+
+    Lotus keeps every wallet private key in a
+    keystore file under the repo path (official
+    filecoin-project/lotus source, verified
+    2026-12-28 via gh api: chain/types/keystore.go
+    defines KeyInfo as {Type, PrivateKey []byte},
+    "used for storing keys in KeyStore";
+    node/repo/fsrepo.go FsRepo.Put() writes
+    json.Marshal(info) with os.WriteFile(keyPath,
+    keyData, 0600) -- the source comment reads
+    "the keystore persists private keys" -- with
+    no encryption step, and Get() reads the file
+    back with json.Unmarshal; node/repo/fsrepo.go
+    sets fsKeystore = "keystore" and List() /
+    Get() / Put() address files by the
+    base32.RawStdEncoding encoding of the key
+    name). The default repo path is ~/.lotus
+    (official Lotus docs, lotus.filecoin.io
+    "Manage FIL", verified 2026-12-28: "The
+    information for the addresses in your wallet
+    is stored in the ~/.lotus/keystore (or
+    $LOTUS_PATH/keystore). Removing these folders
+    will also remove the keys"), and the
+    lotus-miner repo at ~/.lotusminer/keystore
+    uses the same FsRepo code (the official
+    node/config doc comment shows reading a miner
+    key with cat ~/.lotusminer/keystore/MF2XI2...
+    | jq -r .PrivateKey). Go json.Marshal encodes
+    a []byte as Base64, so each file is
+    {"Type": ..., "PrivateKey": "<Base64>"} with
+    the 32-byte private key in plaintext (Base64
+    is an encoding, not encryption); anyone who
+    can read a keystore file can sign for the
+    account. A pre-implementation probe confirmed
+    realistic secp256k1 / bls layouts matched no
+    existing pattern, so the dedicated
+    lotus_private_key_secret pattern (path-guarded
+    to files directly under .lotus/keystore/ or
+    .lotusminer/keystore/ only) is added; no
+    existing target reached the files. Only files
+    directly under those two keystore directories
+    are yielded; a relocated LOTUS_PATH /
+    LOTUS_MINER_PATH repo, the trash- prefixed
+    soft-deleted keys (still real keys, but under
+    the same directory and therefore already
+    covered by the directory scan), ledger keys
+    and the api token file are out of scope.
+    """
+    for repo_dir in (".lotus", ".lotusminer"):
+        keystore = home / repo_dir / "keystore"
+        if keystore.is_dir():
+            for candidate in sorted(keystore.iterdir()):
+                if candidate.is_file():
+                    yield candidate
 
 
 def iter_flow_cli_targets(home: Path):
@@ -29025,6 +29122,12 @@ def run(
             targets.extend(tezos_client_files)
         else:
             print("note: Tezos client secret_keys not found, skipped", file=sys.stderr)
+    if only in (None, "lotus"):
+        lotus_files = list(iter_lotus_targets(home))
+        if lotus_files:
+            targets.extend(lotus_files)
+        else:
+            print("note: Lotus keystore files not found, skipped", file=sys.stderr)
     if only in (None, "flow-cli"):
         flow_cli_files = list(iter_flow_cli_targets(home))
         if flow_cli_files:
@@ -33061,7 +33164,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     only_argument = parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "cloudmonkey", "doctl", "tugboat", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "ionosctl", "stackit", "aliyun", "ossutil", "cloudsmith", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pnpm", "yarn", "hexpm", "leiningen", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "ivy-credentials", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "spin", "regctl", "talos", "ansible", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "aerc", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "yafc", "weex", "w3m", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr", "readarr", "mylar3", "whisparr", "lazylibrarian", "headphones", "sickchill", "couchpotato", "medusa", "plex", "navidrome", "nzbhydra", "autobrr", "notifiarr", "glances", "komga", "listenarr", "jellyseerr", "kavita", "overseerr", "gallerydl", "authinfo", "newsboat", "himalaya", "signal", "borgmatic", "bitcoin", "akamai", "replicate", "teleport", "xurl", "coder", "terminus", "anyscale", "depot", "truss", "mmctl", "madonctl", "bugwarrior", "zulip", "onepassword-cli", "solana", "vastai", "perforce", "apptainer", "chainctl", "akeyless", "ggshield", "clerk-cli", "infisical", "codefresh", "chunk-cli", "upbound", "dstack", "dagster-cloud", "momento", "posthog-cli", "vcluster", "argo-workflows", "zapier-cli", "kcadm", "turborepo", "paperspace", "windmill", "opentofu", "metaflow", "airflow", "convox", "auth0", "src-cli", "bitwarden-cli", "goat", "sui", "aptos", "near-cli", "flow-cli", "avalanche-cli", "tezos-client"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "cloudmonkey", "doctl", "tugboat", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "ionosctl", "stackit", "aliyun", "ossutil", "cloudsmith", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pnpm", "yarn", "hexpm", "leiningen", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "ivy-credentials", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "spin", "regctl", "talos", "ansible", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "aerc", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "yafc", "weex", "w3m", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr", "readarr", "mylar3", "whisparr", "lazylibrarian", "headphones", "sickchill", "couchpotato", "medusa", "plex", "navidrome", "nzbhydra", "autobrr", "notifiarr", "glances", "komga", "listenarr", "jellyseerr", "kavita", "overseerr", "gallerydl", "authinfo", "newsboat", "himalaya", "signal", "borgmatic", "bitcoin", "akamai", "replicate", "teleport", "xurl", "coder", "terminus", "anyscale", "depot", "truss", "mmctl", "madonctl", "bugwarrior", "zulip", "onepassword-cli", "solana", "vastai", "perforce", "apptainer", "chainctl", "akeyless", "ggshield", "clerk-cli", "infisical", "codefresh", "chunk-cli", "upbound", "dstack", "dagster-cloud", "momento", "posthog-cli", "vcluster", "argo-workflows", "zapier-cli", "kcadm", "turborepo", "paperspace", "windmill", "opentofu", "metaflow", "airflow", "convox", "auth0", "src-cli", "bitwarden-cli", "goat", "sui", "aptos", "near-cli", "flow-cli", "avalanche-cli", "tezos-client", "lotus"],
         default=None,
         help="Scan only one agent's records.",
     )

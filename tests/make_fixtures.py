@@ -895,6 +895,7 @@ DUMMIES: dict[str, str] = {
     "flow_private_key_secret": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
     "avalanche_private_key_secret": "a1b2c3d4" * 8,
     "tezos_secret_key_secret": "edsk3gUfUPyBSfrS9CCgmCiQsTCHGkviBDusMxDJstFtojtc1zcpsh",
+    "lotus_private_key_secret": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
     "vastai_api_key": "0123456789abcdef" * 4,
     "perforce_ticket": "0123456789abcdef" * 2,
     "adafruit_api_key": "a1b2c3d4" * 4,
@@ -2211,6 +2212,21 @@ def build_fixture_home(root: Path) -> dict[str, str]:
     (root / ".tezos-client" / "secret_keys").write_text(
         '[ { "name": "fixture", "value": "unencrypted:'
         + DUMMIES["tezos_secret_key_secret"] + '" } ]',
+        encoding="utf-8",
+    )
+
+    # --- Filecoin Lotus (lotus):
+    # ~/.lotus/keystore/MF2XI2BNNJ3XILLQOJUXMYLUMU
+    # holding one secp256k1 KeyInfo exactly in the
+    # FsRepo.Put() layout
+    # ({"Type":"secp256k1","PrivateKey":"<base64>"}).
+    # The ("MF2XI2BNNJ3XILLQOJUXMYLUMU",
+    # "lotus_private_key_secret") EXPECTED pair is
+    # added with this target.
+    (root / ".lotus" / "keystore").mkdir(parents=True, exist_ok=True)
+    (root / ".lotus" / "keystore" / "MF2XI2BNNJ3XILLQOJUXMYLUMU").write_text(
+        '{"Type":"secp256k1","PrivateKey":"'
+        + DUMMIES["lotus_private_key_secret"] + '"}',
         encoding="utf-8",
     )
 
@@ -14481,6 +14497,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("flow.json", "flow_private_key_secret"),
     ("fixture.pk", "avalanche_private_key_secret"),
     ("secret_keys", "tezos_secret_key_secret"),
+    ("MF2XI2BNNJ3XILLQOJUXMYLUMU", "lotus_private_key_secret"),
     ("src-config.json", "generic_assignment"),
     ("src-config.json", "convex_access_token"),
     ("rollout-fixture.jsonl", "openrouter_api_key"),
