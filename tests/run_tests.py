@@ -16410,6 +16410,35 @@ def test_potcoin() -> None:
               proc.returncode == 0 and json.loads(proc.stdout)["findings"] == [])
 
 
+def test_emercoin() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        secret = "emercoin-dummy-rpcpassword-0123456789"
+        config = home / ".emercoin" / "emercoin.conf"
+        config.parent.mkdir(parents=True, exist_ok=True)
+        config.write_text(
+            "rpcuser=example\nrpcpassword=" + secret + "\n"
+            "rpcauth=example:salt$hash\n",
+            encoding="utf-8")
+        for options in (("--json",), ("--json", "--only", "emercoin")):
+            proc = run_cli(home, *options)
+            findings = json.loads(proc.stdout)["findings"]
+            hits = [f for f in findings if f["pattern"] == "bitcoin_rpcpassword"]
+            check("emercoin scan finds and masks the RPC password " + str(options),
+                  proc.returncode == 1 and len(hits) == 1
+                  and hits[0]["samples"] == [trace_leftover.mask(secret.encode())]
+                  and secret not in proc.stdout)
+        config.rename(config.with_name("emercoin.conf.bak"))
+        proc = run_cli(home, "--json", "--only", "emercoin")
+        check("emercoin scan ignores a mutated candidate path",
+              proc.returncode == 0 and json.loads(proc.stdout)["findings"] == [])
+        config.with_name("emercoin.conf.bak").rename(config)
+        config.write_text("rpcuser=example\nrpcpassword=\n", encoding="utf-8")
+        proc = run_cli(home, "--json", "--only", "emercoin")
+        check("emercoin scan does not fire on an empty rpcpassword value",
+              proc.returncode == 0 and json.loads(proc.stdout)["findings"] == [])
+
+
 def test_horizen() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -18050,6 +18079,7 @@ def main() -> int:
     test_horizen()
     test_novacoin()
     test_potcoin()
+    test_emercoin()
     test_mintcoin()
     test_gridcoin()
     test_neblio()
