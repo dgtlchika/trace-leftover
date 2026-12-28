@@ -11154,6 +11154,13 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- potcoin: ~/.PotCoin/PotCoin.conf
+    (root / ".PotCoin").mkdir(parents=True, exist_ok=True)
+    (root / ".PotCoin" / "PotCoin.conf").write_text(
+        "rpcuser=example\nrpcpassword=" + DUMMIES["bitcoin_rpcpassword"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- verge: ~/.VERGE/VERGE.conf
     (root / ".VERGE").mkdir(parents=True, exist_ok=True)
     (root / ".VERGE" / "VERGE.conf").write_text(
@@ -14627,6 +14634,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("gridcoinresearch.conf", "bitcoin_rpcpassword"),
     ("MintCoin.conf", "bitcoin_rpcpassword"),
     ("novacoin.conf", "bitcoin_rpcpassword"),
+    ("PotCoin.conf", "bitcoin_rpcpassword"),
     ("blocknet.conf", "bitcoin_rpcpassword"),
     ("config.yaml", "borgmatic_passphrase"),
     ("service.json", "obs_stream_key"),
