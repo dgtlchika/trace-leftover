@@ -11047,6 +11047,14 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- blackmore: ~/.blackmore/blackmore.conf
+    (root / ".blackmore").mkdir(parents=True, exist_ok=True)
+    (root / ".blackmore" / "blackmore.conf").write_text(
+        "rpcuser=example\nrpcpassword=" + DUMMIES["bitcoin_rpcpassword"] + "\n"
+        "rpcauth=example:salt$hash\n",
+        encoding="utf-8",
+    )
+
     # --- bitcoin: ~/.bitcoin/bitcoin.conf
     (root / ".bitcoin").mkdir(parents=True, exist_ok=True)
     (root / ".bitcoin" / "bitcoin.conf").write_text(
@@ -14498,6 +14506,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("firo.conf", "bitcoin_rpcpassword"),
     ("navcoin.conf", "bitcoin_rpcpassword"),
     ("qtum.conf", "bitcoin_rpcpassword"),
+    ("blackmore.conf", "bitcoin_rpcpassword"),
     ("config.yaml", "borgmatic_passphrase"),
     ("service.json", "obs_stream_key"),
     ("config.json", "signal_db_key"),
