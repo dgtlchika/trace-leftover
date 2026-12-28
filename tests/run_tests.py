@@ -16155,6 +16155,35 @@ def test_zcash() -> None:
               proc.returncode == 0 and json.loads(proc.stdout)["findings"] == [])
 
 
+def test_blocknet() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        secret = "blocknet" + "-rpcpassword-fixture"
+        config = home / ".blocknet" / "blocknet.conf"
+        config.parent.mkdir(parents=True, exist_ok=True)
+        config.write_text(
+            "rpcuser=example\nrpcpassword=" + secret + "\n"
+            "rpcauth=example:salt$hash\n",
+            encoding="utf-8")
+        for options in (("--json",), ("--json", "--only", "blocknet")):
+            proc = run_cli(home, *options)
+            findings = json.loads(proc.stdout)["findings"]
+            hits = [f for f in findings if f["pattern"] == "bitcoin_rpcpassword"]
+            check("blocknet scan finds and masks the RPC password " + str(options),
+                  proc.returncode == 1 and len(hits) == 1
+                  and hits[0]["samples"] == [trace_leftover.mask(secret.encode())]
+                  and secret not in proc.stdout)
+        config.rename(config.with_name("blocknet.conf.bak"))
+        proc = run_cli(home, "--json", "--only", "blocknet")
+        check("blocknet scan ignores a mutated candidate path",
+              proc.returncode == 0 and json.loads(proc.stdout)["findings"] == [])
+        config.with_name("blocknet.conf.bak").rename(config)
+        config.write_text("rpcuser=example\nrpcpassword=\n", encoding="utf-8")
+        proc = run_cli(home, "--json", "--only", "blocknet")
+        check("blocknet scan does not fire on an empty rpcpassword value",
+              proc.returncode == 0 and json.loads(proc.stdout)["findings"] == [])
+
+
 def test_verge() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -17762,6 +17791,7 @@ def main() -> int:
     test_crown()
     test_komodo()
     test_verge()
+    test_blocknet()
     test_zcash()
     test_borgmatic()
     test_obsstudio()
