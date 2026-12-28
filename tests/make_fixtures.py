@@ -11039,6 +11039,14 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- qtum: ~/.qtum/qtum.conf
+    (root / ".qtum").mkdir(parents=True, exist_ok=True)
+    (root / ".qtum" / "qtum.conf").write_text(
+        "rpcuser=example\nrpcpassword=" + DUMMIES["bitcoin_rpcpassword"] + "\n"
+        "rpcauth=example:salt$hash\n",
+        encoding="utf-8",
+    )
+
     # --- bitcoin: ~/.bitcoin/bitcoin.conf
     (root / ".bitcoin").mkdir(parents=True, exist_ok=True)
     (root / ".bitcoin" / "bitcoin.conf").write_text(
@@ -14489,6 +14497,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("syscoin.conf", "bitcoin_rpcpassword"),
     ("firo.conf", "bitcoin_rpcpassword"),
     ("navcoin.conf", "bitcoin_rpcpassword"),
+    ("qtum.conf", "bitcoin_rpcpassword"),
     ("config.yaml", "borgmatic_passphrase"),
     ("service.json", "obs_stream_key"),
     ("config.json", "signal_db_key"),
