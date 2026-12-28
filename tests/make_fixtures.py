@@ -11183,6 +11183,13 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- florincoin: ~/.florincoin/florincoin.conf
+    (root / ".florincoin").mkdir(parents=True, exist_ok=True)
+    (root / ".florincoin" / "florincoin.conf").write_text(
+        "rpcuser=example\nrpcpassword=" + DUMMIES["bitcoin_rpcpassword"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- verge: ~/.VERGE/VERGE.conf
     (root / ".VERGE").mkdir(parents=True, exist_ok=True)
     (root / ".VERGE" / "VERGE.conf").write_text(
@@ -14659,6 +14666,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("PotCoin.conf", "bitcoin_rpcpassword"),
     ("emercoin.conf", "bitcoin_rpcpassword"),
     ("einsteinium.conf", "bitcoin_rpcpassword"),
+    ("florincoin.conf", "bitcoin_rpcpassword"),
     ("curecoin.conf", "bitcoin_rpcpassword"),
     ("blocknet.conf", "bitcoin_rpcpassword"),
     ("config.yaml", "borgmatic_passphrase"),
