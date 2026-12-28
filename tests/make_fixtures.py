@@ -11011,6 +11011,18 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- syscoin: ~/.syscoin/syscoin.conf
+    # (Bitcoin Core fork; same rpcpassword line, caught
+    # by the existing bitcoin_rpcpassword pattern. The
+    # ("syscoin.conf", "bitcoin_rpcpassword") EXPECTED
+    # pair is added with this target.)
+    (root / ".syscoin").mkdir(parents=True, exist_ok=True)
+    (root / ".syscoin" / "syscoin.conf").write_text(
+        "rpcuser=example\nrpcpassword=" + DUMMIES["bitcoin_rpcpassword"] + "\n"
+        "rpcauth=example:salt$hash\n",
+        encoding="utf-8",
+    )
+
     # --- bitcoin: ~/.bitcoin/bitcoin.conf
     (root / ".bitcoin").mkdir(parents=True, exist_ok=True)
     (root / ".bitcoin" / "bitcoin.conf").write_text(
@@ -14458,6 +14470,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("viacoin.conf", "bitcoin_rpcpassword"),
     ("reddcoin.conf", "bitcoin_rpcpassword"),
     ("pivx.conf", "bitcoin_rpcpassword"),
+    ("syscoin.conf", "bitcoin_rpcpassword"),
     ("config.yaml", "borgmatic_passphrase"),
     ("service.json", "obs_stream_key"),
     ("config.json", "signal_db_key"),
