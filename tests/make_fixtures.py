@@ -11103,6 +11103,14 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- horizen: ~/.zen/zen.conf
+    (root / ".zen").mkdir(parents=True, exist_ok=True)
+    (root / ".zen" / "zen.conf").write_text(
+        "rpcuser=example\nrpcpassword=" + DUMMIES["bitcoin_rpcpassword"] + "\n"
+        "rpcauth=example:salt$hash\n",
+        encoding="utf-8",
+    )
+
     # --- verge: ~/.VERGE/VERGE.conf
     (root / ".VERGE").mkdir(parents=True, exist_ok=True)
     (root / ".VERGE" / "VERGE.conf").write_text(
@@ -14569,6 +14577,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("komodo.conf", "bitcoin_rpcpassword"),
     ("VERGE.conf", "bitcoin_rpcpassword"),
     ("blackcoin.conf", "bitcoin_rpcpassword"),
+    ("zen.conf", "bitcoin_rpcpassword"),
     ("blocknet.conf", "bitcoin_rpcpassword"),
     ("config.yaml", "borgmatic_passphrase"),
     ("service.json", "obs_stream_key"),
