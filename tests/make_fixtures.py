@@ -11281,6 +11281,13 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- ixcoin: ~/.ixcoin/ixcoin.conf
+    (root / ".ixcoin").mkdir(parents=True, exist_ok=True)
+    (root / ".ixcoin" / "ixcoin.conf").write_text(
+        "rpcuser=example\nrpcpassword=" + DUMMIES["bitcoin_rpcpassword"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- verge: ~/.VERGE/VERGE.conf
     (root / ".VERGE").mkdir(parents=True, exist_ok=True)
     (root / ".VERGE" / "VERGE.conf").write_text(
@@ -14768,6 +14775,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("anoncoin.conf", "bitcoin_rpcpassword"),
     ("smartcash.conf", "bitcoin_rpcpassword"),
     ("garlicoin.conf", "bitcoin_rpcpassword"),
+    ("ixcoin.conf", "bitcoin_rpcpassword"),
     ("auroracoin.conf", "bitcoin_rpcpassword"),
     ("zetacoin.conf", "bitcoin_rpcpassword"),
     ("florincoin.conf", "bitcoin_rpcpassword"),
