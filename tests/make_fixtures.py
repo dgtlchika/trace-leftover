@@ -11337,9 +11337,23 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- rubycoin: ~/.rubycoin/rubycoin.conf
+    (root / ".rubycoin").mkdir(parents=True, exist_ok=True)
+    (root / ".rubycoin" / "rubycoin.conf").write_text(
+        "rpcuser=example\nrpcpassword=" + DUMMIES["bitcoin_rpcpassword"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- fujicoin: ~/.fujicoin/fujicoin.conf
     (root / ".fujicoin").mkdir(parents=True, exist_ok=True)
     (root / ".fujicoin" / "fujicoin.conf").write_text(
+        "rpcuser=example\nrpcpassword=" + DUMMIES["bitcoin_rpcpassword"] + "\n",
+        encoding="utf-8",
+    )
+
+    # --- cannabiscoin: ~/.CannabisCoin/CannabisCoin.conf
+    (root / ".CannabisCoin").mkdir(parents=True, exist_ok=True)
+    (root / ".CannabisCoin" / "CannabisCoin.conf").write_text(
         "rpcuser=example\nrpcpassword=" + DUMMIES["bitcoin_rpcpassword"] + "\n",
         encoding="utf-8",
     )
@@ -14861,7 +14875,9 @@ EXPECTED: set[tuple[str, str]] = {
     ("devcoin.conf", "bitcoin_rpcpassword"),
     ("goldcoin.conf", "bitcoin_rpcpassword"),
     ("htmlcoin.conf", "bitcoin_rpcpassword"),
+    ("CannabisCoin.conf", "bitcoin_rpcpassword"),
     ("fujicoin.conf", "bitcoin_rpcpassword"),
+    ("rubycoin.conf", "bitcoin_rpcpassword"),
     ("phoenixcoin.conf", "bitcoin_rpcpassword"),
     ("HoboNickels.conf", "bitcoin_rpcpassword"),
     ("auroracoin.conf", "bitcoin_rpcpassword"),
