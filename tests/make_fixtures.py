@@ -11295,6 +11295,13 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- bottlecaps: ~/.BottleCaps/BottleCaps.conf
+    (root / ".BottleCaps").mkdir(parents=True, exist_ok=True)
+    (root / ".BottleCaps" / "BottleCaps.conf").write_text(
+        "rpcuser=example\nrpcpassword=" + DUMMIES["bitcoin_rpcpassword"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- verge: ~/.VERGE/VERGE.conf
     (root / ".VERGE").mkdir(parents=True, exist_ok=True)
     (root / ".VERGE" / "VERGE.conf").write_text(
@@ -14783,6 +14790,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("smartcash.conf", "bitcoin_rpcpassword"),
     ("garlicoin.conf", "bitcoin_rpcpassword"),
     ("ixcoin.conf", "bitcoin_rpcpassword"),
+    ("BottleCaps.conf", "bitcoin_rpcpassword"),
     ("HoboNickels.conf", "bitcoin_rpcpassword"),
     ("auroracoin.conf", "bitcoin_rpcpassword"),
     ("zetacoin.conf", "bitcoin_rpcpassword"),

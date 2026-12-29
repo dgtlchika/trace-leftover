@@ -25222,6 +25222,34 @@ def iter_hobonickels_targets(home: Path):
         yield candidate
 
 
+def iter_bottlecaps_targets(home: Path):
+    """Yield the BottleCaps configuration file.
+
+    BottleCaps is a Bitcoin-derived daemon
+    (official bottlecaps-foundation/bottlecaps
+    source, verified 2026-12-29: src/util.cpp
+    GetDefaultDataDir (line 1083) comments
+    "Unix: ~/.BottleCaps" at line 1089 and
+    returns pathRet / ".BottleCaps" at
+    line 1107, and GetConfigFile
+    (line 1147) resolves the config file via
+    GetArg("-conf", "BottleCaps.conf") at line 1149;
+    src/bitcoinrpc.cpp line 775 builds
+    the RPC credentials from
+    mapArgs["-rpcuser"] + ":" +
+    mapArgs["-rpcpassword"] in the Bitcoin
+    style), so a plaintext rpcpassword can
+    sit in ~/.BottleCaps/BottleCaps.conf
+    and is caught by the existing
+    bitcoin_rpcpassword pattern. The
+    hashed rpcauth form is out of scope,
+    same as the bitcoin target.
+    """
+    candidate = home / ".BottleCaps" / "BottleCaps.conf"
+    if candidate.is_file():
+        yield candidate
+
+
 def iter_garlicoin_targets(home: Path):
     """Yield the Garlicoin configuration file.
 
@@ -33522,6 +33550,12 @@ def run(
             targets.extend(ixcoin_files)
         else:
             print("note: ixcoin config file not found, skipped", file=sys.stderr)
+    if only in (None, "bottlecaps"):
+        bottlecaps_files = list(iter_bottlecaps_targets(home))
+        if bottlecaps_files:
+            targets.extend(bottlecaps_files)
+        else:
+            print("note: bottlecaps config file not found, skipped", file=sys.stderr)
     if only in (None, "hobonickels"):
         hobonickels_files = list(iter_hobonickels_targets(home))
         if hobonickels_files:
@@ -34803,7 +34837,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     only_argument = parser.add_argument(
         "--only",
-        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "cloudmonkey", "doctl", "tugboat", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "ionosctl", "stackit", "aliyun", "ossutil", "cloudsmith", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pnpm", "yarn", "hexpm", "leiningen", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "ivy-credentials", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "spin", "regctl", "talos", "ansible", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "aerc", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "yafc", "weex", "w3m", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr", "readarr", "mylar3", "whisparr", "lazylibrarian", "headphones", "sickchill", "couchpotato", "medusa", "plex", "navidrome", "nzbhydra", "autobrr", "notifiarr", "glances", "komga", "listenarr", "jellyseerr", "kavita", "overseerr", "gallerydl", "authinfo", "newsboat", "himalaya", "signal", "borgmatic", "bitcoin", "akamai", "replicate", "teleport", "xurl", "coder", "terminus", "anyscale", "depot", "truss", "mmctl", "madonctl", "bugwarrior", "zulip", "onepassword-cli", "solana", "vastai", "perforce", "apptainer", "chainctl", "akeyless", "ggshield", "clerk-cli", "infisical", "codefresh", "chunk-cli", "upbound", "dstack", "dagster-cloud", "momento", "posthog-cli", "vcluster", "argo-workflows", "zapier-cli", "kcadm", "turborepo", "paperspace", "windmill", "opentofu", "metaflow", "airflow", "convox", "auth0", "src-cli", "bitwarden-cli", "goat", "sui", "aptos", "near-cli", "flow-cli", "avalanche-cli", "tezos-client", "lotus", "litecoin", "dogecoin", "zcash", "namecoin", "dash", "peercoin", "vertcoin", "feathercoin", "digibyte", "ravencoin", "monacoin", "groestlcoin", "viacoin", "reddcoin", "pivx", "syscoin", "firo", "navcoin", "qtum", "blackmore", "particl", "bitcoingold", "crown", "komodo", "verge", "blocknet", "blackcoin", "horizen", "terracoin", "primecoin", "neblio", "gridcoin", "mintcoin", "novacoin", "potcoin", "emercoin", "einsteinium", "curecoin", "florincoin", "zetacoin", "auroracoin", "myriadcoin", "denarius", "megacoin", "freicoin", "bitcore", "gamecredits", "slimcoin", "unobtanium", "anoncoin", "smartcash", "garlicoin", "ixcoin", "hobonickels"],
+        choices=["codex", "claude", "gemini", "antigravity", "grok", "cursor", "claude-mem", "aider", "mem0", "opencode", "continue", "modal", "opencommit", "aicommits", "aicommit2", "howtfdoi", "claude-code-router", "shell-ai", "ai-shell", "huggingface", "copilot", "kiro", "windsurf", "goose", "amp", "qwen", "crush", "llm", "cline", "factory", "aichat", "vibe", "pi", "kimi", "openhands", "amazonq", "shellgpt", "gptme", "mods", "fabric", "kilo", "augment", "openinterpreter", "zed", "tabby", "lmstudio", "jan", "roo", "anythingllm", "clineext", "cherry", "kiloext", "claudedesktop", "openwebui", "gpt4all", "ollama", "oterm", "chatbox", "elia", "chatgptcli", "mel", "chatblade", "mentat", "tgpt", "hermes", "yottacode", "iflow", "codebuddy", "anixcode", "shellix", "k8sgpt", "cody", "void", "qoder", "trae", "kiro-ide", "plandex", "deepchat", "sillytavern", "textgen", "letta", "tenere", "smartcat", "konsolai", "lemonpie", "yaicli", "parllama", "khoj", "nanocoder", "devin", "msty", "witsy", "flowise", "langflow", "n8n", "nodered", "tabnine", "atomic-agent", "kaggle", "wandb", "clearml", "comet", "mlflow", "terraform", "pulumi", "cloudmonkey", "doctl", "tugboat", "supabase", "netlify", "wrangler", "vercel", "railway", "flyctl", "neon", "hcloud", "linode", "vultr", "ionosctl", "stackit", "aliyun", "ossutil", "cloudsmith", "yc", "kubeconfig", "upctl", "exoscale", "scaleway", "aws", "tccli", "azure", "gcloud", "oci", "vault", "openstack", "npm", "pnpm", "yarn", "hexpm", "leiningen", "pypirc", "rubygems", "nuget", "cargo", "glab", "stripe-cli", "sentry-cli", "composer", "gh-cli", "hub-cli", "snyk", "circleci", "wakatime", "jfrog", "expo", "aiven", "balena", "confluent", "twilio", "fastly", "okta", "salesforce", "civo", "contentful", "dbt", "sanity", "appwrite", "convex", "datadog", "tea", "buildkite", "travis-ci", "concourse", "rancher", "render", "stellar", "ipfs", "grafanactl", "hut", "ecctl", "infracost", "lacework", "ovh", "temporal", "pinecone", "ibmcloud", "b2", "transifex", "sbt", "ivy-credentials", "cloudfoundry", "pachyderm", "newrelic", "gitlab-runner", "slack-cli", "ldcli", "xata", "hubspot", "cassandra", "clickhouse", "sops", "ngrok", "doppler", "pscale", "turso", "firebase", "databricks", "influxdb", "snowflake", "rclone", "docker", "podman", "helm", "argocd", "spin", "regctl", "talos", "ansible", "prefect", "s3cmd", "minio-mc", "atlascli", "mysql", "pgpass", "git-credentials", "maven", "gradle", "poetry", "boto", "mercurial", "subversion", "wgetrc", "msmtp", "fetchmail", "mutt", "offlineimap", "mbsync", "mpop", "getmail", "aerc", "pidgin", "weechat", "irssi", "hexchat", "filezilla", "lftp", "mcabber", "quassel", "profanity", "psi", "ncftp", "gftp", "yafc", "weex", "w3m", "znc", "sitecopy", "davfs2", "aria2", "deluge", "sabnzbd", "nzbget", "sonarr", "syncthing", "jackett", "qbittorrent", "transmission", "tautulli", "bazarr", "radarr", "lidarr", "prowlarr", "readarr", "mylar3", "whisparr", "lazylibrarian", "headphones", "sickchill", "couchpotato", "medusa", "plex", "navidrome", "nzbhydra", "autobrr", "notifiarr", "glances", "komga", "listenarr", "jellyseerr", "kavita", "overseerr", "gallerydl", "authinfo", "newsboat", "himalaya", "signal", "borgmatic", "bitcoin", "akamai", "replicate", "teleport", "xurl", "coder", "terminus", "anyscale", "depot", "truss", "mmctl", "madonctl", "bugwarrior", "zulip", "onepassword-cli", "solana", "vastai", "perforce", "apptainer", "chainctl", "akeyless", "ggshield", "clerk-cli", "infisical", "codefresh", "chunk-cli", "upbound", "dstack", "dagster-cloud", "momento", "posthog-cli", "vcluster", "argo-workflows", "zapier-cli", "kcadm", "turborepo", "paperspace", "windmill", "opentofu", "metaflow", "airflow", "convox", "auth0", "src-cli", "bitwarden-cli", "goat", "sui", "aptos", "near-cli", "flow-cli", "avalanche-cli", "tezos-client", "lotus", "litecoin", "dogecoin", "zcash", "namecoin", "dash", "peercoin", "vertcoin", "feathercoin", "digibyte", "ravencoin", "monacoin", "groestlcoin", "viacoin", "reddcoin", "pivx", "syscoin", "firo", "navcoin", "qtum", "blackmore", "particl", "bitcoingold", "crown", "komodo", "verge", "blocknet", "blackcoin", "horizen", "terracoin", "primecoin", "neblio", "gridcoin", "mintcoin", "novacoin", "potcoin", "emercoin", "einsteinium", "curecoin", "florincoin", "zetacoin", "auroracoin", "myriadcoin", "denarius", "megacoin", "freicoin", "bitcore", "gamecredits", "slimcoin", "unobtanium", "anoncoin", "smartcash", "garlicoin", "ixcoin", "hobonickels", "bottlecaps"],
         default=None,
         help="Scan only one agent's records.",
     )
