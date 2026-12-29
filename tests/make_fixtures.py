@@ -11246,6 +11246,13 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- slimcoin: ~/.slimcoin/slimcoin.conf
+    (root / ".slimcoin").mkdir(parents=True, exist_ok=True)
+    (root / ".slimcoin" / "slimcoin.conf").write_text(
+        "rpcuser=example\nrpcpassword=" + DUMMIES["bitcoin_rpcpassword"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- verge: ~/.VERGE/VERGE.conf
     (root / ".VERGE").mkdir(parents=True, exist_ok=True)
     (root / ".VERGE" / "VERGE.conf").write_text(
@@ -14728,6 +14735,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("freicoin.conf", "bitcoin_rpcpassword"),
     ("bitcore.conf", "bitcoin_rpcpassword"),
     ("gamecredits.conf", "bitcoin_rpcpassword"),
+    ("slimcoin.conf", "bitcoin_rpcpassword"),
     ("auroracoin.conf", "bitcoin_rpcpassword"),
     ("zetacoin.conf", "bitcoin_rpcpassword"),
     ("florincoin.conf", "bitcoin_rpcpassword"),
