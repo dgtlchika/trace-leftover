@@ -11225,6 +11225,13 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- freicoin: ~/.freicoin/freicoin.conf
+    (root / ".freicoin").mkdir(parents=True, exist_ok=True)
+    (root / ".freicoin" / "freicoin.conf").write_text(
+        "rpcuser=example\nrpcpassword=" + DUMMIES["bitcoin_rpcpassword"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- verge: ~/.VERGE/VERGE.conf
     (root / ".VERGE").mkdir(parents=True, exist_ok=True)
     (root / ".VERGE" / "VERGE.conf").write_text(
@@ -14704,6 +14711,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("myriadcoin.conf", "bitcoin_rpcpassword"),
     ("denarius.conf", "bitcoin_rpcpassword"),
     ("megacoin.conf", "bitcoin_rpcpassword"),
+    ("freicoin.conf", "bitcoin_rpcpassword"),
     ("auroracoin.conf", "bitcoin_rpcpassword"),
     ("zetacoin.conf", "bitcoin_rpcpassword"),
     ("florincoin.conf", "bitcoin_rpcpassword"),
