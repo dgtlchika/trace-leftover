@@ -11274,6 +11274,13 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- garlicoin: ~/.garlicoin/garlicoin.conf
+    (root / ".garlicoin").mkdir(parents=True, exist_ok=True)
+    (root / ".garlicoin" / "garlicoin.conf").write_text(
+        "rpcuser=example\nrpcpassword=" + DUMMIES["bitcoin_rpcpassword"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- verge: ~/.VERGE/VERGE.conf
     (root / ".VERGE").mkdir(parents=True, exist_ok=True)
     (root / ".VERGE" / "VERGE.conf").write_text(
@@ -14760,6 +14767,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("unobtanium.conf", "bitcoin_rpcpassword"),
     ("anoncoin.conf", "bitcoin_rpcpassword"),
     ("smartcash.conf", "bitcoin_rpcpassword"),
+    ("garlicoin.conf", "bitcoin_rpcpassword"),
     ("auroracoin.conf", "bitcoin_rpcpassword"),
     ("zetacoin.conf", "bitcoin_rpcpassword"),
     ("florincoin.conf", "bitcoin_rpcpassword"),
