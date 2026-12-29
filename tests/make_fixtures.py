@@ -11337,6 +11337,13 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- htmlcoin: ~/.htmlcoin/htmlcoin.conf
+    (root / ".htmlcoin").mkdir(parents=True, exist_ok=True)
+    (root / ".htmlcoin" / "htmlcoin.conf").write_text(
+        "rpcuser=example\nrpcpassword=" + DUMMIES["bitcoin_rpcpassword"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- goldcoin: ~/.goldcoin/goldcoin.conf
     (root / ".goldcoin").mkdir(parents=True, exist_ok=True)
     (root / ".goldcoin" / "goldcoin.conf").write_text(
@@ -14846,6 +14853,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("Orbitcoin.conf", "bitcoin_rpcpassword"),
     ("devcoin.conf", "bitcoin_rpcpassword"),
     ("goldcoin.conf", "bitcoin_rpcpassword"),
+    ("htmlcoin.conf", "bitcoin_rpcpassword"),
     ("phoenixcoin.conf", "bitcoin_rpcpassword"),
     ("HoboNickels.conf", "bitcoin_rpcpassword"),
     ("auroracoin.conf", "bitcoin_rpcpassword"),
