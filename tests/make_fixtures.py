@@ -11393,6 +11393,13 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- dimecoin: ~/.dimecoin/dimecoin.conf
+    (root / ".dimecoin").mkdir(parents=True, exist_ok=True)
+    (root / ".dimecoin" / "dimecoin.conf").write_text(
+        "rpcuser=example\nrpcpassword=" + DUMMIES["bitcoin_rpcpassword"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- argentum: ~/.argentum/argentum.conf
     (root / ".argentum").mkdir(parents=True, exist_ok=True)
     (root / ".argentum" / "argentum.conf").write_text(
@@ -14955,6 +14962,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("riecoin.conf", "bitcoin_rpcpassword"),
     ("luckycoin.conf", "bitcoin_rpcpassword"),
     ("CryptoBullion.conf", "bitcoin_rpcpassword"),
+    ("dimecoin.conf", "bitcoin_rpcpassword"),
     ("maxcoin.conf", "bitcoin_rpcpassword"),
     ("CloakCoin.conf", "bitcoin_rpcpassword"),
     ("yacoin.conf", "bitcoin_rpcpassword"),
