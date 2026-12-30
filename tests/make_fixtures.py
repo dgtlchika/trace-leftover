@@ -11386,6 +11386,13 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- cryptobullion: ~/.CryptoBullion/CryptoBullion.conf
+    (root / ".CryptoBullion").mkdir(parents=True, exist_ok=True)
+    (root / ".CryptoBullion" / "CryptoBullion.conf").write_text(
+        "rpcuser=example\nrpcpassword=" + DUMMIES["bitcoin_rpcpassword"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- argentum: ~/.argentum/argentum.conf
     (root / ".argentum").mkdir(parents=True, exist_ok=True)
     (root / ".argentum" / "argentum.conf").write_text(
@@ -14947,6 +14954,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("gobyte.conf", "bitcoin_rpcpassword"),
     ("riecoin.conf", "bitcoin_rpcpassword"),
     ("luckycoin.conf", "bitcoin_rpcpassword"),
+    ("CryptoBullion.conf", "bitcoin_rpcpassword"),
     ("maxcoin.conf", "bitcoin_rpcpassword"),
     ("CloakCoin.conf", "bitcoin_rpcpassword"),
     ("yacoin.conf", "bitcoin_rpcpassword"),
