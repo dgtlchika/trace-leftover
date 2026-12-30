@@ -11337,6 +11337,13 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- yacoin: ~/.yacoin/yacoin.conf
+    (root / ".yacoin").mkdir(parents=True, exist_ok=True)
+    (root / ".yacoin" / "yacoin.conf").write_text(
+        "rpcuser=example\nrpcpassword=" + DUMMIES["bitcoin_rpcpassword"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- mooncoin: ~/.Mooncoin/Mooncoin.conf
     (root / ".Mooncoin").mkdir(parents=True, exist_ok=True)
     (root / ".Mooncoin" / "Mooncoin.conf").write_text(
@@ -14886,6 +14893,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("fujicoin.conf", "bitcoin_rpcpassword"),
     ("rubycoin.conf", "bitcoin_rpcpassword"),
     ("Mooncoin.conf", "bitcoin_rpcpassword"),
+    ("yacoin.conf", "bitcoin_rpcpassword"),
     ("phoenixcoin.conf", "bitcoin_rpcpassword"),
     ("HoboNickels.conf", "bitcoin_rpcpassword"),
     ("auroracoin.conf", "bitcoin_rpcpassword"),
