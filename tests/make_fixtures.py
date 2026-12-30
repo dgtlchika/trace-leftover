@@ -11358,6 +11358,13 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- gobyte: ~/.gobytecore/gobyte.conf
+    (root / ".gobytecore").mkdir(parents=True, exist_ok=True)
+    (root / ".gobytecore" / "gobyte.conf").write_text(
+        "rpcuser=example\nrpcpassword=" + DUMMIES["bitcoin_rpcpassword"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- argentum: ~/.argentum/argentum.conf
     (root / ".argentum").mkdir(parents=True, exist_ok=True)
     (root / ".argentum" / "argentum.conf").write_text(
@@ -14916,6 +14923,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("Mooncoin.conf", "bitcoin_rpcpassword"),
     ("argentum.conf", "bitcoin_rpcpassword"),
     ("trezarcoin.conf", "bitcoin_rpcpassword"),
+    ("gobyte.conf", "bitcoin_rpcpassword"),
     ("CloakCoin.conf", "bitcoin_rpcpassword"),
     ("yacoin.conf", "bitcoin_rpcpassword"),
     ("phoenixcoin.conf", "bitcoin_rpcpassword"),
