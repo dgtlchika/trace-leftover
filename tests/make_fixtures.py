@@ -11463,9 +11463,23 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- bitzeny: ~/.bitzeny/bitzeny.conf
+    (root / ".bitzeny").mkdir(parents=True, exist_ok=True)
+    (root / ".bitzeny" / "bitzeny.conf").write_text(
+        "rpcuser=example\nrpcpassword=" + DUMMIES["bitcoin_rpcpassword"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- quarkcoin: ~/.quarkcoin/quarkcoin.conf
     (root / ".quarkcoin").mkdir(parents=True, exist_ok=True)
     (root / ".quarkcoin" / "quarkcoin.conf").write_text(
+        "rpcuser=example\nrpcpassword=" + DUMMIES["bitcoin_rpcpassword"] + "\n",
+        encoding="utf-8",
+    )
+
+    # --- pinkcoin: ~/.pinkcoin/pinkcoin.conf
+    (root / ".pinkcoin").mkdir(parents=True, exist_ok=True)
+    (root / ".pinkcoin" / "pinkcoin.conf").write_text(
         "rpcuser=example\nrpcpassword=" + DUMMIES["bitcoin_rpcpassword"] + "\n",
         encoding="utf-8",
     )
@@ -15042,6 +15056,8 @@ EXPECTED: set[tuple[str, str]] = {
     ("raptoreum.conf", "bitcoin_rpcpassword"),
     ("huntercoin.conf", "bitcoin_rpcpassword"),
     ("quarkcoin.conf", "bitcoin_rpcpassword"),
+    ("bitzeny.conf", "bitcoin_rpcpassword"),
+    ("pinkcoin.conf", "bitcoin_rpcpassword"),
     ("mazacoin.conf", "bitcoin_rpcpassword"),
     ("maxcoin.conf", "bitcoin_rpcpassword"),
     ("CloakCoin.conf", "bitcoin_rpcpassword"),
