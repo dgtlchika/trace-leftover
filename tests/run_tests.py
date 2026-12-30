@@ -17699,6 +17699,34 @@ def test_mazacoin() -> None:
               proc.returncode == 0 and json.loads(proc.stdout)["findings"] == [])
 
 
+def test_fortytwo() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        secret = "dummy-42coin-probe-value"
+        config = home / ".42" / "42.conf"
+        config.parent.mkdir(parents=True, exist_ok=True)
+        config.write_text(
+            "rpcuser=example\nrpcpassword=" + secret + "\n",
+            encoding="utf-8")
+        for options in (("--json",), ("--json", "--only", "42coin")):
+            proc = run_cli(home, *options)
+            findings = json.loads(proc.stdout)["findings"]
+            hits = [f for f in findings if f["pattern"] == "bitcoin_rpcpassword"]
+            check("42coin scan finds and masks the RPC password " + str(options),
+                  proc.returncode == 1 and len(hits) == 1
+                  and hits[0]["samples"] == [trace_leftover.mask(secret.encode())]
+                  and secret not in proc.stdout)
+        config.rename(config.with_name("42.conf.bak"))
+        proc = run_cli(home, "--json", "--only", "42coin")
+        check("42coin scan ignores a mutated candidate path",
+              proc.returncode == 0 and json.loads(proc.stdout)["findings"] == [])
+        config.with_name("42.conf.bak").rename(config)
+        config.write_text("rpcuser=example\nrpcpassword=\n", encoding="utf-8")
+        proc = run_cli(home, "--json", "--only", "42coin")
+        check("42coin scan does not fire on an empty rpcpassword value",
+              proc.returncode == 0 and json.loads(proc.stdout)["findings"] == [])
+
+
 def test_horizen() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -19376,6 +19404,7 @@ def main() -> int:
     test_digitalcoin()
     test_sexcoin()
     test_bbqcoin()
+    test_fortytwo()
     test_mazacoin()
     test_maxcoin()
     test_cloakcoin()

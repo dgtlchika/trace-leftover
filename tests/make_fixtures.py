@@ -11428,6 +11428,13 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- 42coin: ~/.42/42.conf
+    (root / ".42").mkdir(parents=True, exist_ok=True)
+    (root / ".42" / "42.conf").write_text(
+        "rpcuser=example\nrpcpassword=" + DUMMIES["bitcoin_rpcpassword"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- argentum: ~/.argentum/argentum.conf
     (root / ".argentum").mkdir(parents=True, exist_ok=True)
     (root / ".argentum" / "argentum.conf").write_text(
@@ -14994,6 +15001,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("digitalcoin.conf", "bitcoin_rpcpassword"),
     ("sexcoin.conf", "bitcoin_rpcpassword"),
     ("bbqcoin.conf", "bitcoin_rpcpassword"),
+    ("42.conf", "bitcoin_rpcpassword"),
     ("mazacoin.conf", "bitcoin_rpcpassword"),
     ("maxcoin.conf", "bitcoin_rpcpassword"),
     ("CloakCoin.conf", "bitcoin_rpcpassword"),
