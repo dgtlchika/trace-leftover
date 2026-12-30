@@ -11351,6 +11351,13 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- trezarcoin: ~/.trezarcoin/trezarcoin.conf
+    (root / ".trezarcoin").mkdir(parents=True, exist_ok=True)
+    (root / ".trezarcoin" / "trezarcoin.conf").write_text(
+        "rpcuser=example\nrpcpassword=" + DUMMIES["bitcoin_rpcpassword"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- argentum: ~/.argentum/argentum.conf
     (root / ".argentum").mkdir(parents=True, exist_ok=True)
     (root / ".argentum" / "argentum.conf").write_text(
@@ -14908,6 +14915,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("rubycoin.conf", "bitcoin_rpcpassword"),
     ("Mooncoin.conf", "bitcoin_rpcpassword"),
     ("argentum.conf", "bitcoin_rpcpassword"),
+    ("trezarcoin.conf", "bitcoin_rpcpassword"),
     ("CloakCoin.conf", "bitcoin_rpcpassword"),
     ("yacoin.conf", "bitcoin_rpcpassword"),
     ("phoenixcoin.conf", "bitcoin_rpcpassword"),

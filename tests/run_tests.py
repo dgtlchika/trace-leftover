@@ -17391,6 +17391,34 @@ def test_cloakcoin() -> None:
               proc.returncode == 0 and json.loads(proc.stdout)["findings"] == [])
 
 
+def test_trezarcoin() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        secret = "dummy-trezarcoin-rpcpassword-0123456789"
+        config = home / ".trezarcoin" / "trezarcoin.conf"
+        config.parent.mkdir(parents=True, exist_ok=True)
+        config.write_text(
+            "rpcuser=example\nrpcpassword=" + secret + "\n",
+            encoding="utf-8")
+        for options in (("--json",), ("--json", "--only", "trezarcoin")):
+            proc = run_cli(home, *options)
+            findings = json.loads(proc.stdout)["findings"]
+            hits = [f for f in findings if f["pattern"] == "bitcoin_rpcpassword"]
+            check("trezarcoin scan finds and masks the RPC password " + str(options),
+                  proc.returncode == 1 and len(hits) == 1
+                  and hits[0]["samples"] == [trace_leftover.mask(secret.encode())]
+                  and secret not in proc.stdout)
+        config.rename(config.with_name("trezarcoin.conf.bak"))
+        proc = run_cli(home, "--json", "--only", "trezarcoin")
+        check("trezarcoin scan ignores a mutated candidate path",
+              proc.returncode == 0 and json.loads(proc.stdout)["findings"] == [])
+        config.with_name("trezarcoin.conf.bak").rename(config)
+        config.write_text("rpcuser=example\nrpcpassword=\n", encoding="utf-8")
+        proc = run_cli(home, "--json", "--only", "trezarcoin")
+        check("trezarcoin scan does not fire on an empty rpcpassword value",
+              proc.returncode == 0 and json.loads(proc.stdout)["findings"] == [])
+
+
 def test_horizen() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -19059,6 +19087,7 @@ def main() -> int:
     test_rubycoin()
     test_mooncoin()
     test_argentum()
+    test_trezarcoin()
     test_cloakcoin()
     test_yacoin()
     test_phoenixcoin()
