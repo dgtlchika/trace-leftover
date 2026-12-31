@@ -481,6 +481,7 @@ DUMMIES: dict[str, str] = {
     "bazarr_api_key": "c3" * 16,
     "kavita_token_key": "d5" * 32,
     "bitcoin_rpcpassword": "Bt" * 12,
+    "dcrd_rpcpass": "Dc" * 12,
     "borgmatic_passphrase": "Borg" + "Dummy" * 3,
     "obs_stream_key": "obs" + "-abcd" * 4,
     "jellyseerr_api_key": "a9" * 16,
@@ -11547,6 +11548,13 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- dcrd: ~/.dcrd/dcrd.conf
+    (root / ".dcrd").mkdir(parents=True, exist_ok=True)
+    (root / ".dcrd" / "dcrd.conf").write_text(
+        "rpcuser=example\nrpcpass=" + DUMMIES["dcrd_rpcpass"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- phore: ~/.phore/phore.conf
     (root / ".phore").mkdir(parents=True, exist_ok=True)
     (root / ".phore" / "phore.conf").write_text(
@@ -15191,6 +15199,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("Whitecoin.conf", "bitcoin_rpcpassword"),
     ("TagCoin.conf", "bitcoin_rpcpassword"),
     ("phore.conf", "bitcoin_rpcpassword"),
+    ("dcrd.conf", "dcrd_rpcpass"),
     ("NyanCoin.conf", "bitcoin_rpcpassword"),
     ("fastcoin.conf", "bitcoin_rpcpassword"),
     ("pinkcoin.conf", "bitcoin_rpcpassword"),
