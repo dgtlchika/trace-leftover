@@ -11526,6 +11526,13 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- koto: ~/.koto/koto.conf
+    (root / ".koto").mkdir(parents=True, exist_ok=True)
+    (root / ".koto" / "koto.conf").write_text(
+        "rpcuser=example\nrpcpassword=" + DUMMIES["bitcoin_rpcpassword"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- spreadcoin: ~/.spreadcoin/spreadcoin.conf
     (root / ".spreadcoin").mkdir(parents=True, exist_ok=True)
     (root / ".spreadcoin" / "spreadcoin.conf").write_text(
@@ -15145,6 +15152,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("bulwark.conf", "bitcoin_rpcpassword"),
     ("spreadcoin.conf", "bitcoin_rpcpassword"),
     ("stratis.conf", "bitcoin_rpcpassword"),
+    ("koto.conf", "bitcoin_rpcpassword"),
     ("pinkcoin.conf", "bitcoin_rpcpassword"),
     ("mazacoin.conf", "bitcoin_rpcpassword"),
     ("maxcoin.conf", "bitcoin_rpcpassword"),
