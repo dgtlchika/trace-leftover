@@ -11519,6 +11519,13 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- okcash: ~/.okcash/okcash.conf
+    (root / ".okcash").mkdir(parents=True, exist_ok=True)
+    (root / ".okcash" / "okcash.conf").write_text(
+        "rpcuser=example\nrpcpassword=" + DUMMIES["bitcoin_rpcpassword"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- quarkcoin: ~/.quarkcoin/quarkcoin.conf
     (root / ".quarkcoin").mkdir(parents=True, exist_ok=True)
     (root / ".quarkcoin" / "quarkcoin.conf").write_text(
@@ -15113,6 +15120,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("Kobocoin.conf", "bitcoin_rpcpassword"),
     ("zclassic.conf", "bitcoin_rpcpassword"),
     ("zeitcoin.conf", "bitcoin_rpcpassword"),
+    ("okcash.conf", "bitcoin_rpcpassword"),
     ("pinkcoin.conf", "bitcoin_rpcpassword"),
     ("mazacoin.conf", "bitcoin_rpcpassword"),
     ("maxcoin.conf", "bitcoin_rpcpassword"),
