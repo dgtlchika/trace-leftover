@@ -11547,6 +11547,13 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- phore: ~/.phore/phore.conf
+    (root / ".phore").mkdir(parents=True, exist_ok=True)
+    (root / ".phore" / "phore.conf").write_text(
+        "rpcuser=example\nrpcpassword=" + DUMMIES["bitcoin_rpcpassword"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- tagcoin: ~/.TagCoin/TagCoin.conf
     (root / ".TagCoin").mkdir(parents=True, exist_ok=True)
     (root / ".TagCoin" / "TagCoin.conf").write_text(
@@ -15183,6 +15190,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("koto.conf", "bitcoin_rpcpassword"),
     ("Whitecoin.conf", "bitcoin_rpcpassword"),
     ("TagCoin.conf", "bitcoin_rpcpassword"),
+    ("phore.conf", "bitcoin_rpcpassword"),
     ("NyanCoin.conf", "bitcoin_rpcpassword"),
     ("fastcoin.conf", "bitcoin_rpcpassword"),
     ("pinkcoin.conf", "bitcoin_rpcpassword"),
