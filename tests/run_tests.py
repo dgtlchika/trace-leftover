@@ -18227,6 +18227,32 @@ def test_tagcoin() -> None:
         proc = run_cli(home, "--json", "--only", "tagcoin")
         check("tagcoin scan does not fire on an empty rpcpassword value",
               proc.returncode == 0 and json.loads(proc.stdout)["findings"] == [])
+def test_nyancoin() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        secret = "dummy-nyancoin-probe-value"
+        config = home / ".NyanCoin" / "NyanCoin.conf"
+        config.parent.mkdir(parents=True, exist_ok=True)
+        config.write_text(
+            "rpcuser=example\nrpcpassword=" + secret + "\n",
+            encoding="utf-8")
+        for options in (("--json",), ("--json", "--only", "nyancoin")):
+            proc = run_cli(home, *options)
+            findings = json.loads(proc.stdout)["findings"]
+            hits = [f for f in findings if f["pattern"] == "bitcoin_rpcpassword"]
+            check("nyancoin scan finds and masks the RPC password " + str(options),
+                  proc.returncode == 1 and len(hits) == 1
+                  and hits[0]["samples"] == [trace_leftover.mask(secret.encode())]
+                  and secret not in proc.stdout)
+        config.rename(config.with_name("NyanCoin.conf.bak"))
+        proc = run_cli(home, "--json", "--only", "nyancoin")
+        check("nyancoin scan ignores a mutated candidate path",
+              proc.returncode == 0 and json.loads(proc.stdout)["findings"] == [])
+        config.with_name("NyanCoin.conf.bak").rename(config)
+        config.write_text("rpcuser=example\nrpcpassword=\n", encoding="utf-8")
+        proc = run_cli(home, "--json", "--only", "nyancoin")
+        check("nyancoin scan does not fire on an empty rpcpassword value",
+              proc.returncode == 0 and json.loads(proc.stdout)["findings"] == [])
 def test_fastcoin() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -20029,6 +20055,7 @@ def main() -> int:
     test_koto()
     test_whitecoin()
     test_tagcoin()
+    test_nyancoin()
     test_fastcoin()
     test_stratis()
     test_kobocoin()
