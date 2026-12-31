@@ -18253,6 +18253,32 @@ def test_phore() -> None:
         proc = run_cli(home, "--json", "--only", "phore")
         check("phore scan does not fire on an empty rpcpassword value",
               proc.returncode == 0 and json.loads(proc.stdout)["findings"] == [])
+def test_electra() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        secret = "dummy-electra-probe-value"
+        config = home / ".Electra" / "Electra.conf"
+        config.parent.mkdir(parents=True, exist_ok=True)
+        config.write_text(
+            "rpcuser=example\nrpcpassword=" + secret + "\n",
+            encoding="utf-8")
+        for options in (("--json",), ("--json", "--only", "electra")):
+            proc = run_cli(home, *options)
+            findings = json.loads(proc.stdout)["findings"]
+            hits = [f for f in findings if f["pattern"] == "bitcoin_rpcpassword"]
+            check("electra scan finds and masks the RPC password " + str(options),
+                  proc.returncode == 1 and len(hits) == 1
+                  and hits[0]["samples"] == [trace_leftover.mask(secret.encode())]
+                  and secret not in proc.stdout)
+        config.rename(config.with_name("Electra.conf.bak"))
+        proc = run_cli(home, "--json", "--only", "electra")
+        check("electra scan ignores a mutated candidate path",
+              proc.returncode == 0 and json.loads(proc.stdout)["findings"] == [])
+        config.with_name("Electra.conf.bak").rename(config)
+        config.write_text("rpcuser=example\nrpcpassword=\n", encoding="utf-8")
+        proc = run_cli(home, "--json", "--only", "electra")
+        check("electra scan does not fire on an empty rpcpassword value",
+              proc.returncode == 0 and json.loads(proc.stdout)["findings"] == [])
 def test_casinocoin() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -20134,6 +20160,7 @@ def main() -> int:
     test_whitecoin()
     test_tagcoin()
     test_phore()
+    test_electra()
     test_casinocoin()
     test_dcrd()
     test_nyancoin()
