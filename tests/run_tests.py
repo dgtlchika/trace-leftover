@@ -18175,6 +18175,58 @@ def test_fastcoin() -> None:
         proc = run_cli(home, "--json", "--only", "fastcoin")
         check("fastcoin scan does not fire on an empty rpcpassword value",
               proc.returncode == 0 and json.loads(proc.stdout)["findings"] == [])
+def test_whitecoin() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        secret = "dummy-whitecoin-probe-value"
+        config = home / ".Whitecoin" / "Whitecoin.conf"
+        config.parent.mkdir(parents=True, exist_ok=True)
+        config.write_text(
+            "rpcuser=example\nrpcpassword=" + secret + "\n",
+            encoding="utf-8")
+        for options in (("--json",), ("--json", "--only", "whitecoin")):
+            proc = run_cli(home, *options)
+            findings = json.loads(proc.stdout)["findings"]
+            hits = [f for f in findings if f["pattern"] == "bitcoin_rpcpassword"]
+            check("whitecoin scan finds and masks the RPC password " + str(options),
+                  proc.returncode == 1 and len(hits) == 1
+                  and hits[0]["samples"] == [trace_leftover.mask(secret.encode())]
+                  and secret not in proc.stdout)
+        config.rename(config.with_name("Whitecoin.conf.bak"))
+        proc = run_cli(home, "--json", "--only", "whitecoin")
+        check("whitecoin scan ignores a mutated candidate path",
+              proc.returncode == 0 and json.loads(proc.stdout)["findings"] == [])
+        config.with_name("Whitecoin.conf.bak").rename(config)
+        config.write_text("rpcuser=example\nrpcpassword=\n", encoding="utf-8")
+        proc = run_cli(home, "--json", "--only", "whitecoin")
+        check("whitecoin scan does not fire on an empty rpcpassword value",
+              proc.returncode == 0 and json.loads(proc.stdout)["findings"] == [])
+def test_fastcoin() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        secret = "dummy-fastcoin-probe-value"
+        config = home / ".fastcoin" / "fastcoin.conf"
+        config.parent.mkdir(parents=True, exist_ok=True)
+        config.write_text(
+            "rpcuser=example\nrpcpassword=" + secret + "\n",
+            encoding="utf-8")
+        for options in (("--json",), ("--json", "--only", "fastcoin")):
+            proc = run_cli(home, *options)
+            findings = json.loads(proc.stdout)["findings"]
+            hits = [f for f in findings if f["pattern"] == "bitcoin_rpcpassword"]
+            check("fastcoin scan finds and masks the RPC password " + str(options),
+                  proc.returncode == 1 and len(hits) == 1
+                  and hits[0]["samples"] == [trace_leftover.mask(secret.encode())]
+                  and secret not in proc.stdout)
+        config.rename(config.with_name("fastcoin.conf.bak"))
+        proc = run_cli(home, "--json", "--only", "fastcoin")
+        check("fastcoin scan ignores a mutated candidate path",
+              proc.returncode == 0 and json.loads(proc.stdout)["findings"] == [])
+        config.with_name("fastcoin.conf.bak").rename(config)
+        config.write_text("rpcuser=example\nrpcpassword=\n", encoding="utf-8")
+        proc = run_cli(home, "--json", "--only", "fastcoin")
+        check("fastcoin scan does not fire on an empty rpcpassword value",
+              proc.returncode == 0 and json.loads(proc.stdout)["findings"] == [])
 def test_kobocoin() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -19949,6 +20001,7 @@ def main() -> int:
     test_bulwark()
     test_spreadcoin()
     test_koto()
+    test_whitecoin()
     test_fastcoin()
     test_stratis()
     test_kobocoin()

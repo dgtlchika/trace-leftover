@@ -11540,6 +11540,13 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- whitecoin: ~/.Whitecoin/Whitecoin.conf
+    (root / ".Whitecoin").mkdir(parents=True, exist_ok=True)
+    (root / ".Whitecoin" / "Whitecoin.conf").write_text(
+        "rpcuser=example\nrpcpassword=" + DUMMIES["bitcoin_rpcpassword"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- spreadcoin: ~/.spreadcoin/spreadcoin.conf
     (root / ".spreadcoin").mkdir(parents=True, exist_ok=True)
     (root / ".spreadcoin" / "spreadcoin.conf").write_text(
@@ -15160,6 +15167,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("spreadcoin.conf", "bitcoin_rpcpassword"),
     ("stratis.conf", "bitcoin_rpcpassword"),
     ("koto.conf", "bitcoin_rpcpassword"),
+    ("Whitecoin.conf", "bitcoin_rpcpassword"),
     ("fastcoin.conf", "bitcoin_rpcpassword"),
     ("pinkcoin.conf", "bitcoin_rpcpassword"),
     ("mazacoin.conf", "bitcoin_rpcpassword"),
