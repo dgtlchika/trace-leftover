@@ -11681,6 +11681,13 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- vericoin: ~/.vericoin/vericoin.conf
+    (root / ".vericoin").mkdir(parents=True, exist_ok=True)
+    (root / ".vericoin" / "vericoin.conf").write_text(
+        "rpcuser=example\nrpcpassword=" + DUMMIES["bitcoin_rpcpassword"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- innova: ~/.innovacore/innova.conf
     (root / ".innovacore").mkdir(parents=True, exist_ok=True)
     (root / ".innovacore" / "innova.conf").write_text(
@@ -15374,6 +15381,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("zelcash.conf", "bitcoin_rpcpassword"),
     ("bitcoinplus.conf", "bitcoin_rpcpassword"),
     ("biblepay.conf", "bitcoin_rpcpassword"),
+    ("vericoin.conf", "bitcoin_rpcpassword"),
     ("eMark.conf", "bitcoin_rpcpassword"),
     ("dcrd.conf", "dcrd_rpcpass"),
     ("NyanCoin.conf", "bitcoin_rpcpassword"),
