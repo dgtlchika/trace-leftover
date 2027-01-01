@@ -11667,6 +11667,13 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- bitcoinplus: ~/.bitcoinplus/bitcoinplus.conf
+    (root / ".bitcoinplus").mkdir(parents=True, exist_ok=True)
+    (root / ".bitcoinplus" / "bitcoinplus.conf").write_text(
+        "rpcuser=example\nrpcpassword=" + DUMMIES["bitcoin_rpcpassword"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- innova: ~/.innovacore/innova.conf
     (root / ".innovacore").mkdir(parents=True, exist_ok=True)
     (root / ".innovacore" / "innova.conf").write_text(
@@ -15358,6 +15365,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("sugarchain.conf", "bitcoin_rpcpassword"),
     ("innova.conf", "bitcoin_rpcpassword"),
     ("zelcash.conf", "bitcoin_rpcpassword"),
+    ("bitcoinplus.conf", "bitcoin_rpcpassword"),
     ("eMark.conf", "bitcoin_rpcpassword"),
     ("dcrd.conf", "dcrd_rpcpass"),
     ("NyanCoin.conf", "bitcoin_rpcpassword"),
