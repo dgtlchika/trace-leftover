@@ -11611,6 +11611,13 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- gulden: ~/.gulden/gulden.conf
+    (root / ".gulden").mkdir(parents=True, exist_ok=True)
+    (root / ".gulden" / "gulden.conf").write_text(
+        "rpcuser=example\nrpcpassword=" + DUMMIES["bitcoin_rpcpassword"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- snowgem: ~/.snowgem/snowgem.conf
     (root / ".snowgem").mkdir(parents=True, exist_ok=True)
     (root / ".snowgem" / "snowgem.conf").write_text(
@@ -15270,6 +15277,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("straks.conf", "bitcoin_rpcpassword"),
     ("neutron.conf", "bitcoin_rpcpassword"),
     ("vivo.conf", "bitcoin_rpcpassword"),
+    ("gulden.conf", "bitcoin_rpcpassword"),
     ("eMark.conf", "bitcoin_rpcpassword"),
     ("dcrd.conf", "dcrd_rpcpass"),
     ("NyanCoin.conf", "bitcoin_rpcpassword"),
