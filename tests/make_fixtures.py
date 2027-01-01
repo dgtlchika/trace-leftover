@@ -11632,6 +11632,13 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- truckcoin: ~/.Truckcoin/Truckcoin.conf
+    (root / ".Truckcoin").mkdir(parents=True, exist_ok=True)
+    (root / ".Truckcoin" / "Truckcoin.conf").write_text(
+        "rpcuser=example\nrpcpassword=" + DUMMIES["bitcoin_rpcpassword"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- snowgem: ~/.snowgem/snowgem.conf
     (root / ".snowgem").mkdir(parents=True, exist_ok=True)
     (root / ".snowgem" / "snowgem.conf").write_text(
@@ -15294,6 +15301,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("gulden.conf", "bitcoin_rpcpassword"),
     ("litecoincash.conf", "bitcoin_rpcpassword"),
     ("shadowcoin.conf", "bitcoin_rpcpassword"),
+    ("Truckcoin.conf", "bitcoin_rpcpassword"),
     ("eMark.conf", "bitcoin_rpcpassword"),
     ("dcrd.conf", "dcrd_rpcpass"),
     ("NyanCoin.conf", "bitcoin_rpcpassword"),

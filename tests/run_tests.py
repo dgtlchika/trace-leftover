@@ -18487,6 +18487,32 @@ def test_shadowcoin() -> None:
         proc = run_cli(home, "--json", "--only", "shadowcoin")
         check("shadowcoin scan does not fire on an empty rpcpassword value",
               proc.returncode == 0 and json.loads(proc.stdout)["findings"] == [])
+def test_truckcoin() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        secret = "dummy-truckcoin-probe-value"
+        config = home / ".Truckcoin" / "Truckcoin.conf"
+        config.parent.mkdir(parents=True, exist_ok=True)
+        config.write_text(
+            "rpcuser=example\nrpcpassword=" + secret + "\n",
+            encoding="utf-8")
+        for options in (("--json",), ("--json", "--only", "truckcoin")):
+            proc = run_cli(home, *options)
+            findings = json.loads(proc.stdout)["findings"]
+            hits = [f for f in findings if f["pattern"] == "bitcoin_rpcpassword"]
+            check("truckcoin scan finds and masks the RPC password " + str(options),
+                  proc.returncode == 1 and len(hits) == 1
+                  and hits[0]["samples"] == [trace_leftover.mask(secret.encode())]
+                  and secret not in proc.stdout)
+        config.rename(config.with_name("Truckcoin.conf.bak"))
+        proc = run_cli(home, "--json", "--only", "truckcoin")
+        check("truckcoin scan ignores a mutated candidate path",
+              proc.returncode == 0 and json.loads(proc.stdout)["findings"] == [])
+        config.with_name("Truckcoin.conf.bak").rename(config)
+        config.write_text("rpcuser=example\nrpcpassword=\n", encoding="utf-8")
+        proc = run_cli(home, "--json", "--only", "truckcoin")
+        check("truckcoin scan does not fire on an empty rpcpassword value",
+              proc.returncode == 0 and json.loads(proc.stdout)["findings"] == [])
 def test_litecoincash() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -20429,6 +20455,7 @@ def main() -> int:
     test_vivo()
     test_gulden()
     test_shadowcoin()
+    test_truckcoin()
     test_litecoincash()
     test_emark()
     test_casinocoin()
