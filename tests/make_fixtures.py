@@ -11695,6 +11695,15 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- bitcoingod: ~/.bitcoingod/bitcoin.conf
+    # ("bitcoin.conf", "bitcoin_rpcpassword") EXPECTED pair already exists
+    # from the bitcoin target, so no new pair is added with this target.
+    (root / ".bitcoingod").mkdir(parents=True, exist_ok=True)
+    (root / ".bitcoingod" / "bitcoin.conf").write_text(
+        "rpcuser=example\nrpcpassword=" + DUMMIES["bitcoin_rpcpassword"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- innova: ~/.innovacore/innova.conf
     (root / ".innovacore").mkdir(parents=True, exist_ok=True)
     (root / ".innovacore" / "innova.conf").write_text(
