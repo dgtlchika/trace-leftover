@@ -11660,6 +11660,13 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- zelcash: ~/.zelcash/zelcash.conf
+    (root / ".zelcash").mkdir(parents=True, exist_ok=True)
+    (root / ".zelcash" / "zelcash.conf").write_text(
+        "rpcuser=example\nrpcpassword=" + DUMMIES["bitcoin_rpcpassword"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- innova: ~/.innovacore/innova.conf
     (root / ".innovacore").mkdir(parents=True, exist_ok=True)
     (root / ".innovacore" / "innova.conf").write_text(
@@ -15350,6 +15357,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("ColossusXT.conf", "bitcoin_rpcpassword"),
     ("sugarchain.conf", "bitcoin_rpcpassword"),
     ("innova.conf", "bitcoin_rpcpassword"),
+    ("zelcash.conf", "bitcoin_rpcpassword"),
     ("eMark.conf", "bitcoin_rpcpassword"),
     ("dcrd.conf", "dcrd_rpcpass"),
     ("NyanCoin.conf", "bitcoin_rpcpassword"),
