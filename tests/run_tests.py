@@ -18773,6 +18773,32 @@ def test_bitcoingod() -> None:
         proc = run_cli(home, "--json", "--only", "bitcoingod")
         check("bitcoingod scan does not fire on an empty rpcpassword value",
               proc.returncode == 0 and json.loads(proc.stdout)["findings"] == [])
+def test_veil() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        secret = "dummy-veil-probe-value"
+        config = home / ".veil" / "veil.conf"
+        config.parent.mkdir(parents=True, exist_ok=True)
+        config.write_text(
+            "rpcuser=example\nrpcpassword=" + secret + "\n",
+            encoding="utf-8")
+        for options in (("--json",), ("--json", "--only", "veil")):
+            proc = run_cli(home, *options)
+            findings = json.loads(proc.stdout)["findings"]
+            hits = [f for f in findings if f["pattern"] == "bitcoin_rpcpassword"]
+            check("veil scan finds and masks the RPC password " + str(options),
+                  proc.returncode == 1 and len(hits) == 1
+                  and hits[0]["samples"] == [trace_leftover.mask(secret.encode())]
+                  and secret not in proc.stdout)
+        config.rename(config.with_name("veil.conf.bak"))
+        proc = run_cli(home, "--json", "--only", "veil")
+        check("veil scan ignores a mutated candidate path",
+              proc.returncode == 0 and json.loads(proc.stdout)["findings"] == [])
+        config.with_name("veil.conf.bak").rename(config)
+        config.write_text("rpcuser=example\nrpcpassword=\n", encoding="utf-8")
+        proc = run_cli(home, "--json", "--only", "veil")
+        check("veil scan does not fire on an empty rpcpassword value",
+              proc.returncode == 0 and json.loads(proc.stdout)["findings"] == [])
 def test_faircoin() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -20780,6 +20806,7 @@ def main() -> int:
     test_vericoin()
     test_dnotes()
     test_bitcoingod()
+    test_veil()
     test_litecoincash()
     test_emark()
     test_casinocoin()
