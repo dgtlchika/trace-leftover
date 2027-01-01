@@ -11704,6 +11704,15 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- bunnycoin: ~/.bunnycoin/bunnycoin.conf
+    # The ("bunnycoin.conf", "bitcoin_rpcpassword") EXPECTED pair
+    # is added with this target.
+    (root / ".bunnycoin").mkdir(parents=True, exist_ok=True)
+    (root / ".bunnycoin" / "bunnycoin.conf").write_text(
+        "rpcuser=example\nrpcpassword=" + DUMMIES["bitcoin_rpcpassword"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- bitcoingod: ~/.bitcoingod/bitcoin.conf
     # ("bitcoin.conf", "bitcoin_rpcpassword") EXPECTED pair already exists
     # from the bitcoin target, so no new pair is added with this target.
@@ -15294,6 +15303,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("user.json", "legendary_token"),
     ("bitcoin.conf", "bitcoin_rpcpassword"),
     ("veil.conf", "bitcoin_rpcpassword"),
+    ("bunnycoin.conf", "bitcoin_rpcpassword"),
     ("litecoin.conf", "bitcoin_rpcpassword"),
     ("dogecoin.conf", "bitcoin_rpcpassword"),
     ("zcash.conf", "bitcoin_rpcpassword"),
