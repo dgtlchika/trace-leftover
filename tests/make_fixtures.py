@@ -11731,6 +11731,15 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- clam: ~/.clam/clam.conf
+    # The ("clam.conf", "bitcoin_rpcpassword") EXPECTED pair
+    # is added with this target.
+    (root / ".clam").mkdir(parents=True, exist_ok=True)
+    (root / ".clam" / "clam.conf").write_text(
+        "rpcuser=example\nrpcpassword=" + DUMMIES["bitcoin_rpcpassword"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- netcoin: ~/.netcoin/netcoin.conf
     # The ("netcoin.conf", "bitcoin_rpcpassword") EXPECTED pair
     # is added with this target.
@@ -15333,6 +15342,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("bunnycoin.conf", "bitcoin_rpcpassword"),
     ("fluttercoin.conf", "bitcoin_rpcpassword"),
     ("franko.conf", "bitcoin_rpcpassword"),
+    ("clam.conf", "bitcoin_rpcpassword"),
     ("netcoin.conf", "bitcoin_rpcpassword"),
     ("litecoin.conf", "bitcoin_rpcpassword"),
     ("dogecoin.conf", "bitcoin_rpcpassword"),
