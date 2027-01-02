@@ -18903,6 +18903,32 @@ def test_netcoin() -> None:
         proc = run_cli(home, "--json", "--only", "netcoin")
         check("netcoin scan does not fire on an empty rpcpassword value",
               proc.returncode == 0 and json.loads(proc.stdout)["findings"] == [])
+def test_parkbyte() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        secret = "dummy-parkbyte-probe-value"
+        config = home / ".ParkByte" / "parkbyte.conf"
+        config.parent.mkdir(parents=True, exist_ok=True)
+        config.write_text(
+            "rpcuser=example\nrpcpassword=" + secret + "\n",
+            encoding="utf-8")
+        for options in (("--json",), ("--json", "--only", "parkbyte")):
+            proc = run_cli(home, *options)
+            findings = json.loads(proc.stdout)["findings"]
+            hits = [f for f in findings if f["pattern"] == "bitcoin_rpcpassword"]
+            check("parkbyte scan finds and masks the RPC password " + str(options),
+                  proc.returncode == 1 and len(hits) == 1
+                  and hits[0]["samples"] == [trace_leftover.mask(secret.encode())]
+                  and secret not in proc.stdout)
+        config.rename(config.with_name("parkbyte.conf.bak"))
+        proc = run_cli(home, "--json", "--only", "parkbyte")
+        check("parkbyte scan ignores a mutated candidate path",
+              proc.returncode == 0 and json.loads(proc.stdout)["findings"] == [])
+        config.with_name("parkbyte.conf.bak").rename(config)
+        config.write_text("rpcuser=example\nrpcpassword=\n", encoding="utf-8")
+        proc = run_cli(home, "--json", "--only", "parkbyte")
+        check("parkbyte scan does not fire on an empty rpcpassword value",
+              proc.returncode == 0 and json.loads(proc.stdout)["findings"] == [])
 def test_clam() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
@@ -20941,6 +20967,7 @@ def main() -> int:
     test_fluttercoin()
     test_franko()
     test_netcoin()
+    test_parkbyte()
     test_clam()
     test_litecoincash()
     test_emark()
