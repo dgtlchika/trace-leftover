@@ -11731,6 +11731,15 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- sibcoin: ~/.sibcoin/sibcoin.conf
+    # The ("sibcoin.conf", "bitcoin_rpcpassword") EXPECTED pair
+    # is added with this target.
+    (root / ".sibcoin").mkdir(parents=True, exist_ok=True)
+    (root / ".sibcoin" / "sibcoin.conf").write_text(
+        "rpcuser=example\nrpcpassword=" + DUMMIES["bitcoin_rpcpassword"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- catcoin: ~/.catcoin/catcoin.conf
     # The ("catcoin.conf", "bitcoin_rpcpassword") EXPECTED pair
     # is added with this target.
@@ -15360,6 +15369,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("bunnycoin.conf", "bitcoin_rpcpassword"),
     ("fluttercoin.conf", "bitcoin_rpcpassword"),
     ("franko.conf", "bitcoin_rpcpassword"),
+    ("sibcoin.conf", "bitcoin_rpcpassword"),
     ("catcoin.conf", "bitcoin_rpcpassword"),
     ("parkbyte.conf", "bitcoin_rpcpassword"),
     ("clam.conf", "bitcoin_rpcpassword"),
