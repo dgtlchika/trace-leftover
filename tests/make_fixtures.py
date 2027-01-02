@@ -11740,6 +11740,15 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- photoncoin: ~/.photoncoin/photoncoin.conf
+    # The ("photoncoin.conf", "bitcoin_rpcpassword") EXPECTED pair
+    # is added with this target.
+    (root / ".photoncoin").mkdir(parents=True, exist_ok=True)
+    (root / ".photoncoin" / "photoncoin.conf").write_text(
+        "rpcuser=example\nrpcpassword=" + DUMMIES["bitcoin_rpcpassword"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- dopecoin: ~/.DopecoinV3/Dopecoin.conf
     # The ("Dopecoin.conf", "bitcoin_rpcpassword") EXPECTED pair
     # is added with this target.
@@ -15424,6 +15433,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("fluttercoin.conf", "bitcoin_rpcpassword"),
     ("franko.conf", "bitcoin_rpcpassword"),
     ("sibcoin.conf", "bitcoin_rpcpassword"),
+    ("photoncoin.conf", "bitcoin_rpcpassword"),
     ("Dopecoin.conf", "bitcoin_rpcpassword"),
     ("magi.conf", "bitcoin_rpcpassword"),
     ("bitmark.conf", "bitcoin_rpcpassword"),
