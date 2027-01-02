@@ -11740,6 +11740,15 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- hempcoin: ~/.thc/hempcoin.conf
+    # The ("hempcoin.conf", "bitcoin_rpcpassword") EXPECTED pair
+    # is added with this target.
+    (root / ".thc").mkdir(parents=True, exist_ok=True)
+    (root / ".thc" / "hempcoin.conf").write_text(
+        "rpcuser=example\nrpcpassword=" + DUMMIES["bitcoin_rpcpassword"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- gentarium: ~/.gentariumcore/gentarium.conf
     # The ("gentarium.conf", "bitcoin_rpcpassword") EXPECTED pair
     # is added with this target.
@@ -15442,6 +15451,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("fluttercoin.conf", "bitcoin_rpcpassword"),
     ("franko.conf", "bitcoin_rpcpassword"),
     ("sibcoin.conf", "bitcoin_rpcpassword"),
+    ("hempcoin.conf", "bitcoin_rpcpassword"),
     ("gentarium.conf", "bitcoin_rpcpassword"),
     ("photoncoin.conf", "bitcoin_rpcpassword"),
     ("Dopecoin.conf", "bitcoin_rpcpassword"),
