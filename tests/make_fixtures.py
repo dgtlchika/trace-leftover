@@ -11740,6 +11740,15 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- magi: ~/.magi/magi.conf
+    # The ("magi.conf", "bitcoin_rpcpassword") EXPECTED pair
+    # is added with this target.
+    (root / ".magi").mkdir(parents=True, exist_ok=True)
+    (root / ".magi" / "magi.conf").write_text(
+        "rpcuser=example\nrpcpassword=" + DUMMIES["bitcoin_rpcpassword"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- bitmark: ~/.bitmark/bitmark.conf
     # The ("bitmark.conf", "bitcoin_rpcpassword") EXPECTED pair
     # is added with this target.
@@ -15406,6 +15415,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("fluttercoin.conf", "bitcoin_rpcpassword"),
     ("franko.conf", "bitcoin_rpcpassword"),
     ("sibcoin.conf", "bitcoin_rpcpassword"),
+    ("magi.conf", "bitcoin_rpcpassword"),
     ("bitmark.conf", "bitcoin_rpcpassword"),
     ("btcprivate.conf", "bitcoin_rpcpassword"),
     ("karmacoin.conf", "bitcoin_rpcpassword"),
