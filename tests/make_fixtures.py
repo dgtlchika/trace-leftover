@@ -11740,6 +11740,15 @@ def build_fixture_home(root: Path) -> dict[str, str]:
         encoding="utf-8",
     )
 
+    # --- karmacoin: ~/.karmacoin/karmacoin.conf
+    # The ("karmacoin.conf", "bitcoin_rpcpassword") EXPECTED pair
+    # is added with this target.
+    (root / ".karmacoin").mkdir(parents=True, exist_ok=True)
+    (root / ".karmacoin" / "karmacoin.conf").write_text(
+        "rpcuser=example\nrpcpassword=" + DUMMIES["bitcoin_rpcpassword"] + "\n",
+        encoding="utf-8",
+    )
+
     # --- capricoin: ~/.Capricoin/Capricoin.conf
     # The ("Capricoin.conf", "bitcoin_rpcpassword") EXPECTED pair
     # is added with this target.
@@ -15379,6 +15388,7 @@ EXPECTED: set[tuple[str, str]] = {
     ("fluttercoin.conf", "bitcoin_rpcpassword"),
     ("franko.conf", "bitcoin_rpcpassword"),
     ("sibcoin.conf", "bitcoin_rpcpassword"),
+    ("karmacoin.conf", "bitcoin_rpcpassword"),
     ("Capricoin.conf", "bitcoin_rpcpassword"),
     ("catcoin.conf", "bitcoin_rpcpassword"),
     ("parkbyte.conf", "bitcoin_rpcpassword"),
